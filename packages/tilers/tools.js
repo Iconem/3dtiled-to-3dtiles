@@ -25,9 +25,9 @@
  * Windows first: the download entries and the QGIS layouts below are Windows'. Detection by PATH and by environment
  * variable works on every platform.
  *
- * `favorite` marks the tools offered first for each kind (two, three for meshes): for points untwine (COPC) and PotreeConverter, for
- * meshes fanvanzh's 3dtile (OSGB only), rusty-tiles (glTF) and mago 3D Tiler (every other mesh format), three since
- * fanvanzh's takes OSGB alone, with Obj2Tiles next (the order here is the order offered), for splats splat-transform (PlayCanvas's own) and Gaussian Splat Lite
+ * `favorite` marks the two tools offered first for each kind: for points untwine (COPC) and PotreeConverter, for
+ * meshes mago 3D Tiler and Obj2Tiles, then rusty-tiles (glTF) and fanvanzh's 3dtile (OSGB only), unstarred (the order
+ * here is the order offered), for splats splat-transform (PlayCanvas's own) and Gaussian Splat Lite
  * build-sog (William Liu's, merged levels).
  *
  * `kind` is what the tool tiles (pointcloud, mesh, splat); `inputs` the extensions it takes; `dir` whether the input
@@ -604,63 +604,6 @@ export const TOOLS = [
 
   // ── meshes ─────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    id: 'fanvanzh-3dtiles',
-    name: '3dtile (fanvanzh/3dtiles)',
-    kind: 'mesh',
-    favorite: true,
-    summary: 'An OSGB oblique-photography folder (metadata.xml and Data/) to 3D Tiles (b3dm), offline. The released binary is from 2021. This app also streams OSGB live with its own reader, without a conversion.',
-    homepage: 'https://github.com/fanvanzh/3dtiles',
-    licence: 'Apache-2.0',
-    inputs: ['osgb'],
-    dir: 'only',
-    output: tileset,
-    provide: FANVANZH,
-    options: [
-      { key: 'lon', label: 'Longitude', type: 'number', min: -180, max: 180, default: '', placeholder: 'from metadata.xml', help: 'the "x" of the tile config: overrides the origin in metadata.xml. Give latitude too.' },
-      { key: 'lat', label: 'Latitude', type: 'number', min: -90, max: 90, default: '', placeholder: 'from metadata.xml', help: 'the "y" of the tile config.' },
-      { key: 'offset', label: 'Height offset (m)', type: 'number', min: -10000, max: 10000, default: 0, help: 'the "offset" of the tile config: added to the model\'s height.' },
-      { key: 'maxLevel', label: 'Deepest level', type: 'int', min: 1, max: 30, default: '', advanced: true, placeholder: 'all', help: 'the "max_lvl" of the tile config: stop at this level of the OSGB pyramid.' },
-      { key: 'pbr', label: 'PBR materials', type: 'bool', default: false, advanced: true, help: 'the "pbr" of the tile config. Off: unlit, as photogrammetry wants.' },
-    ],
-    steps(ctx) {
-      const { exe, input, outDir, opt } = ctx;
-      const cmd = [...exe, '-f', 'osgb', '-i', input, '-o', outDir];
-      const config = {};
-      if (opt.lon !== '' && opt.lat !== '') { config.x = opt.lon; config.y = opt.lat; }
-      if (opt.offset) config.offset = opt.offset;
-      if (opt.maxLevel !== '') config.max_lvl = opt.maxLevel;
-      if (opt.pbr) config.pbr = true;
-      if (Object.keys(config).length) cmd.push('-c', JSON.stringify(config));
-      return [{ cmd, label: 'OSGB → 3D Tiles' }];
-    },
-  },
-  {
-    id: 'rusty-tiles',
-    name: 'rusty-tiles mesh',
-    kind: 'mesh',
-    favorite: true,
-    summary: 'A glTF or GLB mesh, or a folder of them, streamed into one 3D Tiles 1.1 archive (.3tz) with implicit tiling. One Rust binary, young (version 0.4).',
-    homepage: 'https://github.com/BenDyson-Arch/rusty-tiles',
-    licence: 'MIT',
-    inputs: ['glb', 'gltf'],
-    dir: true,
-    output: archive,
-    provide: RUSTY,
-    options: [
-      { key: 'profile', label: 'Profile', type: 'enum', values: ['balanced', 'fast', 'quality', 'lossless'], default: 'balanced', help: '--profile: how much the tool simplifies and compresses.' },
-      ...placement({ lon: '--anchor', lat: '--anchor', alt: '--anchor' }).map((o) => ({ ...o, help: `${o.help} For a model in local metres.` })),
-      { key: 'sourceCrs', label: 'Source CRS', type: 'text', default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: an EPSG code when the coordinates are in a projected CRS. Empty: local metres, glTF Y up.' },
-      { key: 'sourceAxes', label: 'Axes in that CRS', type: 'enum', values: ['y-up', 'xyz'], default: 'y-up', advanced: true, help: '--sourceAxes: with a source CRS, y-up (east, height, minus north) or xyz (east, north, height).' },
-    ],
-    steps(ctx) {
-      const { exe, input, outDir, name, opt } = ctx;
-      const cmd = [...exe, 'mesh', '--force', '--input', input, '--output', path.join(outDir, `${name}.3tz`), '--profile', opt.profile];
-      if (opt.lon !== '' && opt.lat !== '') cmd.push('--anchor', String(opt.lon), String(opt.lat), String(opt.alt === '' ? 0 : opt.alt));
-      if (opt.sourceCrs) cmd.push('--sourceCrs', opt.sourceCrs, '--sourceAxes', opt.sourceAxes);
-      return [{ cmd, label: 'glTF → 3D Tiles archive' }];
-    },
-  },
-  {
     id: 'mago-3d-tiler',
     name: 'mago 3DTiler',
     kind: 'mesh',
@@ -740,6 +683,7 @@ export const TOOLS = [
     id: 'obj2tiles',
     name: 'Obj2Tiles',
     kind: 'mesh',
+    favorite: true,
     summary: 'A textured OBJ mesh to 3D Tiles with levels of detail: it decimates, splits and tiles. OpenDroneMap\'s tool, self-contained.',
     homepage: 'https://github.com/OpenDroneMap/Obj2Tiles',
     licence: 'AGPL-3.0',
@@ -797,6 +741,61 @@ export const TOOLS = [
       if (opt.scale !== 1) cmd.push('--scale', String(opt.scale));
       cmd.push(input, outDir);
       return [{ cmd, label: 'OBJ → 3D Tiles' }];
+    },
+  },
+  {
+    id: 'rusty-tiles',
+    name: 'rusty-tiles mesh',
+    kind: 'mesh',
+    summary: 'A glTF or GLB mesh, or a folder of them, streamed into one 3D Tiles 1.1 archive (.3tz) with implicit tiling. One Rust binary, young (version 0.4).',
+    homepage: 'https://github.com/BenDyson-Arch/rusty-tiles',
+    licence: 'MIT',
+    inputs: ['glb', 'gltf'],
+    dir: true,
+    output: archive,
+    provide: RUSTY,
+    options: [
+      { key: 'profile', label: 'Profile', type: 'enum', values: ['balanced', 'fast', 'quality', 'lossless'], default: 'balanced', help: '--profile: how much the tool simplifies and compresses.' },
+      ...placement({ lon: '--anchor', lat: '--anchor', alt: '--anchor' }).map((o) => ({ ...o, help: `${o.help} For a model in local metres.` })),
+      { key: 'sourceCrs', label: 'Source CRS', type: 'text', default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: an EPSG code when the coordinates are in a projected CRS. Empty: local metres, glTF Y up.' },
+      { key: 'sourceAxes', label: 'Axes in that CRS', type: 'enum', values: ['y-up', 'xyz'], default: 'y-up', advanced: true, help: '--sourceAxes: with a source CRS, y-up (east, height, minus north) or xyz (east, north, height).' },
+    ],
+    steps(ctx) {
+      const { exe, input, outDir, name, opt } = ctx;
+      const cmd = [...exe, 'mesh', '--force', '--input', input, '--output', path.join(outDir, `${name}.3tz`), '--profile', opt.profile];
+      if (opt.lon !== '' && opt.lat !== '') cmd.push('--anchor', String(opt.lon), String(opt.lat), String(opt.alt === '' ? 0 : opt.alt));
+      if (opt.sourceCrs) cmd.push('--sourceCrs', opt.sourceCrs, '--sourceAxes', opt.sourceAxes);
+      return [{ cmd, label: 'glTF → 3D Tiles archive' }];
+    },
+  },
+  {
+    id: 'fanvanzh-3dtiles',
+    name: '3dtile (fanvanzh/3dtiles)',
+    kind: 'mesh',
+    summary: 'An OSGB oblique-photography folder (metadata.xml and Data/) to 3D Tiles (b3dm), offline. The released binary is from 2021. This app also streams OSGB live with its own reader, without a conversion.',
+    homepage: 'https://github.com/fanvanzh/3dtiles',
+    licence: 'Apache-2.0',
+    inputs: ['osgb'],
+    dir: 'only',
+    output: tileset,
+    provide: FANVANZH,
+    options: [
+      { key: 'lon', label: 'Longitude', type: 'number', min: -180, max: 180, default: '', placeholder: 'from metadata.xml', help: 'the "x" of the tile config: overrides the origin in metadata.xml. Give latitude too.' },
+      { key: 'lat', label: 'Latitude', type: 'number', min: -90, max: 90, default: '', placeholder: 'from metadata.xml', help: 'the "y" of the tile config.' },
+      { key: 'offset', label: 'Height offset (m)', type: 'number', min: -10000, max: 10000, default: 0, help: 'the "offset" of the tile config: added to the model\'s height.' },
+      { key: 'maxLevel', label: 'Deepest level', type: 'int', min: 1, max: 30, default: '', advanced: true, placeholder: 'all', help: 'the "max_lvl" of the tile config: stop at this level of the OSGB pyramid.' },
+      { key: 'pbr', label: 'PBR materials', type: 'bool', default: false, advanced: true, help: 'the "pbr" of the tile config. Off: unlit, as photogrammetry wants.' },
+    ],
+    steps(ctx) {
+      const { exe, input, outDir, opt } = ctx;
+      const cmd = [...exe, '-f', 'osgb', '-i', input, '-o', outDir];
+      const config = {};
+      if (opt.lon !== '' && opt.lat !== '') { config.x = opt.lon; config.y = opt.lat; }
+      if (opt.offset) config.offset = opt.offset;
+      if (opt.maxLevel !== '') config.max_lvl = opt.maxLevel;
+      if (opt.pbr) config.pbr = true;
+      if (Object.keys(config).length) cmd.push('-c', JSON.stringify(config));
+      return [{ cmd, label: 'OSGB → 3D Tiles' }];
     },
   },
   {

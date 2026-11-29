@@ -8,6 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-11-29
+- **Desktop: a taskbar pin that opened nothing.** Pinning the running app pinned its runtime (`cottontail.exe`),
+  which, started on its own, opens no window. The app now sets its AppUserModelID before the window opens and on the
+  Start menu and Desktop shortcuts, so the shell pins the shortcut to `launcher.exe`; a pin made before is pointed
+  at `launcher.exe` once.
+
+### Changed — 2026-11-29
+- **Desktop, Terrain tab: a Terrain Viewer link is a source type** (beside Terrarium, COG, VRT, LERC) rather than
+  an output. Its row's output is the link's view by default, its modes blended in one XYZ tile by the service, then
+  each of its modes alone with the link's settings, then the quantized mesh. *Terrain Viewer* in the Sources card
+  opens the web app to set a look up.
+- **Tilers: mesh favourites** are mago 3D Tiler and Obj2Tiles, then rusty-tiles; fanvanzh's 3dtile (OSGB only) is
+  no longer starred.
+
 ### Added — 2026-11-26
 - **Desktop: updates offered in a toast.** At start the app looks for a newer build and downloads it, a toast showing
   the progress; then *Restart and install* (in the toast and at the top) closes it, installs the update and opens it

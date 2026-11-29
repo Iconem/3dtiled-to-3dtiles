@@ -26,7 +26,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import type { TerrainServiceStatus } from '../shared/rpc-schema';
 import type { AppModel } from './App';
@@ -53,6 +52,7 @@ const ENCODINGS = [
   { value: 'cog', label: 'COG' },
   { value: 'vrt', label: 'VRT' },
   { value: 'lerc', label: 'LERC' },
+  { value: 'link', label: 'Terrain Viewer link', title: 'A Terrain Viewer share link: its source, its modes and their settings (colour ramp and range, hillshade method…)' },
 ];
 /** What a row hands out: the terrain itself, or the tiles of one analysis (the service's `modes`). */
 const OUTPUTS = [
@@ -65,8 +65,15 @@ const OUTPUTS = [
   { value: 'tri', label: 'TRI' },
   { value: 'colorRelief', label: 'Colour relief' },
   { value: 'contours', label: 'Contours (vector)' },
-  { value: 'link', label: 'Terrain Viewer link', title: 'Paste a Terrain Viewer link: pick among the modes it shows, with its settings' },
 ];
+/** A link row's outputs: the link's view (its modes blended by the service, the default), each of its modes alone with the link's settings, the terrain. */
+function linkOutputs(v: LinkView) {
+  return [
+    { value: 'view', label: v.active.length > 1 ? `Link's view (${v.active.length} modes)` : "Link's view", title: `${v.active.map((m) => MODE_LABELS[m] ?? m).join(' + ')}, blended in one tile with the link's settings and opacities` },
+    ...(v.active.length > 1 ? v.active.map((m) => ({ value: m, label: MODE_LABELS[m] ?? m, title: "This mode alone, with the link's settings" })) : []),
+    OUTPUTS[0],
+  ];
+}
 
 /** A Terrain Viewer share link read by the service's /view: the modes it shows, their settings, and its own source. */
 export interface LinkView { link: string; active: string[]; modes: string[]; params: Record<string, string>; opacity: Record<string, number>; source?: string }
@@ -125,9 +132,8 @@ export function layerJsonUrl(base: string, s: Pick<TerrainSource, 'src' | 'encod
   const r = sourceRef(s, key);
   return `${base}/quantized-mesh/${r.path}/layer.json${r.query ? `?${r.query}` : ''}`;
 }
-/** The query of a link row: the modes picked, the link's settings, and, for a stack, each mode's opacity from the link. */
-function linkQuery(v: LinkView) {
-  const modes = v.modes.length ? v.modes : v.active;
+/** The query of a link row: its modes (all of them, or one), the link's settings, and, for a stack, each mode's opacity from the link. */
+function linkQuery(v: LinkView, modes: string[]) {
   const q = new URLSearchParams({ modes: modes.join(','), ...v.params });
   if (modes.length > 1) for (const m of modes) if (typeof v.opacity[m] === 'number' && v.opacity[m] !== 1) q.set(opacityKey(m), String(v.opacity[m]));
   return q.toString().replace(/%2C/g, ',');
@@ -136,12 +142,16 @@ export function terrainUrl(base: string, s: Pick<TerrainSource, 'src' | 'encodin
   if (!base || !s.src.trim()) return '';
   if (s.output === 'qm') return layerJsonUrl(base, s, key);
   const r = sourceRef(s, key);
-  if (s.output === 'link') return s.view ? `${base}/terrain-tiles/${r.path}/{z}/{x}/{y}.png?${linkQuery(s.view)}${r.query ? `&${r.query}` : ''}` : '';
+  if (s.view) {
+    const modes = s.output === 'view' || s.output === 'link' || !s.view.active.includes(s.output) ? s.view.active : [s.output];
+    const ext = modes.length === 1 && modes[0] === 'contours' ? 'pbf' : 'png';
+    return `${base}/terrain-tiles/${r.path}/{z}/{x}/{y}.${ext}?${linkQuery(s.view, modes)}${r.query ? `&${r.query}` : ''}`;
+  }
   const ext = s.output === 'contours' ? 'pbf' : 'png';
   return `${base}/terrain-tiles/${r.path}/{z}/{x}/{y}.${ext}?modes=${s.output}${r.query ? `&${r.query}` : ''}`;
 }
 /** The same source in Terrain Viewer's web app (its share link names a source by address, its type for the whole link). */
-const viewerLinkOf = (s: TerrainSource) =>
+const viewerLinkOf = (s: TerrainSource) => s.view?.link ??
   `${TERRAIN_VIEWER}?terrainSourceA=${encodeURIComponent(s.src.trim())}${s.encoding && !isId(s.src) ? `&terrainType=${s.encoding}` : ''}`;
 
 /** One entry of the service's /terrain-sources: its library, the Worldwide Defaults first. `key`: the API key it needs. */
@@ -435,47 +445,8 @@ function useLayerHealth(url: string): [Health, () => void] {
   return [h, () => setNonce((n) => n + 1)];
 }
 
-/** The output "From a Terrain Viewer link": the link, then the modes it shows, to pick from. */
-function LinkPanel({ s, base, onPatch, say }: { s: TerrainSource; base: string; onPatch: (p: Partial<TerrainSource>) => void; say: AppModel['say'] }) {
-  const [draft, setDraft] = useState(s.view?.link ?? '');
-  const [busy, setBusy] = useState(false);
-  async function read() {
-    if (!draft.trim()) return say('Paste a Terrain Viewer link first.', 'err');
-    if (!base) return say('Start the terrain service: it reads the link.', 'err');
-    setBusy(true);
-    try { onPatch({ view: await readLink(base, draft) }); }
-    catch (e) { say(`Could not read the link: ${e instanceof Error ? e.message : e}`, 'err'); }
-    finally { setBusy(false); }
-  }
-  const v = s.view;
-  return (
-    <div className="flex flex-col gap-1.5" data-field="link">
-      <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void read(); }}>
-        <TextInput aria-label="Terrain Viewer link" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://terrain-viewer.iconem.com/?…: its modes and their settings"
-          onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { setDraft(t); } }} className="h-8 min-w-0 flex-1 text-xs" />
-        <Button type="submit" variant="outline" size="sm" disabled={busy}>{busy ? 'Reading…' : v ? 'Read again' : 'Read'}</Button>
-      </form>
-      {v && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Modes</span>
-          <ToggleGroup multiple spacing={1} size="sm" variant="outline" value={v.modes} aria-label="Modes from the link"
-            onValueChange={(m: string[]) => onPatch({ view: { ...v, modes: v.active.filter((a) => m.includes(a)) } })}>
-            {v.active.map((m) => <ToggleGroupItem key={m} value={m} data-mode={m} className="h-7 px-2 text-xs">{MODE_LABELS[m] ?? m}</ToggleGroupItem>)}
-          </ToggleGroup>
-          {Object.keys(v.params).length > 0 && (
-            <Tip text={Object.entries(v.params).map(([k, x]) => `${k} = ${x}`).join('\n')}><span className="text-xs text-muted-foreground underline decoration-dotted underline-offset-2">{Object.keys(v.params).length} settings</span></Tip>
-          )}
-        </div>
-      )}
-      {v?.source && v.source !== s.src.trim() && (
-        <Hint>The link shows <span className="font-mono">{nameOf(v.source)}</span>; this row keeps its own source. <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-foreground underline-offset-2 hover:underline" onClick={() => onPatch({ src: v.source!, encoding: '', name: nameOf(v.source!) })}>Use the link&apos;s</button></Hint>
-      )}
-    </div>
-  );
-}
-
-function SourceRow({ s, base, keyParam, keyField, say, onPatch, onRemove }: {
-  s: TerrainSource; base: string; keyParam?: KeyParam; keyField?: ReactNode; say: AppModel['say']; onPatch: (p: Partial<TerrainSource>) => void; onRemove: () => void;
+function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
+  s: TerrainSource; base: string; keyParam?: KeyParam; keyField?: ReactNode; onPatch: (p: Partial<TerrainSource>) => void; onRemove: () => void;
 }) {
   const url = terrainUrl(base, s, keyParam);
   const [health, recheck] = useLayerHealth(base && (!keyParam || keyParam.value) ? layerJsonUrl(base, s, keyParam) : '');
@@ -488,7 +459,7 @@ function SourceRow({ s, base, keyParam, keyField, say, onPatch, onRemove }: {
         <input aria-label="Source name" value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(s.name); e.currentTarget.blur(); } }}
           className="h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-sm font-medium text-foreground outline-none hover:border-input focus-visible:border-ring" />
-        {s.encoding && <Chip>{ENCODINGS.find((e) => e.value === s.encoding)?.label ?? s.encoding}</Chip>}
+        {s.view ? <Chip>Terrain Viewer link</Chip> : s.encoding && <Chip>{ENCODINGS.find((e) => e.value === s.encoding)?.label ?? s.encoding}</Chip>}
         {base && (
           <Tip text={health.detail || 'Request the layer.json once to see that it answers'}>
             <button type="button" data-health={health.state} aria-label={`Status: ${look.label}. Check again`} onClick={recheck} className="cursor-pointer rounded-full">
@@ -496,18 +467,17 @@ function SourceRow({ s, base, keyParam, keyField, say, onPatch, onRemove }: {
             </button>
           </Tip>
         )}
-        <Tip text="Open the source in Terrain Viewer (web)">
+        <Tip text={s.view ? 'Open the link in Terrain Viewer, to change its look (paste the new link to add it)' : 'Open the source in Terrain Viewer (web)'}>
           <Button size="icon" variant="ghost" className="size-7" aria-label="Open in Terrain Viewer" data-action="open" onClick={() => openExternal(viewerLinkOf(s))}><ExternalLinkIcon /></Button>
         </Tip>
         <Tip text="Remove"><Button size="icon" variant="ghost" className="size-7" aria-label="Remove" data-action="remove" onClick={onRemove}><Trash2Icon /></Button></Tip>
       </div>
       <div className="mt-1 flex flex-col gap-1.5">
-        <Tip text={s.src}><input aria-label="Source" readOnly value={s.src} spellCheck={false} className={cn(roField, 'border-transparent bg-transparent text-muted-foreground')} /></Tip>
+        <Tip text={s.view ? `${s.view.link}\nSource: ${s.src}` : s.src}><input aria-label="Source" readOnly value={s.view ? s.view.link : s.src} spellCheck={false} className={cn(roField, 'border-transparent bg-transparent text-muted-foreground')} /></Tip>
         {keyField}
-        {s.output === 'link' && <LinkPanel s={s} base={base} onPatch={onPatch} say={say} />}
         <UrlBar>
-          <Choice value={s.output} onChange={(v) => onPatch({ output: v })} options={OUTPUTS} className="h-8 w-40 flex-none text-xs" />
-          <input aria-label="Terrain URL" readOnly value={url} placeholder={!base ? 'Start the service' : s.output === 'link' ? 'Read a link above' : ''} spellCheck={false} data-field="url"
+          <Choice value={s.view && s.output === 'link' ? 'view' : s.output} onChange={(v) => onPatch({ output: v })} options={s.view ? linkOutputs(s.view) : OUTPUTS} className="h-8 w-44 flex-none text-xs" />
+          <input aria-label="Terrain URL" readOnly value={url} placeholder={!base ? 'Start the service' : ''} spellCheck={false} data-field="url"
             onFocus={(e) => e.target.select()} className={cn(roField, 'placeholder:font-sans placeholder:text-muted-foreground/70')} />
           <CopyButton text={url} title={s.output === 'qm' ? 'Copy layer.json URL' : 'Copy tile URL'} variant="outline" className="size-8" />
         </UrlBar>
@@ -534,15 +504,16 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
       const view = await readLink(base, link);
       const v = view.source ?? 'mapterhorn';
       const known = library.flatMap((g) => g.items).find((x) => x.id === v);
-      change((l) => [...l, { id: newId(), name: known?.name ?? nameOf(v), src: v, encoding: '', output: 'link', view, addedAt: Date.now() }]);
-      setSrc('');
+      const modes = view.active.map((m) => MODE_LABELS[m] ?? m).join(' + ');
+      change((l) => [...l, { id: newId(), name: `${known?.name ?? nameOf(v)}: ${modes}`, src: v, encoding: '', output: 'view', view, addedAt: Date.now() }]);
+      setSrc(''); setEncoding('');
     } catch (e) { app.say(`Could not read the link: ${e instanceof Error ? e.message : e}`, 'err'); }
   }
 
   function add(value = src, enc = encoding) {
     const v = value.trim();
     if (!v) return app.say('Pick a library source, or enter a tile template, a COG address, a source as JSON or a Terrain Viewer link.', 'err');
-    if (isViewerLink(v)) return void addLink(v);
+    if (enc === 'link' || isViewerLink(v)) return void addLink(v);
     if (isJson(v)) { try { JSON.parse(v); } catch { return app.say('That JSON does not parse.', 'err'); } }
     if (list.some((e) => e.src === v && e.encoding === enc)) return app.say('That source is already in the list.');
     const known = library.flatMap((g) => g.items).find((x) => x.id === v);
@@ -562,9 +533,14 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
         <CardHead>
           <CardTitle>Sources</CardTitle>
           {list.length > 0 && <span className="text-xs text-muted-foreground">{list.length}</span>}
+          <span className="flex-1" />
+          <Tip text="Set a source and its look up there, copy the link and paste it here">
+            <Button id="terrain-open-viewer" variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={() => openExternal(TERRAIN_VIEWER)}>Terrain Viewer<ExternalLinkIcon className="size-3.5" /></Button>
+          </Tip>
           <Info label="About terrain sources">
             <p className="m-0">Pick one of the service's <strong>library</strong> sources (the list opens on click, filtered as you type; a key icon marks one that needs an API key), or type a <strong>tile template</strong> (Terrarium or Terrain-RGB, with {'{z}/{x}/{y}'}), a <strong>COG</strong> or <strong>VRT</strong> address, or a source as <strong>JSON</strong>: {'{"url": "…", "type": "cog"}'}.</p>
-            <p className="m-0">Each row gives the <strong>layer.json</strong> for Cesium clients, or the XYZ tiles of one analysis, or, from a pasted <strong>Terrain Viewer link</strong> (here or in a row's output menu), the modes it shows with their settings (colour ramp and range, hillshade method…). Heights are on the WGS84 ellipsoid (the EGM96 geoid added).</p>
+            <p className="m-0">Or paste a <strong>Terrain Viewer link</strong>: set a source and its look up in Terrain Viewer (a colour ramp and its range, a hillshade's method and light…), copy its link. The row then gives the link's view, its modes blended in one tile by the service, as an XYZ URL for a raster overlay (Blender, QGIS), or one of its modes alone.</p>
+            <p className="m-0">Each other row gives the <strong>layer.json</strong> for Cesium clients, or the XYZ tiles of one analysis. Heights are on the WGS84 ellipsoid (the EGM96 geoid added).</p>
             <p className="m-0">A source that needs an API key (Mapbox, MapTiler, Cesium ion) gets a key field: the key stays on this machine and goes into the URL as the service expects.</p>
           </Info>
         </CardHead>
@@ -579,7 +555,7 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
         ) : (
           <ul id="terrain-list" className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {list.map((s) => (
-              <SourceRow key={s.id} s={s} base={base} say={app.say} keyParam={keyOf(s.src)}
+              <SourceRow key={s.id} s={s} base={base} keyParam={keyOf(s.src)}
                 keyField={(() => { const k = keyOf(s.src); return k ? <KeyField name={k.name} value={k.value} onChange={(x) => setKey(k.name, x)} /> : null; })()}
                 onPatch={(p) => change((l) => l.map((e) => (e.id === s.id ? { ...e, ...p } : e)))} onRemove={() => remove(s)} />
             ))}

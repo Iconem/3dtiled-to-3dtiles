@@ -25,9 +25,13 @@ import Electrobun, { BrowserWindow, Updater, Utils, defineElectrobunRPC } from "
 import type { DesktopRPC, UpdateStatus } from "../shared/rpc-schema";
 import { createCliRunner, defaultSpawn } from "./cli-runner";
 import { createTerrainService } from "./terrain-service";
+import { applyAppUserModelId } from "./app-user-model";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
 const STATIC_PORTS = [3041, 3042, 3043];
+
+// Before any window: what the taskbar pins is launcher.exe, not the runtime (see app-user-model.ts).
+await applyAppUserModelId((cmd, cwd) => spawnDetached(cmd, cwd));
 
 /**
  * Where the companion app sends you for the web viewer and the docs.

@@ -142,7 +142,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   }, [src]);
 
   // The tools that take this input: the server's answer once it is in, the extension meanwhile. Offered first: a
-  // favourite (starred: two per kind, three for meshes) that is on this machine already, then any tool that is, so that nothing is
+  // favourite (starred, two per kind) that is on this machine already, then any tool that is, so that nothing is
   // downloaded unless the user picks a tool that needs it.
   const ext = extOf(src);
   const known = info?.src === src ? info : null;
