@@ -38,9 +38,9 @@ public static class Aumid {
     var key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
     var v = new PROPVARIANT { vt = 31, p = Marshal.StringToCoTaskMemUni(id) };
     int hr = store.SetValue(ref key, ref v);
-    if (hr == 0) hr = store.Commit();
+    if (hr >= 0) hr = store.Commit();
     Marshal.FreeCoTaskMem(v.p);
-    if (hr == 0) file.Save(lnk, true);
+    if (hr >= 0) file.Save(lnk, true);
     return hr;
   }
 }
@@ -57,7 +57,7 @@ foreach ($d in @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USE
       if ($d -eq $pins -and $l.TargetPath -ieq $Runtime) {
         $l.TargetPath = $Launcher; $l.Arguments = ""; $l.WorkingDirectory = (Split-Path $Launcher); $l.IconLocation = "$Launcher,0"; $l.Save()
       }
-      if ($l.TargetPath -ieq $Launcher) { if ([Aumid]::Set($f.FullName, $Id) -eq 0) { $done++ } }
+      if ($l.TargetPath -ieq $Launcher) { if ([Aumid]::Set($f.FullName, $Id) -ge 0) { $done++ } }
     } catch {}
   }
 }
