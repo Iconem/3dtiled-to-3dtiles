@@ -6,10 +6,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed — 2026-11-30
+- **Desktop: a quicker start.** The tile server, the static server and the local viewer and docs probes start side
+  by side rather than one after the other, and the update check no longer waits for them (it started 4 s after the
+  servers were up).
 - **Desktop, Terrain tab: Terrain Viewer links recognised by their site** (terrain-viewer, historical-imagery,
   historical-satellite) and dub.sh short links (followed by the app), not only by a few query keys. A link row's
   output menu lists the quantized mesh first, then the link's view (still the default), then each mode. A link pasted
   while the service is not running raises a toast with *Start* or *Download*, and the link is added once it runs.
+- **Tilers: a vector feature group.** 3dtile `shape`, pg2b3dm and rusty-tiles `vector` (Shapefile, PostGIS,
+  GeoJSON and GeoPackage features) are listed under *Vector feature tilers* rather than with the meshes. A Terrain
+  Viewer link row's output menu has a rule between the link's view and its modes alone.
 - **Tilers: rusty-tiles is starred again**, beside mago 3D Tiler and Obj2Tiles. A mesh tiler that reads none of the
   common mesh formats says so in the list: fanvanzh's 3dtile *OSGB only*, its shapefile tool *Shapefile only*,
   pg2b3dm *PostGIS only*, rusty-tiles vector *GeoJSON, GeoPackage only*.

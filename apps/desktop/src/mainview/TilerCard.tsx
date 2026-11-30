@@ -35,7 +35,7 @@ interface ToolOption {
   choices?: string[]; sep?: string;
 }
 interface Tool {
-  id: string; name: string; kind: 'pointcloud' | 'mesh' | 'splat'; favorite: boolean; summary: string; homepage: string; licence: string;
+  id: string; name: string; kind: 'pointcloud' | 'mesh' | 'vector' | 'splat'; favorite: boolean; summary: string; homepage: string; licence: string;
   inputs: string[]; dir: boolean | 'only'; ply: string | null;
   output: { format: string; label: string };
   delivery: 'bundled' | 'download' | 'uv' | 'cargo' | 'detect'; version: string | null; downloadable: boolean; downloadBytes: number | null;
@@ -45,14 +45,14 @@ interface Tool {
 }
 interface InputInfo { exists: boolean; dir: boolean; ext: string; exts: string[]; ply: 'points' | 'splats' | 'mesh' | null; db?: boolean }
 interface TilerResult { tool: string; kind?: string; format: string; output: string; outDir: string; seconds: number }
-const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats' };
-/** The mesh formats most models come in: a mesh tool that reads none of them says what it does read ("OSGB only"). */
+const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', vector: 'Vector features', splat: 'Splats' };
+/** The mesh formats most models come in: a mesh or vector tool that reads none of them says what it does read ("OSGB only"). */
 const COMMON_MESH = new Set(['obj', 'glb', 'gltf', 'fbx', 'ply']);
 const FORMAT_NAMES: Record<string, string> = { osgb: 'OSGB', shp: 'Shapefile', postgres: 'PostGIS', geojson: 'GeoJSON', gpkg: 'GeoPackage' };
-const onlyFor = (t: Tool) => (t.kind === 'mesh' && !t.inputs.some((e) => COMMON_MESH.has(e))
+const onlyFor = (t: Tool) => ((t.kind === 'mesh' || t.kind === 'vector') && !t.inputs.some((e) => COMMON_MESH.has(e))
   ? `${t.inputs.map((e) => FORMAT_NAMES[e] ?? e.toUpperCase()).join(', ')} only` : null);
 const OnlyChip = ({ t }: { t: Tool }) => { const o = onlyFor(t); return o ? <span data-only className="flex-none rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground">{o}</span> : null; };
-const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', splat: 'Splat tilers' };
+const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', vector: 'Vector feature tilers', splat: 'Splat tilers' };
 const PLY: Record<string, string> = { points: 'a point cloud', splats: 'Gaussian splats', mesh: 'a mesh' };
 /** The folder's key in /tilers/files/<key>/…: its path, UTF-8, base64url (tilers-live.js `outputKey`). */
 const outputKey = (dir: string) => btoa(String.fromCharCode(...new TextEncoder().encode(dir))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -282,7 +282,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   /** A 3D Tiles tileset is finished: nothing to convert, it is served from its folder and shown. */
   function preview(renderer: 'cesium' | '3dtrjs') {
     if (!result || !tilesetUrl) return;
-    app.previewIn(renderer, tilesetUrl, result.kind ?? tool?.kind ?? 'mesh', nameOf(result.outDir));
+    app.previewIn(renderer, tilesetUrl, (result.kind ?? tool?.kind) === 'vector' ? 'mesh' : result.kind ?? tool?.kind ?? 'mesh', nameOf(result.outDir));
   }
   async function openFolder() {
     if (!result) return;

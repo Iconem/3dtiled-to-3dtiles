@@ -37,7 +37,7 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
   for (const t of listTools()) {
     assert.ok(t.name && t.summary && t.licence && /^https:\/\//.test(t.homepage), t.id);
     assert.ok(t.inputs.length && t.output.format && t.output.label, t.id);
-    assert.ok(['pointcloud', 'mesh', 'splat'].includes(t.kind), t.id);
+    assert.ok(['pointcloud', 'mesh', 'vector', 'splat'].includes(t.kind), t.id);
     assert.ok(['copc', 'potree', 'vpc', 'sog', 'rad', 'nexus', 'package', '3dtiles'].includes(t.output.format), `${t.id}: an output this repo opens`);
     assert.ok(['bundled', 'download', 'uv', 'cargo', 'detect'].includes(t.delivery));
     assert.equal(t.inputs.includes('ply'), !!t.ply, `${t.id}: a tool that takes PLY says which kind`);

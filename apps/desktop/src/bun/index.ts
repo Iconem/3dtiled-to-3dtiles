@@ -168,7 +168,9 @@ const viewUrl = (q: Record<string, string | number | null>) =>
  * once in its "starting the tile-server" state and is reloaded with the ports as soon as they are known.
  */
 async function startServers() {
-const tilePort = await ensureServer({
+// The two servers and the two probes run side by side: the static server and the probes no longer wait for the tile
+// server's module graph (seconds on a busy machine).
+const tile = ensureServer({
 	ports: TILE_PORTS,
 	cmd: (p) => [node, "packages/tile-server/server.js", "--port", String(p)],
 	cwd: root,
@@ -179,7 +181,7 @@ const tilePort = await ensureServer({
 	env: { TILED_ALLOW_EXPORT: "1", HOST: "127.0.0.1", ...userDirs, ...follow },
 });
 
-const staticPort = await ensureServer({
+const statics = ensureServer({
 	ports: STATIC_PORTS,
 	cmd: (p) => [node, "scripts/static-server.mjs", String(p), "scripts"],
 	cwd: root,
@@ -201,8 +203,10 @@ async function reachable(url: string): Promise<boolean> {
 	} catch { return false; }
 }
 
-const viewerUrl = env.VIEWER_URL || (await reachable(LOCAL_VIEWER) ? LOCAL_VIEWER : PUBLIC_VIEWER);
-const docsUrl = env.DOCS_URL || (await reachable(LOCAL_DOCS) ? LOCAL_DOCS : PUBLIC_DOCS);
+const [tilePort, staticPort, viewer, docs] = await Promise.all([tile, statics,
+	env.VIEWER_URL ? true : reachable(LOCAL_VIEWER), env.DOCS_URL ? true : reachable(LOCAL_DOCS)]);
+const viewerUrl = env.VIEWER_URL || (viewer ? LOCAL_VIEWER : PUBLIC_VIEWER);
+const docsUrl = env.DOCS_URL || (docs ? LOCAL_DOCS : PUBLIC_DOCS);
 return { tilePort, staticPort, viewerUrl, docsUrl };
 }
 
@@ -422,6 +426,8 @@ async function setWindowIcon(title: string) {
 }
 void setWindowIcon("3D Tiled — local middleware");
 
+// The update check does not wait for the servers either (it used to start 4 s after them).
+setTimeout(() => { void checkForUpdate(); }, 4000);
 const t0 = Date.now();
 const { tilePort, staticPort, viewerUrl, docsUrl } = await startServers();
 console.log(`[3dtiled-desktop] tile-server=${tilePort ?? "FAILED"} static=${staticPort ?? "FAILED"} after ${((Date.now() - t0) / 1000).toFixed(1)} s `
@@ -448,7 +454,8 @@ Electrobun.events.on("close", stopChildren);   // the window itself, should the 
  * both carry a build stamp (build.json in the bundle, stable-win-x64-build.json in the release, from
  * prepare-bundle.mjs and package-windows.mjs). Where either stamp is missing, the versions (the build day) decide.
  */
-const versionParts = (v: unknown) => String(v ?? "").split(".").map((n) => parseInt(n, 10) || 0);
+// Function declarations, all of it: checkForUpdate runs before the module gets past `await startServers()` (TDZ).
+function versionParts(v: unknown) { return String(v ?? "").split(".").map((n) => parseInt(n, 10) || 0); }
 export function olderVersion(a: unknown, b: unknown) {   // is a older than b
 	const x = versionParts(a), y = versionParts(b);
 	for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d < 0; }
@@ -494,6 +501,5 @@ async function checkForUpdate() {
 		update = { state: "error", version: update.version, hash: update.hash, message: String((e as Error)?.message ?? e) };
 	}
 }
-setTimeout(() => { void checkForUpdate(); }, 4000);
 
 export { mainWindow };

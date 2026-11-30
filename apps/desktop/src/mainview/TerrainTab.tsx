@@ -71,7 +71,7 @@ function linkOutputs(v: LinkView) {
   return [
     OUTPUTS[0],
     { value: 'view', label: v.active.length > 1 ? `Link's view (${v.active.length} modes)` : "Link's view", title: `${v.active.map((m) => MODE_LABELS[m] ?? m).join(' + ')}, blended in one tile with the link's settings and opacities` },
-    ...(v.active.length > 1 ? v.active.map((m) => ({ value: m, label: MODE_LABELS[m] ?? m, title: "This mode alone, with the link's settings" })) : []),
+    ...(v.active.length > 1 ? v.active.map((m, i) => ({ value: m, label: MODE_LABELS[m] ?? m, title: "This mode alone, with the link's settings", separator: i === 0 })) : []),
   ];
 }
 

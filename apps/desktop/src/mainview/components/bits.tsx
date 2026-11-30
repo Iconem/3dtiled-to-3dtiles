@@ -18,7 +18,7 @@ import { Combobox, ComboboxChip, ComboboxChips, ComboboxChipsInput, ComboboxCont
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -83,7 +83,8 @@ export const TextInput = ({ className, ...rest }: React.ComponentProps<typeof In
   <Input type="text" spellCheck={false} className={cn(inputClass, className)} {...rest} />
 );
 
-export interface Option { value: string; label: string; disabled?: boolean; title?: string }
+/** `separator`: a rule drawn above this option in a select. */
+export interface Option { value: string; label: string; disabled?: boolean; title?: string; separator?: boolean }
 
 /**
  * A select with its options. The value is a string, the empty string included (the format's
@@ -100,9 +101,10 @@ export function Choice({ id, value, onChange, options, disabled, title, classNam
         <SelectValue className="truncate" />
       </SelectTrigger>
       <SelectContent className="text-sm">
-        {options.map((o) => (
-          <SelectItem key={o.value} value={key(o.value)} disabled={o.disabled}>{o.label}</SelectItem>
-        ))}
+        {options.map((o) => [
+          o.separator && <SelectSeparator key={`${o.value}-rule`} />,
+          <SelectItem key={o.value} value={key(o.value)} disabled={o.disabled}>{o.label}</SelectItem>,
+        ])}
       </SelectContent>
     </Select>
   );

@@ -802,7 +802,7 @@ export const TOOLS = [
   {
     id: 'fanvanzh-3dtiles-shape',
     name: '3dtile shape (fanvanzh/3dtiles)',
-    kind: 'mesh',
+    kind: 'vector',
     summary: 'A Shapefile of building footprints to 3D Tiles (b3dm): each polygon is extruded by a height attribute. Tried with footprints in longitude and latitude (WGS84); a projected Shapefile was not tried. The released binary is from 2021.',
     homepage: 'https://github.com/fanvanzh/3dtiles',
     licence: 'Apache-2.0',
@@ -820,7 +820,7 @@ export const TOOLS = [
   {
     id: 'pg2b3dm',
     name: 'pg2b3dm',
-    kind: 'mesh',
+    kind: 'vector',
     db: true,
     summary: 'A PostGIS table of 3D geometries (buildings as PolyhedralSurface or MultiPolygon Z, for instance) to 3D Tiles 1.1 with implicit tiling, the chosen columns kept as feature attributes. Its input is a database, not a file: enter postgresql://user@host:5432/database as the dataset. A password is taken from that address, else from PGPASSWORD or the pgpass file.',
     homepage: 'https://github.com/Geodan/pg2b3dm',
@@ -884,7 +884,7 @@ export const TOOLS = [
   {
     id: 'rusty-tiles-vector',
     name: 'rusty-tiles vector',
-    kind: 'mesh',
+    kind: 'vector',
     summary: 'A GeoJSON or GeoPackage of points, lines and polygons to one 3D Tiles 1.1 archive (.3tz) of vector features, with coarser levels above the leaves. Features are written as drawn: nothing is extruded.',
     homepage: 'https://github.com/BenDyson-Arch/rusty-tiles',
     licence: 'MIT',
