@@ -284,7 +284,7 @@ function save(list: TerrainSource[]) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* the list lasts this session */ }
 }
 
-const OFF: TerrainServiceStatus = { state: 'stopped', url: null, port: null, preferredPort: 3400, owned: false, pid: null, installed: false, version: null, downloadable: false, bytes: null, hint: null, log: [] };
+const OFF: TerrainServiceStatus = { state: 'stopped', url: null, port: null, preferredPort: 3400, owned: false, pid: null, installed: false, version: null, update: null, downloadable: false, bytes: null, hint: null, log: [] };
 
 /**
  * The service's status: from the main process in the app, polled while the tab is open (faster while it starts); in a
@@ -316,11 +316,15 @@ function useService(active: boolean, say: AppModel['say']) {
   }, [active, ask, st?.state]);
   const [install, setInstall] = useState<{ id: string; line: string } | null>(null);
 
-  /** Download the service (then start it), from the card or from a toast's button. */
-  async function download() {
+  /**
+   * Download the service (then start it), from the card or from a toast's button. `update`: install its latest release
+   * over the one there (a service this app runs is stopped first, so the old folder can be removed, then started again).
+   */
+  async function download(update = false) {
     if (!host) return;
     try {
-      const { id } = await pickerRpc!.request.runCli({ args: [TILER_CLI, 'install', 'terrain-service'] });
+      if (update && st?.owned && (st.state === 'running' || st.state === 'starting')) await ask('stop');
+      const { id } = await pickerRpc!.request.runCli({ args: [TILER_CLI, 'install', 'terrain-service', ...(update ? ['--force'] : [])] });
       setInstall({ id, line: 'Downloading…' });
       for (;;) {
         await new Promise((r) => setTimeout(r, 500));
@@ -330,7 +334,7 @@ function useService(active: boolean, say: AppModel['say']) {
         if (job.state === 'running') { setInstall({ id, line: last }); continue; }
         setInstall(null);
         await ask('refresh');
-        if (job.state === 'done') { say('Terrain service downloaded and checked.', 'ok'); void ask('start'); }
+        if (job.state === 'done') { say(update ? `Terrain service updated to ${releaseDate(st?.update) ?? 'its latest release'}.` : 'Terrain service downloaded and checked.', 'ok'); void ask('start'); }
         else if (job.state === 'cancelled') say('Download cancelled.');
         else say(`Download failed: ${last.replace(/^error: /, '')}`, 'err');
         return;
@@ -339,6 +343,9 @@ function useService(active: boolean, say: AppModel['say']) {
   }
   return { st, ask, host, install, download };
 }
+
+/** `tile-service-2026-11-30` → `2026-11-30`. */
+const releaseDate = (tag?: string | null) => (tag ? tag.replace(/^tile-service-/, '') : null);
 
 function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: AppModel['say'] }) {
   const { st, ask, host, install, download } = svc;
@@ -379,14 +386,19 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
         <Tip text={detail || undefined}><span data-state={state} id="terrain-state"><Chip className={look.cls}>{look.label}</Chip></span></Tip>
         <Info label="About the terrain service">
           <p className="m-0">Terrain Viewer's tile service (Iconem, MIT): any DEM as <strong>quantized-mesh</strong> terrain and as tiles of its analyses, computed per tile on this machine.</p>
-          <p className="m-0">Downloaded once from its GitHub release ({st?.version ?? 'pinned'}), checked against a pinned SHA-256, kept in this app's tools folder. It listens on port {st?.preferredPort ?? 3400} (or the next three if taken; change it in the menu). A Terrain Viewer service already running there (its desktop app's) is used as it is.</p>
+          <p className="m-0">Downloaded from its latest GitHub release ({st?.version ?? 'tile-service-*'}), checked against the SHA-256 GitHub published for it, kept in this app's tools folder. A newer release shows an Update button. It listens on port {st?.preferredPort ?? 3400} (or the next three if taken; change it in the menu). A Terrain Viewer service already running there (its desktop app's) is used as it is.</p>
         </Info>
         <CardHeadActions>
+          {!install && st?.update && host && (
+            <Tip text={`Release ${releaseDate(st.update)} is out (this one: ${releaseDate(st.version) ?? '?'}).${st.owned && st.state === 'running' ? ' The service is restarted.' : ''}`}>
+              <Button id="terrain-update" variant="outline" onClick={() => void download(true)}>Update</Button>
+            </Tip>
+          )}
           {install ? (
             <Button id="terrain-cancel" variant="ghost" onClick={() => void pickerRpc?.request.cancelCli({ id: install.id })}>Cancel</Button>
           ) : state === 'missing' ? (
             <Tip text={st?.downloadable ? st.hint ?? undefined : st?.hint || 'No bundle is published for this platform.'}>
-              <Button id="terrain-download" disabled={!host || !st?.downloadable} onClick={download}>{st?.downloadable ? `Download${mb ? `, ${mb}` : ''}` : 'Not available here'}</Button>
+              <Button id="terrain-download" disabled={!host || !st?.downloadable} onClick={() => void download()}>{st?.downloadable ? `Download${mb ? `, ${mb}` : ''}` : 'Not available here'}</Button>
             </Tip>
           ) : state === 'running' || state === 'starting' ? (
             <Button id="terrain-stop" variant="outline" disabled={!host} onClick={() => void ask('stop')}>{st?.owned || state === 'starting' ? 'Stop' : 'Disconnect'}</Button>

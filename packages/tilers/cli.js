@@ -7,7 +7,8 @@
  *   node packages/tilers/cli.js for <input> [--json]          the tools that take this file or folder
  *   node packages/tilers/cli.js samples <folder>              write tiny synthetic inputs to try the tools on
  *   node packages/tilers/cli.js install <tool>                download a tool that publishes a binary (hash-checked)
- *   node packages/tilers/cli.js detect|install terrain-service   the same for a service (SERVICES: Terrain Viewer's tile service)
+ *   node packages/tilers/cli.js detect|install terrain-service   the same for a service (SERVICES: Terrain Viewer's tile service);
+ *                                     detect --latest also names its latest release, install --force installs that one
  *   node packages/tilers/cli.js run <tool> <input> <outDir> [--<option> <value>]… [--install] [--overwrite] [--dry-run]
  *
  * `run` prints the tool's own output as it comes, then one line a caller can parse:
@@ -19,7 +20,7 @@
  * so nothing the caller sends reaches a command line unchecked.
  */
 import fs from 'node:fs';
-import { TOOLS, SERVICES, listTools, detectTool, detectRuntime, installTool, installRuntime, planRun, runTool, toolsFor, describeInput, toolsDir, stepLine } from './index.js';
+import { TOOLS, SERVICES, listTools, detectTool, detectRuntime, installTool, installRuntime, latestServiceVersion, planRun, runTool, toolsFor, describeInput, toolsDir, stepLine } from './index.js';
 import { writeSamples, SAMPLES } from './samples.js';
 
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -39,7 +40,9 @@ try {
   } else if (cmd === 'detect') {
     const ids = argv[1] && !argv[1].startsWith('--') ? [argv[1]] : TOOLS.map((t) => t.id);
     const found = ids.map((id) => (SERVICES[id] ? detectRuntime(id) : detectTool(id)));
-    out({ tools: found, toolsDir: toolsDir() }, found.map((d) => `${d.id.padEnd(16)} ${d.status.padEnd(8)} ${where(d)}`).join('\n'));
+    // --latest: a service installed from its latest release also says which version that is now (one GitHub API call)
+    if (argv.includes('--latest')) for (const d of found) if (SERVICES[d.id]) d.latest = await latestServiceVersion(d.id);
+    out({ tools: found, toolsDir: toolsDir() }, found.map((d) => `${d.id.padEnd(16)} ${d.status.padEnd(8)} ${where(d)}${d.latest && d.latest !== d.version ? `  (latest: ${d.latest})` : ''}`).join('\n'));
   } else if (cmd === 'for') {
     if (!argv[1]) fail('usage: for <input>');
     const d = describeInput(argv[1]), ids = toolsFor(d);

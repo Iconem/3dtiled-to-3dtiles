@@ -64,6 +64,9 @@ export function createTerrainService(opts: { root: string; node: string; stateDi
 	let message: string | undefined;
 	let child: Child | null = null;
 	let found: { installed: boolean; version?: string; downloadable: boolean; bytes: number | null; hint?: string; exe?: string } | null = null;
+	// the latest release, asked of GitHub once per session (and after an update): undefined until then, null if unknown
+	let latest: string | null | undefined;
+	let latestAsked = false;
 	const tail: string[] = [];
 	// bumped by every start and stop: a start still waiting for /health knows it was overtaken
 	let generation = 0;
@@ -86,6 +89,21 @@ export function createTerrainService(opts: { root: string; node: string; stateDi
 			? { installed: d.status === "ready", version: d.version ?? undefined, downloadable: !!d.downloadable, bytes: d.bytes ?? null, hint: d.hint, exe: d.exe?.[0] }
 			: { installed: false, downloadable: false, bytes: null, hint: "The tilers CLI did not answer." };
 		return found;
+	}
+
+	/** The latest release (`detect --latest`: one GitHub API call), in the background. */
+	function askLatest() {
+		if (latestAsked) return;
+		latestAsked = true;
+		void (async () => {
+			const { execFile } = await import("node:child_process");
+			const out = await new Promise<string>((resolve) => {
+				execFile(opts.node, ["packages/tilers/cli.js", "detect", "terrain-service", "--json", "--latest"], { cwd: opts.root, windowsHide: true, timeout: 30_000 },
+					(_err, stdout) => resolve(String(stdout ?? "")));
+			});
+			const line = out.split(/\r?\n/).find((l) => l.startsWith("TILER_JSON "));
+			try { latest = line ? JSON.parse(line.slice("TILER_JSON ".length))?.tools?.[0]?.latest ?? null : null; } catch { latest = null; }
+		})();
 	}
 
 	async function spawnService(exe: string, p: number): Promise<Child> {
@@ -169,6 +187,7 @@ export function createTerrainService(opts: { root: string; node: string; stateDi
 
 	async function status(): Promise<TerrainServiceStatus> {
 		if (!found) await detect().catch(() => null);
+		if (found?.installed) askLatest();
 		// an adopted service may have gone since (ours reports its own exit): the pill says what answers now. A busy
 		// service that is slow to answer /health is not gone.
 		if (state === "running" && port && !owned && (await probe(port)) === null) {
@@ -181,6 +200,7 @@ export function createTerrainService(opts: { root: string; node: string; stateDi
 			url: state === "running" && port ? `http://127.0.0.1:${port}` : null,
 			pid: owned && child ? child.pid ?? null : null,
 			installed: !!found?.installed, version: found?.version ?? null, downloadable: !!found?.downloadable, bytes: found?.bytes ?? null,
+			update: found?.installed && latest && latest !== found.version ? latest : null,
 			hint: found?.hint ?? null,
 			log: tail.slice(-20),
 		};
@@ -189,7 +209,8 @@ export function createTerrainService(opts: { root: string; node: string; stateDi
 	return {
 		async request(action: "status" | "start" | "stop" | "refresh", port?: number): Promise<TerrainServiceStatus> {
 			if (port !== undefined) await setPort(port);
-			if (action === "refresh") await detect().catch(() => null);
+			if (action === "refresh") await detect().catch(() => null);   // after an install: the version installed is the latest
+			if (action === "refresh" && found?.installed && latest && latest !== found.version) latest = found.version ?? null;
 			if (action === "start") void start();   // answered at once: the view polls the status while it starts
 			if (action === "stop") stop();
 			return status();

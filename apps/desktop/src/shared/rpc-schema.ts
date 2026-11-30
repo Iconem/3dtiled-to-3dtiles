@@ -18,9 +18,12 @@ export interface TerrainServiceStatus {
   owned: boolean;
   pid: number | null;
   message?: string;
-  /** The pinned bundle is in the tools folder. */
+  /** The bundle is in the tools folder. */
   installed: boolean;
+  /** Its release (`tile-service-<date>`). */
   version: string | null;
+  /** A newer release than the installed one, looked up once per session; null when none or not known. */
+  update: string | null;
   /** A bundle is published for this platform, and its size. */
   downloadable: boolean;
   bytes: number | null;

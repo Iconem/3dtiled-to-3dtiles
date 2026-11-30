@@ -532,6 +532,13 @@ async function latestRelease(rt, fetch_ = fetch, log = () => {}) {
   return null;
 }
 
+/** The latest published version of a service installed from its latest release (its tag), or null (none, or GitHub's API not reached). */
+export async function latestServiceVersion(id, fetch_ = fetch) {
+  const rt = SERVICES[id];
+  if (!rt?.download?.latest || !rt.download[platformKey]) return null;
+  return (await latestRelease(rt, fetch_))?.version ?? null;
+}
+
 /**
  * Download a runtime (RUNTIMES) or a service (SERVICES) that is not on the machine. One already there is left alone,
  * unless `force`. A service installed from its latest release replaces the versions installed before it.
