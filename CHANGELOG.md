@@ -11,6 +11,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   view, which takes the patched whole-array copy instead of glTF-Transform's per-component interleaving: about 2.4x
   on a mesh tile and up to 3.2x on a point tile (synthetic 60k-vertex mesh and 100k-point cloud). Finished GLBs are
   wrapped rather than copied once more.
+- **Tile server: point tiles about 5x faster to write, mesh tiles 1.5x more.** The glTF-Transform patch now writes
+  a padded attribute (`_INTENSITY`, `_CLASSIFICATION`, an RGB colour) through a typed array rather than a value at a
+  time through a DataView, passes an unpadded one on without copying it, assembles the GLB in one allocation rather
+  than three concatenations, and no longer copies index buffers only to read their length. Same bytes as before.
+  Synthetic 100k-point cloud 14.8 to 2.8 ms, 60k-vertex mesh 3.2 to 2.2 ms.
 - **Desktop: a quicker start.** The tile server, the static server and the local viewer and docs probes start side
   by side rather than one after the other, and the update check no longer waits for them (it started 4 s after the
   servers were up).
@@ -18,8 +23,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   historical-satellite) and dub.sh short links (followed by the app), not only by a few query keys. A link row's
   output menu lists the quantized mesh first, then the link's view (still the default), then each mode. A link pasted
   while the service is not running raises a toast with *Start* or *Download*, and the link is added once it runs.
-- **Tilers: a vector feature group.** 3dtile `shape`, pg2b3dm and rusty-tiles `vector` (Shapefile, PostGIS,
-  GeoJSON and GeoPackage features) are listed under *Vector feature tilers* rather than with the meshes. A Terrain
+- **Tilers: a vector feature group.** rusty-tiles `vector`, pg2b3dm and 3dtile `shape` (GeoJSON, GeoPackage,
+  PostGIS and Shapefile features) are listed under *Vector feature tilers*, after the splat tilers, rather than with
+  the meshes. A Terrain
   Viewer link row's output menu has a rule between the link's view and its modes alone.
 - **Tilers: rusty-tiles is starred again**, beside mago 3D Tiler and Obj2Tiles. A mesh tiler that reads none of the
   common mesh formats says so in the list: fanvanzh's 3dtile *OSGB only*, its shapefile tool *Shapefile only*,

@@ -45,14 +45,14 @@ interface Tool {
 }
 interface InputInfo { exists: boolean; dir: boolean; ext: string; exts: string[]; ply: 'points' | 'splats' | 'mesh' | null; db?: boolean }
 interface TilerResult { tool: string; kind?: string; format: string; output: string; outDir: string; seconds: number }
-const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', vector: 'Vector features', splat: 'Splats' };
+const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats', vector: 'Vector features' };
 /** The mesh formats most models come in: a mesh or vector tool that reads none of them says what it does read ("OSGB only"). */
 const COMMON_MESH = new Set(['obj', 'glb', 'gltf', 'fbx', 'ply']);
 const FORMAT_NAMES: Record<string, string> = { osgb: 'OSGB', shp: 'Shapefile', postgres: 'PostGIS', geojson: 'GeoJSON', gpkg: 'GeoPackage' };
 const onlyFor = (t: Tool) => ((t.kind === 'mesh' || t.kind === 'vector') && !t.inputs.some((e) => COMMON_MESH.has(e))
   ? `${t.inputs.map((e) => FORMAT_NAMES[e] ?? e.toUpperCase()).join(', ')} only` : null);
 const OnlyChip = ({ t }: { t: Tool }) => { const o = onlyFor(t); return o ? <span data-only className="flex-none rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground">{o}</span> : null; };
-const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', vector: 'Vector feature tilers', splat: 'Splat tilers' };
+const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', splat: 'Splat tilers', vector: 'Vector feature tilers' };
 const PLY: Record<string, string> = { points: 'a point cloud', splats: 'Gaussian splats', mesh: 'a mesh' };
 /** The folder's key in /tilers/files/<key>/…: its path, UTF-8, base64url (tilers-live.js `outputKey`). */
 const outputKey = (dir: string) => btoa(String.fromCharCode(...new TextEncoder().encode(dir))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

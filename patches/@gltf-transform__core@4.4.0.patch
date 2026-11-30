@@ -1,56 +1,226 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index f67c82d1867426843cde02b75d5569665c29bc45..1f62d2b2f5dc16841ea5170dc11b9bf2f1079892 100644
+index f67c82d1867426843cde02b75d5569665c29bc45..a6b768a0b97a3eda5abb05a30945f2c923758cf7 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -4641,7 +4641,14 @@ var GLTFWriter = class {
+@@ -4606,7 +4606,7 @@ var GLTFWriter = class {
+ 			const bufferViewDef = {
+ 				buffer: bufferIndex,
+ 				byteOffset: bufferByteOffset,
+-				byteLength: BufferUtils.concat(buffers).byteLength
++				byteLength // 3dtiled patch: was BufferUtils.concat(buffers).byteLength, a copy made only to read its length
+ 			};
+ 			if (bufferViewTarget) bufferViewDef.target = bufferViewTarget;
+ 			json.bufferViews.push(bufferViewDef);
+@@ -4641,6 +4641,31 @@ var GLTFWriter = class {
  				json.accessors.push(accessorDef);
  			}
  			const byteLength = vertexCount * byteStride;
--			const buffer = new ArrayBuffer(byteLength);
-+			let buffer;
++			// 3dtiled patch: typed arrays are little-endian wherever JS runs, so the bytes are the same as through a DataView.
++			// - One accessor with no padding inside an element (VertexLayout.SEPARATE) is passed on as a view of its array:
++			//   writeJSON copies it into the buffer right after, so it is copied once, not twice.
++			// - Otherwise, when every component is 1, 2 or 4 bytes (aligned, as each element is padded to 4 bytes), each
++			//   accessor is written through a typed array of its own type, not component by component through a DataView
++			//   and a switch (a padded _INTENSITY or _CLASSIFICATION, an interleaved layout).
++			let out = null;
 +			const lone = accessors.length === 1 ? accessors[0].getArray() : null;
 +			if (lone && lone.BYTES_PER_ELEMENT === accessors[0].getComponentSize() && byteStride === accessors[0].getElementSize() * lone.BYTES_PER_ELEMENT && lone.byteLength >= byteLength) {
-+				// 3dtiled patch: one accessor with no padding inside an element (VertexLayout.SEPARATE) is copied whole,
-+				// not component by component through a DataView. Same bytes: typed arrays are little-endian wherever JS runs.
-+				buffer = new Uint8Array(lone.buffer, lone.byteOffset, byteLength).slice().buffer;
++				out = new Uint8Array(lone.buffer, lone.byteOffset, byteLength);
++			} else if (accessors.every((a) => a.getComponentSize() <= 4 && a.getArray().BYTES_PER_ELEMENT === a.getComponentSize() && byteStride % a.getComponentSize() === 0)) {
++				out = new Uint8Array(byteLength);
++				let vertexByteOffset = 0;
++				for (const accessor of accessors) {
++					const src = accessor.getArray();
++					const componentSize = accessor.getComponentSize();
++					const elementSize = accessor.getElementSize();
++					const dst = new src.constructor(out.buffer, 0, byteLength / componentSize);
++					const step = byteStride / componentSize;
++					let o = vertexByteOffset / componentSize;
++					if (elementSize === 1) for (let i = 0; i < vertexCount; i++, o += step) dst[o] = src[i];
++					else for (let i = 0, s = 0; i < vertexCount; i++, o += step) for (let j = 0; j < elementSize; j++) dst[o + j] = src[s++];
++					vertexByteOffset += BufferUtils.padNumber(elementSize * componentSize);
++				}
 +			} else {
-+			buffer = new ArrayBuffer(byteLength);
+ 			const buffer = new ArrayBuffer(byteLength);
  			const view = new DataView(buffer);
  			for (let i = 0; i < vertexCount; i++) {
- 				let vertexByteOffset = 0;
-@@ -4684,6 +4691,7 @@ var GLTFWriter = class {
+@@ -4684,6 +4709,8 @@ var GLTFWriter = class {
  					vertexByteOffset += BufferUtils.padNumber(elementSize * componentSize);
  				}
  			}
++			out = new Uint8Array(buffer);
 +			}
  			const bufferViewDef = {
  				buffer: bufferIndex,
  				byteOffset: bufferByteOffset,
+@@ -4694,7 +4721,7 @@ var GLTFWriter = class {
+ 			json.bufferViews.push(bufferViewDef);
+ 			return {
+ 				byteLength,
+-				buffers: [new Uint8Array(buffer)]
++				buffers: [out]
+ 			};
+ 		}
+ 		/**
+@@ -5238,27 +5265,29 @@ var PlatformIO = class {
+ 	/** Converts a {@link Document} to a GLB-formatted Uint8Array. */
+ 	async writeBinary(doc) {
+ 		const { json, resources } = await this.writeJSON(doc, { format: Format.GLB });
+-		const header = new Uint32Array([
+-			1179937895,
+-			2,
+-			12
+-		]);
+-		const jsonText = JSON.stringify(json);
+-		const jsonChunkData = BufferUtils.pad(BufferUtils.encodeText(jsonText), 32);
+-		const jsonChunkHeader = BufferUtils.toView(new Uint32Array([jsonChunkData.byteLength, 1313821514]));
+-		const jsonChunk = BufferUtils.concat([jsonChunkHeader, jsonChunkData]);
+-		header[header.length - 1] += jsonChunk.byteLength;
++		// 3dtiled patch: the GLB is allocated once and each chunk written into it, rather than padding, concatenating
++		// each chunk with its header, then concatenating the header and chunks again (the binary data copied three times).
++		const jsonData = BufferUtils.encodeText(JSON.stringify(json));
++		const jsonLength = BufferUtils.padNumber(jsonData.byteLength);
+ 		const binBuffer = Object.values(resources)[0];
+-		if (!binBuffer || !binBuffer.byteLength) return BufferUtils.concat([BufferUtils.toView(header), jsonChunk]);
+-		const binChunkData = BufferUtils.pad(binBuffer, 0);
+-		const binChunkHeader = BufferUtils.toView(new Uint32Array([binChunkData.byteLength, 5130562]));
+-		const binChunk = BufferUtils.concat([binChunkHeader, binChunkData]);
+-		header[header.length - 1] += binChunk.byteLength;
+-		return BufferUtils.concat([
+-			BufferUtils.toView(header),
+-			jsonChunk,
+-			binChunk
+-		]);
++		const binLength = binBuffer && binBuffer.byteLength ? BufferUtils.padNumber(binBuffer.byteLength) : 0;
++		const total = 20 + jsonLength + (binLength ? 8 + binLength : 0);
++		const glb = new Uint8Array(total);
++		const view = new DataView(glb.buffer);
++		view.setUint32(0, 1179937895, true);
++		view.setUint32(4, 2, true);
++		view.setUint32(8, total, true);
++		view.setUint32(12, jsonLength, true);
++		view.setUint32(16, 1313821514, true);
++		glb.set(jsonData, 20);
++		glb.fill(32, 20 + jsonData.byteLength, 20 + jsonLength);
++		if (binLength) {
++			const o = 20 + jsonLength;
++			view.setUint32(o, binLength, true);
++			view.setUint32(o + 4, 5130562, true);
++			glb.set(binBuffer, o + 8);
++		}
++		return glb;
+ 	}
+ 	/**********************************************************************************************
+ 	* Internal.
 diff --git a/dist/index.js b/dist/index.js
-index 4d304cf10d7ce6ffbc7123c838b30f5259e18028..48a006e046ce18cbd59f4519366266a408b7217c 100644
+index 4d304cf10d7ce6ffbc7123c838b30f5259e18028..7896107a510bd61e2450a0fdba0975ae7f9a2be3 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -4640,7 +4640,14 @@ var GLTFWriter = class {
+@@ -4605,7 +4605,7 @@ var GLTFWriter = class {
+ 			const bufferViewDef = {
+ 				buffer: bufferIndex,
+ 				byteOffset: bufferByteOffset,
+-				byteLength: BufferUtils.concat(buffers).byteLength
++				byteLength // 3dtiled patch: was BufferUtils.concat(buffers).byteLength, a copy made only to read its length
+ 			};
+ 			if (bufferViewTarget) bufferViewDef.target = bufferViewTarget;
+ 			json.bufferViews.push(bufferViewDef);
+@@ -4640,6 +4640,31 @@ var GLTFWriter = class {
  				json.accessors.push(accessorDef);
  			}
  			const byteLength = vertexCount * byteStride;
--			const buffer = new ArrayBuffer(byteLength);
-+			let buffer;
++			// 3dtiled patch: typed arrays are little-endian wherever JS runs, so the bytes are the same as through a DataView.
++			// - One accessor with no padding inside an element (VertexLayout.SEPARATE) is passed on as a view of its array:
++			//   writeJSON copies it into the buffer right after, so it is copied once, not twice.
++			// - Otherwise, when every component is 1, 2 or 4 bytes (aligned, as each element is padded to 4 bytes), each
++			//   accessor is written through a typed array of its own type, not component by component through a DataView
++			//   and a switch (a padded _INTENSITY or _CLASSIFICATION, an interleaved layout).
++			let out = null;
 +			const lone = accessors.length === 1 ? accessors[0].getArray() : null;
 +			if (lone && lone.BYTES_PER_ELEMENT === accessors[0].getComponentSize() && byteStride === accessors[0].getElementSize() * lone.BYTES_PER_ELEMENT && lone.byteLength >= byteLength) {
-+				// 3dtiled patch: one accessor with no padding inside an element (VertexLayout.SEPARATE) is copied whole,
-+				// not component by component through a DataView. Same bytes: typed arrays are little-endian wherever JS runs.
-+				buffer = new Uint8Array(lone.buffer, lone.byteOffset, byteLength).slice().buffer;
++				out = new Uint8Array(lone.buffer, lone.byteOffset, byteLength);
++			} else if (accessors.every((a) => a.getComponentSize() <= 4 && a.getArray().BYTES_PER_ELEMENT === a.getComponentSize() && byteStride % a.getComponentSize() === 0)) {
++				out = new Uint8Array(byteLength);
++				let vertexByteOffset = 0;
++				for (const accessor of accessors) {
++					const src = accessor.getArray();
++					const componentSize = accessor.getComponentSize();
++					const elementSize = accessor.getElementSize();
++					const dst = new src.constructor(out.buffer, 0, byteLength / componentSize);
++					const step = byteStride / componentSize;
++					let o = vertexByteOffset / componentSize;
++					if (elementSize === 1) for (let i = 0; i < vertexCount; i++, o += step) dst[o] = src[i];
++					else for (let i = 0, s = 0; i < vertexCount; i++, o += step) for (let j = 0; j < elementSize; j++) dst[o + j] = src[s++];
++					vertexByteOffset += BufferUtils.padNumber(elementSize * componentSize);
++				}
 +			} else {
-+			buffer = new ArrayBuffer(byteLength);
+ 			const buffer = new ArrayBuffer(byteLength);
  			const view = new DataView(buffer);
  			for (let i = 0; i < vertexCount; i++) {
- 				let vertexByteOffset = 0;
-@@ -4683,6 +4690,7 @@ var GLTFWriter = class {
+@@ -4683,6 +4708,8 @@ var GLTFWriter = class {
  					vertexByteOffset += BufferUtils.padNumber(elementSize * componentSize);
  				}
  			}
++			out = new Uint8Array(buffer);
 +			}
  			const bufferViewDef = {
  				buffer: bufferIndex,
  				byteOffset: bufferByteOffset,
+@@ -4693,7 +4720,7 @@ var GLTFWriter = class {
+ 			json.bufferViews.push(bufferViewDef);
+ 			return {
+ 				byteLength,
+-				buffers: [new Uint8Array(buffer)]
++				buffers: [out]
+ 			};
+ 		}
+ 		/**
+@@ -5237,27 +5264,29 @@ var PlatformIO = class {
+ 	/** Converts a {@link Document} to a GLB-formatted Uint8Array. */
+ 	async writeBinary(doc) {
+ 		const { json, resources } = await this.writeJSON(doc, { format: Format.GLB });
+-		const header = new Uint32Array([
+-			1179937895,
+-			2,
+-			12
+-		]);
+-		const jsonText = JSON.stringify(json);
+-		const jsonChunkData = BufferUtils.pad(BufferUtils.encodeText(jsonText), 32);
+-		const jsonChunkHeader = BufferUtils.toView(new Uint32Array([jsonChunkData.byteLength, 1313821514]));
+-		const jsonChunk = BufferUtils.concat([jsonChunkHeader, jsonChunkData]);
+-		header[header.length - 1] += jsonChunk.byteLength;
++		// 3dtiled patch: the GLB is allocated once and each chunk written into it, rather than padding, concatenating
++		// each chunk with its header, then concatenating the header and chunks again (the binary data copied three times).
++		const jsonData = BufferUtils.encodeText(JSON.stringify(json));
++		const jsonLength = BufferUtils.padNumber(jsonData.byteLength);
+ 		const binBuffer = Object.values(resources)[0];
+-		if (!binBuffer || !binBuffer.byteLength) return BufferUtils.concat([BufferUtils.toView(header), jsonChunk]);
+-		const binChunkData = BufferUtils.pad(binBuffer, 0);
+-		const binChunkHeader = BufferUtils.toView(new Uint32Array([binChunkData.byteLength, 5130562]));
+-		const binChunk = BufferUtils.concat([binChunkHeader, binChunkData]);
+-		header[header.length - 1] += binChunk.byteLength;
+-		return BufferUtils.concat([
+-			BufferUtils.toView(header),
+-			jsonChunk,
+-			binChunk
+-		]);
++		const binLength = binBuffer && binBuffer.byteLength ? BufferUtils.padNumber(binBuffer.byteLength) : 0;
++		const total = 20 + jsonLength + (binLength ? 8 + binLength : 0);
++		const glb = new Uint8Array(total);
++		const view = new DataView(glb.buffer);
++		view.setUint32(0, 1179937895, true);
++		view.setUint32(4, 2, true);
++		view.setUint32(8, total, true);
++		view.setUint32(12, jsonLength, true);
++		view.setUint32(16, 1313821514, true);
++		glb.set(jsonData, 20);
++		glb.fill(32, 20 + jsonData.byteLength, 20 + jsonLength);
++		if (binLength) {
++			const o = 20 + jsonLength;
++			view.setUint32(o, binLength, true);
++			view.setUint32(o + 4, 5130562, true);
++			glb.set(binBuffer, o + 8);
++		}
++		return glb;
+ 	}
+ 	/**********************************************************************************************
+ 	* Internal.

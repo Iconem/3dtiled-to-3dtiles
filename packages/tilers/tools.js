@@ -800,24 +800,6 @@ export const TOOLS = [
     },
   },
   {
-    id: 'fanvanzh-3dtiles-shape',
-    name: '3dtile shape (fanvanzh/3dtiles)',
-    kind: 'vector',
-    summary: 'A Shapefile of building footprints to 3D Tiles (b3dm): each polygon is extruded by a height attribute. Tried with footprints in longitude and latitude (WGS84); a projected Shapefile was not tried. The released binary is from 2021.',
-    homepage: 'https://github.com/fanvanzh/3dtiles',
-    licence: 'Apache-2.0',
-    inputs: ['shp'],
-    output: tileset,
-    provide: FANVANZH,
-    options: [
-      { key: 'height', label: 'Height field', type: 'text', default: '', required: true, placeholder: 'height', help: '--height: the attribute that holds each footprint\'s height, in metres.' },
-    ],
-    steps(ctx) {
-      const { exe, input, outDir, opt } = ctx;
-      return [{ cmd: [...exe, '-f', 'shape', '-i', input, '-o', outDir, '--height', opt.height], label: 'footprints → 3D Tiles' }];
-    },
-  },
-  {
     id: 'pg2b3dm',
     name: 'pg2b3dm',
     kind: 'vector',
@@ -908,6 +890,24 @@ export const TOOLS = [
       if (opt.meshopt) cmd.push('--meshopt');
       if (opt.skipInvalid) cmd.push('--skipInvalid');
       return [{ cmd, label: 'vector features → 3D Tiles archive' }];
+    },
+  },
+  {
+    id: 'fanvanzh-3dtiles-shape',
+    name: '3dtile shape (fanvanzh/3dtiles)',
+    kind: 'vector',
+    summary: 'A Shapefile of building footprints to 3D Tiles (b3dm): each polygon is extruded by a height attribute. Tried with footprints in longitude and latitude (WGS84); a projected Shapefile was not tried. The released binary is from 2021.',
+    homepage: 'https://github.com/fanvanzh/3dtiles',
+    licence: 'Apache-2.0',
+    inputs: ['shp'],
+    output: tileset,
+    provide: FANVANZH,
+    options: [
+      { key: 'height', label: 'Height field', type: 'text', default: '', required: true, placeholder: 'height', help: '--height: the attribute that holds each footprint\'s height, in metres.' },
+    ],
+    steps(ctx) {
+      const { exe, input, outDir, opt } = ctx;
+      return [{ cmd: [...exe, '-f', 'shape', '-i', input, '-o', outDir, '--height', opt.height], label: 'footprints → 3D Tiles' }];
     },
   },
   {

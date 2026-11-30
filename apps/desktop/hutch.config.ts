@@ -24,6 +24,7 @@ export default {
 		// tar headers with no file content) reaches 64 KB, and the loop never advances. Our bundle has a run of 295
 		// directories and empty files in node_modules/3d-tiles-tools (148 KB). `const count: usize = …` fixes it. Move
 		// past 2.0.2 only once a release carries that fix, and test it with DESKTOP_UPDATE_BASE first (see docs).
+		// Fixed upstream on 2026-11-28 (99738ac7), so far only in the 2.0.8 betas (2.0.7 is the latest stable, issue #605 open).
 		version: "2.0.2",
 	},
 };
