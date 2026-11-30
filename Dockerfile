@@ -114,6 +114,9 @@ CMD ["serve", "-l", "3002", "out"]
 # those symlinks and break resolution (e.g. @gltf-transform/core inside packages/tile-server missing).
 FROM deps AS tile-server
 ENV TILE_PORT=3001
+# Tiles decoded and encoded on worker threads (one per core but one, at most 8; about 50 MB each), not on the thread
+# that answers every request. TILED_WORKERS=0 in the stack puts them back on it.
+ENV TILED_WORKERS=auto
 EXPOSE 3001
 # TLS_REJECT_UNAUTHORIZED=1 opts back into strict cert verification (server.js relaxes it by
 # default — this is a read-only dev proxy for public tilesets, see server.js's own comment).

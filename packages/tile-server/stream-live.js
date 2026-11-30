@@ -57,6 +57,53 @@ import { nexusTileset, nexusTile, nexusTileRe } from './nexus-live.js';
 import { handleSelfContained } from './3dtiles-self-contained.js';
 import { detectFormatByName, compressTile, decompressTile, applyPlacement, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+const gzipAsync = promisify(gzip);
+
+// Tiles, subtrees and the tilesets kept below may be cached by the client (and a proxy) for an hour: a tile asked for
+// again after the client evicted it is then not fetched, decoded and encoded once more. A source rewritten in place
+// shows its old tiles for up to that long.
+const MAX_AGE = 3600;
+const CACHED = { 'Cache-Control': `public, max-age=${MAX_AGE}` };
+
+// Finished tileset JSON (and its gzip), per request query, for an hour. Only for trees that do not grow as a lazy
+// hierarchy loads: the formats whose tree is built from an index read whole, and COPC or Potree with cache=hierarchy
+// (drained before the answer). Rebuilding these walked every node per request (I3S with ECEF trigonometry per node,
+// SOG's stray scan twice, RAD's topology scan of about 700 range reads), then stringified a tree of up to 25k nodes.
+const WHOLE_TREES = new Set(['i3s', 'nexus', 'lcc', 'lcc2', 'sog', 'rad', 'osgb', 'threemx', 'geosplats']);
+const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree') && sp.get('cache') === 'hierarchy');
+const tilesetJson = new Map();   // query → { text, gz: Promise|null, at }; insertion order = age
+const TILESET_JSON_BYTES = 128 * 1024 * 1024;
+let tilesetJsonBytes = 0;
+const tilesetJsonKey = (sp) => [...sp].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&');
+function keepTilesetJson(key, text) {
+  const old = tilesetJson.get(key);
+  if (old) { tilesetJson.delete(key); tilesetJsonBytes -= old.text.length; }
+  const entry = { text, gz: null, at: Date.now() };
+  tilesetJson.set(key, entry); tilesetJsonBytes += text.length;
+  for (const [k, e] of tilesetJson) {
+    if (tilesetJsonBytes <= TILESET_JSON_BYTES || k === key) break;
+    tilesetJson.delete(k); tilesetJsonBytes -= e.text.length;
+  }
+  return entry;
+}
+function keptTilesetJson(key) {
+  const e = tilesetJson.get(key);
+  if (e && Date.now() - e.at > MAX_AGE * 1000) { tilesetJson.delete(key); tilesetJsonBytes -= e.text.length; return null; }
+  return e ?? null;
+}
+async function sendTilesetJson(req, res, entry, cacheable) {
+  const base = { 'Content-Type': 'application/json', ...CORS, ...(cacheable ? CACHED : {}), Vary: 'Accept-Encoding' };
+  if (entry.text.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    const z = await (entry.gz ??= gzipAsync(entry.text, { level: 6 }));
+    res.writeHead(200, { ...base, 'Content-Encoding': 'gzip', 'Content-Length': z.length });
+    res.end(z);
+    return;
+  }
+  res.writeHead(200, base);
+  res.end(entry.text);
+}
 
 // Per-tile glTF-Transform op applied to every streamed tile GLB, the streaming counterpart of the
 // /gltf proxy (which only reaches *explicit* tilesets). Because /stream builds each tile GLB itself,
@@ -251,6 +298,10 @@ export async function handleStream(req, res, u) {
   }
 
   if (u.pathname === '/stream/tileset.json') {
+    const keep = keepsTileset(fmt, u.searchParams);
+    const jsonKey = keep ? tilesetJsonKey(u.searchParams) : null;
+    const hit = jsonKey && keptTilesetJson(jsonKey);
+    if (hit) { await sendTilesetJson(req, res, hit, true); return true; }
     // Unified live knobs (Axis B): cache=none|hierarchy (default none) + prefetch=<N levels>.
     // octree adapters also honor &tiling (default implicit). Non-octree (sog/lcc) ignore the lot.
     const cache = u.searchParams.get('cache');
@@ -308,8 +359,8 @@ export async function handleStream(req, res, u) {
     const attrsQ = attributesParam(u.searchParams.get('attributes'));
     const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '')
       + (transform ? `&transform=${transform}` + (transform === 'decompress' && tex !== 'jpg' ? `&tex=${tex}` : '') : '');
-    res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    res.end(taggedJson(ts, suffix));
+    const text = taggedJson(ts, suffix);
+    await sendTilesetJson(req, res, keep ? keepTilesetJson(jsonKey, text) : { text, gz: null }, keep);
     return true;
   }
   const m = u.pathname.match(/^\/stream\/tile\/(.+)\.glb$/);
@@ -326,7 +377,7 @@ export async function handleStream(req, res, u) {
     if (!glb) { res.writeHead(404, CORS); res.end('no such node'); return true; }
     const transform = TRANSFORMS.has(u.searchParams.get('transform')) ? u.searchParams.get('transform') : null;
     if (transform) glb = await applyTransform(glb, transform, u.searchParams.get('tex'));
-    res.writeHead(200, { 'Content-Type': 'model/gltf-binary', ...CORS });
+    res.writeHead(200, { 'Content-Type': 'model/gltf-binary', ...CORS, ...CACHED });
     res.end(glb);
     return true;
   }
@@ -335,7 +386,7 @@ export async function handleStream(req, res, u) {
     // Awaited before the headers: a failed hierarchy read must be an error, not a 200 with an empty body, which a client
     // takes for a subtree it cannot parse and never asks for again.
     const subtree = await adapter.subtree(url, s[1]);
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', ...CORS });
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', ...CORS, ...CACHED });
     res.end(subtree);
     return true;
   }

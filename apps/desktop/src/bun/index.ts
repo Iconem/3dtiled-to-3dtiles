@@ -178,7 +178,8 @@ const tile = ensureServer({
 	timeoutMs: 45_000,
 	// "Export to folder" writes to this machine's disk, so the server only enables it when asked; the
 	// app is exactly the place that asks. (An ADOPTED dev server keeps whatever it was started with.)
-	env: { TILED_ALLOW_EXPORT: "1", HOST: "127.0.0.1", ...userDirs, ...follow },
+	// TILED_WORKERS: tiles decoded and encoded on worker threads, not on the thread that answers the viewer.
+	env: { TILED_ALLOW_EXPORT: "1", TILED_WORKERS: "auto", HOST: "127.0.0.1", ...userDirs, ...follow },
 });
 
 const statics = ensureServer({
