@@ -30,7 +30,7 @@
  *     has no official @gltf-transform/extensions class yet (RC only)
  */
 
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import fs   from 'fs/promises';
 import path from 'path';
 
@@ -252,7 +252,7 @@ async function _writeGlb(doc, positions, scaleArr, rotArr, colorArr, outputPath)
   mesh.addPrimitive(prim);
   doc.createScene().addChild(doc.createNode('splat-tile').setMesh(mesh));
 
-  const io  = new NodeIO();
+  const io  = new NodeIO().setVertexLayout(VertexLayout.SEPARATE);
   const glb = await io.writeBinary(doc); // returns Uint8Array in v4
 
   // Patch extensionsUsed into the GLB JSON chunk (gltf-transform doesn't add

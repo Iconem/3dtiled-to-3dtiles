@@ -3,7 +3,7 @@
  * Inputs are tile-local coords; Y-up convention (store East, Up, −North) so CesiumJS's
  * glTF→Z-up RX(+90°) yields (East, North, Up). Returns the GLB bytes (caller writes/queues).
  */
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 
 /*
  * glTF 2.0 defines COLOR_0 as LINEAR. Point-cloud sources (LAS/COPC Red/Green/Blue, Potree RGB) store
@@ -148,5 +148,5 @@ export async function buildPointsGlb(posLocal, colors, count, opts = {}) {
   }
   mesh.addPrimitive(p);
   doc.createScene().addChild(doc.createNode('tile').setMesh(mesh));
-  return new NodeIO().writeBinary(doc);
+  return new NodeIO().setVertexLayout(VertexLayout.SEPARATE).writeBinary(doc);
 }

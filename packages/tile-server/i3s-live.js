@@ -391,7 +391,7 @@ async function serveTileGlb(ctx, idx) {
   };
   // PointCloud RGB: a separate per-node attribute resource (`nodes/<res>/attributes/<key>`, no trailing page segment).
   const getRgb = () => ctx.getFile(`nodes/${res}/attributes/${ctx.rgbAttrKey}`);
-  const here = async () => { const glb = await i3sNodeGlb(buf, spec, getTexture, getRgb); return glb ? Buffer.from(glb) : EMPTY_GLB; };
+  const here = async () => { const glb = await i3sNodeGlb(buf, spec, getTexture, getRgb); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };
   const pool = tilePool();
   if (!pool) return here();
   // TILED_WORKERS: this thread fetches what the node may need (geometry, texture, RGB attribute); a worker decodes

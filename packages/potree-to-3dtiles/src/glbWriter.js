@@ -7,7 +7,7 @@
  * COPC path: store (East, Up, −North) so CesiumJS's glTF→Z-up RX(+90°) yields
  * (East, North, Up).
  */
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -38,6 +38,6 @@ export async function writePointsGlb(posLocal, colors, count, outputPath) {
   mesh.addPrimitive(prim);
   doc.createScene().addChild(doc.createNode('tile').setMesh(mesh));
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  const glb = await new NodeIO().writeBinary(doc);
+  const glb = await new NodeIO().setVertexLayout(VertexLayout.SEPARATE).writeBinary(doc);
   await fs.writeFile(outputPath, glb);
 }

@@ -6,6 +6,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed — 2026-11-30
+- **Tile server: faster GLB writes.** The per-tile writers (3MX, OSGB, Nexus, live COPC and Potree points, SPZ,
+  `/gltf` and Bing decompression, `/extract`) and the batch converters write each vertex attribute in its own buffer
+  view, which takes the patched whole-array copy instead of glTF-Transform's per-component interleaving: about 2.4x
+  on a mesh tile and up to 3.2x on a point tile (synthetic 60k-vertex mesh and 100k-point cloud). Finished GLBs are
+  wrapped rather than copied once more.
 - **Desktop: a quicker start.** The tile server, the static server and the local viewer and docs probes start side
   by side rather than one after the other, and the update check no longer waits for them (it started 4 s after the
   servers were up).

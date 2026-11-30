@@ -15,7 +15,7 @@
  *   _CLASSIFICATION Uint8Array SCALAR if Classification present
  */
 
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { srgbToLinear } from '../../core/index.js';
 import fs from 'fs/promises';
 import path from 'path';
@@ -93,7 +93,7 @@ export async function writeTileGlb(view, tileCenter, outputPath) {
   doc.createScene().addChild(doc.createNode('tile').setMesh(mesh));
 
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  const io = new NodeIO();
+  const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE);
   // writeBinary returns Uint8Array in gltf-transform v4
   const glb = await io.writeBinary(doc);
   await fs.writeFile(outputPath, glb);

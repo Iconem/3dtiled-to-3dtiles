@@ -117,7 +117,7 @@ const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // w
 // TILED_WORKERS, on a tile worker; a tile the workers had no memory for is built here instead (runTileTaskOr).
 async function buildNodeGlb(ctx, relPath, nodeIdx) {
   const file = await fetchBuf(ctx.base + relPath);
-  const here = async () => { const glb = await threemxNodeGlb(file, nodeIdx); return glb ? Buffer.from(glb) : null; };
+  const here = async () => { const glb = await threemxNodeGlb(file, nodeIdx); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
   const pool = tilePool();
   if (!pool) return here();
   const bytes = ownBytes(file);

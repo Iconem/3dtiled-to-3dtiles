@@ -3,7 +3,7 @@
  * context, so that it runs the same on the server's thread (i3s-live.js, threemx-live.js, osgb-live.js) and on a tile worker
  * (tile-tasks-mesh.js, behind TILED_WORKERS).
  */
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { decodeDefaultGeometry, geodeticToEcef } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { decodeLepccRgb } from '../i3s-to-3dtiles/src/lepccDecode.js';
 import { buildGlb } from '../i3s-to-3dtiles/src/glbBuild.js';
@@ -155,7 +155,7 @@ export async function threemxNodeGlb(bytes, nodeIdx) {
   }
   if (!primCount) return null;
   doc.createScene().addChild(doc.createNode().setMesh(mesh));
-  return new NodeIO().writeBinary(doc);
+  return new NodeIO().setVertexLayout(VertexLayout.SEPARATE).writeBinary(doc);
 }
 
 
@@ -219,5 +219,5 @@ export async function osgbUnitGlb(bytes, unitIdx) {
     mesh.addPrimitive(prim);
   }
   doc.createScene().addChild(doc.createNode().setMesh(mesh));
-  return new NodeIO().writeBinary(doc);
+  return new NodeIO().setVertexLayout(VertexLayout.SEPARATE).writeBinary(doc);
 }

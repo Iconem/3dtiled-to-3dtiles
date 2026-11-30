@@ -16,7 +16,7 @@
  *   const { glb }          = await compressGlb(buf, { ktx:true });            // textures → KTX2 ETC1S
  *   const { glb }          = await compressGlb(buf, { ktx:true, uastc:true }); // textures → KTX2 UASTC
  */
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
 import { draco as dracoFn, meshopt as meshoptFn } from '@gltf-transform/functions';
 import { ktx2 as ktx2Fn } from 'ktx2-encoder/gltf-transform';
@@ -24,6 +24,9 @@ import draco3d from 'draco3dgltf';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { PNG } from 'pngjs';
 import jpeg from 'jpeg-js';
+
+/** A Buffer over the bytes writeBinary returned, not a copy of them. */
+const view = (u8) => Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength);
 
 // KTX2 encode needs raw RGBA; `ktx2-encoder` requires an imageDecoder in Node (no browser ImageDecoder).
 // Decode the source PNG/JPEG with the pure-JS codecs we already ship (no sharp/native).
@@ -94,13 +97,13 @@ export async function compressGlb(buf, opts = {}) {
   if (draco) {
     await doc.transform(dracoFn());
     encoded.draco = true;
-    return { glb: Buffer.from(await (await dracoIO()).writeBinary(doc)), encoded };
+    return { glb: view(await (await dracoIO()).writeBinary(doc)), encoded };
   }
   if (meshopt) {
     await doc.transform(meshoptFn({ encoder: MeshoptEncoder }));
     encoded.meshopt = true;
-    return { glb: Buffer.from(await (await meshoptIO()).writeBinary(doc)), encoded };
+    return { glb: view(await (await meshoptIO()).writeBinary(doc)), encoded };
   }
   // ktx-only (or no-op) → write with a plain ALL_EXTENSIONS IO (includes KHR_texture_basisu for output).
-  return { glb: Buffer.from(await new NodeIO().registerExtensions(ALL_EXTENSIONS).writeBinary(doc)), encoded };
+  return { glb: view(await new NodeIO().registerExtensions(ALL_EXTENSIONS).setVertexLayout(VertexLayout.SEPARATE).writeBinary(doc)), encoded };
 }

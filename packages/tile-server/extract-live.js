@@ -19,7 +19,7 @@ import { open, unlink } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as splat from '@playcanvas/splat-transform';
 import { decompressGlb, CORS, fetchSource } from '../core/index.js';
@@ -37,7 +37,7 @@ function resolvePdal() {
 }
 const PDAL_BIN = resolvePdal();
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS);
 // splat-transform 3.x reads into lazy chunk sources backed by this pool; a tile is small, so it is read whole.
 const splatPool = splat.createChunkDataPool();
 
@@ -147,7 +147,8 @@ export async function handleExtract(req, res, u) {
 
     // glb: the triangle primitives that touch the box, merged (in memory), vertices in ECEF.
     const { document, primitives, tiles } = await extractMeshDocument(o);
-    const merged = Buffer.from(await io.writeBinary(document));
+    const out = await io.writeBinary(document);
+    const merged = Buffer.from(out.buffer, out.byteOffset, out.byteLength);   // a view, not a copy
     res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Disposition': 'attachment; filename="crop.glb"',
       'X-Extract-Primitives': String(primitives), 'X-Extract-Tiles': String(tiles), 'Access-Control-Expose-Headers': 'X-Extract-Points,X-Extract-Tiles,X-Extract-Primitives', ...CORS });
     res.end(merged);

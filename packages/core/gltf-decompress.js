@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -28,7 +28,7 @@ let _decodeIO = null;
 async function decodeIO() {
   if (_decodeIO) return _decodeIO;
   await MeshoptDecoder.ready;
-  _decodeIO = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  _decodeIO = new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS).registerDependencies({
     'draco3d.decoder': await draco3d.createDecoderModule(),
     'meshopt.decoder': MeshoptDecoder,
   });
@@ -36,7 +36,7 @@ async function decodeIO() {
 }
 // A plain writer with no encoder dependencies → geometry is serialized uncompressed. One for the process.
 let _writeIO = null;
-const writeIO = () => (_writeIO ??= new NodeIO().registerExtensions(ALL_EXTENSIONS));
+const writeIO = () => (_writeIO ??= new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS));
 
 let _basis = null;
 async function basisModule() {
@@ -180,7 +180,8 @@ export async function decompressGlb(buf, opts = {}) {
   }
 
   t0 = performance.now();
-  const glb = Buffer.from(await writeIO().writeBinary(doc));
+  const out = await writeIO().writeBinary(doc);
+  const glb = Buffer.from(out.buffer, out.byteOffset, out.byteLength);   // a view, not a copy
   timings.write = performance.now() - t0;
   return { glb, decoded, timings };
 }
