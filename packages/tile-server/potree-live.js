@@ -252,14 +252,9 @@ const getCtx = memoizeAsync(async (url) => {
       }
     };
 
-    // Build avail from currently-loaded nodes (called fresh each subtree request).
-    const buildAvail2 = () => {
-      const avail = new Set();
-      for (const [, node] of nodes) {
-        if (node.numPoints > 0) { const c = coordsOfBox(node.box, rootBox, node.depth); avail.add(coordsToKey(c.level, c.x, c.y, c.z)); }
-      }
-      return avail;
-    };
+    // Availability of the loaded nodes: byCoord2 is kept up to date as chunks load, with the same keys and the
+    // same numPoints > 0 rule, so a subtree request reads it rather than walking every loaded node again.
+    const buildAvail2 = () => byCoord2;
 
     const readTile = async name => {
       const n = nodes.get(name);

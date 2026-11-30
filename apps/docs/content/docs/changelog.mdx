@@ -9,6 +9,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed — 2026-11-30
+- **Tile server: less repeated work on `/stream`.** The tileset route no longer writes into the tree an adapter
+  hands back. The curved COPC tree is kept and shared, so each request appended its `&format=…` suffix to every
+  content URI once more, and the first client's `&colors=` and placement stayed for the next. A lazy Potree 2.0 subtree
+  reads the node index kept as chunks load, rather than rebuilding it from every loaded node (56 ms per 100k nodes,
+  780 ms per million). The chunks of a merged SOG tile load four at a time rather than one by one. Subtree bitstreams
+  use the integer Morton decode rather than BigInt.
 - **Tile server: faster GLB writes.** The per-tile writers (3MX, OSGB, Nexus, live COPC and Potree points, SPZ,
   `/gltf` and Bing decompression, `/extract`) and the batch converters write each vertex attribute in its own buffer
   view, which takes the patched whole-array copy instead of glTF-Transform's per-component interleaving: about 2.4x

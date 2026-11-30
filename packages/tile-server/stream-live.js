@@ -127,16 +127,12 @@ const tokenLevel = (tok) => (/^r[0-7]*$/.test(tok) ? tok.length - 1 : Number(tok
 const attributesParam = (v) => attributesSpec(v);
 
 // Append &format=<fmt> to every relative content/subtree URI (so the follow-up /stream/{tile,subtrees}
-// requests carry the format and dispatch to the same adapter). Handles both the explicit nested-tree
-// uris and the implicit `{level}-{x}-{y}-{z}` templates.
-function tagContentUris(node, suffix) {
-  if (Array.isArray(node)) { for (const v of node) tagContentUris(v, suffix); return; }
-  if (!node || typeof node !== 'object') return;
-  for (const [k, v] of Object.entries(node)) {
-    if (k === 'uri' && typeof v === 'string' && (v.startsWith('tile/') || v.startsWith('subtrees/'))) node[k] = v + suffix;
-    else tagContentUris(v, suffix);
-  }
-}
+// requests carry the format and dispatch to the same adapter), while the tileset is serialized: an adapter may
+// hand back a tree it keeps (the curved COPC tree is shared by every client), so it is never written to. Tagging
+// it in place appended the suffix once more at each request, and the first client's &colors= won for the next.
+// Handles both the explicit nested-tree uris and the implicit `{level}-{x}-{y}-{z}` templates.
+const taggedJson = (ts, suffix) => JSON.stringify(ts, (k, v) =>
+  (k === 'uri' && typeof v === 'string' && (v.startsWith('tile/') || v.startsWith('subtrees/')) ? v + suffix : v));
 
 // 3MX is an arbitrary DAG with no persisted spatial index (unlike RAD/I3S, which dropped this same kind
 // of route once eager-scanning turned out to be cheap) — discovering its tree at all means fetching
@@ -297,7 +293,8 @@ export async function handleStream(req, res, u) {
     // GeoSplats takes it by default (&ge=box for its box rule): its box errors are about 80 × the density ones, so the box
     // rule asks for every leaf of the scene and stalls once the tile cache is full (measured 2026-11-23).
     const geRule = fmt === 'geosplats' && !u.searchParams.has('ge') ? 'density' : geRuleParam(u.searchParams.get('ge'));
-    const ts = await adapter.tileset(url, { tiling: u.searchParams.get('tiling'), lazy, hierarchy, prefetch, centroids, sh, crs, curved, depth, geRule, ...geosplatsOpts, ...nexusOpts, splatBudget: u.searchParams.get('splatBudget'), up: u.searchParams.get('up') || undefined, center: u.searchParams.get('center') === '1', strays: u.searchParams.get('strays') || undefined });
+    const kept = await adapter.tileset(url, { tiling: u.searchParams.get('tiling'), lazy, hierarchy, prefetch, centroids, sh, crs, curved, depth, geRule, ...geosplatsOpts, ...nexusOpts, splatBudget: u.searchParams.get('splatBudget'), up: u.searchParams.get('up') || undefined, center: u.searchParams.get('center') === '1', strays: u.searchParams.get('strays') || undefined });
+    const ts = { ...kept, root: { ...kept.root } };   // placement writes root.transform: on a copy, not on a kept tree
     // User-directed globe placement (&lon=&lat=[&alt=][&heading=][&scale=]): attach a LOCAL dataset to
     // a real location so ANY 3D Tiles client (Cesium for Unreal/Unity, QGIS, native CesiumJS) streams
     // it in place — no viewer-side reorientation needed. Composes ON TOP of the adapter's own
@@ -309,10 +306,10 @@ export async function handleStream(req, res, u) {
     const colorsQ = /^(u16|u8|f32)$/.test(u.searchParams.get('colors') || '') ? `&colors=${u.searchParams.get('colors')}` : '';
     // attributes: the scalar attributes point tiles carry besides COLOR_0 (PDAL names: `Intensity,Classification`, …, or `all`); none by default
     const attrsQ = attributesParam(u.searchParams.get('attributes'));
-    tagContentUris(ts.root, `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '')
-      + (transform ? `&transform=${transform}` + (transform === 'decompress' && tex !== 'jpg' ? `&tex=${tex}` : '') : ''));
+    const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '')
+      + (transform ? `&transform=${transform}` + (transform === 'decompress' && tex !== 'jpg' ? `&tex=${tex}` : '') : '');
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    res.end(JSON.stringify(ts));
+    res.end(taggedJson(ts, suffix));
     return true;
   }
   const m = u.pathname.match(/^\/stream\/tile\/(.+)\.glb$/);

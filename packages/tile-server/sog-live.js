@@ -25,7 +25,7 @@ import { readSog, MemoryReadFileSystem } from '@playcanvas/splat-transform';
 import { extractRange } from '../sog-to-3dtiles/src/sogChunk.js';
 import { sogMetaFiles } from '../sog-to-3dtiles/src/sogBundle.js';
 import { lodGeometricErrors, collapseLodTree, lodNodeAt, lodRunsUnder, thinSplats, concatSh, DEFAULT_SPLAT_BUDGET, upTransform, upParam, strayFreeBounds, sceneAnchor } from '../sog-to-3dtiles/src/lodMeta.js';
-import { memoizeAsync, fetchSource as fetchBuf, tilePool, runTileTaskOr, ownBytes, shParam } from '../core/index.js';
+import { memoizeAsync, fetchSource as fetchBuf, tilePool, runTileTaskOr, ownBytes, shParam, parallelMap } from '../core/index.js';
 import { splatArraysGlb } from './splat-tile.js';
 
 const SPLAT_TASKS = new URL('./tile-tasks-splats.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
@@ -216,8 +216,8 @@ export async function sogTile(url, key, opts = {}) {
     const skip = opts.strays === '0' ? (ctx.bounds ??= strayFreeBounds(ctx.lod.tree)).isStray : null;   // `&strays=0`: the scene without its stray leaves
     const runs = node ? lodRunsUnder(node, Number(level), [], skip) : [];
     if (!runs.length || runs.some((r) => !ctx.lod.filenames[r.file])) return null;
-    const parts = [];
-    for (const r of runs) parts.push(extractRange(await getChunkTable(ctx, r.file, sh), r.offset, r.count, sh));   // in run order
+    // in run order; chunks decode 0.3 to 1 s each, so up to 4 load at once (a few, to stay within the chunk cache)
+    const parts = await parallelMap(runs, async (r) => extractRange(await getChunkTable(ctx, r.file, sh), r.offset, r.count, sh), { concurrency: 4 });
     const [arrays, count] = thinSplats(concatSplats(parts), runs.reduce((n, r) => n + r.count, 0), Number(strideStr || 1));
     return sogArraysGlb(arrays, count, opts.centroids);
   }

@@ -89,6 +89,7 @@ function writeUInt64LE(buf, off, v) { buf.writeUInt32LE(v >>> 0, off); buf.write
  * @returns {Buffer}
  */
 export function buildSubtreeBuffer(rootKey, avail, subtreeLevels, hasContent = null) {
+  const decode = subtreeLevels <= 10 ? morton3Decode : (m) => mortonDecodeBig(BigInt(m));   // 30 bits cover 10 levels
   const { level: rootLevel, x: rootX, y: rootY, z: rootZ } = keyToCoords(rootKey);
   const tileCount = (Math.pow(8, subtreeLevels) - 1) / 7;          // levels 0..N-1
   const childSubtreeCount = Math.pow(8, subtreeLevels);            // nodes at depth N
@@ -100,7 +101,7 @@ export function buildSubtreeBuffer(rootKey, avail, subtreeLevels, hasContent = n
   for (let d = 0; d < subtreeLevels; d++) {
     const absLevel = rootLevel + d, stride = 2 ** d, totalAtLevel = stride*stride*stride;
     for (let m = 0; m < totalAtLevel; m++) {
-      const { x: dx, y: dy, z: dz } = mortonDecodeBig(BigInt(m));
+      const { x: dx, y: dy, z: dz } = decode(m);
       const key = coordsToKey(absLevel, rootX*stride + dx, rootY*stride + dy, rootZ*stride + dz);
       if (avail.has(key)) {
         setBit(tileBits, bitIndex);
@@ -111,7 +112,7 @@ export function buildSubtreeBuffer(rootKey, avail, subtreeLevels, hasContent = n
   }
   const childLevel = rootLevel + subtreeLevels, childStride = 2 ** subtreeLevels;
   for (let m = 0; m < childSubtreeCount; m++) {
-    const { x: dx, y: dy, z: dz } = mortonDecodeBig(BigInt(m));
+    const { x: dx, y: dy, z: dz } = decode(m);
     if (avail.has(coordsToKey(childLevel, rootX*childStride + dx, rootY*childStride + dy, rootZ*childStride + dz))) setBit(childBits, m);
   }
 
