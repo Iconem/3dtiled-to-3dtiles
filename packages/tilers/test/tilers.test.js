@@ -51,6 +51,7 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
   }
   for (const t of [...TOOLS, ...[...Object.values(RUNTIMES), ...Object.values(SERVICES)].map((r) => ({ provide: r }))]) for (const [key, dl] of Object.entries(t.provide.download ?? {})) {
     if (key === 'version') continue;
+    if (key === 'latest') { assert.ok(/^[\w.-]+\/[\w.-]+$/.test(dl.repo) && dl.tagPrefix && dl.asset.includes('{os}') && dl.asset.includes('{arch}'), 'latest: a repo, a tag prefix, an asset name per platform'); continue; }
     assert.match(dl.url, /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//, 'a release asset of the project itself');
     assert.match(dl.sha256, /^[0-9a-f]{64}$/); assert.ok(dl.bytes > 0 && dl.exe);
     assert.match(key, /^(win32-x64|linux-x64|linux-arm64|darwin-arm64|darwin-x64)$/, 'a platform Node names');

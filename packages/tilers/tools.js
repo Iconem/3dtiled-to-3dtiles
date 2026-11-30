@@ -148,33 +148,37 @@ export const RUNTIMES = {
  * DEM (Terrarium or Terrain-RGB tiles, a COG, a VRT, LERC, a raw WMS) as quantized-mesh terrain (`layer.json`) and as
  * XYZ tiles of its analyses (hillshade, slope, sky-view factor, TPI, contours…), computed per tile. Its authors publish
  * it as one zip per platform holding Node and the service (`bin/node`, `server.mjs`, `node_modules` with that platform's
- * sharp), the bundle its QGIS plugin installs; these are the hashes that plugin pins (`service_pins.json`, the release's
- * SHA256SUMS), Linux arm64 included. The desktop app's Terrain tab starts it (`node server.mjs`, in its folder).
+ * sharp), the bundle its QGIS plugin installs, in releases of their own (`tile-service-<date>`). The latest such release
+ * is the one installed (`latest`): it is looked up when the service is installed, and the zip checked against the
+ * SHA-256 GitHub computed when it was uploaded (the asset's `digest`). The release below, with its hashes pinned, is
+ * what is installed when GitHub's API cannot be reached. The desktop app's Terrain tab starts it (`node server.mjs`,
+ * in its folder).
  */
 export const SERVICES = {
   'terrain-service': {
     id: 'terrain-service', name: 'Terrain Viewer tile service', licence: 'MIT', homepage: 'https://github.com/Iconem/terrain-viewer/tree/main/tile-server',
     download: {
-      version: 'qgis-plugins-2026-11-26e',
+      latest: { repo: 'Iconem/terrain-viewer', tagPrefix: 'tile-service-', asset: 'terrain-viewer-tile-service-{os}-{arch}.zip' },
+      version: 'tile-service-2026-11-30',
       'win32-x64': {
-        url: 'https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-26e/terrain-viewer-tile-service-windows-x64.zip',
-        sha256: '02fccfc5ffae93a1e0b83726e9da6f2d46f4266a377005e98b95c26567123ce5', bytes: 52270095, exe: 'bin/node.exe',
+        url: 'https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-11-30/terrain-viewer-tile-service-windows-x64.zip',
+        sha256: '9cb00414f79c3803a888c22cabcb9f311130f07783e2179dcab8570b10b438fa', bytes: 52320620, exe: 'bin/node.exe',
       },
       'linux-x64': {
-        url: 'https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-26e/terrain-viewer-tile-service-linux-x64.zip',
-        sha256: 'b0c9486730c7fff26eab30431c91050156479975455bcd85dcea26c03599458f', bytes: 62859564, exe: 'bin/node',
+        url: 'https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-11-30/terrain-viewer-tile-service-linux-x64.zip',
+        sha256: '630bd83f13d80600f96db7209738a54edf42db1370494c4c06e62789687f1950', bytes: 62910274, exe: 'bin/node',
       },
       'linux-arm64': {
-        url: 'https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-26e/terrain-viewer-tile-service-linux-arm64.zip',
-        sha256: '85e3e55c741fb672ceeb38dc89829eac731993fcbf79b62997571f414cb8e2f1', bytes: 62785358, exe: 'bin/node',
+        url: 'https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-11-30/terrain-viewer-tile-service-linux-arm64.zip',
+        sha256: 'd0a00fb4be75dc50bc995d297a59dcd18711655b6200e49366c77b29f7b5eb00', bytes: 62836068, exe: 'bin/node',
       },
       'darwin-arm64': {
-        url: 'https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-26e/terrain-viewer-tile-service-macos-arm64.zip',
-        sha256: '7f50eece420c1023edd9750f82e0ed7b6b8d65d739e845b95f7d680aa58d9bc0', bytes: 55884268, exe: 'bin/node',
+        url: 'https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-11-30/terrain-viewer-tile-service-macos-arm64.zip',
+        sha256: '7b386c42e9a4b383aded8b8b1517404de18a8180c33bd19ccf6cb693a01d5f9c', bytes: 55934976, exe: 'bin/node',
       },
       'darwin-x64': {
-        url: 'https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-26e/terrain-viewer-tile-service-macos-x64.zip',
-        sha256: '00f9e972aa0e94feb5ea6f41c2c32d05491b1b9a20b71512f13da1e5fcdbc262', bytes: 57847574, exe: 'bin/node',
+        url: 'https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-11-30/terrain-viewer-tile-service-macos-x64.zip',
+        sha256: '00fe7505a9a0f1bf4bc7717b88ccc0c7a40047999a7ea293fb5fcb0c474d1ded', bytes: 57898281, exe: 'bin/node',
       },
     },
   },

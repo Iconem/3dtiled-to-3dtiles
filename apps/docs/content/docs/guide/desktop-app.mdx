@@ -384,9 +384,10 @@ A DEM as Cesium terrain and as analysis tiles, computed on this machine by the t
 [Terrain Viewer](https://github.com/jo-chemla/terrain-viewer) (Iconem, MIT).
 
 - **Download on first use.** The tab downloads that service's bundle for this platform (Node plus the service,
-  about 52 MB) from a pinned Iconem/terrain-viewer release, checks its SHA-256 and keeps it in the tools folder.
-  `node packages/tilers/cli.js install terrain-service` does the same, on every platform the app runs on (Linux arm64
-  since bundle `qgis-plugins-2026-11-26e`).
+  about 52 MB) from the latest `tile-service-*` release of Iconem/terrain-viewer, checks it against the SHA-256 GitHub
+  computed at upload and keeps it in the tools folder. When GitHub's API cannot be reached, a pinned release is
+  installed instead. `node packages/tilers/cli.js install terrain-service` does the same, on every platform the app
+  runs on (Linux arm64 included); `--force` replaces an installed copy with the latest release.
 - **Start runs it on 127.0.0.1**, on the first free port from 3400 to 3403. A Terrain Viewer service already
   running there (its desktop app's, or its QGIS plugin's) is used as it is, and *Disconnect* leaves it running.
   *Port…* in the card's menu sets the first port tried (kept in `terrain-service.json` beside the library), as in

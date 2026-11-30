@@ -226,8 +226,9 @@ export function detectRuntime(id, min = null) {
   const found = (source, exe, version = null) => ({ ...base, status: 'ready', source, exe: [exe], version });
   const tooOld = [];
   const tryExe = (source, exe) => { if (!exe || !isFile(exe)) return null; if (fits(exe)) return found(source, exe); tooOld.push(`${exe} is version ${majorOf(rt, exe) ?? '?'}`); return null; };
+  const copy = dl ? downloadedCopy(id, rt, dl) : null;
   const hit = tryExe('env', rt.env && process.env[rt.env])
-    ?? (dl && isFile(path.join(toolsDir(), id, rt.download.version, dl.exe)) ? found('downloaded', path.join(toolsDir(), id, rt.download.version, dl.exe), rt.download.version) : null)
+    ?? (copy ? found('downloaded', copy.exe, copy.version) : null)
     ?? (rt.javaHome && process.env.JAVA_HOME ? tryExe('JAVA_HOME', path.join(process.env.JAVA_HOME, 'bin', exeName('java'))) : null)
     ?? (rt.path ?? []).reduce((r, name) => r ?? tryExe('path', onPath(name)), null);
   if (hit) return hit;
@@ -484,15 +485,77 @@ async function privateRust(home, { log, fetch }) {
   return { cargo: [bin('cargo')], env: { ...env, ...(flags.length ? { CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f') } : {}) } };
 }
 
-/** Download a runtime (RUNTIMES) that is not on the machine. One already there is left alone. */
+/**
+ * The copy of a runtime or service this app downloaded: its pinned version's folder, or, for one installed from its
+ * latest release (`download.latest`), the most recently installed version folder that holds its program.
+ */
+function downloadedCopy(id, rt, dl) {
+  const pinned = path.join(toolsDir(), id, rt.download.version, dl.exe);
+  if (!rt.download.latest) return isFile(pinned) ? { exe: pinned, version: rt.download.version } : null;
+  let best = null;
+  let names = [];
+  try { names = fs.readdirSync(path.join(toolsDir(), id)); } catch { return null; }
+  for (const v of names) {
+    if (/\.(tmp|download)-\d+$/.test(v)) continue;   // an install that did not finish
+    const exe = path.join(toolsDir(), id, v, dl.exe);
+    if (!isFile(exe)) continue;
+    const at = fs.statSync(path.join(toolsDir(), id, v)).mtimeMs;
+    if (!best || at > best.at) best = { exe, version: v, at };
+  }
+  return best;
+}
+
+// GitHub names a platform its own way in these assets.
+const ASSET_OS = { win32: 'windows', darwin: 'macos', linux: 'linux' };
+
+/**
+ * The latest release of a service published that way (`download.latest`: the newest release whose tag starts with
+ * `tagPrefix` and holds this platform's asset), with the SHA-256 GitHub computed at upload; null when GitHub's API
+ * cannot be reached or lists none, and the pinned release is installed instead.
+ */
+async function latestRelease(rt, fetch_ = fetch, log = () => {}) {
+  const L = rt.download.latest, pinned = rt.download[platformKey];
+  const file = L.asset.replace('{os}', ASSET_OS[process.platform]).replace('{arch}', process.arch);
+  try {
+    const r = await fetch_(`https://api.github.com/repos/${L.repo}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': '3dtiled-tilers' }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    for (const rel of await r.json()) {   // newest first
+      if (rel.draft || !rel.tag_name.startsWith(L.tagPrefix)) continue;
+      const a = rel.assets.find((x) => x.name === file);
+      const sha = /^sha256:([0-9a-f]{64})$/.exec(a?.digest ?? '')?.[1];
+      if (a && sha) return { version: rel.tag_name, dl: { ...pinned, url: a.browser_download_url, sha256: sha, bytes: a.size } };
+    }
+    log(`  no ${L.tagPrefix}* release of ${L.repo} holds ${file}: installing the pinned ${rt.download.version}`);
+  } catch (e) {
+    log(`  the latest release of ${L.repo} could not be looked up (${e.message}): installing the pinned ${rt.download.version}`);
+  }
+  return null;
+}
+
+/**
+ * Download a runtime (RUNTIMES) or a service (SERVICES) that is not on the machine. One already there is left alone,
+ * unless `force`. A service installed from its latest release replaces the versions installed before it.
+ */
 export async function installRuntime(id, min = null, o = {}) {
   const rt = runtimeById(id), log = o.log ?? (() => {}), found = detectRuntime(id, min);
   if (found.status === 'ready' && !o.force) return { id, exe: found.exe[0], downloaded: false };
-  const dl = rt.download?.[platformKey];
-  if (!dl) throw new Error(`${rt.name} has no download for ${platformKey}: ${found.hint}`);
-  const dir = path.join(toolsDir(), id, rt.download.version);
-  const count = await fetchAsset({ name: rt.name, version: rt.download.version, dl, dir, log, fetch: o.fetch });
+  const pinned = rt.download?.[platformKey];
+  if (!pinned) throw new Error(`${rt.name} has no download for ${platformKey}: ${found.hint}`);
+  const latest = rt.download.latest ? await latestRelease(rt, o.fetch, log) : null;
+  const version = latest?.version ?? rt.download.version, dl = latest?.dl ?? pinned;
+  const dir = path.join(toolsDir(), id, version);
+  if (latest && isFile(path.join(dir, dl.exe))) {
+    log(`  ${rt.name} ${version}, the latest, is already installed in ${dir}`);
+    await fsp.utimes(dir, new Date(), new Date()).catch(() => {});   // the copy detectRuntime picks
+    return { id, exe: path.join(dir, dl.exe), downloaded: false };
+  }
+  const count = await fetchAsset({ name: rt.name, version, dl, dir, log, fetch: o.fetch });
   log(`  installed in ${dir} (${count} files). Licence: ${rt.licence}, ${rt.homepage}`);
+  if (rt.download.latest) {   // earlier versions: removed, unless one is still running (its files are then in use)
+    for (const v of await fsp.readdir(path.join(toolsDir(), id)).catch(() => [])) {
+      if (v !== version) await fsp.rm(path.join(toolsDir(), id, v), { recursive: true, force: true }).catch(() => {});
+    }
+  }
   return { id, exe: path.join(dir, dl.exe), downloaded: true };
 }
 

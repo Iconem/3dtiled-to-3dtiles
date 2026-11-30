@@ -6,6 +6,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed — 2026-12-01
+- **Desktop, Terrain tab: the latest Terrain Viewer tile service.** The service is installed from the newest
+  `tile-service-*` release of Iconem/terrain-viewer (its own releases now, apart from the QGIS plugin's), checked
+  against the SHA-256 GitHub computed at upload; `tile-service-2026-11-30` is pinned for when GitHub's API cannot be
+  reached. A copy installed earlier keeps working; `cli.js install terrain-service --force` replaces it.
 - **Tile server: tiles, subtrees and whole tilesets cached for an hour.** `/stream` tiles and subtrees are sent with
   `Cache-Control: public, max-age=3600`, so a tile the client evicted and asks for again is not fetched, decoded and
   encoded once more. A source rewritten at the same URL shows its old tiles for up to an hour.
