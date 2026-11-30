@@ -369,9 +369,9 @@ folder, or a table of a PostGIS database. It runs one of the third-party tilers 
 gocesiumtiler, Obj2Tiles, splat-transform…), then streams or previews the result. Its input field is not the dataset
 of the two other tabs.
 
-Two tilers per kind are **starred** and offered first: untwine and PotreeConverter for point clouds, mago 3D Tiler
-and Obj2Tiles for meshes (then rusty-tiles, and fanvanzh's 3dtile, which takes OSGB only), splat-transform and
-Gaussian Splat Lite build-sog for splats. With an input, the first
+The **starred** tilers are offered first: untwine and PotreeConverter for point clouds, mago 3D Tiler, Obj2Tiles
+and rusty-tiles for meshes, splat-transform and Gaussian Splat Lite build-sog for splats. A mesh tiler that reads
+none of the common mesh formats says what it reads in the list: fanvanzh's 3dtile is *OSGB only*. With an input, the first
 starred tool already on the machine is chosen.
 
 It has a page of its own: **[Tile raw input](/docs/guide/desktop-tile-raw-input)**.
@@ -401,12 +401,15 @@ A DEM as Cesium terrain and as analysis tiles, computed on this machine by the t
   kept on this machine by its name (`mapboxKey`, `maptilerKey`, `cesiumIonKey`), shared by the rows of that provider,
   and sent as that query parameter, which is how the service takes it: it is in the URL you copy.
 - **A Terrain Viewer link as a source**, a source type beside Terrarium, COG, VRT and LERC (a pasted link is
-  recognised anyway). Set a source and its look up in Terrain Viewer (*Terrain Viewer* in the Sources card opens
+  recognised anyway: terrain-viewer, historical-imagery and historical-satellite links, and dub.sh short links, which
+  the app follows). Set a source and its look up in Terrain Viewer (*Terrain Viewer* in the Sources card opens
   it): a hypsometric tint's ramp and range, a hillshade's method and light… Copy its link and paste it in the source
   field: the service's `/view` reads it, and the row's output is the link's view, its modes blended in one tile by
   the service with the link's settings and opacities, behind one XYZ URL to give Blender (or QGIS) as a raster
-  overlay. The output menu also offers each of its modes alone, with the same settings, and the quantized mesh.
-  The row's open button opens the link in Terrain Viewer, to change it.
+  overlay. The output menu lists the quantized mesh, then the link's view, then each of its modes alone, with the
+  same settings. The row's open button opens the link in Terrain Viewer, to change it. A link pasted while the
+  service is stopped or not downloaded yet raises a toast whose *Start* (or *Download*) button starts it, and the
+  link is added once it runs.
 - **Open** goes to the Terrain Viewer website with the source: 3dtiled's viewer has no custom terrain URL yet.
 
 <figure className="not-prose my-6">

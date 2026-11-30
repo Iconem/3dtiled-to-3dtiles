@@ -303,6 +303,18 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			readClipboard: () => Utils.clipboardReadText() ?? "",
 			openFolder: ({ path }) => Utils.openPath(path),
 			openExternal: ({ url }) => /^https?:\/\//.test(url) && Utils.openExternal(url),
+			resolveLink: async ({ url }) => {
+				let u = url;
+				try {
+					for (let i = 0; i < 5 && /^https?:\/\//.test(u); i++) {
+						const r = await fetch(u, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
+						const to = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+						if (!to) return u;
+						u = new URL(to, u).href;
+					}
+					return u;
+				} catch { return ""; }
+			},
 
 			runCli: ({ args, then }) => ({ id: cli.run(then ? [args, then] : [args]) }),
 			cliStatus: ({ id }) => cli.status(id),

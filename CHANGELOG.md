@@ -5,6 +5,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-11-30
+- **Desktop, Terrain tab: Terrain Viewer links recognised by their site** (terrain-viewer, historical-imagery,
+  historical-satellite) and dub.sh short links (followed by the app), not only by a few query keys. A link row's
+  output menu lists the quantized mesh first, then the link's view (still the default), then each mode. A link pasted
+  while the service is not running raises a toast with *Start* or *Download*, and the link is added once it runs.
+- **Tilers: rusty-tiles is starred again**, beside mago 3D Tiler and Obj2Tiles. A mesh tiler that reads none of the
+  common mesh formats says so in the list: fanvanzh's 3dtile *OSGB only*, its shapefile tool *Shapefile only*,
+  pg2b3dm *PostGIS only*, rusty-tiles vector *GeoJSON, GeoPackage only*.
+
 ### Fixed — 2026-11-29
 - **Desktop: a taskbar pin that opened nothing.** Pinning the running app pinned its runtime (`cottontail.exe`),
   which, started on its own, opens no window. The app now sets its AppUserModelID before the window opens and on the

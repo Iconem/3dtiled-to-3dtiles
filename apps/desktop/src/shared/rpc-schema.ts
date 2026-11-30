@@ -68,6 +68,11 @@ export interface DesktopRPC {
         params: { url: string };
         response: boolean;
       };
+      /** Where a short link (dub.sh…) leads: its redirects followed, up to 5, the last address returned ('' on failure). */
+      resolveLink: {
+        params: { url: string };
+        response: string;
+      };
       /** Open a folder in the OS file manager (after an export). */
       openFolder: {
         params: { path: string };

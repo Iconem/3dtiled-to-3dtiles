@@ -22,7 +22,7 @@
  */
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { ExternalLinkIcon, KeyRoundIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -66,12 +66,12 @@ const OUTPUTS = [
   { value: 'colorRelief', label: 'Colour relief' },
   { value: 'contours', label: 'Contours (vector)' },
 ];
-/** A link row's outputs: the link's view (its modes blended by the service, the default), each of its modes alone with the link's settings, the terrain. */
+/** A link row's outputs: the terrain, the link's view (its modes blended by the service, the default), each of its modes alone with the link's settings. */
 function linkOutputs(v: LinkView) {
   return [
+    OUTPUTS[0],
     { value: 'view', label: v.active.length > 1 ? `Link's view (${v.active.length} modes)` : "Link's view", title: `${v.active.map((m) => MODE_LABELS[m] ?? m).join(' + ')}, blended in one tile with the link's settings and opacities` },
     ...(v.active.length > 1 ? v.active.map((m) => ({ value: m, label: MODE_LABELS[m] ?? m, title: "This mode alone, with the link's settings" })) : []),
-    OUTPUTS[0],
   ];
 }
 
@@ -86,8 +86,19 @@ const MODE_LABELS: Record<string, string> = {
 };
 /** A mode's opacity parameter (the app's: shadows and buildingShadows are named apart). */
 const opacityKey = (m: string) => (m === 'shadows' ? 'shadowOpacity' : m === 'buildingShadows' ? 'buildingShadowOpacity' : `${m}Opacity`);
-/** A Terrain Viewer share link (or the desktop app's), rather than a source. */
-const isViewerLink = (v: string) => /^(https?|views):\/\/[^?]*\?(.*&)?(terrainSource[A-H]?|sourceA|viewMode|showHillshade|zoom)=/i.test(v.trim());
+/** Terrain Viewer's own sites (terrain-viewer.iconem.com, historical-imagery / historical-satellite.iconem.com…) and its short links. */
+const VIEWER_HOST = /(^|\.)(terrain-viewer|historical-[a-z]+)\.[a-z0-9.-]+$/i;
+const SHORT_HOST = /^dub\.(sh|co)$/i;
+/** A query key only Terrain Viewer writes (its camera, modes, sources), not a tile server's. */
+const VIEWER_KEY = /^(terrainSource[A-H]?|source[A-H]|basemapSource[A-H]?|viewMode|appMode|zoom|lat|lng|pitch|bearing|colorRamp|show[A-Z]\w*|\w+Opacity)$/;
+/** A Terrain Viewer share link (or the desktop app's, or a short link to one), rather than a source. */
+function isViewerLink(v: string) {
+  let u: URL;
+  try { u = new URL(v.trim()); } catch { return false; }
+  if (!/^(https?|views):$/.test(u.protocol)) return false;
+  if (VIEWER_HOST.test(u.hostname) || SHORT_HOST.test(u.hostname)) return true;
+  return [...u.searchParams.keys()].some((k) => VIEWER_KEY.test(k));
+}
 
 /** Ask the service to read a share link. */
 async function readLink(base: string, link: string): Promise<LinkView> {
@@ -279,7 +290,7 @@ const OFF: TerrainServiceStatus = { state: 'stopped', url: null, port: null, pre
  * The service's status: from the main process in the app, polled while the tab is open (faster while it starts); in a
  * plain browser, whichever Terrain Viewer service answers on one of the ports.
  */
-function useService(active: boolean) {
+function useService(active: boolean, say: AppModel['say']) {
   const host = pickerAvailable() && !!pickerRpc;
   const [st, setSt] = useState<TerrainServiceStatus | null>(null);
   const ask = useCallback(async (action: 'status' | 'start' | 'stop' | 'refresh' = 'status', port?: number) => {
@@ -303,16 +314,9 @@ function useService(active: boolean) {
     const t = setInterval(() => void ask(), st?.state === 'starting' ? 700 : 5000);
     return () => clearInterval(t);
   }, [active, ask, st?.state]);
-  return { st, ask, host };
-}
-
-function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: AppModel['say'] }) {
-  const { st, ask, host } = svc;
   const [install, setInstall] = useState<{ id: string; line: string } | null>(null);
-  const [portDraft, setPortDraft] = useState<string | null>(null);
-  const installRef = useRef(install);
-  installRef.current = install;
 
+  /** Download the service (then start it), from the card or from a toast's button. */
   async function download() {
     if (!host) return;
     try {
@@ -333,6 +337,12 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
       }
     } catch (e) { setInstall(null); say(`Could not download: ${e instanceof Error ? e.message : e}`, 'err'); }
   }
+  return { st, ask, host, install, download };
+}
+
+function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: AppModel['say'] }) {
+  const { st, ask, host, install, download } = svc;
+  const [portDraft, setPortDraft] = useState<string | null>(null);
 
   const state = install ? 'installing' : !st ? 'checking' : st.state === 'stopped' && !st.installed ? 'missing' : st.state;
   const pill: Record<string, { label: string; cls: string }> = {
@@ -487,7 +497,7 @@ function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
 }
 
 export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) {
-  const svc = useService(active);
+  const svc = useService(active, app.say);
   const base = svc.st?.state === 'running' ? svc.st.url ?? '' : '';
   const [list, setList] = useState<TerrainSource[]>(load);
   const change = useCallback((f: (l: TerrainSource[]) => TerrainSource[]) => setList((l) => { const next = f(l); save(next); return next; }), []);
@@ -498,9 +508,32 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
   const keyOf = (v: string): KeyParam | undefined => { const n = keyNameOf(v, library); return n ? { name: n, value: keys[n] ?? '' } : undefined; };
   const newKey = keyOf(src);
 
+  /** A link pasted while the service was not running, added once it runs (after the toast's Start or Download). */
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => {
+    if (base && pending) { const l = pending; setPending(null); void addLink(l); }
+  }, [base, pending]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   async function addLink(link: string) {
-    if (!base) return app.say('Start the terrain service: it reads Terrain Viewer links.', 'err');
+    if (!base) {
+      const st = svc.st;
+      if (!svc.host) return app.say('Start the terrain service from the desktop app: it reads Terrain Viewer links.', 'err');
+      if (svc.install || st?.state === 'starting') { setPending(link); return void toast('The link is added once the terrain service runs.', { id: 'terrain-start' }); }
+      const installed = !!st?.installed;
+      if (!installed && !st?.downloadable) return app.say('The terrain service reads Terrain Viewer links, and it is not available for this system.', 'err');
+      const mb = st?.bytes ? `, ${Math.round(st.bytes / 1e6)} MB` : '';
+      return void toast('The terrain service reads Terrain Viewer links', {
+        id: 'terrain-start', duration: 20000,
+        description: installed ? 'Start it, and the link is added once it runs.' : `Download it${mb}, and the link is added once it runs.`,
+        action: { label: installed ? 'Start' : 'Download', onClick: () => { setPending(link); void (installed ? svc.ask('start') : svc.download()); } },
+      });
+    }
     try {
+      if (SHORT_HOST.test(new URL(link.trim()).hostname) && svc.host) {
+        const to = await pickerRpc!.request.resolveLink({ url: link.trim() });
+        if (!to || SHORT_HOST.test(new URL(to).hostname)) throw new Error('the short link leads nowhere.');
+        link = to;
+      }
       const view = await readLink(base, link);
       const v = view.source ?? 'mapterhorn';
       const known = library.flatMap((g) => g.items).find((x) => x.id === v);

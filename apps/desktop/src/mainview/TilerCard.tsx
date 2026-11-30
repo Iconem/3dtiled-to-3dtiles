@@ -46,6 +46,12 @@ interface Tool {
 interface InputInfo { exists: boolean; dir: boolean; ext: string; exts: string[]; ply: 'points' | 'splats' | 'mesh' | null; db?: boolean }
 interface TilerResult { tool: string; kind?: string; format: string; output: string; outDir: string; seconds: number }
 const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats' };
+/** The mesh formats most models come in: a mesh tool that reads none of them says what it does read ("OSGB only"). */
+const COMMON_MESH = new Set(['obj', 'glb', 'gltf', 'fbx', 'ply']);
+const FORMAT_NAMES: Record<string, string> = { osgb: 'OSGB', shp: 'Shapefile', postgres: 'PostGIS', geojson: 'GeoJSON', gpkg: 'GeoPackage' };
+const onlyFor = (t: Tool) => (t.kind === 'mesh' && !t.inputs.some((e) => COMMON_MESH.has(e))
+  ? `${t.inputs.map((e) => FORMAT_NAMES[e] ?? e.toUpperCase()).join(', ')} only` : null);
+const OnlyChip = ({ t }: { t: Tool }) => { const o = onlyFor(t); return o ? <span data-only className="flex-none rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground">{o}</span> : null; };
 const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', splat: 'Splat tilers' };
 const PLY: Record<string, string> = { points: 'a point cloud', splats: 'Gaussian splats', mesh: 'a mesh' };
 /** The folder's key in /tilers/files/<key>/…: its path, UTF-8, base64url (tilers-live.js `outputKey`). */
@@ -142,7 +148,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   }, [src]);
 
   // The tools that take this input: the server's answer once it is in, the extension meanwhile. Offered first: a
-  // favourite (starred, two per kind) that is on this machine already, then any tool that is, so that nothing is
+  // favourite (starred, two or three per kind) that is on this machine already, then any tool that is, so that nothing is
   // downloaded unless the user picks a tool that needs it.
   const ext = extOf(src);
   const known = info?.src === src ? info : null;
@@ -343,13 +349,14 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
           </div>
           <div className="mt-1.5 flex items-center gap-2">
             <Combobox items={groups} value={tool} onValueChange={(t) => { if (t) setToolId((t as Tool).id); }}
-              itemToStringLabel={(t: Tool) => `${t.name} ${t.output.label} ${KINDS[t.kind]}`} isItemEqualToValue={(x: Tool, y: Tool) => x?.id === y?.id} disabled={running || !offered.length}>
+              itemToStringLabel={(t: Tool) => `${t.name} ${t.output.label} ${KINDS[t.kind]} ${onlyFor(t) ?? ''}`} isItemEqualToValue={(x: Tool, y: Tool) => x?.id === y?.id} disabled={running || !offered.length}>
               <ComboboxTrigger id="tiler-tool" data-value={tool?.id ?? ''} aria-label="Tool" className="min-w-0 flex-1">
                 {tool
                   ? <span className="flex min-w-0 flex-1 items-center gap-2">
                       {tool.favorite && <StarIcon aria-label="Favourite" className="size-3.5 flex-none fill-current text-foreground" />}
                       <span className="truncate font-medium">{tool.name}</span>
                       <span className="truncate text-xs text-muted-foreground">→ {tool.output.label}</span>
+                      <OnlyChip t={tool} />
                       <span className={cn('ml-auto flex-none text-xs', stateClass(tool))}>{state(tool)}</span>
                     </span>
                   : <span className="text-muted-foreground">{offered.length ? `Choose one of ${offered.length} tools` : 'No tool takes this input'}</span>}
@@ -367,6 +374,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
                             {t.favorite ? <StarIcon aria-label="Favourite" className="size-3.5 flex-none fill-current text-foreground" /> : <span className="size-3.5 flex-none" />}
                             <span className="truncate font-medium">{t.name}</span>
                             <span className="truncate text-xs text-muted-foreground">→ {t.output.label}</span>
+                            <OnlyChip t={t} />
                             <span className={cn('ml-auto flex-none text-xs', stateClass(t))}>{state(t)}</span>
                           </ComboboxItem>
                         )}

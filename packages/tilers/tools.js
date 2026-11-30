@@ -25,8 +25,8 @@
  * Windows first: the download entries and the QGIS layouts below are Windows'. Detection by PATH and by environment
  * variable works on every platform.
  *
- * `favorite` marks the two tools offered first for each kind: for points untwine (COPC) and PotreeConverter, for
- * meshes mago 3D Tiler and Obj2Tiles, then rusty-tiles (glTF) and fanvanzh's 3dtile (OSGB only), unstarred (the order
+ * `favorite` marks the tools offered first for each kind: for points untwine (COPC) and PotreeConverter, for
+ * meshes mago 3D Tiler, Obj2Tiles and rusty-tiles (glTF), then fanvanzh's 3dtile (OSGB only), unstarred (the order
  * here is the order offered), for splats splat-transform (PlayCanvas's own) and Gaussian Splat Lite
  * build-sog (William Liu's, merged levels).
  *
@@ -747,6 +747,7 @@ export const TOOLS = [
     id: 'rusty-tiles',
     name: 'rusty-tiles mesh',
     kind: 'mesh',
+    favorite: true,
     summary: 'A glTF or GLB mesh, or a folder of them, streamed into one 3D Tiles 1.1 archive (.3tz) with implicit tiling. One Rust binary, young (version 0.4).',
     homepage: 'https://github.com/BenDyson-Arch/rusty-tiles',
     licence: 'MIT',
