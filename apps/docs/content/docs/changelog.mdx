@@ -8,6 +8,27 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-01 (evening)
+- **Tile server — mosaic titles as 3D Tiles 1.1 metadata.** `/aggregate/tileset.json` names the mosaic itself in
+  `tileset.metadata` (class `mosaic`: `name` with the NAME semantic, `description` with DESCRIPTION, plus provider and
+  attribution), from the manifest's own `label` or `title` (never its file name) or the built-in set's label, kept on
+  `&cell=` subtrees. Each dataset's tile metadata takes its name from the manifest entry's `name`, `label` or `title`,
+  then its scene, then a readable part of its URL (never a share-link token, in `index.json` too), and can carry a
+  `description`. The Blender add-on and CesiumJS read these through the NAME semantic; ids and `hide=` are unchanged.
+- **Desktop: CRS fields read the whole EPSG database** (`@developmentseed/epsg`, loaded on first use): any code is
+  named and found by name; proj4 strings come from the bundled common codes, epsg.io only when one is missing. A copy
+  button beside the field takes the code and its proj4 string.
+- **Desktop: copying the tileset URL streams it** (*Stream and copy URL*), as before for every dataset; for a
+  manifest path or URL, *Add to sets* sits beside it. Export to a folder is numbered as step 2.
+- **Desktop: Terrain tab in three steps**: the terrain service, the input terrain source, the streaming terrain
+  datasets (foldable, condensed view).
+- **Desktop: Aggregate sets list the built-in sets too**, after yours (use, copy URL). Fold cards open and close from
+  their whole title line. A documentation button sits beside Help. The preview server link opens the Cesium page.
+- **Desktop: stream names.** Share-link ids and short hashes are no longer taken for names, an encoded path is
+  decoded, streams named before are named again, and a Potree `cloud.js` gets the name of its Potree 2
+  `metadata.json` when there is one.
+- **CI: desktop builds pinned to hutch 0.30.0**: 0.31.0 builds a macOS app whose runtime fails at launch.
+
 ### Added — 2026-12-01 (later)
 - **Desktop › Tile raw input: a CRS combo box** for every tiler CRS field (PDAL, untwine, PotreeConverter 1.x,
   gocesiumtiler, point-tiler, py3dtiles, mago, rusty-tiles). It filters EPSG codes by number or name as you type

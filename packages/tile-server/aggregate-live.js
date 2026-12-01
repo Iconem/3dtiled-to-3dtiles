@@ -1091,7 +1091,7 @@ function draftRows(ts) {
       const [x, y, z, r] = sphereToParent(sphereOfVolume(bv), t.transform, !!bv.region);
       const [lon, lat, height] = ecefToLlh(x, y, z);
       rows.push({ tile: t, row: {
-        id: props.id || idOf(t.content.uri), name: props.name || nameFromUrl(t.content.uri),
+        id: props.id || idOf(t.content.uri), name: props.name || readableNameFromUrl(t.content.uri),
         project: props.project, scene: props.scene, group: groupPath || null, date: props.date || null,
         ...(props.licence ? { licence: props.licence } : {}), format: props.format || formatOfUrl(t.content.uri),
         provider: props.provider ?? null, ...(props.attribution ? { attribution: props.attribution } : {}),
@@ -1486,7 +1486,7 @@ export async function handleAggregate(req, res, u) {
         const it = byUrl.get(t.content.uri) || {};
         datasets.push({
           id: it.id ?? idOf(t.content.uri),
-          name: it.name || nameFromUrl(t.content.uri), project: it.project, scene: it.scene,
+          name: it.name || readableNameFromUrl(t.content.uri), project: it.project, scene: it.scene,
           // `group` is the platform scene when known: datasets sharing one are either a diachronic
           // series (show the latest) or pieces of one site (show them all) — a UI decides which.
           group: it.group ?? null, date: it.date ?? null, ...(it.licence ? { licence: it.licence } : {}),
