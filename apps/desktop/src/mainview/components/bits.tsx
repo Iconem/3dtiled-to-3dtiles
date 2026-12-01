@@ -338,14 +338,26 @@ export function CopyButton({ id, text, label, title, variant, disabled, onCopied
 }
 
 /** A value to take away (a URL): one line, selected on click, with its copy button. No scrollbar: the field scrolls with the caret. */
-export function CopyField({ id, copyId, value, placeholder, label, onCopied }: { id?: string; copyId?: string; value: string; placeholder?: string; label?: string; onCopied?: () => void }) {
+export function CopyField({ id, copyId, value, placeholder, label, onCopied, children }: { id?: string; copyId?: string; value: string; placeholder?: string; label?: string; onCopied?: () => void; children?: ReactNode }) {
   return (
     <UrlBar>
-      {/* a <code> for scripts and screen readers that read the text, shown as a read-only field */}
+      {/* empty, it is neither focusable nor selectable: there is nothing to take yet */}
       <input id={id} readOnly value={value} placeholder={placeholder} spellCheck={false} onFocus={(e) => e.target.select()}
-        className="h-9 min-w-0 flex-1 rounded-md border border-input bg-muted/40 px-3 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25" />
-      <CopyButton id={copyId} text={value} label={label} variant={label ? 'default' : 'outline'} onCopied={onCopied} />
+        disabled={!value} tabIndex={value ? undefined : -1}
+        className="h-9 min-w-0 flex-1 rounded-md border border-input bg-muted/40 px-3 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:select-none" />
+      <CopyButton id={copyId} text={value} label={label} title={label ? undefined : 'Copy URL'} variant={label ? 'default' : 'outline'} onCopied={onCopied} />
+      {children}
     </UrlBar>
+  );
+}
+
+/** A card's title with its step number in a circle: the order the cards of a tab are filled in. */
+export function StepTitle({ n, children, className }: { n: number; children: ReactNode; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-2 text-sm font-medium text-foreground', className)}>
+      <span aria-hidden className="inline-grid size-5 flex-none place-items-center rounded-full border border-border text-xs leading-none font-medium text-muted-foreground">{n}</span>
+      {children}
+    </span>
   );
 }
 

@@ -107,6 +107,14 @@ export interface DesktopRPC {
         params: { url: string };
         response: string;
       };
+      /**
+       * The dataset's own title, read from its entry file (a tileset.json's asset.extras or root properties, Potree's
+       * metadata.json, an I3S layer, an LCC meta, a manifest's label): '' when it has none or can't be read in 5 s.
+       */
+      datasetTitle: {
+        params: { src: string };
+        response: string;
+      };
       /** Open a folder in the OS file manager (after an export). */
       openFolder: {
         params: { path: string };
@@ -151,10 +159,18 @@ export interface DesktopRPC {
         params: { json: string };
         response: boolean;
       };
-      /** This build. The version is only the build day, so the hash is what tells two builds apart. */
+      /**
+       * This build. The version is only the build day, so the hash is what tells two builds apart; `commit` is the git
+       * commit it was built from (build.json, stamped by prepare-bundle), null in a dev run.
+       */
       appInfo: {
         params: Record<string, never>;
-        response: { version: string | null; hash: string | null };
+        response: { version: string | null; hash: string | null; commit?: string | null };
+      };
+      /** Look for an update again now (the footer's button): the new state, then followed with updateStatus. */
+      checkUpdate: {
+        params: Record<string, never>;
+        response: UpdateStatus;
       };
       /**
        * The update checked for at start: `checking`, then `none` (or not updatable: portable, dev, installed by hand),

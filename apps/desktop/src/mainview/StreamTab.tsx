@@ -2,20 +2,20 @@
  * The tiled dataset (DatasetCard), shared by the Stream live and Export tabs, and the Stream live tab itself: a
  * paste-ready URL. Raw input that is not tiled yet has its own top-level tab (TilerCard), with its own input field.
  */
-import { ChevronDownIcon, MapPinIcon, MoreHorizontalIcon, PlusIcon, StarIcon } from 'lucide-react';
+import { ChevronDownIcon, MapPinIcon, MoreHorizontalIcon, StarIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AppModel, Renderer } from './App';
-import { Card, CardTitle } from './components/Card';
+import { Card } from './components/Card';
 import { cn } from '@/lib/utils';
-import { Actions, Advanced, Choice, CopyField, Field, Info, Result, Segmented, TextInput, Tip, UrlBar, type Message } from './components/bits';
+import { Actions, Advanced, Choice, CopyField, Field, Info, Result, Segmented, StepTitle, TextInput, Tip, UrlBar, type Message } from './components/bits';
 import { base, pickDataset, pickerAvailable, readClipboard, viewerUrl } from './host';
 import { newId } from './library';
 import { sameStream, StreamsCard, useStreams, type StreamEntry } from './StreamsList';
 import { guessFormat, isSetName, nameFor, optionsFor, PLACEMENT, typeOfFormat } from './urls';
-import { AggregateSetsCard, importManifest, SET_NAMES_LIST, SetNames, useAggregateSets } from './AggregateSets';
+import { AggregateSetsCard, importManifest, SetField, useAggregateSets } from './AggregateSets';
 
 /** How many threads the app's server builds tiles on: one setting (next to the dataset, and in Settings), for the tiles it streams and the exports it runs. */
 export const WORKERS = [
@@ -32,14 +32,15 @@ const FORMATS = [
   { value: 'sog', label: 'SOG (streamed)' }, { value: 'lcc', label: 'LCC' }, { value: 'lcc2', label: 'LCC2' }, { value: 'rad', label: 'RAD' },
   { value: 'i3s', label: 'I3S' }, { value: 'threemx', label: '3MX' }, { value: 'osgb', label: 'OSGB' }, { value: 'nexus', label: 'Nexus' }, { value: 'geosplats', label: 'GeoSplats' },
   { value: 'package', label: '3D Tiles package (.3tz, .3dtiles)' },
-  { value: 'aggregate', label: 'Aggregate set (manifest)' },
 ];
-/** Behind a setting (App.tsx): a whole-globe source, no dataset to give. */
+/** Sources that are not one 3DTiled dataset, under a rule in the format menu: a set of datasets, and Bing. */
+const AGGREGATE = { value: 'aggregate', label: 'Aggregate set (manifest)' };
+/** Behind a setting (App.tsx, "Advanced sources"): a whole-globe source, no dataset to give. */
 const BING = { value: 'bing', label: 'Bing Maps 3D' };
 /** The thread count as the dataset bar shows it. */
 const workersShort = (v: string) => (v === 'auto' ? 'auto' : v === '' ? '1' : v);
 /** The format as the dataset bar shows it: its name without the gloss the menu gives. */
-const formatLabel = (value: string) => ([...FORMATS, BING].find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
+const formatLabel = (value: string) => ([...FORMATS, AGGREGATE, BING].find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
 const MODES = [
   { value: 'none', label: 'Stream', title: 'cache=none: tiles are built when they are asked for, nothing is stored' },
   { value: 'hierarchy', label: 'Index first', title: 'cache=hierarchy: the whole hierarchy is read once and kept in memory, tiles are still built on demand' },
@@ -65,15 +66,10 @@ export function DatasetCard({ app }: { app: AppModel }) {
   const { form, patchForm, say } = app;
   const guessed = guessFormat(form.src);
   const placed = form.lon.trim() !== '' && form.lat.trim() !== '';
-  // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets)
+  // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets below)
   const aggregate = form.format === 'aggregate';
-  const manifestSrc = aggregate && form.src.trim() !== '' && !isSetName(form.src);
-  async function addToSets() {
-    const name = await importManifest(form.src, say);
-    if (name) patchForm({ src: name });
-  }
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
-  const formats = app.showBing || form.format === 'bing' ? [...FORMATS, BING] : FORMATS;
+  const others = app.showBing || form.format === 'bing' ? [AGGREGATE, BING] : [AGGREGATE];
   /** The Advanced options of the format the form goes by; '' removes one (the server's default). */
   const options = optionsFor(form.format || guessed);
   const given = new URLSearchParams(form.params);
@@ -153,11 +149,12 @@ export function DatasetCard({ app }: { app: AppModel }) {
 
   return (
     <Card id="dataset-card">
+      <StepTitle n={1} className="mb-3">3DTiled input dataset endpoint</StepTitle>
       <UrlBar>
-        <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)}
-          list={aggregate ? SET_NAMES_LIST : undefined} autoComplete="off"
-          placeholder={aggregate ? 'A set name (suggested as you type), or a manifest path or URL' : 'Dataset URL or path: https://…/cloud.js, C:\\data\\scan.copc.laz'} className="flex-1" />
-        {aggregate && <SetNames />}
+        {aggregate
+          ? <div className="min-w-0 flex-1"><SetField id="src" value={form.src} onChange={typed} placeholder="A set name (listed as you type), or a manifest path or URL" /></div>
+          : <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)} autoComplete="off"
+              placeholder={'Dataset URL or path: https://…/cloud.js, C:\\data\\scan.copc.laz'} className="flex-1" />}
         <Tip text="Replace the field with the dataset URL or path in the clipboard. Ctrl+Z in the field gives back what it held"><Button id="paste-src" onClick={paste}>Paste</Button></Tip>
         {/* Outside the Electrobun host (the bundle rendered in a plain browser) the native dialog cannot exist. */}
         {pickerAvailable() && <Tip text="Pick a dataset file: .copc.laz, .rad, .lcc, .3tz, .slpk, .nxs…, or the entry file of a dataset that is a folder (cloud.js, metadata.json, lod-meta.json, tileset.json, metadata.xml)"><Button id="browse-file" onClick={browse}>File…</Button></Tip>}
@@ -178,7 +175,9 @@ export function DatasetCard({ app }: { app: AppModel }) {
           <DropdownMenuContent className="min-w-48">
             {/* "auto" stands for the empty format: a menu item needs a value */}
             <DropdownMenuRadioGroup value={form.format || 'auto'} onValueChange={(v) => chooseFormat(v === 'auto' ? '' : String(v))}>
-              {formats.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
+              {FORMATS.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
+              <DropdownMenuSeparator />
+              {others.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value} data-format={f.value} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -199,12 +198,6 @@ export function DatasetCard({ app }: { app: AppModel }) {
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-
-        {manifestSrc && pickerAvailable() && (
-          <Tip text="Copy this manifest into the app's sets folder: the set is then named, listed below, and kept if the file moves. Its datasets' bounds are baked when it has none">
-            <Button id="aggregate-add" variant="outline" size="sm" onClick={() => void addToSets()}>Add to sets</Button>
-          </Tip>
-        )}
 
         <span className="flex-1" />
         <Segmented id="cache" value={form.cache} onChange={(v) => patchForm({ cache: v })} options={aggregate ? MODES.slice(0, 2) : MODES} className="h-8" />
@@ -278,6 +271,12 @@ export function StreamTab({ app }: { app: AppModel }) {
   const [editing, setEditing] = useState<string | null>(null);
   const before = useRef<StreamEntry | null>(null);
   const current = url ? streams.list.find((e) => sameStream(e, app.dataset())) : undefined;
+  // a manifest's path or URL (not a set name): read in place by this URL, or copied into the sets folder
+  const manifestSrc = form.format === 'aggregate' && form.src.trim() !== '' && !isSetName(form.src) && pickerAvailable();
+  async function addToSets() {
+    const name = await importManifest(form.src, app.say);
+    if (name) app.patchForm({ src: name });
+  }
   const editedRow = editing ? streams.list.find((e) => e.id === editing) : undefined;
   if (editing && !editedRow) setEditing(null);   // removed while in the form
 
@@ -346,13 +345,20 @@ export function StreamTab({ app }: { app: AppModel }) {
     <section>
       <Card id="stream-card">
         <div className="mb-3 flex items-center gap-1.5">
-          <CardTitle>Tileset URL</CardTitle>
+          <StepTitle n={2}>Output tileset URL</StepTitle>
           <Info label="About this URL">
             <p className="m-0">A 3D Tiles URL for Cesium for Unreal or Unity, QGIS or CesiumJS. The dataset is converted on demand <strong>while this app runs</strong>; nothing is uploaded or written to disk.</p>
             <p className="m-0"><strong>Point cloud in Cesium for Unreal:</strong> set the tileset's <em>Maximum Screen Space Error</em> to 1 or 2 (its default, 16, suits meshes), then turn on <em>Attenuation</em> under <em>Point Cloud Shading</em>, or every point stays 1 px.</p>
           </Info>
         </div>
-        <CopyField id="url" copyId="copy" value={url} placeholder="Enter a dataset above" label="Copy URL" onCopied={served} />
+        {/* a manifest's path: the main action is to keep it as a named set; the URL that reads it in place still copies */}
+        <CopyField id="url" copyId="copy" value={url} placeholder="Enter a dataset above" label={manifestSrc ? undefined : 'Copy URL'} onCopied={served}>
+          {manifestSrc && (
+            <Tip text="Copy this manifest into the app's sets folder: the set is then named, listed below, and kept if the file moves. Its datasets' bounds are baked when it has none">
+              <Button id="aggregate-add" onClick={() => void addToSets()}>Add to sets</Button>
+            </Tip>
+          )}
+        </CopyField>
         <Actions>
           <PreviewControl id="preview" disabled={!url} onPreview={preview} />
           {editedRow
@@ -360,8 +366,8 @@ export function StreamTab({ app }: { app: AppModel }) {
                 <Tip text={`Write the form back to ${editedRow.name}`}><Button id="stream-save" variant="default" disabled={!url} onClick={saveEdit}>Save</Button></Tip>
                 <Button id="stream-cancel" variant="ghost" onClick={cancelEdit}>Cancel</Button>
               </>
-            : <Tip text={current ? `In the list as ${current.name}` : 'Add to the streams below. Copying or previewing adds it too'}>
-                <Button id="stream-add" size="icon" className="size-9" aria-label="Add to the streams" disabled={!url || !!current} onClick={add}><PlusIcon className="size-4" /></Button>
+            : <Tip text={current ? `Running as ${current.name}` : 'Add it to the running streams below. Copying or previewing adds it too'}>
+                <Button id="stream-add" variant="outline" disabled={!url || !!current} onClick={add}>{current ? 'Streaming' : 'Stream it'}</Button>
               </Tip>}
           <span className="flex-1" />
           <DropdownMenu>

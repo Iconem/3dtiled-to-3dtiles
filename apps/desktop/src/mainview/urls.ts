@@ -35,6 +35,16 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Default' }, { value: 'box', label: 'Box' }, { value: 'density', label: 'Density' }] },
   { key: 'transform', label: 'Compression', formats: MESHES, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders)',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }, { value: 'draco', label: 'Draco' }, { value: 'decompress', label: 'Decompress' }] },
+  // the demo viewer's other pills that change the URL: prefetch (lazy streams), and the aggregate's group bounds,
+  // ground snap and newest-version filter
+  { key: 'prefetch', label: 'Prefetch', formats: [...POINTS, 'vpc', ...SPLATS, ...MESHES, 'aggregate'], title: 'Stream mode only: hierarchy levels the server reads ahead in the background when the tileset opens (1 by default). 0 reads nothing ahead; more makes the first refinements quicker',
+    choices: [{ value: '', label: 'Default (1)' }, { value: '0', label: 'None' }, { value: '2', label: '2 levels' }, { value: '3', label: '3 levels' }] },
+  { key: 'bv', label: 'Group bounds', formats: ['aggregate'], title: 'How the mosaic’s group tiles are bounded: the quadtree cell itself (the default), or a sphere, region or box fitted to the datasets inside',
+    choices: [{ value: '', label: 'Cell' }, { value: 'sphere', label: 'Sphere' }, { value: 'region', label: 'Region' }, { value: 'box', label: 'Box' }] },
+  { key: 'snap', label: 'Ground snap', formats: ['aggregate'], title: 'Put each dataset on the ground, one by one: on the WGS84 ellipsoid, or on the Mapterhorn terrain (ellipsoidal heights, as Cesium World Terrain or a quantized-mesh terrain expect)',
+    choices: [{ value: '', label: 'Off' }, { value: 'wgs84', label: 'Ellipsoid' }, { value: 'mapterhorn-ellipsoid', label: 'Terrain' }] },
+  { key: 'latest', label: 'Versions', formats: ['aggregate'], title: 'Every version of a dataset, or only the newest of each',
+    choices: [{ value: '', label: 'All' }, { value: '1', label: 'Newest only' }] },
 ];
 export const optionsFor = (format: string) => STREAM_OPTIONS.filter((o) => o.formats.includes(format));
 
@@ -125,15 +135,38 @@ export function guessFormat(src: string): string {
   return '';
 }
 
-/** Short display name from a path or URL — the entry file name is the same for every dataset. */
+/** A path segment that names nothing: a UUID, a hash, a long run of digits or hex, or a generic word. */
+export function isOpaqueName(s: string): boolean {
+  const t = s.replace(/\.[a-z0-9]{1,6}$/i, '');
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)
+    || /^[0-9a-f]{12,}$/i.test(t) || /^\d{5,}$/.test(t)
+    || (/^[A-Za-z0-9_-]{16,}$/.test(t) && /\d/.test(t) && !/[aeiou]{1}[a-z]{3,}/i.test(t))
+    || /^(s|api|v\d+|data|files?|tiles?|tileset|scene|layers?|\d+|output|out|public|static|assets?|latest|sceneserver|mapserver|featureserver|services|rest|arcgis|hosted)$/i.test(t);
+}
+
+const ADJ = ['amber', 'bold', 'calm', 'dusky', 'eager', 'fair', 'gentle', 'hazel', 'ivory', 'jolly', 'keen', 'lofty', 'mellow', 'noble', 'olive', 'proud', 'quiet', 'rosy', 'sunny', 'tidy', 'urban', 'vivid', 'warm', 'young', 'zesty', 'brisk', 'crisp', 'misty', 'stony', 'sandy', 'silver', 'velvet'];
+const NOUN = ['arch', 'basin', 'cairn', 'delta', 'fjord', 'grove', 'harbor', 'island', 'keep', 'lagoon', 'mesa', 'nave', 'oasis', 'plaza', 'quarry', 'ridge', 'spire', 'temple', 'valley', 'wharf', 'abbey', 'bridge', 'canyon', 'dune', 'forum', 'gate', 'hill', 'tower', 'vault', 'cliff', 'citadel', 'atrium'];
+
+/** Three friendly words, always the same for the same source: the last fallback for a name. */
+export function friendlyName(src: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < src.length; i++) { h ^= src.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return `${ADJ[h % 32]}-${ADJ[(h >>> 5) % 32]}-${NOUN[(h >>> 10) % 32]}`;
+}
+
+/**
+ * Short display name from a path or URL: the entry file name is the same for every dataset, and share links end in
+ * an id, so the nearest readable segment wins, then three friendly words. The dataset's own title (datasetTitle,
+ * read afterwards) replaces it when the source has one.
+ */
 export function nameFor(src: string): string {
-  const clean = src.split('?')[0]!.replace(/[\\/]+$/, '');
-  const parts = clean.split(/[\\/]/).filter(Boolean);
-  const last = parts.pop() ?? src;
-  if (/^(tileset\.json|cloud\.js|metadata\.json|lod-meta\.json|meta\.lcc)$/i.test(last)) {
-    return parts.pop() ?? last;
+  const clean = src.split(/[?#]/)[0]!.replace(/[\\/]+$/, '');
+  const parts = clean.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[\\/]/).filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+  if (parts.length && /^(tileset\.json|cloud\.js|metadata\.json|lod-meta\.json|meta\.lcc|ept\.json|3dscenelayer\.json)$/i.test(parts[parts.length - 1]!)) parts.pop();
+  for (let i = parts.length - 1; i >= 0 && i >= parts.length - 5; i--) {
+    if (!isOpaqueName(parts[i]!) && !/^[a-z]:$/i.test(parts[i]!)) return parts[i]!;
   }
-  return last;
+  return friendlyName(src);
 }
 
 export const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;

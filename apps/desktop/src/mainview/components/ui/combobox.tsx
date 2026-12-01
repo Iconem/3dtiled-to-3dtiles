@@ -65,6 +65,17 @@ function ComboboxSearch({ className, ...props }: ComboboxPrimitive.Input.Props) 
   )
 }
 
+/** The combobox's own text field, as a form's input (the value can be typed freely). */
+function ComboboxInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
+  return (
+    <ComboboxPrimitive.Input
+      data-slot="combobox-input"
+      className={cn("h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25", className)}
+      {...props}
+    />
+  )
+}
+
 function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   return (
     <ComboboxPrimitive.List
@@ -148,6 +159,7 @@ export {
   ComboboxTrigger,
   ComboboxContent,
   ComboboxSearch,
+  ComboboxInput,
   ComboboxList,
   ComboboxItem,
   ComboboxGroup,

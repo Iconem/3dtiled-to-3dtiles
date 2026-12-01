@@ -14,7 +14,7 @@
  * (the dataset form, the library). The tabs are in their own files. A passing message is a toast; what a run says
  * stays in its card.
  */
-import { CircleHelpIcon, SettingsIcon } from 'lucide-react';
+import { CircleHelpIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -185,7 +185,9 @@ export function App() {
     void (async () => {
       const info = await pickerRpc!.request.appInfo({}).catch(() => null);
       if (info?.version) {
-        setVersion({ label: `v${buildLabel(info.version, info.hash)}`, title: `Version ${info.version} (the build day), build ${info.hash ?? 'unknown'}` });
+        // the commit it was built from names a build; the version is its day, the Electrobun hash its bundle
+        const label = info.commit ? `v${info.version} · ${info.commit.slice(0, 7)}` : `v${buildLabel(info.version, info.hash)}`;
+        setVersion({ label, title: `Version ${info.version} (the build day)${info.commit ? `, commit ${info.commit.slice(0, 7)}` : ''}, build ${info.hash ?? 'unknown'}` });
       }
       // The file wins; a first run with this version starts it from what localStorage holds.
       const stored = await pickerRpc!.request.readLibrary({}).catch(() => null);
@@ -207,16 +209,30 @@ export function App() {
       toast.error('The update could not be installed', { id: 'update', description: 'It will be offered again at the next launch.', duration: 8000 });
     });
   }, []);
+  // set by the effect below: follows the update status again, after the footer's button asked for a new check
+  const followUpdate = useRef<((manual: boolean) => void) | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const checkNow = useCallback(async () => {
+    if (!pickerRpc || checkingUpdate) return;
+    setCheckingUpdate(true);
+    const s = await pickerRpc.request.checkUpdate({}).catch(() => null);
+    if (!s) { setCheckingUpdate(false); toast.error('Could not look for an update', { id: 'update' }); return; }
+    followUpdate.current?.(true);
+  }, [checkingUpdate]);
   useEffect(() => {
     if (!pickerAvailable()) return;
     let stop = false, timer: ReturnType<typeof setTimeout> | undefined;
-    let misses = 0;
+    let misses = 0, manual = false;
     const poll = async () => {
       // A request can time out (the RPC answers within 1 s, and the host is busy unpacking a download): ask again.
       const s = await pickerRpc!.request.updateStatus({}).catch(() => null);
       if (stop) return;
       if (!s) { if (++misses < 600) timer = setTimeout(poll, 3000); return; }
       const name = s.version ? `3D Tiled ${buildLabel(s.version, s.hash)}` : 'A new 3D Tiled build';
+      if (s.state !== 'checking') setCheckingUpdate(false);
+      // asked from the footer: say how the check ended, even when there is nothing new
+      if (manual && s.state === 'none') { manual = false; toast.success('3D Tiled is up to date', { id: 'update', duration: 4000 }); return; }
+      if (manual && s.state === 'error' && !s.version) { manual = false; toast.error('Could not look for an update', { id: 'update', description: s.message, duration: 8000 }); return; }
       if (s.state === 'downloading') {
         toast('Update available', { id: 'update', description: <UpdateProgress name={name} progress={s.progress} bytes={s.bytes} />, duration: Infinity, closeButton: true });
       } else if (s.state === 'ready') {
@@ -237,7 +253,8 @@ export function App() {
       timer = setTimeout(poll, s.state === 'downloading' ? 1000 : 2000);
     };
     void poll();
-    return () => { stop = true; clearTimeout(timer); };
+    followUpdate.current = (m) => { manual = m; misses = 0; clearTimeout(timer); void poll(); };
+    return () => { stop = true; clearTimeout(timer); followUpdate.current = null; };
   }, [applyUpdate]);
   // After an update: say so once, at the first launch of the new build.
   useEffect(() => {
@@ -317,8 +334,8 @@ export function App() {
                 <Choice id="stream-workers" value={workers} onChange={setWorkers} options={WORKERS} />
               </Field>
               <SharedSetsFolder say={say} />
-              <Field label="Sources" info={<p className="m-0">Bing Maps 3D streamed as 3D Tiles (no key; the Bing terms are yours to hold). Off, it is not in the format menu.</p>}>
-                <Check id="show-bing" checked={showBing} onChange={setShowBing}>Bing Maps 3D in the format menu</Check>
+              <Field label="Sources" info={<p className="m-0">Whole-globe sources streamed as 3D Tiles, under a rule in the format menu: Bing Maps 3D for now (no key; its terms are yours to hold).</p>}>
+                <Check id="show-bing" checked={showBing} onChange={setShowBing}>Advanced sources in the format menu</Check>
               </Field>
             </DialogContent>
           </Dialog>
@@ -348,7 +365,14 @@ export function App() {
         </Tabs>
 
         <footer className="mt-auto pt-3 text-xs text-muted-foreground">
-          {version && <Tip text={`${version.title}. Opens the release on GitHub.`}><a id="version" href={RELEASE_URL} target="_blank" rel="noreferrer" className={footLink}>{version.label}</a></Tip>}
+          {version && <span className="inline-flex items-center gap-1">
+            <Tip text={`${version.title}. Opens the release on GitHub.`}><a id="version" href={RELEASE_URL} target="_blank" rel="noreferrer" className={footLink}>{version.label}</a></Tip>
+            <Tip text="Look for an update now">
+              <Button id="check-update" size="icon" variant="ghost" className="size-6 text-muted-foreground" aria-label="Look for an update" disabled={checkingUpdate || !!update} onClick={() => void checkNow()}>
+                <RefreshCwIcon className={cn('size-3.5', checkingUpdate && 'animate-spin')} />
+              </Button>
+            </Tip>
+          </span>}
         </footer>
       </div>
 

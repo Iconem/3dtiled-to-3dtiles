@@ -21,7 +21,7 @@
  * link's settings, on the row's own source.
  */
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { ExternalLinkIcon, KeyRoundIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { ExternalLinkIcon, KeyRoundIcon, MoreHorizontalIcon, PlusIcon, Rows2Icon, Rows4Icon, Trash2Icon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import type { TerrainServiceStatus } from '../shared/rpc-schema';
 import type { AppModel } from './App';
 import { Card, CardHead, CardHeadActions, CardTitle } from './components/Card';
-import { Chip, Choice, CopyButton, Hint, Info, TextInput, Tip, UrlBar } from './components/bits';
+import { Chip, Choice, CopyButton, FoldCard, Hint, Info, TextInput, Tip, UrlBar } from './components/bits';
 import { openExternal, pickerAvailable, pickerRpc } from './host';
 import { newId } from './library';
 import { HEALTH_LOOK, type Health } from './StreamsList';
@@ -467,8 +467,8 @@ function useLayerHealth(url: string): [Health, () => void] {
   return [h, () => setNonce((n) => n + 1)];
 }
 
-function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
-  s: TerrainSource; base: string; keyParam?: KeyParam; keyField?: ReactNode; onPatch: (p: Partial<TerrainSource>) => void; onRemove: () => void;
+function SourceRow({ s, base, keyParam, keyField, condensed, onPatch, onRemove }: {
+  s: TerrainSource; base: string; keyParam?: KeyParam; keyField?: ReactNode; condensed?: boolean; onPatch: (p: Partial<TerrainSource>) => void; onRemove: () => void;
 }) {
   const url = terrainUrl(base, s, keyParam);
   const [health, recheck] = useLayerHealth(base && (!keyParam || keyParam.value) ? layerJsonUrl(base, s, keyParam) : '');
@@ -476,12 +476,14 @@ function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
   const [name, setName] = useState(s.name);
   const commit = () => { const n = name.trim() || nameOf(s.src); setName(n); if (n !== s.name) onPatch({ name: n }); };
   return (
-    <li data-terrain-id={s.id} className="rounded-md border border-border p-2">
+    <li data-terrain-id={s.id} className={cn('rounded-md border border-border', condensed ? 'px-1.5 py-1' : 'p-2')}>
       <div className="flex items-center gap-1">
         <input aria-label="Source name" value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(s.name); e.currentTarget.blur(); } }}
           className="h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-sm font-medium text-foreground outline-none hover:border-input focus-visible:border-ring" />
-        {s.view ? <Chip>Terrain Viewer link</Chip> : s.encoding && <Chip>{ENCODINGS.find((e) => e.value === s.encoding)?.label ?? s.encoding}</Chip>}
+        {condensed
+          ? <Choice value={s.view && s.output === 'link' ? 'view' : s.output} onChange={(v) => onPatch({ output: v })} options={s.view ? linkOutputs(s.view) : OUTPUTS} className="h-7 w-40 flex-none text-xs" />
+          : s.view ? <Chip>Terrain Viewer link</Chip> : s.encoding && <Chip>{ENCODINGS.find((e) => e.value === s.encoding)?.label ?? s.encoding}</Chip>}
         {base && (
           <Tip text={health.detail || 'Request the layer.json once to see that it answers'}>
             <button type="button" data-health={health.state} aria-label={`Status: ${look.label}. Check again`} onClick={recheck} className="cursor-pointer rounded-full">
@@ -489,12 +491,14 @@ function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
             </button>
           </Tip>
         )}
-        <Tip text={s.view ? 'Open the link in Terrain Viewer, to change its look (paste the new link to add it)' : 'Open the source in Terrain Viewer (web)'}>
-          <Button size="icon" variant="ghost" className="size-7" aria-label="Open in Terrain Viewer" data-action="open" onClick={() => openExternal(viewerLinkOf(s))}><ExternalLinkIcon /></Button>
-        </Tip>
+        {condensed
+          ? <CopyButton text={url} title={s.output === 'qm' ? 'Copy layer.json URL' : 'Copy tile URL'} variant="ghost" className="size-7" />
+          : <Tip text={s.view ? 'Open the link in Terrain Viewer, to change its look (paste the new link to add it)' : 'Open the source in Terrain Viewer (web)'}>
+              <Button size="icon" variant="ghost" className="size-7" aria-label="Open in Terrain Viewer" data-action="open" onClick={() => openExternal(viewerLinkOf(s))}><ExternalLinkIcon /></Button>
+            </Tip>}
         <Tip text="Remove"><Button size="icon" variant="ghost" className="size-7" aria-label="Remove" data-action="remove" onClick={onRemove}><Trash2Icon /></Button></Tip>
       </div>
-      <div className="mt-1 flex flex-col gap-1.5">
+      <div hidden={condensed} className="mt-1 flex flex-col gap-1.5">
         <Tip text={s.view ? `${s.view.link}\nSource: ${s.src}` : s.src}><input aria-label="Source" readOnly value={s.view ? s.view.link : s.src} spellCheck={false} className={cn(roField, 'border-transparent bg-transparent text-muted-foreground')} /></Tip>
         {keyField}
         <UrlBar>
@@ -508,6 +512,8 @@ function SourceRow({ s, base, keyParam, keyField, onPatch, onRemove }: {
   );
 }
 
+const CONDENSED_KEY = '3dtiled-desktop-terrain-condensed';
+
 export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) {
   const svc = useService(active, app.say);
   const base = svc.st?.state === 'running' ? svc.st.url ?? '' : '';
@@ -515,6 +521,8 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
   const change = useCallback((f: (l: TerrainSource[]) => TerrainSource[]) => setList((l) => { const next = f(l); save(next); return next; }), []);
   const [src, setSrc] = useState('');
   const [encoding, setEncoding] = useState('');
+  const [condensed, setCondensedState] = useState(() => { try { return localStorage.getItem(CONDENSED_KEY) === '1'; } catch { return false; } });
+  const setCondensed = (v: boolean) => { setCondensedState(v); try { localStorage.setItem(CONDENSED_KEY, v ? '1' : '0'); } catch { /* this session */ } };
   const library = useLibrary(base);
   const [keys, setKey] = useKeys();
   const keyOf = (v: string): KeyParam | undefined => { const n = keyNameOf(v, library); return n ? { name: n, value: keys[n] ?? '' } : undefined; };
@@ -574,11 +582,7 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
   return (
     <>
       <ServiceCard svc={svc} say={app.say} />
-      <Card id="terrain-sources">
-        <CardHead>
-          <CardTitle>Sources</CardTitle>
-          {list.length > 0 && <span className="text-xs text-muted-foreground">{list.length}</span>}
-          <span className="flex-1" />
+      <FoldCard id="terrain-sources" title="Sources" count={list.length} actions={<>
           <Tip text="Set a source and its look up there, copy the link and paste it here">
             <Button id="terrain-open-viewer" variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={() => openExternal(TERRAIN_VIEWER)}>Terrain Viewer<ExternalLinkIcon className="size-3.5" /></Button>
           </Tip>
@@ -588,7 +592,14 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
             <p className="m-0">Each other row gives the <strong>layer.json</strong> for Cesium clients, or the XYZ tiles of one analysis. Heights are on the WGS84 ellipsoid (the EGM96 geoid added).</p>
             <p className="m-0">A source that needs an API key (Mapbox, MapTiler, Cesium ion) gets a key field: the key stays on this machine and goes into the URL as the service expects.</p>
           </Info>
-        </CardHead>
+          {list.length > 0 && (
+            <Tip text={condensed ? 'Show each source’s address and URL' : 'One line a source: its name, what it gives, and its URL to copy'}>
+              <Button id="terrain-condensed" size="icon" variant="ghost" className="size-7" aria-label="Condensed view" aria-pressed={condensed} onClick={() => setCondensed(!condensed)}>
+                {condensed ? <Rows2Icon /> : <Rows4Icon />}
+              </Button>
+            </Tip>
+          )}
+        </>}>
         <form className="flex items-stretch gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <SourceField value={src} onChange={setSrc} groups={library} />
           <Choice id="terrain-encoding" value={encoding} onChange={setEncoding} options={ENCODINGS} title="How the source is encoded" className="w-32 flex-none" />
@@ -598,15 +609,15 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
         {list.length === 0 ? (
           <Hint className="mt-2">Nothing yet. <button type="button" id="terrain-sample" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-foreground underline-offset-2 hover:underline" onClick={() => add(SAMPLE, 'terrarium')}>Add AWS Terrain Tiles</button></Hint>
         ) : (
-          <ul id="terrain-list" className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+          <ul id="terrain-list" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 mt-3 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
             {list.map((s) => (
-              <SourceRow key={s.id} s={s} base={base} keyParam={keyOf(s.src)}
+              <SourceRow key={s.id} s={s} base={base} keyParam={keyOf(s.src)} condensed={condensed}
                 keyField={(() => { const k = keyOf(s.src); return k ? <KeyField name={k.name} value={k.value} onChange={(x) => setKey(k.name, x)} /> : null; })()}
                 onPatch={(p) => change((l) => l.map((e) => (e.id === s.id ? { ...e, ...p } : e)))} onRemove={() => remove(s)} />
             ))}
           </ul>
         )}
-      </Card>
+      </FoldCard>
     </>
   );
 }

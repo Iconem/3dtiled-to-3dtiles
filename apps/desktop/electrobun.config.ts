@@ -49,6 +49,9 @@ export default {
 			// Applications), though the first launch then asks for Open Anyway. Local prototype builds just
 			// want the .app bundle, and building a DMG every time is slow.
 			createDmg: process.env.ELECTROBUN_CODESIGN === "1" || process.env.ELECTROBUN_DMG === "1",
+			// Compiled to .icns by iconutil; without it the app shows Electrobun's placeholder icon.
+			// Regenerate with `python -I apps/desktop/scripts/make-mac-iconset.py`.
+			icons: "icon.iconset",
 		},
 		linux: {
 			bundleCEF: false,

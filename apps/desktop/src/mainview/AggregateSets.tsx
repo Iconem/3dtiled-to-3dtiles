@@ -7,12 +7,14 @@
  *
  * A manifest's URLs are often share links: the list shows names and counts only.
  */
-import { FlameIcon, Trash2Icon } from 'lucide-react';
+import { PackageIcon, Trash2Icon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '@/components/ui/combobox';
+import { cn } from '@/lib/utils';
 import type { AggregateSetInfo } from '../shared/rpc-schema';
 import type { AppModel } from './App';
-import { Chip, CopyButton, Field, FoldCard, Hint, Tip } from './components/bits';
+import { Chip, CopyButton, Field, FoldCard, Hint, StepTitle, Tip } from './components/bits';
 import { base, pickDataset, pickerAvailable, pickerRpc } from './host';
 import { aggregateUrl } from './urls';
 
@@ -31,32 +33,74 @@ export async function importManifest(src: string, say: AppModel['say']): Promise
   return r.imported;
 }
 
-/** The id of the `<datalist>` of set names the dataset field suggests from (SetNames). */
-export const SET_NAMES_LIST = 'aggregate-set-names';
+/** The server's built-in sets the picker offers; the others still answer when their name is typed. */
+const BUILTIN_SHOWN = new Set(['open', 'openheritage3d']);
+type SetRow = { name: string; label: string; count: number | null; where: 'built-in' | 'local' | 'shared' };
 
 /**
- * The set names the app's server knows, as suggestions for the dataset field: its demo.json (built-in sets, the app's
- * folder and the shared one, unlisted ones included on this machine), asked again after an import.
+ * The set names the app's server knows (its demo.json: built-in sets, the app's folder and the shared one, unlisted
+ * ones included on this machine), with where each lives, asked again after an import.
  */
-export function SetNames() {
-  const [names, setNames] = useState<Array<{ name: string; label: string }>>([]);
+function useSetRows(): SetRow[] {
+  const [rows, setRows] = useState<SetRow[]>([]);
   useEffect(() => {
     if (!base) return;
-    const load = () => fetch(`${base}/aggregate/demo.json`).then((r) => (r.ok ? r.json() : {}))
-      .then((d: Record<string, { label?: string; count?: number }>) => setNames(Object.entries(d).map(([name, v]) => ({ name, label: `${v.label ?? name}${v.count ? ` (${v.count})` : ''}` }))))
-      .catch(() => { /* no suggestions */ });
+    const load = async () => {
+      const demo: Record<string, { label?: string; count?: number }> = await fetch(`${base}/aggregate/demo.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      const mine = pickerRpc ? await pickerRpc.request.aggregateSets({ action: 'list' }).then((r) => r.sets).catch(() => [] as AggregateSetInfo[]) : [];
+      const own = new Map(mine.map((s) => [s.name, s]));
+      const out: SetRow[] = mine.map((s) => ({ name: s.name, label: s.label ?? s.name, count: s.count, where: s.shared ? 'shared' : 'local' }));
+      for (const [name, v] of Object.entries(demo)) {
+        if (!own.has(name) && BUILTIN_SHOWN.has(name)) out.push({ name, label: v.label ?? name, count: v.count ?? null, where: 'built-in' });
+      }
+      setRows(out);
+    };
     void load();
     window.addEventListener(SETS_CHANGED, load);
     return () => window.removeEventListener(SETS_CHANGED, load);
   }, []);
-  return <datalist id={SET_NAMES_LIST}>{names.map((n) => <option key={n.name} value={n.name} label={n.label} />)}</datalist>;
+  return rows;
 }
+
+/**
+ * The dataset field while the format is *Aggregate set*: a set name, picked from the list as you type, or a manifest's
+ * path or URL typed or pasted as is.
+ */
+export function SetField({ id, value, onChange, placeholder, className }: { id: string; value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  const rows = useSetRows();
+  const byName = new Map(rows.map((r) => [r.name, r]));
+  const pathLike = /[\\/]/.test(value);
+  return (
+    <Combobox items={rows.map((r) => r.name)} inputValue={value} onInputValueChange={(v) => onChange(String(v ?? ''))} autoHighlight={false}>
+      <ComboboxInput id={id} aria-label="Aggregate set: a set name, or a manifest path or URL" placeholder={placeholder} autoComplete="off" spellCheck={false} className={cn('h-9', className)} />
+      <ComboboxContent className="min-w-72">
+        {!pathLike && <ComboboxEmpty>No set by that name. A manifest path or URL works too.</ComboboxEmpty>}
+        <ComboboxList>
+          {(name: string) => {
+            const r = byName.get(name);
+            return (
+              <ComboboxItem key={name} value={name} data-set-choice={name} className="py-1">
+                <span className="min-w-0 flex-1 truncate" title={r?.label}>{name}</span>
+                {r?.count != null && <span className="text-xs text-muted-foreground tabular-nums">{r.count}</span>}
+                <Chip className="h-4 px-1.5">{r?.where ?? 'built-in'}</Chip>
+              </ComboboxItem>
+            );
+          }}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/** A folder under %LOCALAPPDATA% as Windows writes it, shorter than the user's whole path. */
+const shortDir = (dir: string) => dir.replace(/^[A-Za-z]:\\Users\\[^\\]+\\AppData\\Local\\/i, '%LOCALAPPDATA%\\');
 
 /** Settings: a shared folder of sets (a NAS), served beside the app's own folder. */
 export function SharedSetsFolder({ say }: { say: AppModel['say'] }) {
   const [shared, setShared] = useState<string | null>(null);
+  const [dir, setDir] = useState('');
   const host = pickerAvailable() && !!pickerRpc;
-  useEffect(() => { if (host) void pickerRpc!.request.aggregateSets({ action: 'list' }).then((r) => setShared(r.shared)).catch(() => {}); }, [host]);
+  useEffect(() => { if (host) void pickerRpc!.request.aggregateSets({ action: 'list' }).then((r) => { setShared(r.shared); setDir(r.dir); }).catch(() => {}); }, [host]);
   if (!host) return null;
   async function choose(folder: string | null) {
     const r = await pickerRpc!.request.aggregateSets({ action: 'shared', folder }).catch((e) => ({ shared, error: String(e), sets: [] as AggregateSetInfo[] }));
@@ -72,7 +116,9 @@ export function SharedSetsFolder({ say }: { say: AppModel['say'] }) {
   return (
     <Field label="Shared sets folder" info={<p className="m-0">A folder of set manifests (a NAS share, a synced folder), served by their file names beside the app's own sets, read again at each request. A set of the same name in the app's folder wins.</p>}>
       <div className="flex items-center gap-1">
-        <Hint id="shared-sets-folder" className="m-0 min-w-0 flex-1 truncate" title={shared ?? undefined}>{shared ?? 'None'}</Hint>
+        {shared
+          ? <Hint id="shared-sets-folder" className="m-0 min-w-0 flex-1 truncate" title={shared}>{shared}</Hint>
+          : <Tip text={dir ? `None: the app's own folder only,\n${dir}` : 'None: the app\'s own folder only'}><Hint id="shared-sets-folder" className="m-0 min-w-0 flex-1 truncate">{dir ? shortDir(dir) : 'None'}</Hint></Tip>}
         <Button id="shared-sets-browse" size="sm" variant="outline" onClick={() => void browse()}>Choose…</Button>
         {shared && <Button id="shared-sets-clear" size="sm" variant="ghost" onClick={() => void choose(null)}>Clear</Button>}
       </div>
@@ -155,7 +201,7 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
 
   const list = agg.sets ?? [];
   return (
-    <FoldCard id="aggregate-sets" title="Aggregate sets" count={list.length} defaultOpen={list.length > 0}
+    <FoldCard id="aggregate-sets" title={<StepTitle n={4}>Aggregate sets</StepTitle>} count={list.length} defaultOpen={list.length > 0}
       actions={<Tip text="Copy a set manifest ({ label, entries: [{ url, format }] }) into the app's sets folder"><Button id="aggregate-import" size="sm" variant="outline" onClick={pick}>Import…</Button></Tip>}>
       {!list.length && <Hint>No set yet. Import a manifest, or choose the format <em>Aggregate set</em> for a manifest path or URL above.</Hint>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -176,7 +222,7 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
                 {job
                   ? <Button size="sm" variant="ghost" data-action="cancel-bake" onClick={() => agg.cancel(job.id)}>Cancel</Button>
                   : <Tip text="Probe each dataset once and write its placement into the manifest, so the mosaic opens without fetching every root">
-                      <Button size="icon" variant="ghost" className="size-7" aria-label="Bake bounds" data-action="bake" onClick={() => void agg.bake(s)}><FlameIcon /></Button>
+                      <Button size="icon" variant="ghost" className="size-7" aria-label="Bake bounds" data-action="bake" onClick={() => void agg.bake(s)}><PackageIcon /></Button>
                     </Tip>}
                 {s.shared ? null : confirm === s.name
                   ? <Button size="sm" variant="outline" className="text-destructive" data-action="remove-confirm" onClick={() => { setConfirm(null); void agg.remove(s.name); }}>Remove</Button>
@@ -187,7 +233,7 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
           );
         })}
       </ul>
-      {agg.dir && <Hint className="mt-2 truncate" title={agg.dir}>Folder: {agg.dir}</Hint>}
+      {agg.dir && <Tip text={agg.dir}><Hint className="mt-2 truncate">Folder: {shortDir(agg.dir)}</Hint></Tip>}
       {agg.shared && <Hint className="truncate" title={agg.shared}>Shared folder: {agg.shared}</Hint>}
     </FoldCard>
   );

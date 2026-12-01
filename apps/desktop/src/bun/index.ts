@@ -330,6 +330,36 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 				} catch { return ""; }
 			},
 
+			datasetTitle: async ({ src }) => {
+				// Entry files whose JSON may carry a title; a folder means the usual entry file inside it.
+				const ENTRY = /\.(json|js|lcc)$/i;
+				const tries = ENTRY.test(src.split(/[?#]/)[0]!) ? [src] : ["tileset.json", "metadata.json", "meta.lcc", "cloud.js"].map((f) => src.replace(/[\\/]*$/, /^https?:/.test(src) ? "/" : "\\") + f);
+				for (const at of tries.slice(0, 4)) {
+					try {
+						let text: string;
+						if (/^https?:\/\//.test(at)) {
+							const r = await fetch(at, { signal: AbortSignal.timeout(5000) });
+							if (!r.ok || Number(r.headers.get("content-length") ?? 0) > 4e6) continue;
+							text = await r.text();
+						} else {
+							const { readFile, stat } = await import("node:fs/promises");
+							if ((await stat(at)).size > 4e6) continue;
+							text = await readFile(at, "utf8");
+						}
+						const j = JSON.parse(text);
+						const pick = (...vs: unknown[]) => vs.find((v) => typeof v === "string" && v.trim().length > 1 && v.trim().length <= 80 && !/^(tileset|untitled|cloud|root|scene|layer|default|name)$/i.test(v.trim()));
+						const ex = j?.asset?.extras ?? {};
+						const props = j?.properties ?? {};
+						const meta = j?.metadata?.properties ?? j?.schema?.name ?? {};
+						const t = pick(ex.name, ex.title, ex.label, j?.name, j?.title, j?.label, props.name, props.title, meta?.name, meta?.title,
+							j?.layers?.[0]?.name, j?.layers?.[0]?.alias, ex.description, j?.description);
+						if (t) return String(t).trim();
+						return "";
+					} catch { /* the next candidate */ }
+				}
+				return "";
+			},
+
 			runCli: ({ args, then }) => ({ id: cli.run(then ? [args, then] : [args]) }),
 			cliStatus: ({ id }) => cli.status(id),
 			cancelCli: ({ id }) => cli.cancel(id),
@@ -350,9 +380,22 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 
 			appInfo: async () => {
 				const local = await Updater.getLocalInfo().catch(() => null);
-				return { version: local?.version ?? null, hash: local?.hash ?? null };
+				let commit: string | null = null;
+				try {
+					// `root` is declared below a top-level await: asked before the servers are up, it is not there yet (TDZ)
+					const { readFile } = await import("node:fs/promises");
+					commit = (await readFile(`${root}/build.json`, "utf8").then(JSON.parse))?.commit ?? null;
+				} catch { /* a dev run, or too early */ }
+				return { version: local?.version ?? null, hash: local?.hash ?? null, commit };
 			},
 			updateStatus: () => update,
+			checkUpdate: () => {
+				// a download under way, or one waiting for Restart, is the answer already
+				if (update.state === "checking" || update.state === "downloading" || update.state === "ready" || update.state === "applying") return update;
+				update = { state: "checking", version: null, hash: null };
+				void checkForUpdate();
+				return update;
+			},
 			applyUpdate: async () => {
 				if (update.state !== "ready") return false;
 				update = { ...update, state: "applying" };

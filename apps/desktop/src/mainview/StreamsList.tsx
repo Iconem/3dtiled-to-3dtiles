@@ -9,14 +9,14 @@
  * the whole request), so it answers a paused row's URL to any client that already has it, as long as this app runs.
  * Paused greys the row and takes its URL out of reach here (no copy, no select), so it is not handed out again.
  */
-import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon, Settings2Icon, Trash2Icon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon, Rows2Icon, Rows4Icon, Settings2Icon, Trash2Icon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Card, CardHead, CardTitle } from './components/Card';
-import { Chip, CopyButton, Info, Tip, UrlBar } from './components/bits';
+import { Chip, CopyButton, FoldCard, Info, StepTitle, Tip, UrlBar } from './components/bits';
 import { newId, type DatasetOptions } from './library';
+import { pickerRpc } from './host';
 import { buildUrlFrom, nameFor } from './urls';
 
 export interface StreamEntry extends DatasetOptions {
@@ -48,7 +48,14 @@ export function useStreams() {
   const change = useCallback((f: (l: StreamEntry[]) => StreamEntry[]) => setList((l) => { const next = f(l); save(next); return next; }), []);
   return {
     list,
-    add: (o: DatasetOptions) => change((l) => [...l, { ...o, id: newId(), name: nameFor(o.src), addedAt: Date.now() }]),
+    add: (o: DatasetOptions) => {
+      const id = newId(), auto = nameFor(o.src);
+      change((l) => [...l, { ...o, id, name: auto, addedAt: Date.now() }]);
+      // the dataset's own title, when it has one, replaces the name made from its path (unless renamed meanwhile)
+      void pickerRpc?.request.datasetTitle({ src: o.src.trim() }).then((t) => {
+        if (t) change((l) => l.map((e) => (e.id === id && e.name === auto ? { ...e, name: t } : e)));
+      }).catch(() => {});
+    },
     patch: (id: string, p: Partial<StreamEntry>) => change((l) => l.map((e) => (e.id === id ? { ...e, ...p } : e))),
     remove: (id: string) => change((l) => l.filter((e) => e.id !== id)),
     insert: (e: StreamEntry, at: number) => change((l) => { const n = [...l]; n.splice(Math.min(at, n.length), 0, e); return n; }),
@@ -62,7 +69,11 @@ export function useStreams() {
 export type Streams = ReturnType<typeof useStreams>;
 
 /** The list under the tileset URL. `editing` is the row whose settings are in the form above; `current` the row that matches the form. */
+const CONDENSED_KEY = '3dtiled-desktop-streams-condensed';
+
 export function StreamsCard({ streams, editing, current, onEdit }: { streams: Streams; editing: string | null; current?: string; onEdit: (e: StreamEntry) => void }) {
+  const [condensed, setCondensedState] = useState(() => { try { return localStorage.getItem(CONDENSED_KEY) === '1'; } catch { return false; } });
+  const setCondensed = (v: boolean) => { setCondensedState(v); try { localStorage.setItem(CONDENSED_KEY, v ? '1' : '0'); } catch { /* this session */ } };
   if (!streams.list.length) return null;
   function remove(e: StreamEntry) {
     const at = streams.list.indexOf(e);
@@ -70,23 +81,26 @@ export function StreamsCard({ streams, editing, current, onEdit }: { streams: St
     toast(`${e.name} removed`, { action: { label: 'Undo', onClick: () => streams.insert(e, at) } });
   }
   return (
-    <Card id="streams-card">
-      <CardHead>
-        <CardTitle>Streams</CardTitle>
-        <span id="streams-count" className="text-xs text-muted-foreground">{streams.list.length}</span>
+    <FoldCard id="streams-card" title={<StepTitle n={3}>Running streams</StepTitle>} count={streams.list.length}
+      actions={<>
         <Info label="About this list">
           <p className="m-0">Every URL you add, copy or preview, kept on this machine. Each is served while this app runs.</p>
           <p className="m-0"><strong>Settings</strong> loads a stream into the form above; Save there writes it back to its row.</p>
           <p className="m-0"><strong>Pause</strong> greys the row and hides its URL from copy here. The tile-server keeps no per-URL state, so a client that already has the URL still gets tiles until the app quits.</p>
         </Info>
-      </CardHead>
-      <ul id="streams" className="m-0 flex list-none flex-col gap-2 p-0">
+        <Tip text={condensed ? 'Show each stream’s input and URL' : 'One line a stream'}>
+          <Button id="streams-condensed" size="icon" variant="ghost" className="size-7" aria-label="Condensed view" aria-pressed={condensed} onClick={() => setCondensed(!condensed)}>
+            {condensed ? <Rows2Icon /> : <Rows4Icon />}
+          </Button>
+        </Tip>
+      </>}>
+      <ul id="streams" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
         {streams.list.map((e, i) => (
           <StreamRow key={e.id} entry={e} first={i === 0} last={i === streams.list.length - 1} editing={editing === e.id} current={current === e.id}
-            streams={streams} onEdit={() => onEdit(e)} onRemove={() => remove(e)} />
+            condensed={condensed} streams={streams} onEdit={() => onEdit(e)} onRemove={() => remove(e)} />
         ))}
       </ul>
-    </Card>
+    </FoldCard>
   );
 }
 
@@ -135,8 +149,8 @@ export const HEALTH_LOOK: Record<Health['state'], { label: string; cls: string }
 
 const roField = 'h-8 min-w-0 flex-1 rounded-md border border-input bg-muted/40 px-2.5 font-mono text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25';
 
-function StreamRow({ entry: e, first, last, editing, current, streams, onEdit, onRemove }: {
-  entry: StreamEntry; first: boolean; last: boolean; editing: boolean; current: boolean; streams: Streams; onEdit: () => void; onRemove: () => void;
+function StreamRow({ entry: e, first, last, editing, current, condensed, streams, onEdit, onRemove }: {
+  entry: StreamEntry; first: boolean; last: boolean; editing: boolean; current: boolean; condensed: boolean; streams: Streams; onEdit: () => void; onRemove: () => void;
 }) {
   const url = buildUrlFrom(e);
   const [health, recheck] = useHealth(url, !!e.paused, e.cache !== 'full');
@@ -150,7 +164,7 @@ function StreamRow({ entry: e, first, last, editing, current, streams, onEdit, o
   );
   return (
     <li data-stream-id={e.id} data-paused={e.paused ? 'true' : 'false'} data-editing={editing ? 'true' : undefined} data-current={current ? 'true' : undefined}
-      className={cn('rounded-md border border-border p-2', editing && 'border-ring ring-2 ring-ring/20')}>
+      className={cn('rounded-md border border-border', condensed ? 'px-1.5 py-1' : 'p-2', editing && 'border-ring ring-2 ring-ring/20')}>
       <div className="flex items-center gap-1">
         <input aria-label="Stream name" value={name} spellCheck={false} onChange={(ev) => setName(ev.target.value)} onBlur={commit}
           onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); if (ev.key === 'Escape') { setName(e.name); ev.currentTarget.blur(); } }}
@@ -166,11 +180,12 @@ function StreamRow({ entry: e, first, last, editing, current, streams, onEdit, o
         {editing && <Chip>Editing</Chip>}
         {icon(e.paused ? 'Resume' : 'Pause', () => streams.patch(e.id, { paused: !e.paused }), e.paused ? <PlayIcon /> : <PauseIcon />, { pressed: !!e.paused, id: 'pause' })}
         {icon(editing ? 'Stop editing' : 'Settings: load into the form above', onEdit, <Settings2Icon />, { pressed: editing, id: 'edit' })}
-        {icon('Move up', () => streams.move(e.id, -1), <ArrowUpIcon />, { disabled: first, id: 'up' })}
-        {icon('Move down', () => streams.move(e.id, 1), <ArrowDownIcon />, { disabled: last, id: 'down' })}
+        {!condensed && icon('Move up', () => streams.move(e.id, -1), <ArrowUpIcon />, { disabled: first, id: 'up' })}
+        {!condensed && icon('Move down', () => streams.move(e.id, 1), <ArrowDownIcon />, { disabled: last, id: 'down' })}
+        {condensed && <CopyButton text={e.paused ? '' : url} title="Copy URL" variant="ghost" className="size-7" />}
         {icon('Remove', onRemove, <Trash2Icon />, { id: 'remove' })}
       </div>
-      <div className={cn('mt-1 flex flex-col gap-1.5', e.paused && 'opacity-50')}>
+      <div hidden={condensed} className={cn('mt-1 flex flex-col gap-1.5', e.paused && 'opacity-50')}>
         <Tip text={e.src}>
           <input aria-label="Input" readOnly value={e.src} spellCheck={false} data-field="src" className={cn(roField, 'border-transparent bg-transparent text-muted-foreground')} />
         </Tip>
