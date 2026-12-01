@@ -333,7 +333,10 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			datasetTitle: async ({ src }) => {
 				// Entry files whose JSON may carry a title; a folder means the usual entry file inside it.
 				const ENTRY = /\.(json|js|lcc)$/i;
-				const tries = ENTRY.test(src.split(/[?#]/)[0]!) ? [src] : ["tileset.json", "metadata.json", "meta.lcc", "cloud.js"].map((f) => src.replace(/[\\/]*$/, /^https?:/.test(src) ? "/" : "\\") + f);
+				// a Potree cloud.js names nothing; a conversion with Potree 2 beside it has a metadata.json that does
+				const path = src.split(/[?#]/)[0]!;
+				const tries = /cloud\.js$/i.test(path) ? [src.replace(/cloud\.js(?=$|[?#])/i, "metadata.json"), src]
+					: ENTRY.test(path) ? [src] :["tileset.json", "metadata.json", "meta.lcc", "cloud.js"].map((f) => src.replace(/[\\/]*$/, /^https?:/.test(src) ? "/" : "\\") + f);
 				for (const at of tries.slice(0, 4)) {
 					try {
 						let text: string;

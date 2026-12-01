@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { Chip, CopyButton, FoldCard, Info, StepTitle, Tip, UrlBar } from './components/bits';
 import { newId, type DatasetOptions } from './library';
 import { pickerRpc } from './host';
-import { buildUrlFrom, nameFor } from './urls';
+import { buildUrlFrom, isOpaqueName, nameFor } from './urls';
 
 export interface StreamEntry extends DatasetOptions {
   id: string;
@@ -46,15 +46,28 @@ function save(list: StreamEntry[]) {
 export function useStreams() {
   const [list, setList] = useState<StreamEntry[]>(load);
   const change = useCallback((f: (l: StreamEntry[]) => StreamEntry[]) => setList((l) => { const next = f(l); save(next); return next; }), []);
+  /** The dataset's own title, when it has one, replaces the name made from its path (unless renamed meanwhile). */
+  const lookUpTitle = useCallback((id: string, src: string, auto: string) => {
+    void pickerRpc?.request.datasetTitle({ src: src.trim() }).then((t) => {
+      if (t) change((l) => l.map((e) => (e.id === id && e.name === auto ? { ...e, name: t } : e)));
+    }).catch(() => {});
+  }, [change]);
+  // Rows named before names were read this way keep an id or an encoded path as their name: named again, once
+  useEffect(() => {
+    for (const e of list) {
+      if (e.format === 'bing' || e.format === 'aggregate') continue;
+      if (!isOpaqueName(e.name) && !/%[0-9a-f]{2}/i.test(e.name)) continue;
+      const auto = nameFor(e.src);
+      if (auto !== e.name) change((l) => l.map((x) => (x.id === e.id && x.name === e.name ? { ...x, name: auto } : x)));
+      lookUpTitle(e.id, e.src, auto);
+    }
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return {
     list,
     add: (o: DatasetOptions) => {
       const id = newId(), auto = nameFor(o.src);
       change((l) => [...l, { ...o, id, name: auto, addedAt: Date.now() }]);
-      // the dataset's own title, when it has one, replaces the name made from its path (unless renamed meanwhile)
-      void pickerRpc?.request.datasetTitle({ src: o.src.trim() }).then((t) => {
-        if (t) change((l) => l.map((e) => (e.id === id && e.name === auto ? { ...e, name: t } : e)));
-      }).catch(() => {});
+      lookUpTitle(id, o.src, auto);
     },
     patch: (id: string, p: Partial<StreamEntry>) => change((l) => l.map((e) => (e.id === id ? { ...e, ...p } : e))),
     remove: (id: string) => change((l) => l.filter((e) => e.id !== id)),

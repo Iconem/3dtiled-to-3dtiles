@@ -21,7 +21,8 @@ http.createServer((req, res) => {
   let f = path.join(root, p || 'index.html');
   // Range answered (bytes=a-b, a-, -n), as a real host does: the tile server refuses hosts that ignore it
   const serve = (file) => fs.readFile(file, (e, d) => {
-    if (e) { res.writeHead(404); res.end('nf: ' + file); return; }
+    // the path asked for, not where it was looked for on this disk
+    if (e) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end(`Not found: /${p}`); return; }
     const type = TYPES[path.extname(file)] || 'application/octet-stream';
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (m && (m[1] !== '' || m[2] !== '')) {

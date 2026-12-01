@@ -29,8 +29,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from '@/lib/utils';
 import type { TerrainServiceStatus } from '../shared/rpc-schema';
 import type { AppModel } from './App';
-import { Card, CardHead, CardHeadActions, CardTitle } from './components/Card';
-import { Chip, Choice, CopyButton, FoldCard, Hint, Info, TextInput, Tip, UrlBar } from './components/bits';
+import { Card, CardHead, CardHeadActions } from './components/Card';
+import { Chip, Choice, CopyButton, FoldCard, Hint, Info, StepTitle, TextInput, Tip, UrlBar } from './components/bits';
 import { openExternal, pickerAvailable, pickerRpc } from './host';
 import { newId } from './library';
 import { HEALTH_LOOK, type Health } from './StreamsList';
@@ -382,7 +382,7 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
   return (
     <Card id="terrain-service">
       <CardHead>
-        <CardTitle>Terrain service</CardTitle>
+        <StepTitle n={1}>Terrain service</StepTitle>
         <Tip text={detail || undefined}><span data-state={state} id="terrain-state"><Chip className={look.cls}>{look.label}</Chip></span></Tip>
         <Info label="About the terrain service">
           <p className="m-0">Terrain Viewer's tile service (Iconem, MIT): any DEM as <strong>quantized-mesh</strong> terrain and as tiles of its analyses, computed per tile on this machine.</p>
@@ -482,7 +482,7 @@ function SourceRow({ s, base, keyParam, keyField, condensed, onPatch, onRemove }
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(s.name); e.currentTarget.blur(); } }}
           className="h-7 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 text-sm font-medium text-foreground outline-none hover:border-input focus-visible:border-ring" />
         {condensed
-          ? <Choice value={s.view && s.output === 'link' ? 'view' : s.output} onChange={(v) => onPatch({ output: v })} options={s.view ? linkOutputs(s.view) : OUTPUTS} className="h-7 w-40 flex-none text-xs" />
+          ? <Choice value={s.view && s.output === 'link' ? 'view' : s.output} onChange={(v) => onPatch({ output: v })} options={s.view ? linkOutputs(s.view) : OUTPUTS} className="mr-1.5 h-7 w-40 flex-none text-xs" />
           : s.view ? <Chip>Terrain Viewer link</Chip> : s.encoding && <Chip>{ENCODINGS.find((e) => e.value === s.encoding)?.label ?? s.encoding}</Chip>}
         {base && (
           <Tip text={health.detail || 'Request the layer.json once to see that it answers'}>
@@ -582,8 +582,11 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
   return (
     <>
       <ServiceCard svc={svc} say={app.say} />
-      <FoldCard id="terrain-sources" title="Sources" count={list.length} actions={<>
-          <Tip text="Set a source and its look up there, copy the link and paste it here">
+      <Card id="terrain-input">
+        <CardHead>
+          <StepTitle n={2}>Input terrain source</StepTitle>
+          <CardHeadActions>
+            <Tip text="Set a source and its look up there, copy the link and paste it here">
             <Button id="terrain-open-viewer" variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={() => openExternal(TERRAIN_VIEWER)}>Terrain Viewer<ExternalLinkIcon className="size-3.5" /></Button>
           </Tip>
           <Info label="About terrain sources">
@@ -592,6 +595,16 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
             <p className="m-0">Each other row gives the <strong>layer.json</strong> for Cesium clients, or the XYZ tiles of one analysis. Heights are on the WGS84 ellipsoid (the EGM96 geoid added).</p>
             <p className="m-0">A source that needs an API key (Mapbox, MapTiler, Cesium ion) gets a key field: the key stays on this machine and goes into the URL as the service expects.</p>
           </Info>
+          </CardHeadActions>
+        </CardHead>
+        <form className="flex items-stretch gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <SourceField value={src} onChange={setSrc} groups={library} />
+          <Choice id="terrain-encoding" value={encoding} onChange={setEncoding} options={ENCODINGS} title="How the source is encoded" className="w-32 flex-none" />
+          <Button id="terrain-add" type="submit" variant="outline" className="gap-1.5"><PlusIcon className="size-4" />Add</Button>
+        </form>
+        {newKey && <div className="mt-2"><KeyField id="terrain-new-key" name={newKey.name} value={newKey.value} onChange={(x) => setKey(newKey.name, x)} /></div>}
+      </Card>
+      <FoldCard id="terrain-sources" title={<StepTitle n={3}>Streaming terrain datasets</StepTitle>} count={list.length} actions={<>
           {list.length > 0 && (
             <Tip text={condensed ? 'Show each source’s address and URL' : 'One line a source: its name, what it gives, and its URL to copy'}>
               <Button id="terrain-condensed" size="icon" variant="ghost" className="size-7" aria-label="Condensed view" aria-pressed={condensed} onClick={() => setCondensed(!condensed)}>
@@ -600,16 +613,10 @@ export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) 
             </Tip>
           )}
         </>}>
-        <form className="flex items-stretch gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <SourceField value={src} onChange={setSrc} groups={library} />
-          <Choice id="terrain-encoding" value={encoding} onChange={setEncoding} options={ENCODINGS} title="How the source is encoded" className="w-32 flex-none" />
-          <Button id="terrain-add" type="submit" variant="outline" className="gap-1.5"><PlusIcon className="size-4" />Add</Button>
-        </form>
-        {newKey && <div className="mt-2"><KeyField id="terrain-new-key" name={newKey.name} value={newKey.value} onChange={(x) => setKey(newKey.name, x)} /></div>}
         {list.length === 0 ? (
-          <Hint className="mt-2">Nothing yet. <button type="button" id="terrain-sample" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-foreground underline-offset-2 hover:underline" onClick={() => add(SAMPLE, 'terrarium')}>Add AWS Terrain Tiles</button></Hint>
+          <Hint>Nothing yet. <button type="button" id="terrain-sample" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-foreground underline-offset-2 hover:underline" onClick={() => add(SAMPLE, 'terrarium')}>Add AWS Terrain Tiles</button></Hint>
         ) : (
-          <ul id="terrain-list" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 mt-3 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
+          <ul id="terrain-list" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
             {list.map((s) => (
               <SourceRow key={s.id} s={s} base={base} keyParam={keyOf(s.src)} condensed={condensed}
                 keyField={(() => { const k = keyOf(s.src); return k ? <KeyField name={k.name} value={k.value} onChange={(x) => setKey(k.name, x)} /> : null; })()}

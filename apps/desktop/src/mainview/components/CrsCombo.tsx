@@ -1,8 +1,9 @@
 /**
  * A CRS field: free text with EPSG codes as suggestions, filtered as you type by code or name ("2154", "Lambert 93",
  * "UTM 31N"). A resolved code shows its name and, where the field is wide enough, its proj4 string after it; a pasted
- * proj4 or WKT string is kept as typed. The codes come from packages/core/epsg.js (a compact list of common ones and
- * the UTM-like families); any other code is looked up on epsg.io (its name and proj4 text), once per code.
+ * proj4 or WKT string is kept as typed. Names and codes come from the whole EPSG database (epsg-db.ts,
+ * @developmentseed/epsg, read on first use), the common codes of packages/core/epsg.js listed first; proj4 strings from
+ * packages/core/epsg.js, else from epsg.io (the fallback, once per code). The copy button takes `EPSG:<n>` and its proj4.
  *
  * `accepts` are the kinds the tool reads (packages/tilers/tools.js): "local" is offered only where it is one of them.
  * `emit: 'proj4'` (PotreeConverter 1.x) keeps a bundled code as it is, since the CLI turns it into proj4, and replaces
@@ -10,6 +11,8 @@
  */
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useEffect, useMemo, useState } from 'react';
+import { CopyButton } from './bits';
+import { dbName, epsgDbReady, loadEpsgDb, searchEpsgDb } from '../epsg-db';
 import { cn } from '@/lib/utils';
 import { crsKind, epsgList, proj4ForCode, searchEpsg } from '../../../../../packages/core/epsg.js';
 
@@ -42,8 +45,10 @@ const bundled = (code: string): Entry | null => {
   return e ? { code: e.code, name: e.name, proj4: proj4ForCode(code) } : null;
 };
 const entryOf = (code: string): Entry | null => {
-  const a = answers.get(code);
-  return bundled(code) ?? (a ? { code: `EPSG:${code}`, ...a } : null);
+  const a = answers.get(code), b = bundled(code), name = dbName(code);
+  if (b) return b;
+  if (!name && !a) return null;
+  return { code: `EPSG:${code}`, name: name || a?.name || '', proj4: a?.proj4 ?? null };
 };
 
 export function CrsCombo({ id, value, onChange, accepts = ['epsg', 'proj4', 'wkt'], emit, placeholder, disabled }: {
@@ -55,11 +60,14 @@ export function CrsCombo({ id, value, onChange, accepts = ['epsg', 'proj4', 'wkt
   const [, rerender] = useState(0);
   const [typing, setTyping] = useState(false);   // a query being typed is not flagged until the field is left
 
-  // A code that is not bundled (or, for a tool that reads proj4 only, whose proj4 is not): epsg.io, a moment after the
-  // field stops changing. Such a tool gets the answer's proj4 text in place of the code.
+  // the whole database, read once on the first CRS field shown
+  useEffect(() => { if (!epsgDbReady()) void loadEpsgDb().then(() => rerender((n) => n + 1)); }, []);
+
+  // A code whose proj4 is not bundled: epsg.io, a moment after the field stops changing (its name comes from the
+  // database). A tool that reads proj4 only gets the answer's proj4 text in place of the code.
   const needsProj4 = emit === 'proj4' && !!code && !proj4ForCode(code);
   useEffect(() => {
-    if (!code || (bundled(code) && !needsProj4)) return;
+    if (!code || proj4ForCode(code)) return;
     let stale = false;
     const timer = setTimeout(async () => {
       await lookUp(code);
@@ -79,18 +87,24 @@ export function CrsCombo({ id, value, onChange, accepts = ['epsg', 'proj4', 'wkt
     // a pasted proj4 or WKT string suggests nothing: it is kept as it is
     if (kind === 'proj4' || (kind === 'wkt' && v.length > 24)) return [];
     const hits: Entry[] = searchEpsg(v).map((e: { code: string; name: string }) => ({ ...e, proj4: null }));
+    // then any other code of the database whose name or number matches
+    const seen = new Set(hits.map((h) => h.code));
+    for (const e of searchEpsgDb(v, Math.max(0, 60 - hits.length), seen)) hits.push({ code: e.code, name: e.name, proj4: null });
     if (accepts.includes('local') && (!v || /^(l|lo|loc|loca|local|metres?|meters?)$/i.test(v))) hits.unshift(LOCAL);
     return hits;
-  }, [v, kind, accepts]);
+  }, [v, kind, accepts, epsgDbReady()]);
+  // what the copy button takes: the code and its proj4 string, or a pasted string as it is
+  const copyText = shown && shown.code.startsWith('EPSG:') ? [shown.code, shown.proj4].filter(Boolean).join(' ') : v;
   const help = !invalid ? undefined
     : unknown && needsProj4 ? `EPSG:${code} is not known here nor on epsg.io: paste its proj4 string`
     : `This tool takes ${accepts.map((k) => KIND_NAMES[k]).join(' or ')}`;
 
   return (
+    <div className="flex min-w-0 items-center gap-1">
     <Autocomplete.Root items={items} filteredItems={items} value={value} onValueChange={(x) => onChange(x)} openOnInputClick autoHighlight disabled={disabled}
       itemToStringValue={(x: Entry) => x.code}>
       <div data-crs={shown?.code ?? ''} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} title={help ?? (shown?.proj4 || undefined)}
-        className={cn('flex h-9 min-w-0 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25',
+        className={cn('flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25',
           invalid && 'border-destructive/60 focus-within:border-destructive/60 focus-within:ring-destructive/20', disabled && 'opacity-50')}>
         {/* a proj4 text looked up for a code: the code and its name first, the text itself after them */}
         {viaProj4 && shown && <span className="flex-none">{shown.code}</span>}
@@ -111,7 +125,7 @@ export function CrsCombo({ id, value, onChange, accepts = ['epsg', 'proj4', 'wkt
             <Autocomplete.List className="max-h-[min(20rem,var(--available-height))] scroll-py-1 overflow-y-auto overscroll-contain p-1 data-empty:p-0">
               {(x: Entry) => (
                 <Autocomplete.Item key={x.code} value={x} data-code={x.code}
-                  className="flex cursor-default items-baseline gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
+                  className="flex cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
                   <span className="w-12 flex-none font-mono text-xs">{x.code.replace(/^EPSG:/, '')}</span>
                   <span className="min-w-0 flex-1 truncate">{x.name}</span>
                 </Autocomplete.Item>
@@ -121,5 +135,7 @@ export function CrsCombo({ id, value, onChange, accepts = ['epsg', 'proj4', 'wkt
         </Autocomplete.Positioner>
       </Autocomplete.Portal>
     </Autocomplete.Root>
+    <CopyButton text={copyText} title={shown?.proj4 ? `Copy "${shown.code} ${shown.proj4}"` : 'Copy'} variant="ghost" className="size-8 flex-none" />
+    </div>
   );
 }

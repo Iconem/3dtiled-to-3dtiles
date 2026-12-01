@@ -139,8 +139,10 @@ export function guessFormat(src: string): string {
 export function isOpaqueName(s: string): boolean {
   const t = s.replace(/\.[a-z0-9]{1,6}$/i, '');
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)
-    || /^[0-9a-f]{12,}$/i.test(t) || /^\d{5,}$/.test(t)
-    || (/^[A-Za-z0-9_-]{16,}$/.test(t) && /\d/.test(t) && !/[aeiou]{1}[a-z]{3,}/i.test(t))
+    // a hash (6 hex digits or more, a digit among them), a long number, or a long run of letters and digits with no
+    // separator, as share links and storage keys are ("NKZO3Y0BvGBnVXiNnmXZEinE2DF0fgw9"); names have _ - . or spaces
+    || (/^[0-9a-f]{6,}$/i.test(t) && /\d/.test(t)) || /^\d{5,}$/.test(t)
+    || (t.length >= 16 && /\d/.test(t) && /[a-z]/i.test(t) && !/[_\-. ]/.test(t))
     || /^(s|api|v\d+|data|files?|tiles?|tileset|scene|layers?|\d+|output|out|public|static|assets?|latest|sceneserver|mapserver|featureserver|services|rest|arcgis|hosted)$/i.test(t);
 }
 
@@ -161,7 +163,10 @@ export function friendlyName(src: string): string {
  */
 export function nameFor(src: string): string {
   const clean = src.split(/[?#]/)[0]!.replace(/[\\/]+$/, '');
-  const parts = clean.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[\\/]/).filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+  // decoded before it is split: an encoded slash (%2F) inside a segment is a folder too
+  let path = clean.replace(/^[a-z]+:\/\/[^/]+/i, '');
+  try { path = decodeURIComponent(path); } catch { /* kept as typed */ }
+  const parts = path.split(/[\\/]/).filter(Boolean);
   if (parts.length && /^(tileset\.json|cloud\.js|metadata\.json|lod-meta\.json|meta\.lcc|ept\.json|3dscenelayer\.json)$/i.test(parts[parts.length - 1]!)) parts.pop();
   for (let i = parts.length - 1; i >= 0 && i >= parts.length - 5; i--) {
     if (!isOpaqueName(parts[i]!) && !/^[a-z]:$/i.test(parts[i]!)) return parts[i]!;

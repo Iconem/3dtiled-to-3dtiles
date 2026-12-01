@@ -14,7 +14,7 @@
  * (the dataset form, the library). The tabs are in their own files. A passing message is a toast; what a run says
  * stays in its card.
  */
-import { CircleHelpIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react';
+import { BookOpenIcon, CircleHelpIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -309,6 +309,7 @@ export function App() {
           <span className="flex-1" />
           <Tip text={update?.title} side="bottom"><Button id="update" variant="default" hidden={!update} disabled={update?.applying} onClick={applyUpdate}>Restart and install</Button></Tip>
 
+          {docsUrl && <Tip text="Documentation" side="bottom"><Button id="docs" size="icon" variant="ghost" aria-label="Documentation" onClick={() => openExternal(docsUrl)}><BookOpenIcon /></Button></Tip>}
           <DropdownMenu>
             <Tip text="Help and links" side="bottom"><DropdownMenuTrigger render={<Button id="help" size="icon" variant="ghost" aria-label="Help and links" />}><CircleHelpIcon /></DropdownMenuTrigger></Tip>
             <DropdownMenuContent align="end" className="min-w-52">
@@ -316,7 +317,7 @@ export function App() {
               {links.map(([id, href, label]) => href && <DropdownMenuItem key={id} id={id} onClick={() => openExternal(href)}>{label}</DropdownMenuItem>)}
               <DropdownMenuSeparator />
               {tilePort && <DropdownMenuItem id="port-tiles" onClick={() => openExternal(`${base}/`)}>{`Tile-server home (port ${tilePort})`}</DropdownMenuItem>}
-              {staticPort && <DropdownMenuItem id="port-preview" onClick={() => openExternal(`http://127.0.0.1:${staticPort}/`)}>{`Preview server (port ${staticPort})`}</DropdownMenuItem>}
+              {staticPort && <DropdownMenuItem id="port-preview" onClick={() => openExternal(`http://127.0.0.1:${staticPort}/cesium-harness.html`)}>{`Preview server (port ${staticPort})`}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
 

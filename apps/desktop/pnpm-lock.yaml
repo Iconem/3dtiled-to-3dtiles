@@ -11,6 +11,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@developmentseed/epsg':
+        specifier: 0.10.0
+        version: 0.10.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -236,6 +239,9 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  '@developmentseed/epsg@0.10.0':
+    resolution: {integrity: sha512-/Pz6xwCRRVxPq0uoOwK/eA4K4kyXcKjqsNMf6mc+x9kp9ctfmTWanV9GZ1N17UNogIB96ON5PU/DEVcD63l2yw==}
 
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
@@ -1892,6 +1898,8 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.0
+
+  '@developmentseed/epsg@0.10.0': {}
 
   '@dotenvx/dotenvx@1.75.1':
     dependencies:

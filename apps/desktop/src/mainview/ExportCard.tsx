@@ -20,8 +20,8 @@ import { ChevronDownIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { AppModel } from './App';
-import { Card, CardTitle } from './components/Card';
-import { Actions, Advanced, Check, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, Result, Segmented, StepProgress, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
+import { Card } from './components/Card';
+import { Actions, Advanced, Check, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, Result, Segmented, StepProgress, StepTitle, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
 import { base, pickDataset, pickerAvailable, pickerRpc } from './host';
 import { noteExported, type DatasetOptions, type HistoryEntry } from './library';
 import { CONVERT_OPTIONS, DEFAULT_EXPORT, DOC_LINKS, exportCli, exportCliArgs, exportRequest, formatOf, mb, nameFor, stepsFromCliOutput, typeOfFormat, viewerLink, type ConvertOption, type ExportRequest, type ExportSettings, type Steps } from './urls';
@@ -269,7 +269,7 @@ export function ExportCard({ app }: { app: AppModel }) {
   return (
     <Card id="export-card">
       <div className="mb-3 flex items-center gap-1.5">
-        <CardTitle>Export to a folder</CardTitle>
+        <StepTitle n={2}>Export to a folder</StepTitle>
         <Info label="About exports">
           <p className="m-0">Writes a finished, static 3D Tiles folder that any web server, S3 bucket or Cesium for Unreal can host <strong>without this app</strong>.</p>
           <p className="m-0 flex flex-wrap gap-x-3 [&_a]:underline">

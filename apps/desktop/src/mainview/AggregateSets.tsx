@@ -41,7 +41,7 @@ type SetRow = { name: string; label: string; count: number | null; where: 'built
  * The set names the app's server knows (its demo.json: built-in sets, the app's folder and the shared one, unlisted
  * ones included on this machine), with where each lives, asked again after an import.
  */
-function useSetRows(): SetRow[] {
+function useSetRows(allBuiltIn = false): SetRow[] {
   const [rows, setRows] = useState<SetRow[]>([]);
   useEffect(() => {
     if (!base) return;
@@ -51,7 +51,7 @@ function useSetRows(): SetRow[] {
       const own = new Map(mine.map((s) => [s.name, s]));
       const out: SetRow[] = mine.map((s) => ({ name: s.name, label: s.label ?? s.name, count: s.count, where: s.shared ? 'shared' : 'local' }));
       for (const [name, v] of Object.entries(demo)) {
-        if (!own.has(name) && BUILTIN_SHOWN.has(name)) out.push({ name, label: v.label ?? name, count: v.count ?? null, where: 'built-in' });
+        if (!own.has(name) && (allBuiltIn || BUILTIN_SHOWN.has(name))) out.push({ name, label: v.label ?? name, count: v.count ?? null, where: 'built-in' });
       }
       setRows(out);
     };
@@ -187,6 +187,8 @@ export function useAggregateSets(say: AppModel['say']) {
 
 export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType<typeof useAggregateSets> }) {
   const [confirm, setConfirm] = useState<string | null>(null);
+  // the server's own sets, after the app's: used like any other, never baked or removed from here
+  const builtIn = useSetRows(true).filter((r) => r.where === 'built-in');
   if (!agg.host) return null;
 
   async function pick() {
@@ -201,9 +203,9 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
 
   const list = agg.sets ?? [];
   return (
-    <FoldCard id="aggregate-sets" title={<StepTitle n={4}>Aggregate sets</StepTitle>} count={list.length} defaultOpen={list.length > 0}
+    <FoldCard id="aggregate-sets" title={<StepTitle n={4}>Aggregate sets</StepTitle>} count={list.length + builtIn.length} defaultOpen={list.length > 0}
       actions={<Tip text="Copy a set manifest ({ label, entries: [{ url, format }] }) into the app's sets folder"><Button id="aggregate-import" size="sm" variant="outline" onClick={pick}>Import…</Button></Tip>}>
-      {!list.length && <Hint>No set yet. Import a manifest, or choose the format <em>Aggregate set</em> for a manifest path or URL above.</Hint>}
+      {!list.length && <Hint className="mb-1.5">No set of yours yet. Import a manifest, or choose the format <em>Aggregate set</em> for a manifest path or URL above.</Hint>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {list.map((s) => {
           const job = agg.baking[s.name];
@@ -232,6 +234,17 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
             </li>
           );
         })}
+        {builtIn.map((r) => (
+          <li key={r.name} data-set={r.name} data-builtin="true" className="rounded-md border border-border p-2">
+            <div className="flex items-center gap-1">
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={r.label}>{r.name}</span>
+              {r.count != null && <Chip>{r.count}</Chip>}
+              <Tip text="One of the tile server's own sets"><span><Chip>Built-in</Chip></span></Tip>
+              <Button size="sm" variant="ghost" data-action="use" onClick={() => use(r.name)}>Use</Button>
+              <CopyButton text={aggregateUrl(r.name)} title="Copy tileset URL" variant="ghost" className="size-7" />
+            </div>
+          </li>
+        ))}
       </ul>
       {agg.dir && <Tip text={agg.dir}><Hint className="mt-2 truncate">Folder: {shortDir(agg.dir)}</Hint></Tip>}
       {agg.shared && <Hint className="truncate" title={agg.shared}>Shared folder: {agg.shared}</Hint>}

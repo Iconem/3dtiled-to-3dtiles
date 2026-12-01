@@ -175,13 +175,14 @@ export function FoldCard({ id, title, count, hint, defaultOpen = true, actions, 
   return (
     <Collapsible id={id} open={open} onOpenChange={change} className="mb-3 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-xs">
       <div className="flex min-h-7 items-center gap-2">
-        <CollapsibleTrigger data-fold className="group/fold flex cursor-pointer items-center gap-0 rounded border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none">
-          <ChevronRightIcon className="mr-1.5 size-3.5 text-muted-foreground transition-transform duration-150 group-data-[panel-open]/fold:rotate-90" />
+        {/* the whole line folds it, up to the actions: not only the words of the title */}
+        <CollapsibleTrigger data-fold className="group/fold flex min-h-7 min-w-0 flex-1 cursor-pointer items-center gap-0 rounded border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none">
+          <ChevronRightIcon className="mr-1.5 size-3.5 flex-none text-muted-foreground transition-transform duration-150 group-hover/fold:text-foreground group-data-[panel-open]/fold:rotate-90" />
           {title}
           {count != null && count > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{count}</span>}
           {hint && <span className="ml-2 text-xs font-normal text-muted-foreground">{hint}</span>}
         </CollapsibleTrigger>
-        {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-1">{actions}</div>}
+        {actions && <div className="flex flex-none flex-wrap items-center justify-end gap-1">{actions}</div>}
       </div>
       <CollapsibleContent><div className="pt-2">{children}</div></CollapsibleContent>
     </Collapsible>

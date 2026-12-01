@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { AppModel, Renderer } from './App';
 import { Card } from './components/Card';
 import { cn } from '@/lib/utils';
-import { Actions, Advanced, Choice, CopyField, Field, Info, Result, Segmented, StepTitle, TextInput, Tip, UrlBar, type Message } from './components/bits';
+import { Actions, Advanced, Chip, Choice, CopyField, Field, Info, Result, Segmented, StepTitle, TextInput, Tip, UrlBar, type Message } from './components/bits';
 import { base, pickDataset, pickerAvailable, readClipboard, viewerUrl } from './host';
 import { newId } from './library';
 import { sameStream, StreamsCard, useStreams, type StreamEntry } from './StreamsList';
@@ -285,11 +285,6 @@ export function StreamTab({ app }: { app: AppModel }) {
     app.noteServedNow();
     if (url && !editing && !current) streams.add(app.dataset());
   }
-  function add() {
-    if (!url) return;
-    if (current) return app.say(`Already in the list as ${current.name}.`);
-    streams.add(app.dataset());
-  }
   /** The cog: the row's input and settings go into the form; Save writes the form back to the row. */
   function edit(e: StreamEntry) {
     if (editing === e.id) return cancelEdit();
@@ -351,11 +346,11 @@ export function StreamTab({ app }: { app: AppModel }) {
             <p className="m-0"><strong>Point cloud in Cesium for Unreal:</strong> set the tileset's <em>Maximum Screen Space Error</em> to 1 or 2 (its default, 16, suits meshes), then turn on <em>Attenuation</em> under <em>Point Cloud Shading</em>, or every point stays 1 px.</p>
           </Info>
         </div>
-        {/* a manifest's path: the main action is to keep it as a named set; the URL that reads it in place still copies */}
-        <CopyField id="url" copyId="copy" value={url} placeholder="Enter a dataset above" label={manifestSrc ? undefined : 'Copy URL'} onCopied={served}>
+        {/* copying streams it: the URL joins the running streams below (unless a row is being edited, or it is there) */}
+        <CopyField id="url" copyId="copy" value={url} placeholder="Enter a dataset above" label={current || editedRow ? 'Copy URL' : 'Stream and copy URL'} onCopied={served}>
           {manifestSrc && (
-            <Tip text="Copy this manifest into the app's sets folder: the set is then named, listed below, and kept if the file moves. Its datasets' bounds are baked when it has none">
-              <Button id="aggregate-add" onClick={() => void addToSets()}>Add to sets</Button>
+            <Tip text="Also keep this manifest in the app's sets folder: the set is then named, listed below, and kept if the file moves. Its datasets' bounds are baked when it has none">
+              <Button id="aggregate-add" variant="outline" onClick={() => void addToSets()}>Add to sets</Button>
             </Tip>
           )}
         </CopyField>
@@ -366,9 +361,7 @@ export function StreamTab({ app }: { app: AppModel }) {
                 <Tip text={`Write the form back to ${editedRow.name}`}><Button id="stream-save" variant="default" disabled={!url} onClick={saveEdit}>Save</Button></Tip>
                 <Button id="stream-cancel" variant="ghost" onClick={cancelEdit}>Cancel</Button>
               </>
-            : <Tip text={current ? `Running as ${current.name}` : 'Add it to the running streams below. Copying or previewing adds it too'}>
-                <Button id="stream-add" variant="outline" disabled={!url || !!current} onClick={add}>{current ? 'Streaming' : 'Stream it'}</Button>
-              </Tip>}
+            : current && <Tip text={`In the running streams below as ${current.name}`}><span><Chip>Streaming</Chip></span></Tip>}
           <span className="flex-1" />
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button id="stream-more" variant="ghost" className="gap-1.5 px-2" />}><MoreHorizontalIcon className="size-4" />More</DropdownMenuTrigger>
