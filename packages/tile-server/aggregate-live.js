@@ -625,6 +625,7 @@ export function subtreeTileset(ts, node, depth, uriFor, key) {
   return {
     asset: { ...ts.asset, extras: { ...ts.asset.extras, datasets: datasetsBelow(node), cell: key, cut: { depth, externals } } },
     schema: ts.schema,
+    ...(ts.metadata ? { metadata: ts.metadata } : {}),
     ...(ts.extensionsUsed ? { extensionsUsed: ts.extensionsUsed } : {}),
     geometricError: node.geometricError * 2,
     root,
@@ -662,24 +663,34 @@ async function pooledSettled(items, worker, limit = FETCH_CONCURRENCY) {
 }
 
 /**
- * 3D Tiles 1.1 tile metadata for the dataset entries, so a mosaic is self-describing: any 1.1 client
- * can read which dataset a tile is (Cesium: `tile.metadata.getProperty('name')`) without the
- * side-channel index.json. Every property is optional; entries carry only the ones they know.
+ * 3D Tiles 1.1 metadata, so a mosaic is self-describing: any 1.1 client can read which dataset a tile is
+ * (Cesium: `tile.metadata.getProperty('name')`, the Blender add-on: the property with the NAME semantic)
+ * without the side-channel index.json, and what the whole mosaic is called (`tileset.metadata`, class
+ * `mosaic`). Every property is optional; entities carry only the ones they know.
  */
+// `id`, `name` and `description` carry the 3D Tiles 1.1 general semantics ID, NAME and DESCRIPTION, so a
+// reader that knows the standard (rather than this schema's property names) finds them.
+const SEMANTICS = { id: 'ID', name: 'NAME', description: 'DESCRIPTION' };
+const stringProperties = (keys) => Object.fromEntries(keys.map((k) => [k, { type: 'STRING', ...(SEMANTICS[k] ? { semantic: SEMANTICS[k] } : {}) }]));
+const DATASET_PROPERTIES = ['id', 'name', 'description', 'project', 'scene', 'date', 'format', 'licence', 'provider', 'attribution', 'country'];
 const DATASET_SCHEMA = {
   id: 'aggregate',
   classes: {
     dataset: {
       description: 'One source dataset referenced by an /aggregate mosaic',
-      // `id` and `name` carry the 3D Tiles 1.1 general semantics ID and NAME, so a reader that knows the
-      // standard (rather than this schema's property names) finds them: the convention to agree on.
-      properties: Object.fromEntries(['id', 'name', 'project', 'scene', 'date', 'format', 'licence', 'provider', 'attribution', 'country']
-        .map((k) => [k, { type: 'STRING', ...(k === 'id' ? { semantic: 'ID' } : k === 'name' ? { semantic: 'NAME' } : {}) }])),
+      properties: stringProperties(DATASET_PROPERTIES),
+    },
+    mosaic: {
+      description: 'An /aggregate mosaic as a whole: the set it was built from',
+      properties: stringProperties(['name', 'description', 'provider', 'attribution']),
     },
   },
 };
 
-export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {} } = {}) {
+/** Non-empty values as strings, the rest dropped: the `properties` of a metadata entity. */
+const metadataProperties = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
+
+export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null } = {}) {
   // Timings are part of the output because they are the whole cost story of a mosaic: fetching every
   // child root dominates a cold build by orders of magnitude, while the tree itself takes milliseconds.
   const t0 = performance.now();
@@ -703,7 +714,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       unplaced.push({ url: urls[i], reason: 'no georeference — centre is at the ECEF origin' });
       return;
     }
-    const props = Object.fromEntries(Object.entries(labels[urls[i]] || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
+    const props = metadataProperties(labels[urls[i]]);
     children.push({
       boundingVolume: { sphere },
       geometricError,
@@ -796,6 +807,8 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
     : { depth: d, groups: 0 };
   const { depth, groups } = shape(root);
   const t2 = performance.now();
+  // `title`: { name, description?, provider?, attribution? } of the set, as its manifest states them
+  const mosaicProps = metadataProperties(title);
 
   return {
     asset: {
@@ -818,6 +831,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       },
     },
     schema: DATASET_SCHEMA,
+    ...(Object.keys(mosaicProps).length ? { metadata: { class: 'mosaic', properties: mosaicProps } } : {}),
     ...(children.some((c) => c.content?.extensions?.[NATIVE_EXT]) ? { extensionsUsed: [NATIVE_EXT] } : {}),
     geometricError: root.geometricError * 2,
     root,
@@ -910,8 +924,8 @@ export const DEMO_SETS = {
  * single tile — and a 3D Tiles client re-requests the root more than once per session.
  */
 const aggregateCached = ttlCache(async (key) => {
-  const { urls, nest, ttlMs, bv, labels, snap, native, known } = JSON.parse(key);
-  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known });
+  const { urls, nest, ttlMs, bv, labels, snap, native, known, title } = JSON.parse(key);
+  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known, title });
 });
 
 // ── local sets ───────────────────────────────────────────────────────────────────────────────────
@@ -936,6 +950,14 @@ const LOCAL_SETS_DIR = process.env.AGGREGATE_SETS_DIR
 // so their URLs may be listed, and they exist on every deployment.
 const PUBLIC_SETS_DIR = fileURLToPath(new URL('./aggregate-sets/', import.meta.url));
 
+/** The name and description a manifest gives itself (`label`, else `title`), for the mosaic's `tileset.metadata`. */
+function setTitle(m) {
+  if (!m || Array.isArray(m)) return {};
+  const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const title = str(m.label) ?? str(m.title), description = str(m.description);
+  return { ...(title ? { title } : {}), ...(description ? { description } : {}) };
+}
+
 async function readSetsDir(dir, local) {
   let files = [];
   try { files = (await readdir(dir)).filter((f) => f.endsWith('.json')); }
@@ -946,7 +968,8 @@ async function readSetsDir(dir, local) {
       const m = JSON.parse(await readFile(path.join(dir, f), 'utf8'));
       // a set that needs a secret (VEXCEL_API_KEY …) only exists where that secret is configured
       if (m.requiresEnv && !process.env[m.requiresEnv]) continue;
-      if (Array.isArray(m.entries)) sets[f.replace(/\.json$/, '')] = { label: m.label ?? f, entries: m.entries, manifest: true, local,
+      // `title`: the label the manifest states, never the file name (that of an unlisted set is its secret)
+      if (Array.isArray(m.entries)) sets[f.replace(/\.json$/, '')] = { label: m.label ?? f, ...setTitle(m), entries: m.entries, manifest: true, local,
         provider: m.provider ?? null, attribution: m.attribution ?? null, ...(m.unlisted ? { unlisted: true } : {}) };
     } catch (e) { console.warn(`[aggregate] ignoring unreadable set ${f}: ${e.message}`); }
   }
@@ -1218,7 +1241,7 @@ function manifestToSet(m) {
     if (!e || typeof e.url !== 'string' || !/^https?:\/\//.test(e.url)) return { error: `entry ${i}: needs an absolute http(s) \`url\`` };
     if (e.format != null && !UPLOAD_FORMATS.has(e.format)) return { error: `entry ${i}: format "${e.format}" is not one of ${[...UPLOAD_FORMATS].join(', ')}` };
   }
-  return { set: { label: (!Array.isArray(m) && m.label) || 'Uploaded manifest', entries, manifest: true, local: true,
+  return { set: { label: (!Array.isArray(m) && m.label) || 'Uploaded manifest', ...setTitle(m), entries, manifest: true, local: true,
     provider: (!Array.isArray(m) && m.provider) || null, attribution: (!Array.isArray(m) && m.attribution) || null } };
 }
 
@@ -1420,14 +1443,15 @@ export async function handleAggregate(req, res, u) {
     const curved = curvedParam(u.searchParams.get('curved'));
     if (curved) items = items.map((it) => /\/stream\/tileset\.json\?/.test(it.url) ? { ...it, url: `${it.url}&curved=${curved}` } : it);
     const urls = items.map((it) => it.url);
+    // `name` (NAME semantic) falls back to the scene, then to a readable piece of the URL: never a share-link token
     const labels = Object.fromEntries(items.map((it) => [it.url, {
-      id: it.id, name: it.name, project: it.project, scene: it.scene, date: it.date, format: it.fmt, licence: it.licence,
+      id: it.id, name: it.name || it.scene || readableNameFromUrl(it.url), description: it.description, project: it.project, scene: it.scene, date: it.date, format: it.fmt, licence: it.licence,
       provider: it.provider, attribution: it.attribution, country: it.country ?? null,
     }]));
 
     // Baked bounds are trusted unless the request forces a re-read (&ttl=0) or changes placement (&curved=).
     const known = ttlMs > 0 && !curved ? Object.fromEntries(items.filter((it) => it.bounds).map((it) => [it.url, it.bounds])) : {};
-    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known });
+    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title });
     if (isTileset && ttlMs > 0) {
       viewMemo.delete(viewKey);
       viewMemo.set(viewKey, { at: Date.now(), key, ttlMs });
@@ -1620,16 +1644,16 @@ function selectChildren(req, u, sets) {
   const set = setName ? sets[setName] : null;
   const labelByUrl = new Map((set && !set.manifest ? set.entries : []).map((e) => [e.url, e.label || e.id]));
   const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e),
-        name: e.name, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
+        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? m.provider ?? null, attribution: e.attribution ?? m.attribution ?? null, set: m.name, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
-        text: [e.url, e.name, e.project, e.scene, e.date, e.provider ?? m.provider].filter(Boolean).join(' ') }));
+        text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? m.provider].filter(Boolean).join(' ') }));
   const fromSet = !set ? [] : set.manifest
     ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e),
-        name: e.name, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
+        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? set.provider ?? null, attribution: e.attribution ?? set.attribution ?? null, set: setName, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
-        text: [e.url, e.name, e.project, e.scene, e.date, e.provider ?? set.provider].filter(Boolean).join(' ') }))
+        text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? set.provider].filter(Boolean).join(' ') }))
     : [
         // a code-set entry with a `format` is a point cloud: wrapped by /stream like a manifest entry
         ...set.entries.map((e) => ({ id: idOf(e.url), url: e.format ? childUrl(e) : e.url, fmt: e.format || '3dtiles', bounds: boundsOf(e), name: e.label || e.id,
@@ -1638,7 +1662,7 @@ function selectChildren(req, u, sets) {
         // code sets may pull in public manifests (the world set includes Aerometrex, through /proxy)
         ...(set.include || []).flatMap((name) => (sets[name]?.manifest ? fromManifest(sets[name].entries, { ...sets[name], name }) : [])),
       ];
-  const adhoc = (x) => ({ id: idOf(x), url: x, fmt: formatOfUrl(x), name: nameFromUrl(x), text: x });
+  const adhoc = (x) => ({ id: idOf(x), url: x, fmt: formatOfUrl(x), name: readableNameFromUrl(x) ?? undefined, text: x });
   let items = [
     ...fromSet,
     ...u.searchParams.getAll('url').map(adhoc),
@@ -1683,7 +1707,30 @@ function selectChildren(req, u, sets) {
   const latest = ['1', 'true'].includes(u.searchParams.get('latest') ?? '');
   // &native=1: leaves also carry their source (Potree …) for renderers that read it directly
   const native = ['1', 'true'].includes(u.searchParams.get('native') ?? '');
-  return { items, nest, ttlMs, bv, latest, snap, native };
+  // the mosaic's name in `tileset.metadata`: a manifest's own label (never its file name), a code set's label
+  const title = set ? { name: set.title ?? (set.manifest ? null : set.label), description: set.description,
+    provider: set.provider, attribution: set.attribution } : null;
+  return { items, nest, ttlMs, bv, latest, snap, native, title };
+}
+
+/** A manifest entry's display name: `name`, else `label`, else `title`. */
+function entryName(e) {
+  for (const k of ['name', 'label', 'title']) if ((typeof e[k] === 'string' && e[k].trim()) || typeof e[k] === 'number') return String(e[k]).trim();
+  return undefined;
+}
+
+/**
+ * nameFromUrl, except for a URL whose path holds a credential: a share link (`/s/<token>/cloud.js`) or a
+ * long opaque segment would put the token itself in the name, and names are shown, logged and copied.
+ */
+function readableNameFromUrl(x) {
+  try {
+    const u = new URL(x);
+    const inner = u.searchParams.get('url');
+    if (/\/s\/[^/]+\//.test((inner ? new URL(inner) : u).pathname)) return null;
+  } catch { return null; }
+  const n = nameFromUrl(x);
+  return /^[A-Za-z0-9_-]{24,}$/.test(n) && /\d/.test(n) && /[A-Za-z]/.test(n) ? null : n;
 }
 
 /** Internals exposed for scripts/debug-aggregate-nesting.mjs. */

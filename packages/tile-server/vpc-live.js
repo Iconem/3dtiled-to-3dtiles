@@ -409,7 +409,7 @@ export function vpcToSet(parsed, sorted = { copc: [], skipped: [], sniffed: 0 },
     throw Object.assign(new Error(`no streamable COPC item in this VPC (${parsed.items} items: ${why}). ${hints.join(' ')}`.trim()), { status: 422, detail: { vpc: report } });
   }
   const name = label || (url ? decodeURIComponent(pathOf(url).split('/').pop()) : 'Virtual point cloud');
-  return { set: { label: name, entries, manifest: true, local: false, provider: null, attribution: null }, report };
+  return { set: { label: name, ...(label ? { title: String(label) } : {}), entries, manifest: true, local: false, provider: null, attribution: null }, report };
 }
 
 // ── the overview, and what a file is worth once the overview shows ───────────────────────────────
