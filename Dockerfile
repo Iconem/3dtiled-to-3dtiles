@@ -96,6 +96,10 @@ RUN pnpm install --frozen-lockfile
 COPY slides ./
 ENV SLIDES_BASE=/docs/slides/
 RUN pnpm build
+# The PDF lives on the `slides` release, never in git; fetched here so the docs page can open it in place
+# (same origin, served as application/pdf). ADD re-checks the URL on every build, so a re-uploaded PDF is picked up.
+ADD https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/slides/3dtiled.pdf dist/pdf/3dtiled.pdf
+RUN chmod 644 dist/pdf/3dtiled.pdf
 
 # Every page, the search index and the og images are files by now; no Next.js server runs.
 FROM node:22-slim AS docs

@@ -3,12 +3,16 @@ title: Slides
 description: The 3dtiled deck, live with a presenter view, and as a PDF
 ---
 
-One deck of 20 slides on 3dtiled: the source trees and formats, where it came from, push and pull, hierarchy and
-geometry, aggregate sets, the desktop app with its Terrain tab, the viewer, the repositories around it and what comes next. It is written as React pages with [open-slide](https://open-slide.dev)
-in the repository's `slides/` folder.
+import deckCover from './img/slides-3dtiled.jpg';
+import { SlideDeckHero, SlideDeckPdf, SlidesLink } from '@/components/slide-deck';
 
-- **Live**, with speaker notes and a presenter view: [docs.3dtiled.iconem.com/docs/slides/s/3dtiled/](https://docs.3dtiled.iconem.com/docs/slides/s/3dtiled/)
-- **PDF**, one page per slide: [3dtiled.pdf](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/slides/3dtiled.pdf), on the [`slides` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/slides)
+One deck of 20 slides on 3dtiled: the source trees and formats, where it came from, push and pull, hierarchy and
+geometry, aggregate sets, the desktop app with its Terrain tab, the viewer, the repositories around it and what comes
+next. Written as React pages with [open-slide](https://open-slide.dev) in the repository's `slides/` folder, published
+live beside these pages (<SlidesLink>the deck</SlidesLink>) and as a PDF on the
+[`slides` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/slides).
+
+<SlideDeckHero cover={deckCover} />
 
 ## Presenting
 
@@ -18,6 +22,12 @@ notes and a timer, kept in step with the audience window in the same browser. Ar
 
 The online deck is read-only: the inspector, its comments and inline edits write back to the slide sources, so they only
 run with `pnpm dev` on a checkout.
+
+## The PDF
+
+One page per slide; it opens in place.
+
+<SlideDeckPdf pages={20} />
 
 ## Working on it
 
@@ -33,4 +43,4 @@ pnpm pdf --release   # the same, then the PDF uploaded to the slides release (ne
 ```
 
 The docs image builds the deck and serves it at `/docs/slides/` beside these pages (see the `slides-build` stage of the
-`Dockerfile`). The PDF is never committed: it lives on the release.
+`Dockerfile`), with the PDF fetched from the release into `/docs/slides/pdf/`. The PDF is never committed.
