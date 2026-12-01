@@ -74,6 +74,29 @@ test('an unlisted set opens by name and is never listed', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('AGGREGATE_SETS_EXTRA adds folders of sets; AGGREGATE_LIST_UNLISTED lists unlisted local sets in demo.json, names only', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'agg-extra-'));
+  const { mkdir, writeFile } = await import('node:fs/promises');
+  const sets = path.join(dir, 'sets'), nas = path.join(dir, 'nas');
+  await mkdir(sets); await mkdir(nas);
+  const entry = (n) => ({ url: `https://example.invalid/${n}/tileset.json`, format: '3dtiles', name: n });
+  await writeFile(path.join(nas, 'shared.json'), JSON.stringify({ label: 'On the NAS', entries: [entry('a'), entry('b')] }));
+  await writeFile(path.join(nas, 'hidden.json'), JSON.stringify({ label: 'Hidden', unlisted: true, entries: [entry('c')] }));
+  await writeFile(path.join(dir, 'extra.json'), JSON.stringify({ dirs: [nas, 'relative/ignored'] }));
+  const env = { AGGREGATE_CACHE_DIR: dir, AGGREGATE_SETS_DIR: sets, AGGREGATE_SETS_EXTRA: path.join(dir, 'extra.json') };
+  try {
+    const plain = JSON.parse((await request(env, 'GET', '/aggregate/demo.json')).body);
+    assert.equal(plain.shared?.count, 2);
+    assert.equal(plain.shared?.local, true);
+    assert.equal(plain.shared?.entries, undefined, 'a local set lists names, never its URLs');
+    assert.equal(plain.hidden, undefined, 'unlisted stays out by default');
+    const all = JSON.parse((await request({ ...env, AGGREGATE_LIST_UNLISTED: '1' }, 'GET', '/aggregate/demo.json')).body);
+    assert.equal(all.hidden?.unlisted, true);
+    assert.equal(all.hidden?.entries, undefined);
+    assert.equal(JSON.stringify(all).includes('example.invalid'), false, 'no URL of a local set in demo.json');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('?manifest= opens a manifest by its path where local sources are read, never on a public server', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-man-'));
   const env = { AGGREGATE_CACHE_DIR: dir, AGGREGATE_SETS_DIR: path.join(dir, 'sets'), TILED_ALLOW_EXPORT: '', TILED_LOCAL_SOURCES: '' };

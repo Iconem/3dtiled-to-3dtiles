@@ -8,15 +8,58 @@ import type { DatasetOptions } from './library';
 
 export const PLACEMENT = ['lon', 'lat', 'alt', 'heading', 'scale'] as const;
 
-export const EMPTY_FORM: Required<DatasetOptions> = { src: '', format: '', cache: 'none', lon: '', lat: '', alt: '', heading: '', scale: '' };
+export const EMPTY_FORM: Required<DatasetOptions> = { src: '', format: '', cache: 'none', lon: '', lat: '', alt: '', heading: '', scale: '', params: '' };
+
+/**
+ * The stream options of each format, as the demo viewer offers them (its pills and menus): the dataset card's Advanced
+ * section shows those of the dataset's format, '' being the server's default. Kept as one query string in the form
+ * (`params`); a key the current format does not read is not sent (advancedParams), so a value chosen for another
+ * dataset does not follow.
+ */
+export interface StreamOption { key: string; label: string; formats: readonly string[]; choices: readonly { value: string; label: string }[]; title: string }
+const POINTS = ['copc', 'potree'] as const;
+const SPLATS = ['sog', 'lcc', 'lcc2', 'rad', 'geosplats'] as const;
+const MESHES = ['i3s', 'threemx', 'osgb', 'nexus', 'package'] as const;
+export const STREAM_OPTIONS: readonly StreamOption[] = [
+  { key: 'tiling', label: 'Hierarchy', formats: POINTS, title: 'Implicit: subtrees of availability, read level by level (the default). Explicit: every tile written out in the tileset JSON, for clients without implicit tiling (needed by the extractor)',
+    choices: [{ value: '', label: 'Implicit' }, { value: 'explicit', label: 'Explicit' }] },
+  { key: 'attributes', label: 'Point attributes', formats: POINTS, title: 'LAS dimensions the tiles carry besides colour, to colour by them in a client (_INTENSITY, _CLASSIFICATION)',
+    choices: [{ value: '', label: 'Colour only' }, { value: 'intensity', label: 'Intensity' }, { value: 'classification', label: 'Classification' }, { value: 'intensity,classification', label: 'Both' }] },
+  { key: 'curved', label: 'Curvature', formats: ['copc', 'vpc', 'aggregate'], title: 'COPC placement. Tangent plane: exact at the origin, d²/2R above the ground away from it. Curved: each tile placed on the ellipsoid. Auto: curved past a 20 km extent',
+    choices: [{ value: '', label: 'Auto' }, { value: 'on', label: 'Curved' }, { value: 'off', label: 'Tangent plane' }] },
+  { key: 'sh', label: 'Harmonics', formats: ['rad', 'sog', 'lcc2'], title: 'View-dependent colour: keep the splats\' spherical harmonics up to this degree (larger tiles). Off: base colour only',
+    choices: [{ value: '', label: 'Off' }, { value: '1', label: 'Degree 1' }, { value: '2', label: 'Degree 2' }, { value: '3', label: 'Degree 3' }] },
+  { key: 'centroids', label: 'Splats as', formats: SPLATS, title: 'Points: each splat\'s centre as a glTF point, for clients that draw no Gaussian splats',
+    choices: [{ value: '', label: 'Gaussians' }, { value: '1', label: 'Points' }] },
+  { key: 'ge', label: 'Tile error', formats: ['i3s', 'lcc', 'lcc2', 'geosplats'], title: 'Box: from the size of each box (the default, density for GeoSplats). Density: from what the tile draws, never above the box rule; tiles refine later, so less is loaded',
+    choices: [{ value: '', label: 'Default' }, { value: 'box', label: 'Box' }, { value: 'density', label: 'Density' }] },
+  { key: 'transform', label: 'Compression', formats: MESHES, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders)',
+    choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }, { value: 'draco', label: 'Draco' }, { value: 'decompress', label: 'Decompress' }] },
+];
+export const optionsFor = (format: string) => STREAM_OPTIONS.filter((o) => o.formats.includes(format));
+
+/** The Advanced options the dataset's format reads, as a query string ('' for none). */
+export function advancedParams(o: DatasetOptions): string {
+  const fmt = o.format || guessFormat(o.src);
+  const given = new URLSearchParams(o.params ?? '');
+  const q = new URLSearchParams();
+  for (const opt of optionsFor(fmt)) {
+    const v = given.get(opt.key);
+    if (v && opt.choices.some((c) => c.value === v)) q.set(opt.key, v);
+  }
+  if (q.has('centroids')) q.delete('sh');           // a point has no harmonics
+  return q.toString();
+}
 
 /**
  * `/tiles` is the front door: it dispatches to /stream for cache=none|hierarchy and /convert for
  * cache=full, so the UI does not have to encode that routing rule a second time.
  */
 export function buildUrlFrom(o: DatasetOptions): string {
-  if (!base || !o.src) return '';
-  if (o.format === 'aggregate') return aggregateUrl(o.src, o.cache);
+  if (!base) return '';
+  if (o.format === 'bing') return `${base}/bing/tileset.json`;
+  if (!o.src) return '';
+  if (o.format === 'aggregate') return aggregateUrl(o.src, o.cache, advancedParams(o));
   const q = new URLSearchParams();
   q.set('url', o.src);
   if (o.format) q.set('format', o.format);
@@ -25,6 +68,7 @@ export function buildUrlFrom(o: DatasetOptions): string {
     const v = o[k];
     if (v != null && v !== '') q.set(k, v);
   }
+  for (const [k, v] of new URLSearchParams(advancedParams(o))) q.set(k, v);
   return `${base}/tiles/tileset.json?${q.toString()}`;
 }
 
@@ -35,12 +79,13 @@ export const isSetName = (src: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.tes
  * An aggregate set's mosaic: `?set=<name>` for one in the app's sets folder, `?manifest=<path or URL>` for a manifest
  * read in place (a NAS, a web endpoint). Nested on the geodetic quadtree; `cache=hierarchy` opens children lazily.
  */
-export function aggregateUrl(src: string, cache?: string): string {
+export function aggregateUrl(src: string, cache?: string, params = ''): string {
   if (!base || !src.trim()) return '';
   const q = new URLSearchParams();
   if (isSetName(src)) q.set('set', src.trim()); else q.set('manifest', src.trim().replace(/^"(.*)"$/, '$1'));
   q.set('nest', 'geodetic');
   if (cache === 'hierarchy') q.set('cache', 'hierarchy');
+  for (const [k, v] of new URLSearchParams(params)) q.set(k, v);
   return `${base}/aggregate/tileset.json?${q.toString()}`;
 }
 
@@ -76,6 +121,7 @@ export function guessFormat(src: string): string {
   if (/\.slpk$/.test(name) || /sceneserver/.test(name)) return 'i3s';
   if (/\.3mxb?$/.test(name)) return 'threemx';
   if (/\.osgb$/.test(name) || /(^|[\\/])metadata\.xml$/.test(name) || /_osgb\.zip$/.test(name) || /grididx_osgb\.csv$/.test(name)) return 'osgb';
+  if (/\.(3tz|3dtiles)$/.test(name)) return 'package';
   return '';
 }
 

@@ -158,9 +158,14 @@ const follow: Record<string, string> = ownPid ? { TILED_PARENT_PID: String(ownPi
 const userDirs: Record<string, string> = userData
 	? { AGGREGATE_CACHE_DIR: `${userData}/3D Tiled/aggregate-cache`, AGGREGATE_SETS_DIR: `${userData}/3D Tiled/aggregate-sets` }
 	: {};
-
-/** The aggregate sets folder the tile-server reads (AGGREGATE_SETS_DIR above, or its default in a checkout). */
-const aggregateSets = createAggregateSets(userDirs["AGGREGATE_SETS_DIR"] ?? `${root}/.local/aggregate-sets`);
+/**
+ * The aggregate sets folder the tile-server reads (AGGREGATE_SETS_DIR above, or its default in a checkout), and the file
+ * naming the shared folder chosen in Settings (AGGREGATE_SETS_EXTRA, read by the server at each request).
+ * AGGREGATE_LIST_UNLISTED: this server answers this machine only, so its demo.json lists the unlisted sets too.
+ */
+const setsExtraFile = userData ? `${userData}/3D Tiled/aggregate-sets-shared.json` : `${root}/.local/aggregate-sets-shared.json`;
+const aggregateSets = createAggregateSets(userDirs["AGGREGATE_SETS_DIR"] ?? `${root}/.local/aggregate-sets`, setsExtraFile);
+const setsEnv: Record<string, string> = { AGGREGATE_SETS_EXTRA: setsExtraFile, AGGREGATE_LIST_UNLISTED: "1" };
 
 /** The view's address: the ports and the resolved URLs travel in the query string, so the UI needs no RPC round trip to learn them. */
 const viewUrl = (q: Record<string, string | number | null>) =>
@@ -183,7 +188,7 @@ const tile = ensureServer({
 	// "Export to folder" writes to this machine's disk, so the server only enables it when asked; the
 	// app is exactly the place that asks. (An ADOPTED dev server keeps whatever it was started with.)
 	// TILED_WORKERS: tiles decoded and encoded on worker threads, not on the thread that answers the viewer.
-	env: { TILED_ALLOW_EXPORT: "1", TILED_WORKERS: "auto", HOST: "127.0.0.1", ...userDirs, ...follow },
+	env: { TILED_ALLOW_EXPORT: "1", TILED_WORKERS: "auto", HOST: "127.0.0.1", ...userDirs, ...setsEnv, ...follow },
 });
 
 const statics = ensureServer({

@@ -27,7 +27,7 @@ export interface StreamEntry extends DatasetOptions {
 }
 
 const KEY = '3dtiled-desktop-streams-v1';
-const FIELDS = ['src', 'format', 'cache', 'lon', 'lat', 'alt', 'heading', 'scale'] as const;
+const FIELDS = ['src', 'format', 'cache', 'lon', 'lat', 'alt', 'heading', 'scale', 'params'] as const;
 
 /** The same source with the same options: the same URL. */
 export const sameStream = (a: DatasetOptions, b: DatasetOptions) => FIELDS.every((k) => (a[k] || '') === (b[k] || ''));

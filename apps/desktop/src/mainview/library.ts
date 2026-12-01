@@ -23,6 +23,8 @@ export interface DatasetOptions {
   heading?: string;
   /** Uniform scale of the placement; '' is 1. */
   scale?: string;
+  /** The Advanced options, as the query they add (`tiling=explicit&sh=3`); only those of the format are sent (urls.ts). */
+  params?: string;
 }
 
 export interface LibraryEntry extends DatasetOptions {

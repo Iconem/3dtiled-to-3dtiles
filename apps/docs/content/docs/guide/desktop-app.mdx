@@ -191,7 +191,8 @@ The window shows controls, not explanations. Since 2026-11-18:
   them from a URL copied with the viewer's *Copy placed URL*, after placing the dataset there with the gizmo).
 - **The window keeps its size.** A tab or a tool with more to show scrolls; only a preview makes the window larger,
   and closing it gives the size back.
-- **Settings** (the gear): theme and tile threads (the same setting as *Threads* in the dataset bar). **Help** (the
+- **Settings** (the gear): theme, tile threads (the same setting as *Threads* in the dataset bar), the shared sets
+  folder, and whether Bing Maps 3D is in the format menu. **Help** (the
   question mark): the documentation, the web viewer, the hierarchy explorer, the source, and the two local servers.
 - Three text sizes and one accent; green, amber and red only say how something went.
 
@@ -209,6 +210,16 @@ The window shows controls, not explanations. Since 2026-11-18:
   hierarchy and the tiles are built on demand and nothing is written. The app's server does this because it runs
   for you alone (`TILED_ALLOW_EXPORT=1`); a public tile-server refuses a local path with a message, unless it is
   started with `TILED_LOCAL_SOURCES=1`.
+- **Advanced** (folded under the dataset bar, shown when the format has stream options): the options the demo
+  viewer offers per format. Hierarchy implicit or explicit and point attributes (COPC, Potree), curvature (COPC, a
+  VPC, an aggregate set), harmonics degree (RAD, SOG, LCC2), splats as Gaussians or points, tile error from the box
+  or the density (I3S, LCC, LCC2, GeoSplats), and tile compression (I3S, 3MX, OSGB, Nexus, packages). Only the
+  options of the dataset's format are sent; the fold's title lists those changed.
+- **3D Tiles packages:** a `.3tz` (ZIP with its index) or a `.3dtiles` (SQLite) file, on disk or at a URL, streams
+  as it is, read by byte ranges, as `3d-tiles-tools serve` does: the format *3D Tiles package*, detected from the
+  extension.
+- **Bing Maps 3D**, the whole globe as 3D Tiles (`/bing/tileset.json`), is in the format menu once
+  **Settings › Sources** allows it; the Bing terms are yours to hold.
 - Builds the URL against `/tiles/tileset.json`, the front door that dispatches to `/stream` for
   `cache=none|hierarchy` and `/convert` for `cache=full` — so the UI never re-encodes that routing rule.
 - **Place on globe** applies `&lon/&lat/&alt/&heading/&scale` as a root ENU transform *in
@@ -227,14 +238,19 @@ The window shows controls, not explanations. Since 2026-11-18:
   page.
 - **Aggregate sets.** The format *Aggregate set (manifest)* makes a set manifest (`{ label, entries: [{ url, format }]
   }`, the shape `/aggregate` reads) one mosaic: `/aggregate/tileset.json?set=<name>&nest=geodetic` for a set in the
-  app's sets folder (`%LOCALAPPDATA%D Tiledggregate-sets` on Windows), `?manifest=<path or URL>` for a manifest
+  app's sets folder (`%LOCALAPPDATA%\3D Tiled\aggregate-sets` on Windows), `?manifest=<path or URL>` for a manifest
   read in place (a NAS, a web endpoint; read again after a minute, so a regenerated one shows). *Add to sets* copies
   a manifest into the folder. The *Aggregate sets* card lists the folder (datasets per set, how many placed from the
   manifest), with *Import…*, *Use*, the URL to copy, *Bake bounds* and *Remove*. A set whose datasets carry no bounds
   is baked on import (`scripts/aggregate-bake-bounds.mjs`: each dataset's placement written into the manifest), so
   the mosaic opens without fetching every dataset's root. A manifest's URLs are often share links: the card shows
-  names and counts, and a set marked `unlisted` stays out of the server's `demo.json`. A public tile-server reads
-  `?manifest=` from a URL only, never a path on its own disk.
+  names and counts, and a set marked `unlisted` stays out of a public server's `demo.json` (the app's server, which
+  answers this machine only, lists it: `AGGREGATE_LIST_UNLISTED=1`). A public tile-server reads `?manifest=` from a
+  URL only, never a path on its own disk. The dataset field suggests the set names the server knows as you type
+  (built-in sets, the app's folder and the shared one). **Settings › Shared sets folder** adds a folder of manifests
+  (a NAS share, a synced folder), served by file name beside the app's own sets and read again at each request; a
+  set of the same name in the app's folder wins (the server reads it through `AGGREGATE_SETS_EXTRA`, a small JSON
+  file naming the folder).
 
 <figure className="not-prose my-6">
   <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="A COPC point cloud previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />

@@ -17,6 +17,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   has none) and remove one. Share links stay out of view: the card shows names and counts, unlisted sets stay out of
   `demo.json`, and a bake's messages have addresses masked.
 
+- **Desktop: Advanced stream options per format**, folded under the dataset bar: hierarchy implicit or explicit,
+  point attributes, curvature, harmonics, splats as points, tile error rule, tile compression, as the demo viewer
+  offers them; only the options of the dataset's format are sent, and they are kept with a stream, a bookmark or a
+  history entry.
+- **Desktop: 3D Tiles packages** (`.3tz`, `.3dtiles`) in the format menu and detected from the extension; they
+  stream by byte ranges, as before.
+- **Desktop: Bing Maps 3D** in the format menu when Settings allow it (off by default).
+- **Desktop: set names suggested** in the dataset field for an aggregate set (the sets the app's server knows), and
+  **Settings › Shared sets folder** for manifests on a NAS, served beside the app's own folder. Tile server:
+  `AGGREGATE_SETS_EXTRA` (a JSON file naming more folders of local sets) and `AGGREGATE_LIST_UNLISTED=1` (list the
+  unlisted local sets in `demo.json`, names and counts only; the app's server sets it, as it answers this machine only).
+
 ### Changed — 2026-12-01
 - **Tile server: hierarchy and tile building, a pass over every format** (same tile and tileset bytes):
   - **Worker threads that help, not hurt.** A worker took a task module (the splat readers: 2.5 s to import) at its

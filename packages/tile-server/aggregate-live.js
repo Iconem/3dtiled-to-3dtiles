@@ -953,9 +953,24 @@ async function readSetsDir(dir, local) {
   return sets;
 }
 
+// More folders of local sets, named in a small JSON file ({ "dirs": ["Z:/shared/3d/sets"] }) that
+// AGGREGATE_SETS_EXTRA points to: the desktop app writes it from its Settings (a folder shared on a NAS), and it is
+// read at each request like the sets themselves, so a folder chosen there serves at once. Same rules as
+// AGGREGATE_SETS_DIR (names and counts only in demo.json); a name in AGGREGATE_SETS_DIR wins over the same name here.
+async function extraSetsDirs() {
+  const file = process.env.AGGREGATE_SETS_EXTRA;
+  if (!file) return [];
+  try {
+    const dirs = JSON.parse(await readFile(file, 'utf8'))?.dirs;
+    return Array.isArray(dirs) ? dirs.filter((d) => typeof d === 'string' && path.isAbsolute(d)) : [];
+  } catch { return []; }                           // no file yet = no extra folder
+}
+
 /** Read on every request: a regenerated manifest is picked up without a restart. Local names win. */
 async function loadLocalSets() {
-  return { ...(await readSetsDir(PUBLIC_SETS_DIR, false)), ...(await readSetsDir(LOCAL_SETS_DIR, true)) };
+  const extra = {};
+  for (const dir of await extraSetsDirs()) Object.assign(extra, await readSetsDir(dir, true));
+  return { ...(await readSetsDir(PUBLIC_SETS_DIR, false)), ...extra, ...(await readSetsDir(LOCAL_SETS_DIR, true)) };
 }
 
 /**
@@ -1316,11 +1331,14 @@ export async function handleAggregate(req, res, u) {
 
   // Machine-readable index of the available sets, so a UI can list them without hardcoding contents.
   // Local sets report counts and names only: their URLs are share links, and this index is a far
-  // easier place to scrape them from than a mosaic.
+  // easier place to scrape them from than a mosaic. AGGREGATE_LIST_UNLISTED=1 lists the unlisted local sets too
+  // (flagged `unlisted`, names and counts only as any local set): the desktop app sets it, its server answering
+  // this machine alone (HOST=127.0.0.1), so that its own sets show for a demo. Uploads stay out.
   if (u.pathname === '/aggregate/demo.json') {
+    const shown = ([k, v]) => !UPLOAD_NAME.test(k) && (!v.unlisted || (v.local && process.env.AGGREGATE_LIST_UNLISTED === '1'));
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(([, v]) => !v.unlisted).map(([k, v]) => [k, v.local
-      ? { label: v.label, count: v.entries.length, local: true, names: v.entries.map((e) => e.name ?? null) }
+    res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => [k, v.local
+      ? { label: v.label, count: v.entries.length, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
       : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), entries: v.entries, ...(v.include ? { include: v.include } : {}) }]))));
     return true;
   }

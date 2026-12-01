@@ -10,12 +10,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { AppModel, Renderer } from './App';
 import { Card, CardTitle } from './components/Card';
 import { cn } from '@/lib/utils';
-import { Actions, CopyField, Field, Info, Result, Segmented, TextInput, Tip, UrlBar, type Message } from './components/bits';
+import { Actions, Advanced, Choice, CopyField, Field, Info, Result, Segmented, TextInput, Tip, UrlBar, type Message } from './components/bits';
 import { base, pickDataset, pickerAvailable, readClipboard, viewerUrl } from './host';
 import { newId } from './library';
 import { sameStream, StreamsCard, useStreams, type StreamEntry } from './StreamsList';
-import { guessFormat, isSetName, nameFor, PLACEMENT, typeOfFormat } from './urls';
-import { AggregateSetsCard, importManifest, useAggregateSets } from './AggregateSets';
+import { guessFormat, isSetName, nameFor, optionsFor, PLACEMENT, typeOfFormat } from './urls';
+import { AggregateSetsCard, importManifest, SET_NAMES_LIST, SetNames, useAggregateSets } from './AggregateSets';
 
 /** How many threads the app's server builds tiles on: one setting (next to the dataset, and in Settings), for the tiles it streams and the exports it runs. */
 export const WORKERS = [
@@ -31,12 +31,15 @@ const FORMATS = [
   { value: 'vpc', label: 'VPC (virtual point cloud)' },
   { value: 'sog', label: 'SOG (streamed)' }, { value: 'lcc', label: 'LCC' }, { value: 'lcc2', label: 'LCC2' }, { value: 'rad', label: 'RAD' },
   { value: 'i3s', label: 'I3S' }, { value: 'threemx', label: '3MX' }, { value: 'osgb', label: 'OSGB' }, { value: 'nexus', label: 'Nexus' }, { value: 'geosplats', label: 'GeoSplats' },
+  { value: 'package', label: '3D Tiles package (.3tz, .3dtiles)' },
   { value: 'aggregate', label: 'Aggregate set (manifest)' },
 ];
+/** Behind a setting (App.tsx): a whole-globe source, no dataset to give. */
+const BING = { value: 'bing', label: 'Bing Maps 3D' };
 /** The thread count as the dataset bar shows it. */
 const workersShort = (v: string) => (v === 'auto' ? 'auto' : v === '' ? '1' : v);
 /** The format as the dataset bar shows it: its name without the gloss the menu gives. */
-const formatLabel = (value: string) => (FORMATS.find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
+const formatLabel = (value: string) => ([...FORMATS, BING].find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
 const MODES = [
   { value: 'none', label: 'Stream', title: 'cache=none: tiles are built when they are asked for, nothing is stored' },
   { value: 'hierarchy', label: 'Index first', title: 'cache=hierarchy: the whole hierarchy is read once and kept in memory, tiles are still built on demand' },
@@ -70,6 +73,20 @@ export function DatasetCard({ app }: { app: AppModel }) {
     if (name) patchForm({ src: name });
   }
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
+  const formats = app.showBing || form.format === 'bing' ? [...FORMATS, BING] : FORMATS;
+  /** The Advanced options of the format the form goes by; '' removes one (the server's default). */
+  const options = optionsFor(form.format || guessed);
+  const given = new URLSearchParams(form.params);
+  const setOption = (key: string, v: string) => {
+    const q = new URLSearchParams(form.params);
+    if (v) q.set(key, v); else q.delete(key);
+    patchForm({ params: q.toString() });
+  };
+  const changed = options.filter((o) => given.get(o.key) && o.choices.some((c) => c.value === given.get(o.key)));
+  function chooseFormat(v: string) {
+    // Bing is the whole globe: the field only names the row
+    patchForm(v === 'bing' ? { format: v, src: form.src.trim() || 'Bing Maps 3D' } : { format: v });
+  }
 
   /**
    * A dataset that arrives whole (pasted, picked) is a new one: the format chosen for the last is not its format.
@@ -137,7 +154,10 @@ export function DatasetCard({ app }: { app: AppModel }) {
   return (
     <Card id="dataset-card">
       <UrlBar>
-        <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)} placeholder="Dataset URL or path: https://…/cloud.js, C:\data\scan.copc.laz" className="flex-1" />
+        <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)}
+          list={aggregate ? SET_NAMES_LIST : undefined} autoComplete="off"
+          placeholder={aggregate ? 'A set name (suggested as you type), or a manifest path or URL' : 'Dataset URL or path: https://…/cloud.js, C:\\data\\scan.copc.laz'} className="flex-1" />
+        {aggregate && <SetNames />}
         <Tip text="Replace the field with the dataset URL or path in the clipboard. Ctrl+Z in the field gives back what it held"><Button id="paste-src" onClick={paste}>Paste</Button></Tip>
         {/* Outside the Electrobun host (the bundle rendered in a plain browser) the native dialog cannot exist. */}
         {pickerAvailable() && <Tip text="Pick a dataset file: .copc.laz, .rad, .lcc, .3tz, .slpk, .nxs…, or the entry file of a dataset that is a folder (cloud.js, metadata.json, lod-meta.json, tileset.json, metadata.xml)"><Button id="browse-file" onClick={browse}>File…</Button></Tip>}
@@ -157,8 +177,8 @@ export function DatasetCard({ app }: { app: AppModel }) {
           </Tip>
           <DropdownMenuContent className="min-w-48">
             {/* "auto" stands for the empty format: a menu item needs a value */}
-            <DropdownMenuRadioGroup value={form.format || 'auto'} onValueChange={(v) => patchForm({ format: v === 'auto' ? '' : String(v) })}>
-              {FORMATS.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
+            <DropdownMenuRadioGroup value={form.format || 'auto'} onValueChange={(v) => chooseFormat(v === 'auto' ? '' : String(v))}>
+              {formats.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -212,6 +232,20 @@ export function DatasetCard({ app }: { app: AppModel }) {
           </PopoverContent>
         </Popover>}
       </div>
+
+      {options.length > 0 && (
+        <Advanced id="dataset-advanced" summary="Advanced" className="mt-3 pt-2"
+          hint={changed.length ? changed.map((o) => `${o.label}: ${o.choices.find((c) => c.value === given.get(o.key))?.label}`).join(' · ') : undefined}>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {options.map((o) => (
+              <Field key={o.key} label={o.label} info={<p className="m-0">{o.title}</p>}>
+                <Choice id={`opt-${o.key}`} value={given.get(o.key) ?? ''} onChange={(v) => setOption(o.key, v)} options={[...o.choices]}
+                  disabled={o.key === 'sh' && given.get('centroids') === '1'} />
+              </Field>
+            ))}
+          </div>
+        </Advanced>
+      )}
     </Card>
   );
 }

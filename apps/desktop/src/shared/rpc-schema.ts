@@ -16,9 +16,13 @@ export interface AggregateSetInfo {
   /** Kept out of the server's demo.json. */
   unlisted: boolean;
   file: string;
+  /** In the shared folder of Settings (a NAS), not the app's own: listed and baked, never removed from here. */
+  shared: boolean;
 }
 export interface AggregateSetsResult {
   dir: string;
+  /** The shared folder chosen in Settings, or null. */
+  shared: string | null;
   sets: AggregateSetInfo[];
   /** The name an import was given. */
   imported?: string;
@@ -95,7 +99,7 @@ export interface DesktopRPC {
        * set's name, from the file name when absent), or remove one.
        */
       aggregateSets: {
-        params: { action: 'list' } | { action: 'import'; src: string; name?: string } | { action: 'remove'; name: string };
+        params: { action: 'list' } | { action: 'import'; src: string; name?: string } | { action: 'remove'; name: string } | { action: 'shared'; folder: string | null };
         response: AggregateSetsResult;
       };
       /** Where a short link (dub.sh…) leads: its redirects followed, up to 5, the last address returned ('' on failure). */

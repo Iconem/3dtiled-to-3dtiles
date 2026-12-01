@@ -24,7 +24,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { Choice, Field, Segmented, Tip } from './components/bits';
+import { Check, Choice, Field, Segmented, Tip } from './components/bits';
 import { ExportCard } from './ExportCard';
 import { LINKS } from './catalog';
 import { RELEASE_URL, setServerWorkers, base, buildLabel, docsUrl, fitWindowForPreview, openExternal, pickerAvailable, pickerRpc, restoreWindow, staticPort, tilePort, viewerUrl } from './host';
@@ -34,7 +34,8 @@ import { TilerCard } from './TilerCard';
 import { loadLibrary, noteServed, parseLibrary, saveLocal, serialize, type DatasetOptions, type Library } from './library';
 import { DatasetCard, StreamTab, WORKERS, WORKERS_TITLE } from './StreamTab';
 import { THEMES, useTheme, type Theme } from './theme';
-import { buildUrlFrom, EMPTY_FORM, nameFor, previewUrl, typeOfFormat, viewerLink } from './urls';
+import { SharedSetsFolder } from './AggregateSets';
+import { advancedParams, buildUrlFrom, EMPTY_FORM, nameFor, previewUrl, typeOfFormat, viewerLink } from './urls';
 import type { Kind } from './components/bits';
 
 export type Renderer = 'cesium' | '3dtrjs';
@@ -60,10 +61,13 @@ export interface AppModel {
   /** Tile worker threads of the app's server ('' = one, 'auto', or a count): one setting for streaming and exports. */
   workers: string;
   setWorkers: (v: string) => void;
+  /** Bing Maps 3D in the format menu: off unless chosen in Settings. */
+  showBing: boolean;
 }
 
 // The choice this machine keeps: how many threads the server builds tiles on.
 const WORKERS_KEY = '3dtiled-desktop-tile-workers';
+const BING_KEY = '3dtiled-desktop-show-bing';
 const footLink = 'rounded text-muted-foreground no-underline hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 
 interface Overlay {
@@ -109,6 +113,8 @@ export function App() {
   const [workers, setWorkersState] = useState(() => localStorage.getItem(WORKERS_KEY) ?? 'auto');
   const setWorkers = (v: string) => { setWorkersState(v); localStorage.setItem(WORKERS_KEY, v); };
   useEffect(() => { void setServerWorkers(workers); }, [workers]);
+  const [showBing, setShowBingState] = useState(() => { try { return localStorage.getItem(BING_KEY) === '1'; } catch { return false; } });
+  const setShowBing = (v: boolean) => { setShowBingState(v); try { localStorage.setItem(BING_KEY, v ? '1' : '0'); } catch { /* kept for this session */ } };
   const [form, setForm] = useState(EMPTY_FORM);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [version, setVersion] = useState<{ label: string; title: string } | null>(null);
@@ -138,6 +144,7 @@ export function App() {
   const dataset = useCallback((): DatasetOptions => ({
     src: form.src.trim(), format: form.format, cache: form.cache,
     lon: form.lon.trim(), lat: form.lat.trim(), alt: form.alt.trim(), heading: form.heading.trim(), scale: form.scale.trim(),
+    ...(advancedParams(form) ? { params: advancedParams(form) } : {}),
   }), [form]);
   const noteServedNow = useCallback(() => {
     const f = dataset();
@@ -145,7 +152,7 @@ export function App() {
   }, [dataset, updateLib]);
 
   const loadIntoBuilder = useCallback((e: DatasetOptions) => {
-    setForm({ src: e.src, format: e.format ?? '', cache: e.cache ?? 'none', lon: e.lon ?? '', lat: e.lat ?? '', alt: e.alt ?? '', heading: e.heading ?? '', scale: e.scale ?? '' });
+    setForm({ src: e.src, format: e.format ?? '', cache: e.cache ?? 'none', lon: e.lon ?? '', lat: e.lat ?? '', alt: e.alt ?? '', heading: e.heading ?? '', scale: e.scale ?? '', params: e.params ?? '' });
   }, []);
 
   // The window keeps the size it has, whatever the tab or the tool shows: a taller page scrolls. Only a preview asks
@@ -243,7 +250,7 @@ export function App() {
     }).catch(() => {});
   }, []);
 
-  const app: AppModel = { form, patchForm, dataset, url, lib, updateLib, replaceLib, say, showTab: setTab, previewIn, openTool, loadIntoBuilder, noteServedNow, workers, setWorkers };
+  const app: AppModel = { form, patchForm, dataset, url, lib, updateLib, replaceLib, say, showTab: setTab, previewIn, openTool, loadIntoBuilder, noteServedNow, workers, setWorkers, showBing };
 
   // The pill says what the server does now, not what the ports said at start: it is probed every 10 s.
   const [serverUp, setServerUp] = useState<boolean | null>(null);
@@ -308,6 +315,10 @@ export function App() {
               </Field>
               <Field label="Tile threads" info={<p className="m-0">{WORKERS_TITLE}</p>}>
                 <Choice id="stream-workers" value={workers} onChange={setWorkers} options={WORKERS} />
+              </Field>
+              <SharedSetsFolder say={say} />
+              <Field label="Sources" info={<p className="m-0">Bing Maps 3D streamed as 3D Tiles (no key; the Bing terms are yours to hold). Off, it is not in the format menu.</p>}>
+                <Check id="show-bing" checked={showBing} onChange={setShowBing}>Bing Maps 3D in the format menu</Check>
               </Field>
             </DialogContent>
           </Dialog>
