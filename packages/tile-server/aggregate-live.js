@@ -32,6 +32,7 @@ import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, curvedParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
+import { localSourcesAllowed } from '../core/source-fetch.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -1228,6 +1229,46 @@ async function handleUpload(req, res, origin) {
     url: `${origin}/aggregate/tileset.json?set=${name}&nest=geodetic`, expiresInS: UPLOAD_TTL_MS / 1000 }));
 }
 
+// ── a manifest named by its address: ?manifest=<url or path> ─────────────────────────────────────
+//
+// A manifest kept elsewhere (a NAS, a web endpoint that writes one, a file on this machine) opened in place, the way
+// ?vpc= opens a virtual point cloud: /aggregate/tileset.json?manifest=<url>&nest=geodetic. The manifest is read again
+// after a minute, so a regenerated one shows; it is never listed, as uploads are not, since its URLs are share links.
+// A path on this machine is read only where the server reads local sources (the desktop app), never on a public
+// server. The set takes a name from the address (`manifest-<hash>`), which the mosaic's own follow-up requests carry
+// beside ?manifest= (a ?set= that names another set is an error).
+const MANIFEST_TTL_MS = 60 * 1000;
+const manifestsRead = new Map();                   // address → { at, promise }
+async function readManifest(src) {
+  const local = !/^https?:\/\//i.test(src);
+  if (local) {
+    if (!localSourcesAllowed()) throw Object.assign(new Error('this server does not read files on its own disk: give the manifest as an http(s) URL'), { status: 403 });
+    const file = /^file:/i.test(src) ? fileURLToPath(src) : src;
+    if (!path.isAbsolute(file)) throw Object.assign(new Error('a manifest on this machine is given by its absolute path'), { status: 400 });
+    return JSON.parse(await readFile(file, 'utf8'));
+  }
+  const r = await fetch(src, { signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw Object.assign(new Error(`the manifest answered HTTP ${r.status}`), { status: 502 });
+  const text = await r.text();
+  if (text.length > UPLOAD_MAX_BYTES) throw Object.assign(new Error(`the manifest is over ${UPLOAD_MAX_BYTES / 1024 / 1024} MB`), { status: 413 });
+  return JSON.parse(text);
+}
+async function manifestSet(src) {
+  const now = Date.now();
+  let hit = manifestsRead.get(src);
+  if (!hit || now - hit.at > MANIFEST_TTL_MS) {
+    hit = { at: now, promise: readManifest(src) };
+    manifestsRead.set(src, hit);
+    hit.promise.catch(() => manifestsRead.delete(src));   // a failed read is tried again at the next request
+    if (manifestsRead.size > 64) manifestsRead.delete(manifestsRead.keys().next().value);
+  }
+  const { set, error } = manifestToSet(await hit.promise);
+  if (error) throw Object.assign(new Error(`not a set manifest: ${error}`), { status: 400 });
+  const name = 'manifest-' + createHash('sha256').update(src).digest('hex').slice(0, 16);
+  const fileName = src.split(/[\\/]/).pop()?.replace(/\.json$/i, '') || 'manifest';
+  return { name, set: { ...set, label: set.label === 'Uploaded manifest' ? fileName : set.label, unlisted: true } };
+}
+
 const gzipAsync = promisify(gzip);
 /**
  * A JSON answer, gzipped when the client takes it. The server sends no compression of its own, nor
@@ -1266,7 +1307,7 @@ export async function handleAggregate(req, res, u) {
   const localSets = await loadLocalSets();
   const sets = { ...DEMO_SETS, ...localSets };
   // an uploaded manifest joins the lookup only when asked for by name: never listed
-  const setParam = u.searchParams.get('set') ?? '';
+  let setParam = u.searchParams.get('set') ?? '';
   if (UPLOAD_NAME.test(setParam)) {
     const up = await getUpload(setParam);
     if (!up) { res.writeHead(404, CORS); res.end('no such uploaded manifest (an upload lives a week after it was last opened): POST it to /aggregate/set again'); return true; }
@@ -1288,6 +1329,18 @@ export async function handleAggregate(req, res, u) {
   const isIndex = u.pathname === '/aggregate/index.json' || isGeojson;
   const isSnapStream = u.pathname === '/aggregate/snap.ndjson';
   if (!isTileset && !isIndex && !isSnapStream) return false;
+
+  // ?manifest=<url or path>: a set read from that manifest (see manifestSet), under a name the follow-ups carry too
+  const manifestSrc = u.searchParams.get('manifest');
+  if (manifestSrc) {
+    let named;
+    try { named = await manifestSet(manifestSrc); }
+    catch (e) { res.writeHead(e.status || (e instanceof SyntaxError ? 400 : 502), CORS); res.end(e instanceof SyntaxError ? `the manifest is not JSON: ${e.message}` : e.message); return true; }
+    if (setParam && setParam !== named.name) { res.writeHead(400, CORS); res.end('?manifest= and ?set= are two ways of naming the children: give one'); return true; }
+    sets[named.name] = named.set;
+    u.searchParams.set('set', named.name);
+    setParam = named.name;
+  }
 
   // ?vpc=<url of a .vpc>: a PDAL/QGIS virtual point cloud is a set read from that one file (vpc-live.js),
   // its COPC items placed from their own extents. It takes the place of ?set=, and composes with ?url=.

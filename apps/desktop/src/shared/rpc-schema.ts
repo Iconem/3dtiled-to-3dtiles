@@ -6,6 +6,25 @@
  */
 import type { RPCSchema } from 'electrobun/main';
 
+/** An aggregate set in the app's sets folder (src/bun/aggregate-sets.ts): served as /aggregate/tileset.json?set=<name>. */
+export interface AggregateSetInfo {
+  name: string;
+  label: string;
+  /** Datasets, and how many of them carry baked bounds (placed without fetching their root). */
+  count: number;
+  bounded: number;
+  /** Kept out of the server's demo.json. */
+  unlisted: boolean;
+  file: string;
+}
+export interface AggregateSetsResult {
+  dir: string;
+  sets: AggregateSetInfo[];
+  /** The name an import was given. */
+  imported?: string;
+  error?: string;
+}
+
 /** The Terrain tab's service (src/bun/terrain-service.ts): Terrain Viewer's tile service, downloaded and run here. */
 export interface TerrainServiceStatus {
   state: 'stopped' | 'starting' | 'running' | 'error';
@@ -70,6 +89,14 @@ export interface DesktopRPC {
       openExternal: {
         params: { url: string };
         response: boolean;
+      };
+      /**
+       * The aggregate sets folder: list it, import a manifest into it (a path on this machine or a URL; `name` is the
+       * set's name, from the file name when absent), or remove one.
+       */
+      aggregateSets: {
+        params: { action: 'list' } | { action: 'import'; src: string; name?: string } | { action: 'remove'; name: string };
+        response: AggregateSetsResult;
       };
       /** Where a short link (dub.sh…) leads: its redirects followed, up to 5, the last address returned ('' on failure). */
       resolveLink: {

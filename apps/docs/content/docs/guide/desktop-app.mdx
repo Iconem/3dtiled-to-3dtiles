@@ -225,6 +225,16 @@ The window shows controls, not explanations. Since 2026-11-18:
 - **Hierarchy graph** opens the [hierarchy explorer](/docs/guide/hierarchy-explorer) — the viewer
   app's multi-tileset one when a viewer is reachable, otherwise the tile-server's own single-tileset
   page.
+- **Aggregate sets.** The format *Aggregate set (manifest)* makes a set manifest (`{ label, entries: [{ url, format }]
+  }`, the shape `/aggregate` reads) one mosaic: `/aggregate/tileset.json?set=<name>&nest=geodetic` for a set in the
+  app's sets folder (`%LOCALAPPDATA%D Tiledggregate-sets` on Windows), `?manifest=<path or URL>` for a manifest
+  read in place (a NAS, a web endpoint; read again after a minute, so a regenerated one shows). *Add to sets* copies
+  a manifest into the folder. The *Aggregate sets* card lists the folder (datasets per set, how many placed from the
+  manifest), with *Import…*, *Use*, the URL to copy, *Bake bounds* and *Remove*. A set whose datasets carry no bounds
+  is baked on import (`scripts/aggregate-bake-bounds.mjs`: each dataset's placement written into the manifest), so
+  the mosaic opens without fetching every dataset's root. A manifest's URLs are often share links: the card shows
+  names and counts, and a set marked `unlisted` stays out of the server's `demo.json`. A public tile-server reads
+  `?manifest=` from a URL only, never a path on its own disk.
 
 <figure className="not-prose my-6">
   <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="A COPC point cloud previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />

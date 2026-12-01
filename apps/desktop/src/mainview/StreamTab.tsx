@@ -14,7 +14,8 @@ import { Actions, CopyField, Field, Info, Result, Segmented, TextInput, Tip, Url
 import { base, pickDataset, pickerAvailable, readClipboard, viewerUrl } from './host';
 import { newId } from './library';
 import { sameStream, StreamsCard, useStreams, type StreamEntry } from './StreamsList';
-import { guessFormat, nameFor, PLACEMENT, typeOfFormat } from './urls';
+import { guessFormat, isSetName, nameFor, PLACEMENT, typeOfFormat } from './urls';
+import { AggregateSetsCard, importManifest, useAggregateSets } from './AggregateSets';
 
 /** How many threads the app's server builds tiles on: one setting (next to the dataset, and in Settings), for the tiles it streams and the exports it runs. */
 export const WORKERS = [
@@ -30,6 +31,7 @@ const FORMATS = [
   { value: 'vpc', label: 'VPC (virtual point cloud)' },
   { value: 'sog', label: 'SOG (streamed)' }, { value: 'lcc', label: 'LCC' }, { value: 'lcc2', label: 'LCC2' }, { value: 'rad', label: 'RAD' },
   { value: 'i3s', label: 'I3S' }, { value: 'threemx', label: '3MX' }, { value: 'osgb', label: 'OSGB' }, { value: 'nexus', label: 'Nexus' }, { value: 'geosplats', label: 'GeoSplats' },
+  { value: 'aggregate', label: 'Aggregate set (manifest)' },
 ];
 /** The thread count as the dataset bar shows it. */
 const workersShort = (v: string) => (v === 'auto' ? 'auto' : v === '' ? '1' : v);
@@ -60,6 +62,13 @@ export function DatasetCard({ app }: { app: AppModel }) {
   const { form, patchForm, say } = app;
   const guessed = guessFormat(form.src);
   const placed = form.lon.trim() !== '' && form.lat.trim() !== '';
+  // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets)
+  const aggregate = form.format === 'aggregate';
+  const manifestSrc = aggregate && form.src.trim() !== '' && !isSetName(form.src);
+  async function addToSets() {
+    const name = await importManifest(form.src, say);
+    if (name) patchForm({ src: name });
+  }
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
 
   /**
@@ -171,10 +180,16 @@ export function DatasetCard({ app }: { app: AppModel }) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <span className="flex-1" />
-        <Segmented id="cache" value={form.cache} onChange={(v) => patchForm({ cache: v })} options={MODES} className="h-8" />
+        {manifestSrc && pickerAvailable() && (
+          <Tip text="Copy this manifest into the app's sets folder: the set is then named, listed below, and kept if the file moves. Its datasets' bounds are baked when it has none">
+            <Button id="aggregate-add" variant="outline" size="sm" onClick={() => void addToSets()}>Add to sets</Button>
+          </Tip>
+        )}
 
-        <Popover>
+        <span className="flex-1" />
+        <Segmented id="cache" value={form.cache} onChange={(v) => patchForm({ cache: v })} options={aggregate ? MODES.slice(0, 2) : MODES} className="h-8" />
+
+        {!aggregate && <Popover>
           <Tip text="Where the dataset goes on the globe, for one that carries no georeference">
             <PopoverTrigger render={<Button id="place" variant="ghost" className="gap-1.5 px-2" />}>
               <MapPinIcon className="size-3.5" />
@@ -195,7 +210,7 @@ export function DatasetCard({ app }: { app: AppModel }) {
               {placed && <Button id="place-clear" size="sm" variant="ghost" onClick={() => patchForm({ lon: '', lat: '', alt: '', heading: '', scale: '' })}>Clear</Button>}
             </div>
           </PopoverContent>
-        </Popover>
+        </Popover>}
       </div>
     </Card>
   );
@@ -224,6 +239,7 @@ export function StreamTab({ app }: { app: AppModel }) {
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState<{ url: string; message: Message } | null>(null);
   const streams = useStreams();
+  const agg = useAggregateSets(app.say);
   // The row whose settings are in the form, and the form as it was before, for Cancel.
   const [editing, setEditing] = useState<string | null>(null);
   const before = useRef<StreamEntry | null>(null);
@@ -327,6 +343,7 @@ export function StreamTab({ app }: { app: AppModel }) {
         <Result id="result" message={checked?.url === url ? checked.message : null} />
       </Card>
       <StreamsCard streams={streams} editing={editing} current={current?.id} onEdit={edit} />
+      <AggregateSetsCard app={app} agg={agg} />
     </section>
   );
 }

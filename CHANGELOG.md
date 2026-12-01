@@ -5,6 +5,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-01
+- **Desktop: aggregate sets from a manifest.** A dataset of the format *Aggregate set (manifest)* is a set manifest
+  served as one mosaic: by name from the app's sets folder (`?set=`), or read in place from a path or a URL
+  (`?manifest=`, new on `/aggregate/tileset.json` and `index.json`; a public server takes URLs only). *Add to sets*
+  and the new *Aggregate sets* card copy a manifest into the folder, list the sets there (datasets, how many placed
+  from baked bounds), bake bounds (`scripts/aggregate-bake-bounds.mjs`, now in the app; run on import when a manifest
+  has none) and remove one. Share links stay out of view: the card shows names and counts, unlisted sets stay out of
+  `demo.json`, and a bake's messages have addresses masked.
+
 ### Changed — 2026-12-01
 - **Tile server: hierarchy and tile building, a pass over every format** (same tile and tileset bytes):
   - **Worker threads that help, not hurt.** A worker took a task module (the splat readers: 2.5 s to import) at its

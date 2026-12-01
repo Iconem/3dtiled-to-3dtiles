@@ -73,3 +73,23 @@ test('an unlisted set opens by name and is never listed', async () => {
     assert.doesNotMatch(right.body, /unknown set/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('?manifest= opens a manifest by its path where local sources are read, never on a public server', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'agg-man-'));
+  const env = { AGGREGATE_CACHE_DIR: dir, AGGREGATE_SETS_DIR: path.join(dir, 'sets'), TILED_ALLOW_EXPORT: '', TILED_LOCAL_SOURCES: '' };
+  try {
+    const file = path.join(dir, 'nas-set.json');
+    await writeFile(file, JSON.stringify({ label: 'NAS set', entries: [{ url: 'http://127.0.0.1:9/c/tileset.json', format: '3dtiles', name: 'c' }] }));
+    const pub = await request(env, 'GET', `/aggregate/index.json?manifest=${encodeURIComponent(file)}`);
+    assert.equal(pub.status, 403);
+    const local = await request({ ...env, TILED_LOCAL_SOURCES: '1' }, 'GET', `/aggregate/index.json?manifest=${encodeURIComponent(file)}`);
+    assert.doesNotMatch(local.body, /unknown set|not a set manifest|does not read files/);
+    const other = await request({ ...env, TILED_LOCAL_SOURCES: '1' }, 'GET', `/aggregate/index.json?manifest=${encodeURIComponent(file)}&set=opendata`);
+    assert.equal(other.status, 400);
+    await writeFile(file, '{"entries": []}');
+    const empty = await request({ ...env, TILED_LOCAL_SOURCES: '1' }, 'GET', `/aggregate/index.json?manifest=${encodeURIComponent(file)}`);
+    assert.equal(empty.status, 400);
+    const demo = await request({ ...env, TILED_LOCAL_SOURCES: '1' }, 'GET', '/aggregate/demo.json');
+    assert.doesNotMatch(demo.body, /manifest-|NAS set/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

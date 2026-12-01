@@ -14,7 +14,7 @@
  * name a tool and its declared options, never an executable or a raw flag.
  */
 
-export const ALLOWED_SCRIPTS = ['packages/convert/cli.js', 'scripts/pack-3dtiles.mjs', 'packages/tilers/cli.js'] as const;
+export const ALLOWED_SCRIPTS = ['packages/convert/cli.js', 'scripts/pack-3dtiles.mjs', 'packages/tilers/cli.js', 'scripts/aggregate-bake-bounds.mjs'] as const;
 /** What the view may ask of the tilers CLI: the tools are named by id and their options checked there (packages/tilers). */
 const TILER_COMMANDS = ['list', 'detect', 'for', 'samples', 'install', 'run'];
 export const TAIL_LINES = 200;

@@ -16,6 +16,7 @@ export const EMPTY_FORM: Required<DatasetOptions> = { src: '', format: '', cache
  */
 export function buildUrlFrom(o: DatasetOptions): string {
   if (!base || !o.src) return '';
+  if (o.format === 'aggregate') return aggregateUrl(o.src, o.cache);
   const q = new URLSearchParams();
   q.set('url', o.src);
   if (o.format) q.set('format', o.format);
@@ -25,6 +26,22 @@ export function buildUrlFrom(o: DatasetOptions): string {
     if (v != null && v !== '') q.set(k, v);
   }
   return `${base}/tiles/tileset.json?${q.toString()}`;
+}
+
+/** A set of the app's sets folder is named by its name; anything else is a manifest's path or URL. */
+export const isSetName = (src: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(src.trim());
+
+/**
+ * An aggregate set's mosaic: `?set=<name>` for one in the app's sets folder, `?manifest=<path or URL>` for a manifest
+ * read in place (a NAS, a web endpoint). Nested on the geodetic quadtree; `cache=hierarchy` opens children lazily.
+ */
+export function aggregateUrl(src: string, cache?: string): string {
+  if (!base || !src.trim()) return '';
+  const q = new URLSearchParams();
+  if (isSetName(src)) q.set('set', src.trim()); else q.set('manifest', src.trim().replace(/^"(.*)"$/, '$1'));
+  q.set('nest', 'geodetic');
+  if (cache === 'hierarchy') q.set('cache', 'hierarchy');
+  return `${base}/aggregate/tileset.json?${q.toString()}`;
 }
 
 /** The stock Cesium harness, served by the static server the main process started. */

@@ -25,6 +25,7 @@ import Electrobun, { BrowserWindow, Updater, Utils, defineElectrobunRPC } from "
 import type { DesktopRPC, UpdateStatus } from "../shared/rpc-schema";
 import { createCliRunner, defaultSpawn } from "./cli-runner";
 import { createTerrainService } from "./terrain-service";
+import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
@@ -157,6 +158,9 @@ const follow: Record<string, string> = ownPid ? { TILED_PARENT_PID: String(ownPi
 const userDirs: Record<string, string> = userData
 	? { AGGREGATE_CACHE_DIR: `${userData}/3D Tiled/aggregate-cache`, AGGREGATE_SETS_DIR: `${userData}/3D Tiled/aggregate-sets` }
 	: {};
+
+/** The aggregate sets folder the tile-server reads (AGGREGATE_SETS_DIR above, or its default in a checkout). */
+const aggregateSets = createAggregateSets(userDirs["AGGREGATE_SETS_DIR"] ?? `${root}/.local/aggregate-sets`);
 
 /** The view's address: the ports and the resolved URLs travel in the query string, so the UI needs no RPC round trip to learn them. */
 const viewUrl = (q: Record<string, string | number | null>) =>
@@ -325,6 +329,7 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			cliStatus: ({ id }) => cli.status(id),
 			cancelCli: ({ id }) => cli.cancel(id),
 			terrainService: ({ action, port }) => terrain.request(action, port),
+			aggregateSets: (p) => aggregateSets.request(p),
 
 			readLibrary: async () => {
 				const { readFile } = await import("node:fs/promises");
