@@ -49,9 +49,9 @@ import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import proj4 from 'proj4';
-import { georefFromCrs, crsDefinition, crsToEcef, llhToEcef, ecefToLlh, enuMatrix, mat4Multiply, mat4Invert, memoizeAsync, fetchSource, requestSource, isAbsent, parallelMap, tilePool, runTileTaskOr, ownBytes, openZip } from '../core/index.js';
+import { georefFromCrs, crsDefinition, crsToEcef, llhToEcef, ecefToLlh, enuMatrix, mat4Multiply, mat4Invert, memoizeAsync, sizedLru, fetchSource, requestSource, isAbsent, parallelMap, tilePoolFor, runTileTaskOr, ownBytes, openZip } from '../core/index.js';
 import { parseOsgb, osgbUnits } from '../osgb-to-3dtiles/src/osgb-reader.js';
-import { osgbUnitGlb } from './mesh-tile.js';
+import { osgbParsedUnitGlb } from './mesh-tile.js';
 
 const isHttp = (u) => /^https?:\/\//i.test(u);
 const joinRel = (relDir, child) => path.posix.normalize(path.posix.join(relDir, child));
@@ -82,6 +82,15 @@ function readFile(ctx, rel) {
   files.set(key, entry);
   return entry.promise;
 }
+
+// The units of a file (osgbUnits: its PagedLODs with their meshes), parsed once: the fragment that lists them and the tile
+// of each unit used to parse the whole file again, each on its own. The last files parsed are kept, counted by the size
+// of their file, within a quarter of the file cache.
+const parsedUnits = sizedLru(CACHE_BYTES / 4);
+const readUnits = (ctx, rel) => {
+  rel = path.posix.normalize(rel);
+  return parsedUnits(`${ctx.base}\n${rel}`, async () => { const bytes = await readFile(ctx, rel); return { bytes: bytes.length, units: osgbUnits(parseOsgb(bytes)) }; }, (f) => f.bytes).then((f) => f.units);
+};
 
 // ── metadata.xml ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** `<SRS>` and `<SRSOrigin>` of a metadata.xml → { srs, origin } (origin [0,0,0] when absent). */
@@ -333,7 +342,7 @@ const num = (v) => Number(v.toPrecision(9));
 /** The tiles of one .osgb file: one per unit, each with its mesh as content and its finer files as external tilesets. */
 async function fileTiles(ctx, relPath, masterUrl) {
   const enc = encodeURIComponent(masterUrl), relDir = path.posix.dirname(relPath);
-  const units = osgbUnits(parseOsgb(await readFile(ctx, relPath)));
+  const units = await readUnits(ctx, relPath);
   return units.map((u, i) => {
     const ge = num(osgbGeometricError(u)), bs = sphere(u).map(num);
     const tile = { boundingVolume: { sphere: bs }, geometricError: ge, refine: 'REPLACE' };
@@ -414,12 +423,19 @@ async function buildFragment(ctx, relPath, url, { ge, bs, from } = {}) {
 // ── per-unit GLB ─────────────────────────────────────────────────────────────────────────────────────────────────
 const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
+// With tile workers, a unit goes to one only when a texture of it has to be re-encoded (DDS/S3TC or raw pixels to
+// PNG or JPEG, osgb-image.js): that is the costly part. A unit whose pictures are the JPEG or PNG files the exporter
+// embedded is built here: its file is parsed already (readUnits), what is left is writing the GLB, under a
+// millisecond, less than handing the file to a worker that parses it again (measured on a ContextCapture tile,
+// 60 unit tiles: 1.0 ms each here, 2.7 ms through a worker).
+const embedded = (img) => { const f = img?.file; return !img || (!!f && ((f[0] === 0xFF && f[1] === 0xD8) || (f[0] === 0x89 && f[1] === 0x50 && f[2] === 0x4E && f[3] === 0x47))); };
+
 async function buildUnitGlb(ctx, relPath, unitIdx) {
-  const file = await readFile(ctx, relPath);
-  const here = async () => { const glb = await osgbUnitGlb(file, unitIdx); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
-  const pool = tilePool();
-  if (!pool) return here();
-  const bytes = ownBytes(file);
+  const unit = (await readUnits(ctx, relPath))[unitIdx];
+  const here = async () => { const glb = await osgbParsedUnitGlb(unit); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
+  const pool = tilePoolFor(MESH_TASKS);
+  if (!pool || !unit || unit.meshes.every((g) => !g.uvs || embedded(g.image))) return here();
+  const bytes = ownBytes(await readFile(ctx, relPath));
   const glb = await runTileTaskOr(pool, MESH_TASKS, 'osgbTileTask', { bytes, unitIdx }, [bytes.buffer], here);
   return !glb || Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
 }

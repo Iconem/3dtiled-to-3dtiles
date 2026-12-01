@@ -126,6 +126,28 @@ export function geodeticToEcef([lonDeg, latDeg, h]) {
   const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sLat * sLat);
   return [ (N + h) * cLat * Math.cos(lon), (N + h) * cLat * Math.sin(lon), (N * (1 - WGS84_E2) + h) * sLat ];
 }
+/**
+ * The vertices of a node in geographic coordinates → glTF positions (East, Up, −North) in the east-north-up frame at
+ * `originEcef`: geodeticToEcef, the frame's three dot products and the axis relabel, for every vertex in one loop
+ * with no array made per vertex (the same operations in the same order, so the same float32 values).
+ * @param {Float32Array|Float64Array} position (lon, lat, height) per vertex: offsets from `center`, or absolute when it is null
+ */
+export function geodeticToEnuYUp(position, vertexCount, center, originEcef, EAST, NORTH, UP) {
+  const out = new Float32Array(vertexCount * 3);
+  const c0 = center ? center[0] : 0, c1 = center ? center[1] : 0, c2 = center ? center[2] : 0;
+  const [ox, oy, oz] = originEcef, [e0, e1, e2] = EAST, [n0, n1, n2] = NORTH, [u0, u1, u2] = UP;
+  for (let i = 0, k = 0; i < vertexCount; i++, k += 3) {
+    const lonDeg = center ? c0 + position[k] : position[k], latDeg = center ? c1 + position[k + 1] : position[k + 1], h = center ? c2 + position[k + 2] : position[k + 2];
+    const lon = lonDeg * Math.PI / 180, lat = latDeg * Math.PI / 180;
+    const sLat = Math.sin(lat), cLat = Math.cos(lat);
+    const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sLat * sLat);
+    const dx = (N + h) * cLat * Math.cos(lon) - ox, dy = (N + h) * cLat * Math.sin(lon) - oy, dz = (N * (1 - WGS84_E2) + h) * sLat - oz;
+    out[k] = dx * e0 + dy * e1 + dz * e2;
+    out[k + 1] = dx * u0 + dy * u1 + dz * u2;
+    out[k + 2] = -(dx * n0 + dy * n1 + dz * n2);
+  }
+  return out;
+}
 function rotateByQuat([x, y, z, w], [vx, vy, vz]) {
   // v + 2*cross(q.xyz, cross(q.xyz, v) + w*v)
   const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
@@ -234,8 +256,11 @@ export function decodeDefaultGeometry(buf, schema) {
     const a = attr[key]; if (!a) continue;
     const n = vertexCount * a.valuesPerElement;
     if (a.valueType === 'Float32') {
-      const arr = new Float32Array(n);
-      for (let i = 0; i < n; i++) { arr[i] = dv.readFloatLE(o); o += 4; }
+      // a copy of the bytes when they sit on a 4-byte boundary (little-endian, as typed arrays are), else value by value
+      let arr;
+      if ((dv.byteOffset + o) % 4 === 0 && o + n * 4 <= dv.length) arr = new Float32Array(dv.buffer, dv.byteOffset + o, n).slice();
+      else { arr = new Float32Array(n); for (let i = 0; i < n; i++) arr[i] = dv.readFloatLE(o + i * 4); }
+      o += n * 4;
       out[key] = arr;
     } else if (a.valueType === 'UInt8') {
       out[key] = Uint8Array.prototype.slice.call(dv, o, o + n); o += n;

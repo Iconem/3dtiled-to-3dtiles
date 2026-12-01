@@ -9,6 +9,25 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed — 2026-12-01
+- **Tile server: hierarchy and tile building, a pass over every format** (same tile and tileset bytes):
+  - **Worker threads that help, not hurt.** A worker took a task module (the splat readers: 2.5 s to import) at its
+    first tile of that kind, and tiles asked one by one all went to the same worker, so the first burst of 8 waited on
+    seven imports: SOG with workers was 4x slower than without. Workers now import a module in the background, a
+    quarter of the pool at a time, and a tile is built on the server's thread while none that has it is free. Nexus
+    sends a worker one node and its patches, not its whole index; OSGB units go to a worker only when a texture must
+    be re-encoded, small uncompressed Potree nodes not at all.
+  - **Potree 1.x:** nodes indexed as their `.hrc` chunk lands (400 lazy subtrees over 50k nodes 1.1 s to 0.37 s),
+    a node name from its coordinates by bits (27 to 0.8 us), `.hrc` parsing 1.8x faster. Potree 2 chunk parsing
+    2.8x faster. A finished subtree is kept (Potree 1.x and 2, COPC): asked again, about 1 us instead of 2 to 3 ms.
+  - **Point tiles** written straight to a GLB, colours through one integer table, only the attributes asked for
+    decoded: Potree 1 `.bin` node 0.9 to 0.23 ms, Potree 2 6.6 to 4.1 ms, COPC records read directly (77k points
+    15.5 to 3.7 ms, 181k 21.6 to 3.3 ms).
+  - **RAD:** the bounded topology scan kept per chunk and read through the range coalescer (Coit tileset: 3 797 to
+    1 783 requests, 591 to 409 MB); column decoders through tables (8 instead of 12 ms per chunk).
+  - **3MX:** `.3mxb` files and their parse kept (`TILED_3MX_CACHE_MB`, default 256): 40 tiles took 40 downloads of
+    96 MB, now none. **OSGB:** parsed files kept (60 tiles 95-111 to 55-78 ms). **I3S:** texture fetched alongside
+    the geometry, file-name spellings remembered, geodetic to local conversion in one loop (782k vertices 133 to 91
+    ms). **SPZ** encoder 1.3x faster.
 - **Desktop, Terrain tab: the latest Terrain Viewer tile service.** The service is installed from the newest
   `tile-service-*` release of Iconem/terrain-viewer (its own releases now, apart from the QGIS plugin's), checked
   against the SHA-256 GitHub computed at upload; `tile-service-2026-11-30` is pinned for when GitHub's API cannot be

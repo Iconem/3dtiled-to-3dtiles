@@ -16,7 +16,13 @@ function transferables(out) {
   return list;
 }
 
-parentPort.on('message', async ({ id, task }) => {
+parentPort.on('message', async ({ id, task, warm }) => {
+  // `warm`: import a task module ahead of its first task (the pool asks every worker, see WorkerPool), and say when done
+  if (warm !== undefined) {
+    try { if (!modules.has(warm)) modules.set(warm, await import(warm)); parentPort.postMessage({ warmed: warm }); }
+    catch (e) { parentPort.postMessage({ warmed: warm, error: e?.message || String(e) }); }
+    return;
+  }
   try {
     let mod = modules.get(task.module);
     if (!mod) modules.set(task.module, mod = await import(task.module));

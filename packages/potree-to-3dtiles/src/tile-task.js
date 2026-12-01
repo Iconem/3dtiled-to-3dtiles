@@ -13,14 +13,8 @@ import { decodePotree1Node } from './potree1.js';
 /** A decoded node (world coords) → GLB bytes relative to the dataset centre `gc`, or null when it has no points. */
 export async function nodeGlb(data, gc) {
   if (!data || data.count <= 0) return null;
-  const local = new Float32Array(data.count * 3);
-  for (let i = 0; i < data.count; i++) {
-    local[i*3]   = data.positions[i*3]   - gc[0];
-    local[i*3+1] = data.positions[i*3+1] - gc[1];
-    local[i*3+2] = data.positions[i*3+2] - gc[2];
-  }
-  // buildPointsGlb applies the Y-up swizzle (E,U,−N) internally — pass (E,N,U).
-  return buildPointsGlb(local, data.colors, data.count, { attributes: data.attributes });
+  // buildPointsGlb takes the centre off in float64 and applies the Y-up swizzle (E,U,−N) — pass world (E,N,U).
+  return buildPointsGlb(data.positions, data.colors, data.count, { origin: gc, attributes: data.attributes });
 }
 
 const handles = new Map();   // octree.bin path → open handle, for the life of the worker

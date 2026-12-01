@@ -14,12 +14,11 @@
  * not downloaded whole.
  */
 import fs from 'node:fs/promises';
-import { memoizeAsync, tilePool, runTileTaskOr } from '../core/index.js';
+import { memoizeAsync, tilePoolFor, runTileTaskOr } from '../core/index.js';
 import { readRange as readHttpRange } from './range-getter.js';
 import { parseNexusHeader, parseNexusIndex, indexBytes, HEADER_BYTES, nodeRange, nodeTextures } from '../nexus-to-3dtiles/src/nexus-reader.js';
 import { nexusTileset as buildTileset, DAG_MODES, DEFAULT_GE_SCALE } from '../nexus-to-3dtiles/src/nexus-tileset.js';
 import { nexusNodeGlb } from '../nexus-to-3dtiles/src/nexus-glb.js';
-import { plainIndex } from '../nexus-to-3dtiles/src/index.js';
 
 const isHttp = (u) => /^https?:\/\//i.test(u);
 const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;
@@ -45,7 +44,6 @@ const getCtx = memoizeAsync(async (url) => {
   if (header.deepzoom) throw new Error('nexus: DEEPZOOM files (nodes in a _files/ folder beside the .nxs) are not supported');
   const index = parseNexusIndex(header, await readRange(ctx, HEADER_BYTES, indexBytes(header)));
   ctx.index = { header, ...index };
-  ctx.plain = plainIndex(ctx.index);
   console.log(`[nexus-live] ${url.split('?')[0].slice(-100)} → ${header.nodesCount - 1} nodes, ${header.patchesCount} patches, ${index.textures.length} textures, ${header.nvert} vertices, ${header.nface} triangles, ${header.codec || 'uncompressed'}`);
   return ctx;
 });
@@ -67,10 +65,14 @@ async function buildNodeGlb(ctx, i) {
   const r = nodeRange(index, i);
   const [nodeBytes, ...tex] = await Promise.all([readRange(ctx, r.begin, r.length), ...nodeTextures(index, i).map((t) => textureBytes(ctx, t).then((b) => [t, b]))]);
   const here = async () => { const glb = await nexusNodeGlb(index, i, nodeBytes, new Map(tex)); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
-  const pool = tilePool();
+  const pool = tilePoolFor(MESH_TASKS);
   if (!pool) return here();
   const bytes = new Uint8Array(nodeBytes).slice(), textures = tex.map(([t, b]) => [t, new Uint8Array(b).slice()]);
-  const glb = await runTileTaskOr(pool, MESH_TASKS, 'nexusTileTask', { index: ctx.plain, i, nodeBytes: bytes, textures }, [bytes.buffer, ...textures.map(([, b]) => b.buffer)], here);
+  // The worker is handed the header, this node and its patches, as an index of one node: the whole tables (every node,
+  // patch and texture of the file) were cloned for each tile, which cost more than building a small one.
+  const node = index.nodes[i];
+  const one = { header: index.header, nodes: [{ ...node, firstPatch: 0, lastPatch: node.lastPatch - node.firstPatch }], patches: index.patches.slice(node.firstPatch, node.lastPatch) };
+  const glb = await runTileTaskOr(pool, MESH_TASKS, 'nexusTileTask', { index: one, i: 0, nodeBytes: bytes, textures }, [bytes.buffer, ...textures.map(([, b]) => b.buffer)], here);
   return !glb || Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
 }
 

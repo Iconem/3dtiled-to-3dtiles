@@ -40,24 +40,42 @@ export async function parallelMap(items, fn, opts = {}) {
  * Minimal worker_threads pool for decode-heavy formats. `workerURL` is a module that listens for
  * messages `{id, task}` and posts `{id, result}` / `{id, error}`. Reusable across tasks. A worker that dies
  * fails the task it held and is replaced, so one bad tile cannot shrink the pool or hang its caller.
+ *
+ * `warm` (the tile pool sets it; the worker script must answer `{warm: module}` with `{warmed: module}`, as
+ * task-worker.js does): once a task module is known, the workers import it in the background, a few at a time, and a
+ * task goes to a worker that has its module when one is free. `ready(module)` says whether a task would run without
+ * waiting for such an import; runTileTaskOr builds a tile on the caller's thread when it would not. Without this a
+ * worker imports a task module at its first task of that kind, and since a free worker is taken last-in first-out,
+ * tiles asked one after the other all go to the same one: the first burst of 8 then found 7 workers that had never
+ * loaded the module, each importing it under the others' load (the splat readers take 2.5 s alone on Windows, 5 s
+ * seven at a time; measured on a streamed-SOG scene, 8 tiles in flight: 5 s for the first 40, 0.8 s for the next).
  */
 export class WorkerPool {
-  constructor(workerURL, size = defaultConcurrency()) {
+  constructor(workerURL, size = defaultConcurrency(), { warm = false } = {}) {
     this.workerURL = workerURL; this.size = Math.max(1, size);
     this.workers = []; this.idle = []; this.queue = []; this._seq = 0; this._pending = new Map();
     this._spawning = null; this._closed = false;
+    this._warm = warm; this._modules = new Set(); this._fresh = false; this._warming = 0;   // task modules seen so far (what every worker ends up holding); one just met
   }
   _add(Worker) {
     const w = new Worker(this.workerURL);
-    w._task = null;
+    w._task = null; w._module = null; w._modules = new Set();
     w.on('message', m => {
+      if (m.warmed !== undefined) {   // an import that failed there is the first task's error to report
+        w._modules.add(m.warmed); w._warming = false; this._warming--; this._free(w);
+        const next = this.idle.findIndex(x => [...this._modules].some(mod => !x._modules.has(mod)));
+        if (next >= 0) this._free(this.idle.splice(next, 1)[0]);
+        return;
+      }
       const p = this._pending.get(m.id); if (!p) return; this._pending.delete(m.id);
-      w._task = null; w.unref(); this.idle.push(w); this._drain();
+      if (w._module != null && !m.error) w._modules.add(w._module);   // it ran: the module is loaded there
+      w._task = null; w.unref(); this._free(w);
       m.error ? p.reject(new Error(m.error)) : p.resolve(m.result);
     });
     const lost = (why) => {
       const i = this.workers.indexOf(w); if (i < 0) return;
       this.workers.splice(i, 1); this.idle = this.idle.filter(x => x !== w);
+      if (w._warming) { w._warming = false; this._warming--; }
       if (w._task != null) { const p = this._pending.get(w._task); this._pending.delete(w._task); p?.reject(new Error(`tile worker died: ${why}`)); }
       if (!this._closed) { this._add(Worker); this._drain(); }
     };
@@ -66,27 +84,68 @@ export class WorkerPool {
     // An idle worker must not keep a CLI alive, and one holding a task must: referenced while it works (_drain),
     // released when it answers. After the listeners, since attaching one references the worker again.
     w.unref();
-    this.workers.push(w); this.idle.push(w);
+    this.workers.push(w); this._free(w);
+  }
+  /**
+   * A worker that has nothing to do: it imports a module the pool uses and it lacks, else it is free for a task. A
+   * quarter of the pool imports at a time, so the tiles asked for meanwhile keep their cores; the others stay free,
+   * and import at their turn, or at a task that finds no worker with its module free.
+   */
+  _free(w) {
+    if (this._warm && this._warming < Math.max(1, this.size >> 2)) for (const module of this._modules) {
+      if (w._modules.has(module)) continue;
+      try { w.postMessage({ warm: module }); w._warming = true; this._warming++; return; } catch { w._modules.add(module); }   // cannot be told: leave it to the first task
+    }
+    this.idle.push(w); this._drain();
   }
   async _spawn() {
     const { Worker } = await import('worker_threads');
     for (let i = 0; i < this.size; i++) this._add(Worker);
   }
   _drain() {
-    while (this.queue.length && this.idle.length) {
-      const w = this.idle.pop(); const { id, task, transfer } = this.queue.shift();
-      w._task = id; w.ref();
+    for (let q = 0; q < this.queue.length && this.idle.length;) {
+      const module = this._warm ? this.queue[q].task?.module : null;
+      // the worker that has the task's module, when one is free; when one has it but is busy, the task waits for it
+      // (or for the next that finishes importing) rather than start an import of its own; else the last one freed
+      let at = this.idle.length - 1;
+      if (module) {
+        let i = at; while (i >= 0 && !this.idle[i]._modules.has(module)) i--;
+        if (i >= 0) at = i;
+        else if (this.workers.some(w => w._modules.has(module))) { q++; continue; }
+      }
+      const { id, task, transfer } = this.queue.splice(q, 1)[0];
+      const w = this.idle.splice(at, 1)[0];
+      w._task = id; w._module = task?.module ?? null; w.ref();
       try { w.postMessage({ id, task }, transfer || []); }
       catch (e) {   // a task that cannot be cloned: its own failure, and the worker is free again
         w._task = null; w.unref(); this.idle.push(w);
         const p = this._pending.get(id); this._pending.delete(id); p?.reject(e);
       }
     }
+    // A module met for the first time: the workers still free import it now, rather than each at its first task.
+    if (this._warm && this._fresh) { this._fresh = false; for (const w of this.idle.splice(0)) this._free(w); }
+  }
+  /**
+   * Whether a task of `module` would start on a worker that has the module loaded: one such worker is free, or all of
+   * them have it (then waiting for one is right). When not, the workers start importing it. Always true for a pool
+   * that does not warm its workers.
+   */
+  ready(module) {
+    if (!this._warm) return true;
+    if (!this._modules.has(module)) {
+      this._modules.add(module);
+      if (!this.workers.length) (this._spawning ??= this._spawn()).catch(() => {});
+      else for (const w of this.idle.splice(0)) this._free(w);
+      return false;
+    }
+    if (!this.workers.length) return false;
+    return this.workers.every(w => w._modules.has(module)) || this.idle.some(w => w._modules.has(module));
   }
   /** run a task object on a free worker; `transfer` = ArrayBuffers to move (zero-copy). */
   async run(task, transfer) {
     if (!this.workers.length) await (this._spawning ??= this._spawn());
     const id = this._seq++;
+    if (this._warm && task?.module && !this._modules.has(task.module)) { this._modules.add(task.module); this._fresh = true; }
     return new Promise((resolve, reject) => { this._pending.set(id, { resolve, reject }); this.queue.push({ id, task, transfer }); this._drain(); });
   }
   async destroy() { this._closed = true; const ws = this.workers; this.workers = []; this.idle = []; await Promise.all(ws.map(w => w.terminate())); }
@@ -119,8 +178,22 @@ let shared = null, sharedSize = 0;
  */
 export function tilePool(size = tileWorkerCount()) {
   if (!size) return null;
-  if (!shared || sharedSize !== size) { shared?.destroy(); shared = new WorkerPool(new URL('./task-worker.js', import.meta.url), sharedSize = size); }
+  if (!shared || sharedSize !== size) { shared?.destroy(); shared = new WorkerPool(new URL('./task-worker.js', import.meta.url), sharedSize = size, { warm: true }); }
   return shared;
+}
+
+// Under `node --test` (and with TILED_WORKERS_COLD=wait) a tile waits for its worker, imports included, so that the
+// worker path is what a test run with TILED_WORKERS checks.
+const WAIT_FOR_WORKERS = !!process.env.NODE_TEST_CONTEXT || process.env.TILED_WORKERS_COLD === 'wait';
+/**
+ * The pool a live tile of task module `module` should be built on now, or null to build it on the caller's thread: no
+ * tile workers, or none that has the module loaded and free yet (the first tiles of a format after the start; the
+ * workers import it meanwhile, see WorkerPool). Asked before the tile's bytes are fetched for a worker, so that a
+ * tile built here reads its source once.
+ */
+export function tilePoolFor(module) {
+  const pool = tilePool();
+  return pool && (WAIT_FOR_WORKERS || pool.ready(String(module))) ? pool : null;
 }
 
 /**

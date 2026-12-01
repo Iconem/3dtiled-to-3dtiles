@@ -5,7 +5,7 @@
  *     not hold the event loop; a tile the workers had no memory for is done on this thread instead.
  * decompressGlb / compressGlb stay the plain single-thread functions (offline tools, the extract endpoint).
  */
-import { tilePool, runTileTaskOr, ownBytes } from './parallel.js';
+import { tilePoolFor, runTileTaskOr, ownBytes } from './parallel.js';
 import { decompressGlb, glbNeedsDecode } from './gltf-decompress.js';
 import { compressGlb } from './gltf-compress.js';
 
@@ -13,7 +13,7 @@ const TASKS = new URL('./gltf-task.js', import.meta.url).href;
 const asBuffer = (b) => (!b || Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
 async function run(fn, glb, opts, here) {
-  const pool = tilePool();
+  const pool = tilePoolFor(TASKS);
   if (!pool) return here();
   const bytes = ownBytes(glb);   // a copy to hand over: `glb` stays here for the fallback
   return asBuffer(await runTileTaskOr(pool, TASKS, fn, { glb: bytes, opts }, [bytes.buffer], here));

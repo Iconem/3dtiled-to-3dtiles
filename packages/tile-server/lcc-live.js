@@ -20,7 +20,7 @@
  *     and slice tiles out of the decompressed buffer in memory instead of re-reading over HTTP.
  */
 import { lccSplatGlb } from './splat-tile.js';
-import { tilePool, runTileTaskOr, ownBytes, lccGeoref, LCC_LOCAL_UPRIGHT, memoizeAsync, fetchSource as fetchBuf, densityError, boxSides, DENSITY_K } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, lccGeoref, LCC_LOCAL_UPRIGHT, memoizeAsync, fetchSource as fetchBuf, densityError, boxSides, DENSITY_K } from '../core/index.js';
 import { readRange } from './range-getter.js';
 import { remoteZipFileSystem } from './remote-zip.js';
 
@@ -170,7 +170,7 @@ const SPLAT_TASKS = new URL('./tile-tasks-splats.js', import.meta.url).href;   /
 async function serveTileGlb(ctx, off, size, pts, centroids = false) {
   const buf = await ctx.readData(off, size);
   const here = async () => Buffer.from(await lccSplatGlb(buf, pts, ctx.scaleMin, ctx.scaleMax, centroids));
-  const pool = tilePool();
+  const pool = tilePoolFor(SPLAT_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: a worker decodes the splats and encodes the GLB; a tile it had no memory for is built here instead.
   const bytes = ownBytes(buf);

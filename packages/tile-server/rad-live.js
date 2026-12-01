@@ -51,8 +51,9 @@ import { inflateRawSync } from 'node:zlib';
 import { chunkBoundsAndTopology, topologyFromProps } from '../rad-to-3dtiles/src/index.js';
 import { parseRadcChunkHeader } from '../rad-to-3dtiles/src/radHeader.js';
 import { buildTileset } from '../rad-to-3dtiles/src/tilesetBuilder.js';
-import { parallelMap, defaultConcurrency, Source, memoizeAsync, tilePool, runTileTaskOr, ownBytes, shParam } from '../core/index.js';
+import { parallelMap, defaultConcurrency, Source, memoizeAsync, tilePoolFor, runTileTaskOr, ownBytes, shParam } from '../core/index.js';
 import { radChunkGlb } from './splat-tile.js';
+import { readRange } from './range-getter.js';
 
 const SPLAT_TASKS = new URL('./tile-tasks-splats.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
@@ -70,14 +71,16 @@ const RAD_LAZY_DEPTH = 3;
 
 // Range-fetch just the topology properties of one chunk instead of its full bytes (see file header).
 // Falls back to a wider probe if 8 KiB doesn't cover an unusually large per-chunk meta JSON.
-async function fetchChunkTopology(src, chunk, payloadBase, chunkSize, ci, totalChunks) {
+// Through the file's shared getter (range-getter.js): reads issued together and close together in the file are one
+// request, and a writer puts child_count and child_start side by side at the end of a chunk.
+async function fetchChunkTopology(url, chunk, payloadBase, chunkSize, ci, totalChunks) {
   const chunkStart = payloadBase + chunk.offset;
   let probeLen = Math.min(CHUNK_HEADER_PROBE, chunk.bytes);
-  let probe = await src.range(chunkStart, probeLen);
+  let probe = await readRange(url, chunkStart, probeLen);
   let head = parseRadcChunkHeader(probe, 0);
   while (head.meta === null && probeLen < chunk.bytes) {
     probeLen = Math.min(head.need, chunk.bytes);
-    probe = await src.range(chunkStart, probeLen);
+    probe = await readRange(url, chunkStart, probeLen);
     head = parseRadcChunkHeader(probe, 0);
   }
   const { meta, count, propDataStart } = head;
@@ -85,10 +88,25 @@ async function fetchChunkTopology(src, chunk, payloadBase, chunkSize, ci, totalC
   const props = new Map();
   await Promise.all((meta.properties ?? []).filter(p => wanted.has(p.property)).map(async (p) => {
     const absStart = chunkStart + propDataStart + p.offset;
-    const compressed = await src.range(absStart, p.bytes);
+    const compressed = await readRange(url, absStart, p.bytes);
     props.set(p.property, inflateRawSync(compressed));
   }));
   return topologyFromProps(count, props, chunkSize, ci, totalChunks);
+}
+
+// One chunk's topology ({ bounds, count, children }), read once per file and kept: a .rad is immutable and the answer is
+// a few numbers. A cache=none fragment starts at a chunk the fragment above already read (its frontier), and every
+// client that opens the scene asks for the same fragments; a later cache=hierarchy pass reuses what they read. A read
+// that failed is not kept.
+function chunkTopology(hctx, ci) {
+  let p = hctx.topology.get(ci);
+  if (!p) {
+    const chunks = hctx.header.chunks;
+    p = fetchChunkTopology(hctx.url, chunks[ci], hctx.payloadBase, hctx.chunkSize, ci, chunks.length);
+    hctx.topology.set(ci, p);
+    p.catch(() => { if (hctx.topology.get(ci) === p) hctx.topology.delete(ci); });
+  }
+  return p;
 }
 
 // Per-URL context: parsed header + node table with bounds/topology. Cached forever (.rad is immutable).
@@ -131,7 +149,7 @@ const getHeaderCtx = memoizeAsync(async (url) => {
     ? async (c) => src.range(payloadBase + c.offset, c.bytes)
     : async (c) => fileBuf.slice(payloadBase + c.offset, payloadBase + c.offset + c.bytes);
 
-  return { url, src, header, payloadBase, chunkSize, rangeSupported, fileBuf, readChunk };
+  return { url, src, header, payloadBase, chunkSize, rangeSupported, fileBuf, readChunk, topology: new Map() };   // topology: chunk index → its topology (chunkTopology)
 });
 
 // Full eager topology scan over EVERY chunk (cache=hierarchy) — cached forever per URL (.rad is
@@ -142,7 +160,7 @@ const getHeaderCtx = memoizeAsync(async (url) => {
 // resources and took the middleware down, not any one request.
 const getFullCtx = memoizeAsync(async (url) => {
   const hctx = await getHeaderCtx(url);
-  const { src, header, payloadBase, chunkSize, rangeSupported, readChunk } = hctx;
+  const { header, payloadBase, chunkSize, rangeSupported, readChunk } = hctx;
   const chunks = header.chunks || [];
 
   const t0 = Date.now();
@@ -150,7 +168,7 @@ const getFullCtx = memoizeAsync(async (url) => {
   await parallelMap(chunks, async (chunk, ci) => {
     let bounds, count, children;
     if (rangeSupported) {
-      ({ bounds, count, children } = await fetchChunkTopology(src, chunk, payloadBase, chunkSize, ci, chunks.length));
+      ({ bounds, count, children } = await chunkTopology(hctx, ci));
     } else {
       const cbuf = await readChunk(chunk);
       ({ bounds, count, children } = chunkBoundsAndTopology(cbuf, chunk, payloadBase, chunkSize, ci, chunks.length));
@@ -174,15 +192,13 @@ const getFullCtx = memoizeAsync(async (url) => {
 // they just run the full scan once (memoized) and slice out of ctx.nodes instead — a bounded scan buys
 // nothing when there's no per-request network cost to bound.
 async function scanBoundedTopology(hctx, rootIndex, maxDepth) {
-  const { src, header, payloadBase, chunkSize } = hctx;
-  const chunks = header.chunks, totalChunks = chunks.length;
   const nodes = new Map();
   let level = [{ index: rootIndex, depth: 0 }];
   const seen = new Set([rootIndex]);
   while (level.length) {
     const results = new Array(level.length);
     await parallelMap(level, async ({ index, depth }, i) => {
-      const { bounds, count, children } = await fetchChunkTopology(src, chunks[index], payloadBase, chunkSize, index, totalChunks);
+      const { bounds, count, children } = await chunkTopology(hctx, index);
       results[i] = { index, depth, bounds, count, children };
     }, { concurrency: Math.min(defaultConcurrency(), 16) });
     const next = [];
@@ -252,7 +268,7 @@ async function serveTileGlb(hctx, nodeIndex, centroids = false, sh = 0) {
   const local = hctx.rangeSupported ? { offset: 0, bytes: chunk.bytes } : chunk;
   const base  = hctx.rangeSupported ? 0 : hctx.payloadBase;
   const here = async () => Buffer.from(await radChunkGlb(cbuf, local, base, centroids, sh));
-  const pool = tilePool();
+  const pool = tilePoolFor(SPLAT_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: a worker inflates the chunk and encodes the GLB; a tile it had no memory for is built here instead.
   const bytes = ownBytes(cbuf);

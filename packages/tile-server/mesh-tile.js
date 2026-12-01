@@ -4,7 +4,7 @@
  * (tile-tasks-mesh.js, behind TILED_WORKERS).
  */
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
-import { decodeDefaultGeometry, geodeticToEcef } from '../i3s-to-3dtiles/src/i3sParse.js';
+import { decodeDefaultGeometry, geodeticToEnuYUp } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { decodeLepccRgb } from '../i3s-to-3dtiles/src/lepccDecode.js';
 import { buildGlb } from '../i3s-to-3dtiles/src/glbBuild.js';
 import { decodeCTM } from '../threemx-to-3dtiles/src/ctm-decode.js';
@@ -21,8 +21,6 @@ import { osgbTexture } from '../osgb-to-3dtiles/src/osgb-image.js';
  */
 export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
   const { originEcef, EAST, NORTH, UP } = spec;
-  const toEnu = (e) => { const dx=e[0]-originEcef[0], dy=e[1]-originEcef[1], dz=e[2]-originEcef[2];
-    return [dx*EAST[0]+dy*EAST[1]+dz*EAST[2], dx*NORTH[0]+dy*NORTH[1]+dz*NORTH[2], dx*UP[0]+dy*UP[1]+dz*UP[2]]; };
   const g = decodeDefaultGeometry(buf, spec.schema);
   if (!g.vertexCount) return null;
 
@@ -32,16 +30,7 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
     // Uncompressed DefaultGeometrySchema stores per-vertex offsets relative to the node OBB centre;
     // LEPCC (g.absolutePosition) decodes straight to absolute (lon, lat, height) — see
     // decodeDefaultGeometry's doc comment in i3sParse.js.
-    const c = spec.center;
-    positions = new Float32Array(g.vertexCount * 3);
-    for (let i = 0; i < g.vertexCount; i++) {
-      const lon = g.absolutePosition ? g.position[i*3]   : c[0] + g.position[i*3];
-      const lat = g.absolutePosition ? g.position[i*3+1] : c[1] + g.position[i*3+1];
-      const h   = g.absolutePosition ? g.position[i*3+2] : c[2] + g.position[i*3+2];
-      const e = geodeticToEcef([lon, lat, h]);
-      const u = toEnu(e);
-      positions[i*3] = u[0]; positions[i*3+1] = u[2]; positions[i*3+2] = -u[1]; // glTF (E, U, −N)
-    }
+    positions = geodeticToEnuYUp(g.position, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP);   // glTF (E, U, −N)
     // Positions get the full geodetic→ECEF→ENU→glTF-axis remap above; normals are pure directions
     // already expressed in the SAME local (East, North, Up) tangent frame I3S stores position offsets
     // in (per-node, no earth-curvature correction needed at building/node scale) — they only need the
@@ -104,13 +93,35 @@ export function parse3mxb(buf) {
 }
 
 
+/**
+ * What one node of a parsed .3mxb is built from: its geometry buffers in order, each with the texture it names
+ * ([{ data, textureId, texture: { format, data } | null }]), or null when the file has no such node. Views into the
+ * file's bytes: the node's part is all a tile worker needs, not the whole file (its siblings' meshes and pictures).
+ */
+export function threemxNodeResources({ nodes, payload }, nodeIdx) {
+  const node = nodes[nodeIdx];
+  if (!node) return null;
+  const out = [];
+  for (const id of node.resources || []) {
+    const r = payload.get(id);
+    if (!r || r.format !== 'ctm' || !r.data) continue;      // geometryBuffer only
+    // texture: follow the geometryBuffer's `texture` ref → its textureBuffer resource (jpg/png).
+    const t = r.texture ? payload.get(r.texture) : null;
+    out.push({ data: r.data, textureId: r.texture ?? null, texture: t && t.data && (t.format === 'jpg' || t.format === 'png') ? { format: t.format, data: t.data } : null });
+  }
+  return out;
+}
+
 // A 3MX node can carry MULTIPLE geometryBuffer resources (each its own CTM, optionally its own texture)
 // — render one primitive per geometry. The texture is NOT in node.resources; the geometryBuffer's
 // `texture` field references its textureBuffer id (resolved from the payload).
 export async function threemxNodeGlb(bytes, nodeIdx) {
-  const { nodes, payload } = parse3mxb(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-  const node = nodes[nodeIdx];
-  if (!node) return null;
+  return threemxResourcesGlb(threemxNodeResources(parse3mxb(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)), nodeIdx));
+}
+
+/** The geometry buffers of one 3MX node (threemxNodeResources) → GLB, or null when there is none. */
+export async function threemxResourcesGlb(resources) {
+  if (!resources) return null;
 
   const doc = new Document();
   const buffer = doc.createBuffer();
@@ -118,10 +129,8 @@ export async function threemxNodeGlb(bytes, nodeIdx) {
   const texCache = new Map();                               // textureBuffer id → glTF Texture (dedup)
   let primCount = 0;
 
-  for (const id of node.resources || []) {
-    const r = payload.get(id);
-    if (!r || r.format !== 'ctm' || !r.data) continue;      // geometryBuffer only
-    const g = decodeCTM(r.data);
+  for (const r of resources) {
+    const g = decodeCTM(Buffer.isBuffer(r.data) ? r.data : Buffer.from(r.data.buffer, r.data.byteOffset, r.data.byteLength));
     // 3MX mesh verts are SRS Z-up (E,N,U) relative to SRSOrigin, but 3D Tiles glTF content is Y-up
     // (Cesium auto-rotates +Y→+Z). Swizzle (E,N,U)→(E,U,−N) so after that rotation the mesh lands back
     // in the (E,N,U) frame the root ENU transform + bounding box expect (else it sits 90° vertical).
@@ -132,9 +141,8 @@ export async function threemxNodeGlb(bytes, nodeIdx) {
     const idx = doc.createAccessor().setType('SCALAR').setArray(g.indices instanceof Uint32Array ? g.indices : new Uint32Array(g.indices)).setBuffer(buffer);
     const prim = doc.createPrimitive().setAttribute('POSITION', pos).setIndices(idx);
 
-    // texture: follow the geometryBuffer's `texture` ref → its textureBuffer resource (jpg/png).
-    const texRes = r.texture ? payload.get(r.texture) : null;
-    if (g.uvs && texRes && texRes.data && (texRes.format === 'jpg' || texRes.format === 'png')) {
+    const texRes = r.texture;
+    if (g.uvs && texRes) {
       // 3MX/OpenCTM UVs use a bottom-left origin (V up); glTF uses top-left (V down) → flip V (v→1−v),
       // else textures map upside-down / mis-indexed vs the Bentley viewer.
       const srcUv = g.uvs instanceof Float32Array ? g.uvs : new Float32Array(g.uvs);
@@ -142,11 +150,11 @@ export async function threemxNodeGlb(bytes, nodeIdx) {
       for (let k = 0; k < srcUv.length; k += 2) { flipUv[k] = srcUv[k]; flipUv[k + 1] = 1 - srcUv[k + 1]; }
       const uv = doc.createAccessor().setType('VEC2').setArray(flipUv).setBuffer(buffer);
       prim.setAttribute('TEXCOORD_0', uv);
-      let tex = texCache.get(r.texture);
+      let tex = texCache.get(r.textureId);
       if (!tex) {
         tex = doc.createTexture().setImage(texRes.data instanceof Uint8Array ? texRes.data : new Uint8Array(texRes.data))
           .setMimeType(texRes.format === 'png' ? 'image/png' : 'image/jpeg');
-        texCache.set(r.texture, tex);
+        texCache.set(r.textureId, tex);
       }
       prim.setMaterial(doc.createMaterial().setBaseColorTexture(tex).setMetallicFactor(0).setRoughnessFactor(1));
     }
@@ -165,7 +173,11 @@ export async function threemxNodeGlb(bytes, nodeIdx) {
  * the .osgb passes through untouched, DDS/S3TC and raw pixels are re-encoded (osgb-image.js).
  */
 export async function osgbUnitGlb(bytes, unitIdx) {
-  const unit = osgbUnits(parseOsgb(bytes))[unitIdx];
+  return osgbParsedUnitGlb(osgbUnits(parseOsgb(bytes))[unitIdx]);
+}
+
+/** The same from a unit already parsed (osgbUnits): a file is parsed once for its fragment and its unit tiles. Reads the unit, changes nothing in it. */
+export async function osgbParsedUnitGlb(unit) {
   if (!unit || !unit.meshes.length) return null;
 
   const doc = new Document();

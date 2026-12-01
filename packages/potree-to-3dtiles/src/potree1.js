@@ -15,6 +15,7 @@
 import fs   from 'fs/promises';
 import path from 'path';
 import { Las } from 'copc';
+import { lasRecords, readLasField, LAS_RGB } from '../../core/las-format.js';
 
 const ATTR_SIZE = { // bytes per attribute name (Potree 1.x .bin point attribute sizes)
   POSITION_CARTESIAN: 12, RGBA_PACKED: 4, COLOR_PACKED: 4, RGB_PACKED: 3, RGBA: 4, RGB: 3,
@@ -26,12 +27,12 @@ const ATTR_SIZE = { // bytes per attribute name (Potree 1.x .bin point attribute
 // child index bit 0 (0b001) → Z, bit 1 (0b010) → Y, bit 2 (0b100) → X. (NOT bit0→X — that
 // X/Z swap put deep nodes in the wrong octant; verified via child→root NN: 0.03 vs 0.81.)
 function childBox(box, oct) {
-  const mid = [0,1,2].map(k => (box.min[k]+box.max[k])/2);
-  const mn = box.min.slice(), mx = box.max.slice();
-  if (oct & 1) mn[2] = mid[2]; else mx[2] = mid[2];   // bit0 → Z
-  if (oct & 2) mn[1] = mid[1]; else mx[1] = mid[1];   // bit1 → Y
-  if (oct & 4) mn[0] = mid[0]; else mx[0] = mid[0];   // bit2 → X
-  return { min: mn, max: mx };
+  const mn = box.min, mx = box.max;
+  const x = (mn[0]+mx[0])/2, y = (mn[1]+mx[1])/2, z = (mn[2]+mx[2])/2;
+  return {                                            // bit2 → X, bit1 → Y, bit0 → Z
+    min: [oct & 4 ? x : mn[0], oct & 2 ? y : mn[1], oct & 1 ? z : mn[2]],
+    max: [oct & 4 ? mx[0] : x, oct & 2 ? mx[1] : y, oct & 1 ? mx[2] : z],
+  };
 }
 
 /**
@@ -127,23 +128,26 @@ export async function loadPotree1(dir, opts = {}) {
     }
   } else {
     // Load ONE `.hrc` chunk (5 B/node: childMask u8 + numPoints u32) covering `stepSize` levels from
-    // `name`; fills `nodes`; returns the boundary children [{name,box}] where the NEXT chunk begins.
-    async function loadOneChunk(name, box) {
+    // `name`; fills `nodes`; returns the boundary children [{name,box}] where the NEXT chunk begins. `added`, when
+    // given, receives the nodes of this chunk: the live server indexes those, not the whole map again.
+    async function loadOneChunk(name, box, added = null) {
       let buf;
       // Only a chunk that is not there is an empty branch. A read that failed must reach the caller: the live server
       // remembers a loaded chunk, so swallowing the error dropped that whole branch until a restart.
       try { buf = await read(`${hrcRel(name)}/${name}.hrc`); }
       catch (e) { if (e.code === 'ENOENT' || [403, 404, 410].includes(e.status)) return []; throw e; }
-      const queue = [{ name, box }]; let rec = 0; const boundary = [];
-      while (queue.length && rec * 5 < buf.length) {
-        const { name: nm, box: bx } = queue.shift();
+      // breadth first, as the file lists its nodes: record `rec` is the node at the same place in the queue
+      const queue = [{ name, box }]; const boundary = [];
+      for (let rec = 0; rec < queue.length && rec * 5 < buf.length; rec++) {
+        const { name: nm, box: bx } = queue[rec];
         const mask = buf.readUInt8(rec * 5);
         const numPoints = buf.readUInt32LE(rec * 5 + 1);
-        rec++;
         // A count of 0 does not mean empty. PotreeConverter 1.x clouds can record 0 for a leaf whose .bin holds
         // thousands of points (on one 1.3 billion point cloud, 169,134 of 209,474 nodes, about 3/4 of the points).
         // Potree reads a node because it is listed and takes its size from the file; so do the readers here.
-        nodes.set(nm, { name: nm, numPoints: numPoints || 1, depth: nm.length - 1, box: bx, mask });
+        const node = { name: nm, numPoints: numPoints || 1, depth: nm.length - 1, box: bx, mask };
+        nodes.set(nm, node);
+        if (added) added.push(node);
         const depthInChunk = nm.length - name.length;
         for (let c = 0; c < 8; c++) {
           if (!((mask >> c) & 1)) continue;
@@ -173,7 +177,7 @@ export async function loadPotree1(dir, opts = {}) {
   // the decode from bytes the main thread fetched (decodePotree1Node, with `decodeSpec`, which is plain data). ──
   const decodeSpec = { isLaz, pointSize, posA, colA, intA, clsA, scale, min };
   const readBytes = async (node) => { try { return await read(nodeFile(node.name)); } catch { return null; } };
-  const readNode = async (node) => { const bytes = await readBytes(node); return bytes ? decodePotree1Node(decodeSpec, node, bytes) : null; };
+  const readNode = async (node, only) => { const bytes = await readBytes(node); return bytes ? decodePotree1Node(decodeSpec, node, bytes, only) : null; };
   // cloud.js may carry a CRS (`projection` = WKT/proj4) — surface it for downstream geo-referencing
   // (e.g. a future potree-to-copc, which needs the CRS in the COPC/LAS WKT VLR).
   const crs = cloud.projection || cloud.srs || cloud.wkt || null;
@@ -184,61 +188,84 @@ export async function loadPotree1(dir, opts = {}) {
            readNode, readBytes, decodeSpec, rawNode, boxOf, loadChunk, stepSize, inline, close: () => {} };
 }
 
-async function decodeLazNode(bytes) {
+// `only`: the glTF names of the scalar attributes to decode (`_INTENSITY`, `_CLASSIFICATION`); all of them when omitted.
+const wants = (only, name) => !only || only.includes(name);
+
+async function decodeLazNode(bytes, only) {
   const header = Las.Header.parse(bytes);
   const records = await Las.PointData.decompressFile(bytes);   // laz-perf WASM
   const view = Las.View.create(records, header);
   const n = view.pointCount;
+  // The records are read directly where their format is a known one (core/las-format.js): a view's getter is a closure
+  // call and a bounds check per value. Same values.
+  const rec = lasRecords({ buffer: records, header }, n);
   const positions = new Float64Array(n * 3);   // world coords (UTM etc.) → float64; caller subtracts origin then casts
-  const colors = new Float32Array(n * 4);
-  const gx = view.getter('X'), gy = view.getter('Y'), gz = view.getter('Z');
-  let gr = null, gg = null, gb = null;   // no RGB: white (intensity as grey rendered near-black)
-  try { gr = view.getter('Red'); gg = view.getter('Green'); gb = view.getter('Blue'); } catch { /* no colour */ }
+  if (rec) {
+    const { dv, len } = rec, [sx, sy, sz] = rec.scale, [tx, ty, tz] = rec.offset;
+    for (let i = 0, o = 0; i < n; i++, o += len) { positions[i*3] = dv.getInt32(o, true) * sx + tx; positions[i*3+1] = dv.getInt32(o + 4, true) * sy + ty; positions[i*3+2] = dv.getInt32(o + 8, true) * sz + tz; }
+  } else {
+    const gx = view.getter('X'), gy = view.getter('Y'), gz = view.getter('Z');
+    for (let i = 0; i < n; i++) { positions[i*3] = gx(i); positions[i*3+1] = gy(i); positions[i*3+2] = gz(i); }
+  }
   const attributes = {};
-  try { const g = view.getter('Intensity'); const a = new Uint16Array(n); for (let i = 0; i < n; i++) a[i] = g(i); attributes._INTENSITY = a; } catch { /* none */ }
-  try { const g = view.getter('Classification'); const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = g(i); attributes._CLASSIFICATION = a; } catch { /* none */ }
-  // LAS colour is nominally 16-bit; detect 8-bit-in-16 by sampling the max.
-  let cmax = 0; if (gr) for (let i = 0; i < Math.min(n, 4096); i++) cmax = Math.max(cmax, gr(i), gg(i), gb(i));
-  const cdiv = cmax > 255 ? 65535 : 255;
-  for (let i = 0; i < n; i++) {
-    positions[i*3] = gx(i); positions[i*3+1] = gy(i); positions[i*3+2] = gz(i);
-    if (gr) { colors[i*4]=gr(i)/cdiv; colors[i*4+1]=gg(i)/cdiv; colors[i*4+2]=gb(i)/cdiv; colors[i*4+3]=1; }
-    else    { colors[i*4]=colors[i*4+1]=colors[i*4+2]=colors[i*4+3]=1; }
+  const column = (key, out) => {
+    if (rec && readLasField(rec, key, n, out)) return out;
+    const g = view.getter(key); for (let i = 0; i < n; i++) out[i] = g(i);
+    return out;
+  };
+  if (wants(only, '_INTENSITY')) try { attributes._INTENSITY = column('Intensity', new Uint16Array(n)); } catch { /* none */ }
+  if (wants(only, '_CLASSIFICATION')) try { attributes._CLASSIFICATION = column('Classification', new Uint8Array(n)); } catch { /* none */ }
+  // Colours as the file stores them, RGB: no RGB gives null, which buildPointsGlb writes white (intensity as grey rendered near-black).
+  let colors = null;
+  const at = rec ? LAS_RGB[rec.pdrf] : undefined;
+  let gr = null, gg = null, gb = null;
+  if (at === undefined) try { gr = view.getter('Red'); gg = view.getter('Green'); gb = view.getter('Blue'); } catch { gr = null; }
+  if (at !== undefined || gr) {
+    const rgb = new Uint16Array(n * 3);
+    if (at !== undefined) { const { u8, len } = rec; for (let i = 0, o = at, c = 0; i < n; i++, o += len, c += 3) { rgb[c] = u8[o] | (u8[o + 1] << 8); rgb[c + 1] = u8[o + 2] | (u8[o + 3] << 8); rgb[c + 2] = u8[o + 4] | (u8[o + 5] << 8); } }
+    else for (let i = 0; i < n; i++) { rgb[i*3] = gr(i); rgb[i*3+1] = gg(i); rgb[i*3+2] = gb(i); }
+    // LAS colour is nominally 16-bit; detect 8-bit-in-16 by sampling the max.
+    let cmax = 0; for (let i = 0, m = Math.min(n, 4096) * 3; i < m; i++) if (rgb[i] > cmax) cmax = rgb[i];
+    if (cmax > 255) colors = rgb;
+    else { colors = new Uint8Array(n * 3); for (let i = 0; i < rgb.length; i++) colors[i] = rgb[i] > 255 ? 255 : rgb[i]; }
   }
   return { positions, colors, count: n, attributes };
 }
 
-function decodeBinNode({ pointSize, posA, colA, intA, clsA, scale, min }, node, raw) {
-  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
-  const n = Math.floor(buf.length / pointSize);
+function decodeBinNode({ pointSize, posA, colA, intA, clsA, scale, min }, node, raw, only) {
+  const u8 = raw instanceof Uint8Array ? raw : new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const n = Math.floor(u8.length / pointSize);
   const positions = new Float64Array(n * 3);   // world coords → float64; caller subtracts origin then casts to float32
-  const colors = colA ? new Float32Array(n * 4) : null;   // null → white in buildPointsGlb
   // Potree 1.x POSITION_CARTESIAN is NODE-RELATIVE: world = raw·scale + THIS NODE's box.min.
   // (Raw values span 0..nodeWidth, so the global cloud min would pile every node at the corner;
   // the node's box.min — from the correct octant subdivision in childBox — places it right.
   // Verified child→root NN ≈ 0.03 m with the Potree octant convention. Root box.min == global min.)
   const nmin = node.box ? node.box.min : min;
-  const attributes = {};
-  if (intA) attributes._INTENSITY = new Uint16Array(n);
-  if (clsA) attributes._CLASSIFICATION = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const b = i * pointSize;
-    positions[i*3]   = buf.readUInt32LE(b + posA.offset)     * scale[0] + nmin[0];
-    positions[i*3+1] = buf.readUInt32LE(b + posA.offset + 4) * scale[1] + nmin[1];
-    positions[i*3+2] = buf.readUInt32LE(b + posA.offset + 8) * scale[2] + nmin[2];
-    if (colA && colors) { const c=b+colA.offset; colors[i*4]=buf[c]/255; colors[i*4+1]=buf[c+1]/255; colors[i*4+2]=buf[c+2]/255; colors[i*4+3]=1; }
-    if (intA) attributes._INTENSITY[i] = buf.readUInt16LE(b + intA.offset);
-    if (clsA) attributes._CLASSIFICATION[i] = buf[b + clsA.offset];
+  const [sx, sy, sz] = scale, [mx, my, mz] = nmin;
+  for (let i = 0, o = posA.offset, p = 0; i < n; i++, o += pointSize, p += 3) {
+    positions[p] = dv.getUint32(o, true) * sx + mx; positions[p + 1] = dv.getUint32(o + 4, true) * sy + my; positions[p + 2] = dv.getUint32(o + 8, true) * sz + mz;
   }
+  // Colours as stored, RGB bytes (buildPointsGlb takes them to COLOR_0); no colour attribute gives null, written white.
+  let colors = null;
+  if (colA) {
+    colors = new Uint8Array(n * 3);
+    for (let i = 0, o = colA.offset, c = 0; i < n; i++, o += pointSize, c += 3) { colors[c] = u8[o]; colors[c + 1] = u8[o + 1]; colors[c + 2] = u8[o + 2]; }
+  }
+  const attributes = {};
+  if (intA && wants(only, '_INTENSITY')) { const a = attributes._INTENSITY = new Uint16Array(n); for (let i = 0, o = intA.offset; i < n; i++, o += pointSize) a[i] = u8[o] | (u8[o + 1] << 8); }
+  if (clsA && wants(only, '_CLASSIFICATION')) { const a = attributes._CLASSIFICATION = new Uint8Array(n); for (let i = 0, o = clsA.offset; i < n; i++, o += pointSize) a[i] = u8[o]; }
   return { positions, colors, count: n, attributes };
 }
 
 /**
- * Decode one Potree 1.x node file → { positions: Float64Array world coords, colors, count, attributes }.
+ * Decode one Potree 1.x node file → { positions: Float64Array world coords, colors: RGB as stored (Uint8Array, or
+ * Uint16Array for a LAZ node with 16-bit colour) or null, count, attributes }.
  * @param spec `decodeSpec` of loadPotree1 (plain data: it crosses to a tile worker)
  * @param node { name, box } — a .bin node's positions are relative to its box
  * @param bytes the node's .bin or .laz file
+ * @param {string[]} [only] the glTF names of the scalar attributes wanted (`_INTENSITY`, `_CLASSIFICATION`); all when omitted
  */
-export async function decodePotree1Node(spec, node, bytes) {
-  return spec.isLaz ? decodeLazNode(bytes) : decodeBinNode(spec, node, bytes);
+export async function decodePotree1Node(spec, node, bytes, only) {
+  return spec.isLaz ? decodeLazNode(bytes, only) : decodeBinNode(spec, node, bytes, only);
 }

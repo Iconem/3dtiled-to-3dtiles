@@ -3,7 +3,7 @@
  * Inputs are tile-local coords; Y-up convention (store East, Up, −North) so CesiumJS's
  * glTF→Z-up RX(+90°) yields (East, North, Up). Returns the GLB bytes (caller writes/queues).
  */
-import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
+import { Document, NodeIO, VertexLayout, VERSION } from '@gltf-transform/core';
 
 /*
  * glTF 2.0 defines COLOR_0 as LINEAR. Point-cloud sources (LAS/COPC Red/Green/Blue, Potree RGB) store
@@ -94,25 +94,155 @@ export function attributesSpec(spec) {
  */
 export function pickAttributes(all, spec) {
   if (!all) return {};
-  const wanted = wantedAttributes(spec).map((k) => POINT_ATTRIBUTES[k].name);
-  return Object.fromEntries(wanted.filter((k) => all[k]).map((k) => [k, all[k]]));
+  return Object.fromEntries(wantedAttributeNames(spec).filter((k) => all[k]).map((k) => [k, all[k]]));
 }
 
+/** The glTF attribute names (`_INTENSITY`, ...) of what a client asked for: what a reader needs to decode, and no more. */
+export const wantedAttributeNames = (spec) => wantedAttributes(spec).map((k) => POINT_ATTRIBUTES[k].name);
+
+// Linearised sRGB as an integer COLOR_0 stores it, by 16-bit input: Math.round(SRGB_TO_LINEAR[i] · 65535), or · 255.
+let LIN_U16 = null, LIN_U8 = null;
+const linU16 = () => LIN_U16 ??= Uint16Array.from(SRGB_TO_LINEAR, (v) => Math.round(v * 65535));
+const linU8 = () => LIN_U8 ??= Uint8Array.from(SRGB_TO_LINEAR, (v) => Math.round(v * 255));
+
+const pad4 = (n) => (n + 3) & ~3;
+const COMPONENT_TYPE = new Map([[Float32Array, 5126], [Uint16Array, 5123], [Uint8Array, 5121]]);
+
 /**
- * @param {Float32Array} posLocal interleaved (E,N,U) dataset coords, tile-local
- * @param {Float32Array|null} colors interleaved rgba [0,1], or null → white
+ * @param {Float32Array|Float64Array} posLocal interleaved (E,N,U) dataset coords, tile-local (world coords with `opts.origin`)
+ * @param {Float32Array|Uint8Array|Uint16Array|null} colors a Float32Array is interleaved rgba [0,1]; a Uint8Array or
+ *   Uint16Array is interleaved RGB as the source stores it (display-encoded, the full range of the type, opaque): one
+ *   table lookup per channel takes it to COLOR_0, with no float array in between; null → white
  * @param {number} count
- * @param {{swizzle?:boolean, srgb?:boolean, colors?:'u16'|'u8'|'f32'}} [opts] swizzle (default true) applies the (E,N,U)→(E,U,−N)
+ * @param {{swizzle?:boolean, srgb?:boolean, colors?:'u16'|'u8'|'f32', origin?:number[]}} [opts] swizzle (default true) applies the (E,N,U)→(E,U,−N)
  *   Y-up convention used by the COPC/Potree point paths. Pass {swizzle:false} to store positions
  *   verbatim — e.g. splat-centroid tiles, whose source positions are already in the glTF frame
  *   the converter's box transform expects.
  *   srgb (default true): the rgb in `colors` is display-encoded and is linearised on write, as glTF
  *   requires. Pass {srgb:false} only for colours that are already linear (splat centroids).
  *   colors: COLOR_0 storage (see COLOR_ENCODINGS above), default DEFAULT_COLOR_ENCODING.
+ *   origin: subtracted from `posLocal` in float64, before the cast to float32 (positions in world coordinates).
  * @returns {Promise<Uint8Array>} GLB bytes
  */
 export async function buildPointsGlb(posLocal, colors, count, opts = {}) {
+  const { extras: attrExtras, ...attrs } = opts.attributes ?? {};
+  const scalars = [];
+  for (const [name, arr] of Object.entries(attrs)) if (arr && arr.length >= count) scalars.push([name, arr]);
+  const intColors = colors instanceof Uint8Array || colors instanceof Uint16Array;
+  // The writer below covers what the point paths produce; anything else goes through glTF-Transform, whose bytes it repeats.
+  if (!(count > 0) || posLocal.length < count * 3 || !scalars.every(([, a]) => COMPONENT_TYPE.has(a.constructor))
+      || (colors && (intColors ? opts.srgb === false || colors.length < count * 3 : !(colors instanceof Float32Array) || colors.length !== count * 4)))
+    return buildPointsGlbDocument(posLocal, colors, count, opts);
+  const enc = COLOR_ENCODINGS.includes(opts.colors) ? opts.colors : DEFAULT_COLOR_ENCODING;
+
+  // The binary chunk: each attribute written once, from the source into its place. POSITION, COLOR_0, then the scalar
+  // attributes, every element padded to 4 bytes (glTF-Transform's VertexLayout.SEPARATE).
+  const colorSize = enc === 'f32' ? 16 : enc === 'u8' ? 4 : 8;
+  const n3 = count * 3, n4 = count * 4, posBytes = count * 12, colBytes = count * colorSize;
+  const bin = new ArrayBuffer(posBytes + colBytes + scalars.length * n4);
+
+  const out = new Float32Array(bin, 0, n3);
+  const [ox, oy, oz] = opts.origin ?? [0, 0, 0];
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  if (opts.swizzle !== false) {
+    for (let i = 0; i < n3; i += 3) {
+      const x = Math.fround(posLocal[i] - ox), y = Math.fround(posLocal[i + 2] - oz), z = -Math.fround(posLocal[i + 1] - oy);
+      out[i] = x; out[i + 1] = y; out[i + 2] = z;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+  } else {
+    for (let i = 0; i < n3; i += 3) {
+      const x = Math.fround(posLocal[i] - ox), y = Math.fround(posLocal[i + 1] - oy), z = Math.fround(posLocal[i + 2] - oz);
+      out[i] = x; out[i + 1] = y; out[i + 2] = z;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+  }
+  let min = [x0, y0, z0], max = [x1, y1, z1];
+  if (!min.every(Number.isFinite) || !max.every(Number.isFinite)) {   // a point at infinity, or none finite: the bounds of the finite ones
+    min = [Infinity, Infinity, Infinity]; max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n3; i++) { const v = out[i], k = i % 3; if (Number.isFinite(v)) { if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; } }
+  }
+
+  if (enc === 'f32') {
+    const c = new Float32Array(bin, posBytes, n4);
+    if (!colors) c.fill(1);
+    else if (intColors) {
+      const step = colors instanceof Uint8Array ? 257 : 1;   // an 8-bit value v is 257 · v in 16 bits
+      for (let i = 0, s = 0; i < n4; i += 4, s += 3) { c[i] = SRGB_TO_LINEAR[colors[s] * step]; c[i + 1] = SRGB_TO_LINEAR[colors[s + 1] * step]; c[i + 2] = SRGB_TO_LINEAR[colors[s + 2] * step]; c[i + 3] = 1; }
+    } else if (opts.srgb !== false) {
+      for (let i = 0; i < n4; i += 4) { c[i] = srgbToLinear(colors[i]); c[i + 1] = srgbToLinear(colors[i + 1]); c[i + 2] = srgbToLinear(colors[i + 2]); c[i + 3] = colors[i + 3]; }
+    } else c.set(colors);
+  } else {
+    const full = enc === 'u8' ? 255 : 65535;
+    const c = enc === 'u8' ? new Uint8Array(bin, posBytes, n4) : new Uint16Array(bin, posBytes, n4);
+    if (!colors) c.fill(full);
+    else if (intColors) {
+      const lin = enc === 'u8' ? linU8() : linU16(), step = colors instanceof Uint8Array ? 257 : 1;
+      for (let i = 0, s = 0; i < n4; i += 4, s += 3) { c[i] = lin[colors[s] * step]; c[i + 1] = lin[colors[s + 1] * step]; c[i + 2] = lin[colors[s + 2] * step]; c[i + 3] = full; }
+    } else if (opts.srgb !== false) {
+      const lin = enc === 'u8' ? linU8() : linU16();
+      const at = (v) => Math.round((v <= 0 ? 0 : v >= 1 ? 1 : v) * 65535);
+      for (let i = 0; i < n4; i += 4) { c[i] = lin[at(colors[i])]; c[i + 1] = lin[at(colors[i + 1])]; c[i + 2] = lin[at(colors[i + 2])]; c[i + 3] = Math.round(colors[i + 3] * full); }
+    } else for (let i = 0; i < n4; i++) c[i] = Math.round(colors[i] * full);
+  }
+
+  // Scalar point attributes the source carries, as glTF custom attributes (`_INTENSITY` as the LAS uint16, `_CLASSIFICATION`
+  // as the LAS uint8, raw and not normalized): a client that reads them (Blender, QGIS, a style) ramps them itself, and one
+  // that does not ignores them. Intensity is not turned into COLOR_0: its range is scanner-specific, so a fixed mapping is wrong.
+  let o = posBytes + colBytes;
+  for (const [, arr] of scalars) {
+    const size = arr.BYTES_PER_ELEMENT;
+    if (size === 4) new arr.constructor(bin, o, count).set(arr.length === count ? arr : arr.subarray(0, count));
+    else { const dst = new arr.constructor(bin, o, n4 / size), step = 4 / size; for (let i = 0, d = 0; i < count; i++, d += step) dst[d] = arr[i]; }
+    o += n4;
+  }
+
+  // The JSON chunk, key for key as glTF-Transform writes this document (points-attributes.test.js compares the two).
+  const view = (byteOffset, byteLength, byteStride) => ({ buffer: 0, byteOffset, byteLength, byteStride, target: 34962 });
+  const accessors = [
+    { type: 'VEC3', componentType: 5126, count, max, min, bufferView: 0, byteOffset: 0 },
+    { type: 'VEC4', componentType: enc === 'f32' ? 5126 : enc === 'u8' ? 5121 : 5123, count, ...(enc === 'f32' ? {} : { normalized: true }), bufferView: 1, byteOffset: 0 },
+  ];
+  const bufferViews = [view(0, posBytes, 12), view(posBytes, colBytes, colorSize)];
+  const attributes = { POSITION: 0, COLOR_0: 1 };
+  for (const [name, arr] of scalars) {
+    attributes[name] = accessors.length;
+    accessors.push({ type: 'SCALAR', componentType: COMPONENT_TYPE.get(arr.constructor), count, bufferView: bufferViews.length, byteOffset: 0 });
+    bufferViews.push(view(posBytes + colBytes + (bufferViews.length - 2) * n4, n4, 4));
+  }
+  const primitive = { attributes, mode: 0 /* POINTS */ };
+  if (attrExtras && Object.keys(attrExtras).length) primitive.extras = attrExtras;
+  const json = Buffer.from(JSON.stringify({
+    asset: { generator: `glTF-Transform ${VERSION}`, version: '2.0' },
+    accessors, bufferViews, buffers: [{ byteLength: bin.byteLength }],
+    meshes: [{ name: 'points', primitives: [primitive] }], nodes: [{ name: 'tile', mesh: 0 }], scenes: [{ nodes: [0] }],
+  }), 'utf8');
+  const jsonLength = pad4(json.length), total = 28 + jsonLength + bin.byteLength;   // the binary chunk is a multiple of 4 already
+  const glb = new Uint8Array(total), head = new DataView(glb.buffer);
+  head.setUint32(0, 0x46546C67, true); head.setUint32(4, 2, true); head.setUint32(8, total, true);
+  head.setUint32(12, jsonLength, true); head.setUint32(16, 0x4E4F534A, true);
+  glb.set(json, 20); glb.fill(0x20, 20 + json.length, 20 + jsonLength);
+  head.setUint32(20 + jsonLength, bin.byteLength, true); head.setUint32(24 + jsonLength, 0x004E4942, true);
+  glb.set(new Uint8Array(bin), 28 + jsonLength);
+  return glb;
+}
+
+/**
+ * The same tile through a glTF-Transform document: the reference whose bytes buildPointsGlb's own writer repeats, and
+ * what it hands over to for an input that writer does not cover (an attribute array of another type, no point at all).
+ */
+export async function buildPointsGlbDocument(posLocal, colors, count, opts = {}) {
   const swizzle = opts.swizzle !== false;
+  if (colors instanceof Uint8Array || colors instanceof Uint16Array) {   // RGB as stored → rgba [0,1]
+    const full = colors instanceof Uint8Array ? 255 : 65535, rgba = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) { rgba[i*4] = colors[i*3] / full; rgba[i*4+1] = colors[i*3+1] / full; rgba[i*4+2] = colors[i*3+2] / full; rgba[i*4+3] = 1; }
+    colors = rgba;
+  }
+  if (opts.origin) {
+    const [ox, oy, oz] = opts.origin, local = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { local[i*3] = posLocal[i*3] - ox; local[i*3+1] = posLocal[i*3+1] - oy; local[i*3+2] = posLocal[i*3+2] - oz; }
+    posLocal = local;
+  }
   const doc = new Document(); doc.createBuffer();
   const mesh = doc.createMesh('points');
   const p = doc.createPrimitive().setMode(0 /* POINTS */);
@@ -137,9 +267,6 @@ export async function buildPointsGlb(posLocal, colors, count, opts = {}) {
     acc.setArray(out).setNormalized(true);
   }
   p.setAttribute('COLOR_0', acc);
-  // Scalar point attributes the source carries, as glTF custom attributes (`_INTENSITY` as the LAS uint16, `_CLASSIFICATION`
-  // as the LAS uint8, raw and not normalized): a client that reads them (Blender, QGIS, a style) ramps them itself, and one
-  // that does not ignores them. Intensity is not turned into COLOR_0: its range is scanner-specific, so a fixed mapping is wrong.
   const { extras: attrExtras, ...attrs } = opts.attributes ?? {};
   if (attrExtras && Object.keys(attrExtras).length) p.setExtras({ ...(p.getExtras() ?? {}), ...attrExtras });
   for (const [name, arr] of Object.entries(attrs)) {

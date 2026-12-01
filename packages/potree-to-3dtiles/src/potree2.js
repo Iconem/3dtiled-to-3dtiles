@@ -28,13 +28,16 @@ function dealign24b(mortoncode) {
 
 // Potree `createChildAABB`: child index bit 0 → Z, bit 1 → Y, bit 2 → X.
 export function childBox(box, octant) {
-  const mid = [0,1,2].map(k => (box.min[k] + box.max[k]) / 2);
-  const min = box.min.slice(), max = box.max.slice();
-  if (octant & 1) min[2] = mid[2]; else max[2] = mid[2];   // bit0 → Z
-  if (octant & 2) min[1] = mid[1]; else max[1] = mid[1];   // bit1 → Y
-  if (octant & 4) min[0] = mid[0]; else max[0] = mid[0];   // bit2 → X
-  return { min, max };
+  const mn = box.min, mx = box.max;
+  const x = (mn[0] + mx[0]) / 2, y = (mn[1] + mx[1]) / 2, z = (mn[2] + mx[2]) / 2;
+  return {                                                 // bit2 → X, bit1 → Y, bit0 → Z
+    min: [octant & 4 ? x : mn[0], octant & 2 ? y : mn[1], octant & 1 ? z : mn[2]],
+    max: [octant & 4 ? mx[0] : x, octant & 2 ? mx[1] : y, octant & 1 ? mx[2] : z],
+  };
 }
+
+// A uint64 of hierarchy.bin as a number, from its two halves (the value Number(readBigUInt64LE) gives, without the BigInt).
+const readU64 = (buf, o) => buf.readUInt32LE(o) + buf.readUInt32LE(o + 4) * 4294967296;
 
 /** Per-attribute layout (interleaved offsets + brotli plane sizes) derived from metadata. */
 export function preparePotree2Schema(meta) {
@@ -64,18 +67,17 @@ export function parsePotree2Hierarchy(meta, hierBuf) {
   const proxies = [];
 
   function parseChunk(buf, rootName, rootBoxLocal) {
-    const queue = [{ name: rootName, box: rootBoxLocal, idx: 0 }];
-    let nextIdx = 1;
-    const seen = new Set();
-    while (queue.length) {
-      const { name, box, idx } = queue.shift();
+    // breadth first, as the chunk lists its nodes: a node's record is at its place in the queue
+    const queue = [{ name: rootName, box: rootBoxLocal }];
+    for (let idx = 0; idx < queue.length; idx++) {
+      const { name, box } = queue[idx];
       const o = idx * NB;
       if (o + NB > buf.length) continue;
       const type = buf.readUInt8(o);
       const childMask = buf.readUInt8(o + 1);
       const numPoints = buf.readUInt32LE(o + 2);
-      const byteOffset = Number(buf.readBigUInt64LE(o + 6));
-      const byteSize = Number(buf.readBigUInt64LE(o + 14));
+      const byteOffset = readU64(buf, o + 6);
+      const byteSize = readU64(buf, o + 14);
 
       if (type === 2) {                                    // proxy: descend into the referenced sub-chunk
         proxies.push({ name, box, byteOffset, byteSize });
@@ -84,9 +86,7 @@ export function parsePotree2Hierarchy(meta, hierBuf) {
       nodes.set(name, { name, numPoints, byteOffset, byteSize, depth: name.length - 1, box });
       for (let c = 0; c < 8; c++) {
         if (!((childMask >> c) & 1)) continue;
-        const cname = name + c;
-        if (seen.has(cname)) continue; seen.add(cname);
-        queue.push({ name: cname, box: childBox(box, c), idx: nextIdx++ });
+        queue.push({ name: name + c, box: childBox(box, c) });
       }
     }
   }
@@ -110,49 +110,52 @@ export function parsePotree2Chunk(buf, rootName, rootBoxLocal) {
   const NB = 22;
   const nodes = new Map();
   const proxies = new Map();
-  const queue = [{ name: rootName, box: rootBoxLocal, idx: 0 }];
-  let nextIdx = 1;
-  const seen = new Set();
-  while (queue.length) {
-    const { name, box, idx } = queue.shift();
+  // breadth first, as the chunk lists its nodes: a node's record is at its place in the queue
+  const queue = [{ name: rootName, box: rootBoxLocal }];
+  for (let idx = 0; idx < queue.length; idx++) {
+    const { name, box } = queue[idx];
     const o = idx * NB;
     if (o + NB > buf.length) continue;
     const type = buf.readUInt8(o);
     const childMask = buf.readUInt8(o + 1);
     const numPoints = buf.readUInt32LE(o + 2);
-    const byteOffset = Number(buf.readBigUInt64LE(o + 6));
-    const byteSize = Number(buf.readBigUInt64LE(o + 14));
+    const byteOffset = readU64(buf, o + 6);
+    const byteSize = readU64(buf, o + 14);
     if (type === 2) { proxies.set(name, { byteOffset, byteSize, box }); continue; }
     nodes.set(name, { name, numPoints, byteOffset, byteSize, depth: name.length - 1, box });
     for (let c = 0; c < 8; c++) {
       if (!((childMask >> c) & 1)) continue;
-      const cname = name + c;
-      if (seen.has(cname)) continue; seen.add(cname);
-      queue.push({ name: cname, box: childBox(box, c), idx: nextIdx++ });
+      queue.push({ name: name + c, box: childBox(box, c) });
     }
   }
   return { nodes, proxies };
 }
 
 /**
- * Decode one node's raw octree bytes → { positions:Float32Array(n*3) world coords, colors:?Float32Array(n*4) rgba[0,1], count }.
+ * Decode one node's raw octree bytes → { positions:Float64Array(n*3) world coords, colors: RGB as stored (Uint8Array(n*3),
+ * or Uint16Array for 16-bit colour) or null, count, attributes }.
  * @param schema result of preparePotree2Schema(meta)
  * @param raw    node.byteSize bytes from octree.bin at node.byteOffset (whole-file or range read)
+ * @param {string[]} [only] the glTF names of the scalar attributes wanted (`_INTENSITY`, `_CLASSIFICATION`); all when
+ *   omitted. A tile that carries none (the default of a live tile) then reads none.
  */
-export function decodePotree2Node(meta, schema, node, raw) {
+export function decodePotree2Node(meta, schema, node, raw, only) {
   const { attrs, isBrotli, pointSize, posAttr, colAttr } = schema;
   let buf = raw;
   if (isBrotli) { try { buf = zlib.brotliDecompressSync(raw); } catch { /* leave raw */ } }
   const n = node.numPoints;
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   // Float64 (not Float32): positions are absolute world coords (e.g. UTM ~5e5/5e6). Storing world in
   // float32 quantizes to ~0.03 m and produces visible striping; the caller subtracts the dataset origin
   // in float64 and only then casts the small local result to float32 (precise). Cf. potree1 readNode.
   const positions = new Float64Array(n * 3);
-  const colors = colAttr ? new Float32Array(n * 4) : null;
-  const sc = meta.scale, off = meta.offset;
+  const [sx, sy, sz] = meta.scale, [tx, ty, tz] = meta.offset;
   // intensity (uint16) and classification (uint8) go out as glTF `_INTENSITY` / `_CLASSIFICATION`; other sizes are not read.
   const scalars = attrs.filter(a => /^(intensity|classification)$/i.test(a.name) && (a.size === 1 || a.size === 2))
-    .map(a => ({ a, key: /^intensity$/i.test(a.name) ? '_INTENSITY' : '_CLASSIFICATION', out: a.size === 1 ? new Uint8Array(n) : new Uint16Array(n) }));
+    .map(a => ({ a, key: /^intensity$/i.test(a.name) ? '_INTENSITY' : '_CLASSIFICATION', out: null }))
+    .filter(s => !only || only.includes(s.key));
+  for (const s of scalars) s.out = s.a.size === 1 ? new Uint8Array(n) : new Uint16Array(n);
   const attributes = scalars.length ? Object.fromEntries(scalars.map(s => [s.key, s.out])) : undefined;
 
   if (isBrotli) {
@@ -160,10 +163,9 @@ export function decodePotree2Node(meta, schema, node, raw) {
     const planeStart = {}; let cum = 0;
     for (const a of attrs) { planeStart[a.name] = cum; cum += a._brotliSize * n; }
     const pBase = planeStart[posAttr.name];
-    for (let i = 0; i < n; i++) {
-      const o = pBase + i * 16;
-      const mc_0 = buf.readUInt32LE(o + 4), mc_1 = buf.readUInt32LE(o + 0);
-      const mc_2 = buf.readUInt32LE(o + 12), mc_3 = buf.readUInt32LE(o + 8);
+    for (let i = 0, o = pBase, p = 0; i < n; i++, o += 16, p += 3) {
+      const mc_0 = dv.getUint32(o + 4, true), mc_1 = dv.getUint32(o, true);
+      const mc_2 = dv.getUint32(o + 12, true), mc_3 = dv.getUint32(o + 8, true);
       const lo = (mc_3 & 0x00FFFFFF) >>> 0, hi = ((mc_3 >>> 24) | (mc_2 << 8)) >>> 0;
       let X = dealign24b(lo >>> 0) | (dealign24b(hi >>> 0) << 8);
       let Y = dealign24b(lo >>> 1) | (dealign24b(hi >>> 1) << 8);
@@ -174,44 +176,50 @@ export function decodePotree2Node(meta, schema, node, raw) {
         Y |= (dealign24b(lo2 >>> 1) << 16) | (dealign24b(hi2 >>> 1) << 24);
         Z |= (dealign24b(lo2 >>> 2) << 16) | (dealign24b(hi2 >>> 2) << 24);
       }
-      positions[i*3]   = (X >>> 0) * sc[0] + off[0];
-      positions[i*3+1] = (Y >>> 0) * sc[1] + off[1];
-      positions[i*3+2] = (Z >>> 0) * sc[2] + off[2];
+      positions[p]     = (X >>> 0) * sx + tx;
+      positions[p + 1] = (Y >>> 0) * sy + ty;
+      positions[p + 2] = (Z >>> 0) * sz + tz;
     }
-    if (colors) {
+    let colors = null;
+    if (colAttr) {
+      colors = new Uint8Array(n * 3);
       const cBase = planeStart[colAttr.name];
-      for (let i = 0; i < n; i++) {
-        const o = cBase + i * 8;
-        const mc_0 = buf.readUInt32LE(o + 4), mc_1 = buf.readUInt32LE(o + 0);
+      for (let i = 0, o = cBase, c = 0; i < n; i++, o += 8, c += 3) {
+        const mc_0 = dv.getUint32(o + 4, true), mc_1 = dv.getUint32(o, true);
         const lo = (mc_1 & 0x00FFFFFF) >>> 0, hi = ((mc_1 >>> 24) | (mc_0 << 8)) >>> 0;
         let r = dealign24b(lo >>> 0) | (dealign24b(hi >>> 0) << 8);
         let g = dealign24b(lo >>> 1) | (dealign24b(hi >>> 1) << 8);
         let b = dealign24b(lo >>> 2) | (dealign24b(hi >>> 2) << 8);
         if (r > 255) r = r >> 8; if (g > 255) g = g >> 8; if (b > 255) b = b >> 8;  // 16→8-bit
-        colors[i*4]=r/255; colors[i*4+1]=g/255; colors[i*4+2]=b/255; colors[i*4+3]=1;
+        colors[c] = r; colors[c + 1] = g; colors[c + 2] = b;
       }
     }
     for (const s of scalars) {                       // raw planes: Potree's brotli encoder copies these attributes as they are
       const b0 = planeStart[s.a.name];
-      for (let i = 0; i < n; i++) s.out[i] = s.a.size === 1 ? buf[b0 + i] : buf.readUInt16LE(b0 + i * 2);
+      if (s.a.size === 1) s.out.set(u8.subarray(b0, b0 + n));
+      else for (let i = 0, o = b0; i < n; i++, o += 2) s.out[i] = dv.getUint16(o, true);
     }
     return { positions, colors, count: n, attributes };
   }
 
   // DEFAULT: interleaved native records.
-  for (let i = 0; i < n; i++) {
-    const base = i * pointSize;
-    positions[i*3]   = buf.readInt32LE(base + posAttr._offset)     * sc[0] + off[0];
-    positions[i*3+1] = buf.readInt32LE(base + posAttr._offset + 4) * sc[1] + off[1];
-    positions[i*3+2] = buf.readInt32LE(base + posAttr._offset + 8) * sc[2] + off[2];
-    if (colors) {
-      const co = base + colAttr._offset, es = colAttr.size / colAttr.numElements, div = es >= 2 ? 65535 : 255;
-      const r = es >= 2 ? buf.readUInt16LE(co)     : buf.readUInt8(co);
-      const g = es >= 2 ? buf.readUInt16LE(co+es)  : buf.readUInt8(co+1);
-      const b = es >= 2 ? buf.readUInt16LE(co+2*es): buf.readUInt8(co+2);
-      colors[i*4]=r/div; colors[i*4+1]=g/div; colors[i*4+2]=b/div; colors[i*4+3]=1;
+  for (let i = 0, o = posAttr._offset, p = 0; i < n; i++, o += pointSize, p += 3) {
+    positions[p] = dv.getInt32(o, true) * sx + tx; positions[p + 1] = dv.getInt32(o + 4, true) * sy + ty; positions[p + 2] = dv.getInt32(o + 8, true) * sz + tz;
+  }
+  let colors = null;
+  if (colAttr) {
+    const es = colAttr.size / colAttr.numElements;
+    if (es >= 2) {
+      colors = new Uint16Array(n * 3);
+      for (let i = 0, o = colAttr._offset, c = 0; i < n; i++, o += pointSize, c += 3) { colors[c] = dv.getUint16(o, true); colors[c + 1] = dv.getUint16(o + es, true); colors[c + 2] = dv.getUint16(o + 2 * es, true); }
+    } else {
+      colors = new Uint8Array(n * 3);
+      for (let i = 0, o = colAttr._offset, c = 0; i < n; i++, o += pointSize, c += 3) { colors[c] = u8[o]; colors[c + 1] = u8[o + 1]; colors[c + 2] = u8[o + 2]; }
     }
-    for (const s of scalars) s.out[i] = s.a.size === 1 ? buf[base + s.a._offset] : buf.readUInt16LE(base + s.a._offset);
+  }
+  for (const s of scalars) {
+    if (s.a.size === 1) for (let i = 0, o = s.a._offset; i < n; i++, o += pointSize) s.out[i] = u8[o];
+    else for (let i = 0, o = s.a._offset; i < n; i++, o += pointSize) s.out[i] = dv.getUint16(o, true);
   }
   return { positions, colors, count: n, attributes };
 }

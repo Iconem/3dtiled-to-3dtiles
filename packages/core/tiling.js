@@ -143,6 +143,24 @@ export function buildSubtreeBuffer(rootKey, avail, subtreeLevels, hasContent = n
 }
 
 /**
+ * A subtree of a hierarchy that loads lazily, built once: `kept` (a Map, one per dataset) holds the finished buffers by
+ * root key, the oldest dropped past `max` (a subtree of 3 levels is about 400 bytes). For a builder whose answer is
+ * final once it resolves: it has loaded every hierarchy chunk that reaches into the subtree's block, and chunks are
+ * never unloaded. A build that fails keeps nothing.
+ * @param {Map<string, Buffer>} kept
+ * @param {string} key
+ * @param {() => Promise<Buffer>|Buffer} build
+ */
+export async function keptSubtree(kept, key, build, max = 8192) {
+  const hit = kept.get(key);
+  if (hit) return hit;
+  const buf = await build();
+  kept.set(key, buf);
+  if (kept.size > max) kept.delete(kept.keys().next().value);
+  return buf;
+}
+
+/**
  * Parse a 3D Tiles 1.1 subtree, binary or JSON → availability accessors. The inverse of
  * buildSubtreeBuffer, but general: handles `{constant}` availability and both internal and
  * pre-fetched external buffers (see loadSubtree, which fetches them).

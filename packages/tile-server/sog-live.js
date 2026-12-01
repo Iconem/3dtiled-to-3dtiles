@@ -25,7 +25,7 @@ import { readSog, MemoryReadFileSystem } from '@playcanvas/splat-transform';
 import { extractRange } from '../sog-to-3dtiles/src/sogChunk.js';
 import { sogMetaFiles } from '../sog-to-3dtiles/src/sogBundle.js';
 import { lodGeometricErrors, collapseLodTree, lodNodeAt, lodRunsUnder, thinSplats, concatSh, DEFAULT_SPLAT_BUDGET, upTransform, upParam, strayFreeBounds, sceneAnchor } from '../sog-to-3dtiles/src/lodMeta.js';
-import { memoizeAsync, fetchSource as fetchBuf, tilePool, runTileTaskOr, ownBytes, shParam, parallelMap } from '../core/index.js';
+import { memoizeAsync, fetchSource as fetchBuf, tilePoolFor, runTileTaskOr, ownBytes, shParam, parallelMap } from '../core/index.js';
 import { splatArraysGlb } from './splat-tile.js';
 
 const SPLAT_TASKS = new URL('./tile-tasks-splats.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
@@ -84,7 +84,7 @@ export async function decodeSogFiles(raw, sh = 0) {
     for (const [name, bytes] of raw) { fileSystem.set(name, bytes); fileSystem.set('./' + name, bytes); }
     return readSog(fileSystem, 'meta.json', { logging: 'silent' });
   };
-  const pool = tilePool();
+  const pool = tilePoolFor(SPLAT_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: the chunk's WebP decode (about a second) runs on a worker, which hands its columns back; the
   // table stays cached on this thread as before, since many leaf tiles read ranges of the same chunk.
@@ -166,7 +166,7 @@ function buildTileset(ctx, urlParam, centroids = false, budget = SPLAT_BUDGET, u
 /** Rows [offset, offset+count) of a decoded chunk → the tile's GLB, null when the chunk has no such rows. Shared with lcc2-live.js. */
 export async function sogRangeGlb(table, offset, count, centroids = false, sh = 0) {
   if (!(count > 0 && offset + count <= table.numRows)) return null;
-  return sogArraysGlb(extractRange(table, offset, count, centroids ? 0 : sh), count, centroids);
+  return sogArraysGlb(() => [extractRange(table, offset, count, centroids ? 0 : sh), count], centroids);
 }
 
 /** Several runs' columns end to end; a column any run lacks is dropped. */
@@ -184,17 +184,24 @@ function concatSplats(parts) {
   return out;
 }
 
-async function sogArraysGlb({ positions, alphas, rgb, scales, rotations, sh = null }, count, centroids = false) {
-  const here = async () => Buffer.from(await splatArraysGlb({ positions, alphas, rgb, scales, rotations, sh }, count, centroids));
-  const pool = tilePool();
-  if (!pool) return here();
+const asBuffer = (glb) => (Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength));   // wrapped, not copied
+
+/**
+ * A tile from the columns `make()` cuts out of the decoded chunks ([arrays, count]; arrays of its own, which nothing
+ * else holds). With tile workers they are handed over as they are, not copied first: the build on this thread that
+ * stands in for a worker short of memory cuts them out again.
+ */
+async function sogArraysGlb(make, centroids = false) {
+  const [arrays, count] = await make();
+  const encode = async (a) => asBuffer(await splatArraysGlb({ positions: a.positions, alphas: a.alphas, rgb: a.rgb, scales: a.scales, rotations: a.rotations, sh: a.sh ?? null }, count, centroids));
+  const pool = tilePoolFor(SPLAT_TASKS);
+  if (!pool) return encode(arrays);
   // TILED_WORKERS: the range is cut out here (the chunk's table lives on this thread), a worker encodes it.
-  const copy = (a) => (a ? a.slice() : a);   // the worker takes its own copies: `here` may still need these
-  const arrays = { positions: copy(positions), alphas: copy(alphas), rgb: copy(rgb), scales: copy(scales), rotations: copy(rotations) };
-  const moved = Object.values(arrays).filter(Boolean).map((a) => a.buffer);
-  if (sh) { arrays.sh = Object.fromEntries(Object.entries(sh).map(([k, a]) => [k, a.slice()])); for (const a of Object.values(arrays.sh)) moved.push(a.buffer); }
-  const glb = await runTileTaskOr(pool, SPLAT_TASKS, 'splatArraysTask', { arrays, count, centroids }, moved, here);
-  return Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
+  const sent = { positions: arrays.positions, alphas: arrays.alphas, rgb: arrays.rgb, scales: arrays.scales, rotations: arrays.rotations };
+  if (arrays.sh) sent.sh = arrays.sh;
+  const moved = [...new Set([...Object.values(sent), ...Object.values(arrays.sh ?? {})].filter((a) => ArrayBuffer.isView(a)).map((a) => a.buffer))];
+  const glb = await runTileTaskOr(pool, SPLAT_TASKS, 'splatArraysTask', { arrays: sent, count, centroids }, moved, async () => encode((await make())[0]));
+  return asBuffer(glb);
 }
 
 // Pure builders for the /stream dispatcher.
@@ -217,9 +224,10 @@ export async function sogTile(url, key, opts = {}) {
     const runs = node ? lodRunsUnder(node, Number(level), [], skip) : [];
     if (!runs.length || runs.some((r) => !ctx.lod.filenames[r.file])) return null;
     // in run order; chunks decode 0.3 to 1 s each, so up to 4 load at once (a few, to stay within the chunk cache)
-    const parts = await parallelMap(runs, async (r) => extractRange(await getChunkTable(ctx, r.file, sh), r.offset, r.count, sh), { concurrency: 4 });
-    const [arrays, count] = thinSplats(concatSplats(parts), runs.reduce((n, r) => n + r.count, 0), Number(strideStr || 1));
-    return sogArraysGlb(arrays, count, opts.centroids);
+    return sogArraysGlb(async () => {
+      const parts = await parallelMap(runs, async (r) => extractRange(await getChunkTable(ctx, r.file, sh), r.offset, r.count, sh), { concurrency: 4 });
+      return thinSplats(concatSplats(parts), runs.reduce((n, r) => n + r.count, 0), Number(strideStr || 1));
+    }, opts.centroids);
   }
   const [f, o, c] = key.split('_').map(Number);
   if (!ctx.lod.filenames[f]) return null;

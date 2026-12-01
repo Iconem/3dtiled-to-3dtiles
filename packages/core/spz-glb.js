@@ -72,28 +72,53 @@ export async function buildSpzBuffer(positions, alphas, rgb, scales, rotations, 
   const raw = Buffer.alloc(16 + count * (19 + SH_VALUES[degree]));
   raw.writeUInt32LE(SPZ_MAGIC, 0); raw.writeUInt32LE(SPZ_VERSION, 4); raw.writeUInt32LE(count, 8);
   raw.writeUInt8(degree, 12); raw.writeUInt8(SPZ_FRAC_BITS, 13); raw.writeUInt8(0, 14); raw.writeUInt8(0, 15);
+  // The loops below write each column on its own, with the rounding and clamping of clamp255, writeInt24LE, scaleRgb,
+  // encodeScaleVal, encodeQuat and quantizeSh above written out in place: the same bytes, without a function call
+  // and a Math.max/Math.min pair per value (a tile is 19 to 64 values a splat).
   if (degree) {
-    const per = SH_VALUES[degree], bands = [sh.sh1, sh.sh2, sh.sh3];
-    let o = 16 + count * 19;
-    for (let i = 0; i < count; i++) {
-      for (let b = 0; b < degree; b++) {
-        const n = SH_BAND_VALUES[b], band = bands[b], bits = b === 0 ? 5 : 4;
-        for (let k = 0; k < n; k++) raw[o + k] = quantizeSh(band[i * n + k], bits);
-        o += n;
+    const per = SH_VALUES[degree], bands = [sh.sh1, sh.sh2, sh.sh3], base = 16 + count * 19;
+    for (let b = 0, at = 0; b < degree; at += SH_BAND_VALUES[b], b++) {
+      // quantizeSh: a byte around 128 rounded to its bucket (8 values wide for degree 1, 16 above), by shifts; the
+      // value is bounded first so that the shift stays within 32 bits (anything past the bounds is 0 or 255 either way)
+      const n = SH_BAND_VALUES[b], band = bands[b], shift = b === 0 ? 3 : 4, half = 1 << (shift - 1);
+      for (let i = 0, s = 0, o = base + at; i < count; i++, o += per) {
+        for (let k = 0; k < n; k++, s++) {
+          let q = Math.round(band[s] * 128) + 128;
+          q = q < -1024 ? -1024 : q > 1024 ? 1024 : q;
+          q = ((q + half) >> shift) << shift;
+          raw[o + k] = q < 0 ? 0 : q > 255 ? 255 : q;
+        }
       }
     }
-    if (o !== 16 + count * (19 + per)) throw new Error('SPZ spherical harmonics: size mismatch');
   }
   const posB=16, aB=16+count*9, gB=16+count*10, sB=16+count*13, rB=16+count*16, MAX=8388607;
-  for (let i = 0; i < count; i++) {
-    writeInt24LE(raw, posB+i*9,   Math.max(-MAX, Math.min(MAX, Math.round(positions[i*3]   * SPZ_FRACTION))));
-    writeInt24LE(raw, posB+i*9+3, Math.max(-MAX, Math.min(MAX, Math.round(positions[i*3+1] * SPZ_FRACTION))));
-    writeInt24LE(raw, posB+i*9+6, Math.max(-MAX, Math.min(MAX, Math.round(positions[i*3+2] * SPZ_FRACTION))));
-    raw[aB+i] = clamp255((alphas ? alphas[i] : 1) * 255);
-    raw[gB+i*3]=scaleRgb(rgb?rgb[i*3]:0.5); raw[gB+i*3+1]=scaleRgb(rgb?rgb[i*3+1]:0.5); raw[gB+i*3+2]=scaleRgb(rgb?rgb[i*3+2]:0.5);
-    raw[sB+i*3]=encodeScaleVal(scales?scales[i*3]:0.01); raw[sB+i*3+1]=encodeScaleVal(scales?scales[i*3+1]:0.01); raw[sB+i*3+2]=encodeScaleVal(scales?scales[i*3+2]:0.01);
-    encodeQuat(raw, rB+i*3, rotations?rotations[i*4]:0, rotations?rotations[i*4+1]:0, rotations?rotations[i*4+2]:0, rotations?rotations[i*4+3]:1);
+  for (let i = 0, n = count * 3, o = posB; i < n; i++, o += 3) {
+    let v = Math.round(positions[i] * SPZ_FRACTION);
+    v = (v > MAX ? MAX : v < -MAX ? -MAX : v) & 0xFFFFFF;   // NaN: 0, as before
+    raw[o] = v & 0xFF; raw[o + 1] = (v >> 8) & 0xFF; raw[o + 2] = v >> 16;
   }
+  if (alphas) for (let i = 0; i < count; i++) { const v = alphas[i] * 255; raw[aB + i] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v); }
+  else raw.fill(255, aB, aB + count);
+  if (rgb) {
+    const k = SH_C0 / 0.15;
+    for (let i = 0, n = count * 3; i < n; i++) { const v = ((rgb[i] - 0.5) / k + 0.5) * 255; raw[gB + i] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v); }
+  } else raw.fill(scaleRgb(0.5), gB, gB + count * 3);
+  if (scales) {
+    for (let i = 0, n = count * 3; i < n; i++) {
+      const s = scales[i];
+      if (s <= 0) raw[sB + i] = 0;
+      else { const v = (Math.log(s) + 10.0) * 16.0; raw[sB + i] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v); }
+    }
+  } else raw.fill(encodeScaleVal(0.01), sB, sB + count * 3);
+  if (rotations) {
+    for (let i = 0, q = 0, o = rB; i < count; i++, q += 4, o += 3) {
+      const qx = rotations[q], qy = rotations[q + 1], qz = rotations[q + 2], qw = rotations[q + 3];
+      const len = Math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw) || 1;
+      let x = qx / len, y = qy / len, z = qz / len; if (qw < 0) { x = -x; y = -y; z = -z; }
+      x = x * 127.5 + 127.5; y = y * 127.5 + 127.5; z = z * 127.5 + 127.5;
+      raw[o] = x < 0 ? 0 : x > 255 ? 255 : Math.round(x); raw[o + 1] = y < 0 ? 0 : y > 255 ? 255 : Math.round(y); raw[o + 2] = z < 0 ? 0 : z > 255 ? 255 : Math.round(z);
+    }
+  } else for (let i = 0, o = rB; i < count; i++, o += 3) encodeQuat(raw, o, 0, 0, 0, 1);
   return gzip(raw);
 }
 
@@ -157,11 +182,12 @@ export function buildSpzGlb(spzBuf, count, bounds, shDegree = 0) {
       extensions:{KHR_gaussian_splatting:{extensions:{KHR_gaussian_splatting_compression_spz_2:{bufferView:0}}}}}]}],
     nodes:[{mesh:0}], scenes:[{nodes:[0]}], scene:0,
   };
-  const j=JSON.stringify(gltf); const jBuf=Buffer.concat([Buffer.from(j,'utf8'),Buffer.alloc((4-(j.length%4))%4,0x20)]);
-  const bBuf=Buffer.concat([spzBuf,Buffer.alloc((4-(spzBuf.byteLength%4))%4,0)]);
-  const total=12+8+jBuf.byteLength+8+bBuf.byteLength; const glb=Buffer.alloc(total); let o=0;
+  // Both chunks are written into the GLB at once (the JSON is ASCII: one byte a character); each was padded into a
+  // buffer of its own first, then copied. Zeroed by alloc, so only the JSON's padding, spaces, is filled.
+  const j=JSON.stringify(gltf); const jLen=j.length+(4-(j.length%4))%4, bLen=spzBuf.byteLength+(4-(spzBuf.byteLength%4))%4;
+  const total=12+8+jLen+8+bLen; const glb=Buffer.alloc(total); let o=0;
   glb.writeUInt32LE(0x46546C67,o);o+=4; glb.writeUInt32LE(2,o);o+=4; glb.writeUInt32LE(total,o);o+=4;
-  glb.writeUInt32LE(jBuf.byteLength,o);o+=4; glb.writeUInt32LE(0x4E4F534A,o);o+=4; jBuf.copy(glb,o);o+=jBuf.byteLength;
-  glb.writeUInt32LE(bBuf.byteLength,o);o+=4; glb.writeUInt32LE(0x004E4942,o);o+=4; bBuf.copy(glb,o);
+  glb.writeUInt32LE(jLen,o);o+=4; glb.writeUInt32LE(0x4E4F534A,o);o+=4; glb.latin1Write(j,o); glb.fill(0x20,o+j.length,o+jLen);o+=jLen;
+  glb.writeUInt32LE(bLen,o);o+=4; glb.writeUInt32LE(0x004E4942,o);o+=4; glb.set(spzBuf,o);
   return glb;
 }

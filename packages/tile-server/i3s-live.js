@@ -38,7 +38,7 @@ import zlib from 'node:zlib';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
 import { geodeticToEcef, childIndices, obbToFrameBox, i3sBoxError, i3sNodeLod } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { i3sNodeGlb } from './mesh-tile.js';
-import { tilePool, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K } from '../core/index.js';
 
 const MESH_TYPES  = new Set(['IntegratedMesh', '3DObject']);
 const POINT_TYPES = new Set(['PointCloud']);
@@ -129,8 +129,11 @@ async function makeFileReader(url) {
   // NOTE: a static host with SPA fallback (Vite) answers missing paths with 200 + index.html instead
   // of 404, so we must reject HTML and prefer the .gz variant (extracted SLPKs store resources gzip'd).
   const base = url.replace(/\/[^/]*$/, '/');
+  // A mirror stores its resources one way, gzipped or plain: the spelling that answered last is asked first, so a plain
+  // mirror is not asked for a `.gz` that is not there before every file (the other spelling is still tried after it).
+  let plainFirst = false;
   return async (rel) => {
-    for (const cand of [rel + '.gz', rel]) {
+    for (const cand of plainFirst ? [rel, rel + '.gz'] : [rel + '.gz', rel]) {
       let r;
       try { r = await requestSource(base + cand); }
       catch (e) { if (e.transient) throw e; continue; }
@@ -138,6 +141,7 @@ async function makeFileReader(url) {
       // Detect that via Content-Type only — NOT by sniffing the first byte: binary geometry can
       // legitimately start with 0x3C (e.g. vertexCount 66108 = 0x1023C → first LE byte 0x3C).
       if ((r.headers.get('content-type') || '').includes('text/html')) continue;
+      plainFirst = cand === rel;
       return gunzipIfNeeded(r.body);
     }
     throw Object.assign(new Error(`HTTP getFile ${rel} (nor .gz) under ${base}`), { status: 404 });
@@ -257,6 +261,7 @@ const getCtx = memoizeAsync(async (url) => {
     bufIdx: uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0,
     originEcef, EAST, NORTH, UP, toEnu,
     loadPages, get _allPagesLoaded() { return _allPagesLoaded; },
+    names: { textureExt: false, flatGeometry: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
   };
 });
 
@@ -347,15 +352,6 @@ async function serveTileGlb(ctx, idx) {
   if (!node || !nodeHasGeometry(node)) return EMPTY_GLB;
   const res = node.mesh?.geometry ? node.mesh.geometry.resource : node.resourceId;
 
-  let buf;
-  // The empty tile is for a node whose geometry is not there. One that could not be read is an error, so it gets asked again.
-  try { buf = await ctx.getFile(`nodes/${res}/geometries/${ctx.bufIdx}.bin`); }
-  catch (e) {
-    if (e.transient) throw e;
-    try { buf = await ctx.getFile(`geometries/${res}.bin`); }
-    catch (e2) { if (e2.transient) throw e2; return EMPTY_GLB; }
-  }
-
   const spec = { schema: ctx.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
     EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null };
   const getTexture = async () => {
@@ -366,7 +362,8 @@ async function serveTileGlb(ctx, idx) {
     // any `.bin`/`.json` suffix but otherwise serves whatever's asked); an SLPK archive has NO bare-name
     // alias at all (@loaders.gl's SLPKArchive only knows `.jpg`/`.png`/`.ktx`/… — verified: bare 404s,
     // `.jpg` succeeds), and an extracted-SLPK mirror keeps the same real on-disk filenames. Try bare
-    // first (the common case), fall back to the real extension.
+    // first (the common case), fall back to the real extension. A layer names all its textures one way: the
+    // spelling that gave a picture last is tried first for the next node (ctx.names).
     let texture;
     const mat = node.mesh?.material;
     if (mat && mat.resource >= 0) {
@@ -380,9 +377,10 @@ async function serveTileGlb(ctx, idx) {
           (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) ||                          // JPEG
           (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47));          // PNG
         const base = `nodes/${mat.resource}/textures/${fmt.name}`;
+        const names = [base, `${base}.${fmt.ext}`];
         let bytes;
-        for (const cand of [base, `${base}.${fmt.ext}`]) {
-          try { const b = await ctx.getFile(cand); if (isRaster(b)) { bytes = b; break; } } catch (e) { if (e.transient) throw e; /* try next */ }
+        for (const withExt of ctx.names.textureExt ? [true, false] : [false, true]) {
+          try { const b = await ctx.getFile(names[withExt ? 1 : 0]); if (isRaster(b)) { bytes = b; ctx.names.textureExt = withExt; break; } } catch (e) { if (e.transient) throw e; /* try next */ }
         }
         if (bytes) texture = { bytes, mimeType: fmt.mimeType };
       }
@@ -391,14 +389,30 @@ async function serveTileGlb(ctx, idx) {
   };
   // PointCloud RGB: a separate per-node attribute resource (`nodes/<res>/attributes/<key>`, no trailing page segment).
   const getRgb = () => ctx.getFile(`nodes/${res}/attributes/${ctx.rgbAttrKey}`);
-  const here = async () => { const glb = await i3sNodeGlb(buf, spec, getTexture, getRgb); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };
-  const pool = tilePool();
+  // The texture and the RGB attribute are asked for with the geometry, not after it: a node is two requests either
+  // way, and they now overlap (they were one round trip after the other). Awaited where they were, errors included.
+  const texP = getTexture(); texP.catch(() => {});
+  const rgbP = spec.wantsRgb ? getRgb() : null; rgbP?.catch(() => {});
+
+  let buf;
+  // The empty tile is for a node whose geometry is not there. One that could not be read is an error, so it gets asked again.
+  // A layer keeps its geometry under one of two paths: the one that answered last is asked first (ctx.names).
+  const paths = [`nodes/${res}/geometries/${ctx.bufIdx}.bin`, `geometries/${res}.bin`];
+  try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 1 : 0]); }
+  catch (e) {
+    if (e.transient) throw e;
+    try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 0 : 1]); ctx.names.flatGeometry = !ctx.names.flatGeometry; }
+    catch (e2) { if (e2.transient) throw e2; return EMPTY_GLB; }
+  }
+
+  const here = async () => { const glb = await i3sNodeGlb(buf, spec, () => texP, () => rgbP ?? getRgb()); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };
+  const pool = tilePoolFor(MESH_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: this thread fetches what the node may need (geometry, texture, RGB attribute); a worker decodes
   // and builds the GLB. A tile the workers had no memory for is built here instead (runTileTaskOr).
-  const texture = await getTexture();
+  const texture = await texP;
   let rgbBuf = null;
-  if (spec.wantsRgb) { try { rgbBuf = await getRgb(); } catch (e) { if (e.transient) throw e; } }
+  if (spec.wantsRgb) { try { rgbBuf = await rgbP; } catch (e) { if (e.transient) throw e; } }
   const geometry = ownBytes(buf);
   const glb = await runTileTaskOr(pool, MESH_TASKS, 'i3sTileTask', { buf: geometry, spec, texture, rgbBuf }, [geometry.buffer], here);
   return !glb ? EMPTY_GLB : Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);

@@ -34,6 +34,26 @@ test('a failing task rejects alone, and a worker that dies is replaced', async (
   } finally { await pool.destroy(); }
 });
 
+test('a pool that warms its workers: a module is imported by all of them once it is known, and tasks go to those that have it', async () => {
+  const mod = 'data:text/javascript,' + encodeURIComponent('import { threadId } from "node:worker_threads"; export const where = () => threadId;');
+  const pool = new WorkerPool(WORKER, 4, { warm: true });
+  try {
+    assert.equal(pool.ready(mod), false, 'no worker has the module yet: the caller builds its tile itself');
+    for (let i = 0; i < 200 && !pool.ready(mod); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(pool.ready(mod), true, 'a worker has imported it, without a task');
+    for (let i = 0; i < 200 && !pool.workers.every((w) => w._modules.has(mod)); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(pool.workers.every((w) => w._modules.has(mod)), 'then every worker');
+    const threads = new Set(await Promise.all(Array.from({ length: 12 }, () => runTileTask(pool, mod, 'where'))));
+    assert.ok(threads.size > 1, 'tasks sent together run on several workers');
+    // a module met through a task: the task runs at once, the other workers import the module beside it
+    const other = mod.replace('where', 'there');
+    assert.equal(typeof await runTileTask(pool, other, 'there'), 'number');
+    for (let i = 0; i < 200 && !pool.workers.every((w) => w._modules.has(other)); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(pool.workers.every((w) => w._modules.has(other)));
+    assert.equal(new WorkerPool(WORKER, 1).ready(mod), true, 'a pool that does not warm never sends a tile back');
+  } finally { await pool.destroy(); }
+});
+
 // One point at (500000.5, 0.5, 0.5), orange, intensity 7.
 const P2_META = {
   version: '2.0', encoding: 'DEFAULT', spacing: 1, scale: [0.01, 0.01, 0.01], offset: [500000, 0, 0],

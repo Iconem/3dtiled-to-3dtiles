@@ -19,8 +19,8 @@
  */
 import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
-import { georefFromCrs, memoizeAsync, fetchSource as fetchBuf, tilePool, runTileTaskOr, ownBytes, screenDiameterError } from '../core/index.js';
-import { parse3mxb, threemxNodeGlb } from './mesh-tile.js';
+import { georefFromCrs, memoizeAsync, sizedLru, fetchSource as fetchBuf, tilePoolFor, runTileTaskOr, ownBytes, screenDiameterError } from '../core/index.js';
+import { parse3mxb, threemxNodeResources, threemxResourcesGlb } from './mesh-tile.js';
 
 const CTM_RE = /__\d+$/;
 const baseOf = (u) => u.slice(0, u.lastIndexOf('/') + 1);
@@ -43,6 +43,17 @@ const getCtx = memoizeAsync(async (url) => {
   console.log(`[threemx-live] ${url} → root=${rootRel}, georef=${!!transform}`);
   return { base, rootRel, transform };
 });
+
+// ── source files, cached ─────────────────────────────────────────────────────────────────────────────────────────
+// A fragment request and the tile requests that follow it read the same .3mxb, one tile per node of it: the last files
+// read are kept, by size (TILED_3MX_CACHE_MB, default 256), each with its parsed header. Every request downloaded
+// and parsed the file again: a file of four nodes was fetched five times.
+const readFile = sizedLru((Number(process.env.TILED_3MX_CACHE_MB) || 256) * 1e6);
+/** A .3mxb of the dataset → { nodes, payload } (parse3mxb), its payload being views into the bytes kept. */
+const read3mxb = (ctx, relPath) => readFile(ctx.base + relPath, async () => {
+  const bytes = await fetchBuf(ctx.base + relPath);
+  return { bytes: bytes.length, ...parse3mxb(bytes) };
+}, (file) => file.bytes);
 
 // 3D Tiles box [cx,cy,cz, hx,0,0, 0,hy,0, 0,0,hz] from bbMin/bbMax (3MX SRS-origin-relative coords).
 const boxOf = (mn, mx) => {
@@ -71,8 +82,7 @@ export function threemxGeometricError(node) {
 async function buildFragment(ctx, relPath, masterUrl, isRoot, from = {}) {
   const above = Number.isFinite(from.ge) ? from.ge : Infinity;
   const enc = encodeURIComponent(masterUrl);
-  const buf = await fetchBuf(ctx.base + relPath);
-  const { nodes } = parse3mxb(buf);
+  const { nodes } = await read3mxb(ctx, relPath);
   const relDir = path.posix.dirname(relPath);
 
   const tiles = nodes.map((node, i) => {
@@ -116,12 +126,20 @@ const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // w
 // One node of a .3mxb → GLB: the CTM decode (LZMA) and the glTF write are in mesh-tile.js, on this thread or, with
 // TILED_WORKERS, on a tile worker; a tile the workers had no memory for is built here instead (runTileTaskOr).
 async function buildNodeGlb(ctx, relPath, nodeIdx) {
-  const file = await fetchBuf(ctx.base + relPath);
-  const here = async () => { const glb = await threemxNodeGlb(file, nodeIdx); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
-  const pool = tilePool();
+  const resources = threemxNodeResources(await read3mxb(ctx, relPath), nodeIdx);
+  if (!resources) return null;
+  const here = async () => { const glb = await threemxResourcesGlb(resources); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null; };
+  const pool = tilePoolFor(MESH_TASKS);
   if (!pool) return here();
-  const bytes = ownBytes(file);
-  const glb = await runTileTaskOr(pool, MESH_TASKS, 'threemxTileTask', { bytes, nodeIdx }, [bytes.buffer], here);
+  // the worker is handed this node's buffers only (copies: the file stays in the cache), not the whole .3mxb
+  const moved = [];
+  const own = (data) => { const copy = ownBytes(data); moved.push(copy.buffer); return copy; };
+  const textures = new Map();                               // a texture several geometries share is copied once
+  const sent = resources.map((r) => {
+    if (r.texture && !textures.has(r.textureId)) textures.set(r.textureId, { format: r.texture.format, data: own(r.texture.data) });
+    return { data: own(r.data), textureId: r.textureId, texture: r.texture ? textures.get(r.textureId) : null };
+  });
+  const glb = await runTileTaskOr(pool, MESH_TASKS, 'threemxTileTask', { resources: sent }, moved, here);
   return !glb || Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
 }
 

@@ -21,7 +21,7 @@
  * `Referer: https://www.maptiler.com/` (server-side); the browser only ever talks to this middleware.
  * Reverse-engineered structure: docs-references/maptiler-geosplats.md.
  */
-import { llhToEcef, enuFrame, fetchSource, tilePool, runTileTaskOr, ownBytes, densityError, DENSITY_K } from '../core/index.js';
+import { llhToEcef, enuFrame, fetchSource, tilePoolFor, runTileTaskOr, ownBytes, densityError, DENSITY_K } from '../core/index.js';
 import { geosplatsBundleGlb } from './splat-tile.js';
 
 const SPLAT_TASKS = new URL('./tile-tasks-splats.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
@@ -179,8 +179,9 @@ async function octantBundle(splatsBase, modelId, baseurl, key, grid, oct, lod) {
   const prefix = `grid_${grid}/octant_${octBin}_LOD`;
   // cell.counts[] can claim a LOD that has no delta_data entries (data was only baked to a coarser LOD for
   // this octant). Rather than 500, fall back to the highest available LOD ≤ requested (else the lowest).
+  const lodRe = new RegExp(prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)/');   // one for the tile, not one per manifest entry
   const avail = [...new Set(meta.entries
-    .map(en => { const m = en[0].match(new RegExp(prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)/')); return m ? +m[1] : null; })
+    .map(en => { const m = en[0].match(lodRe); return m ? +m[1] : null; })
     .filter(v => v != null))].sort((a, b) => a - b);
   if (!avail.length) throw new Error(`no entries for octant ${octBin} (grid ${grid})`);
   const useLod = avail.includes(lod) ? lod : (avail.filter(v => v <= lod).pop() ?? avail[0]);
@@ -261,7 +262,7 @@ export async function geosplatsTile(modelUrl, key) {
   // _spz_2 splat GLB (viewer-renderable): the SOG decode and the SPZ encode are in splat-tile.js, on this thread or,
   // with TILED_WORKERS, on a tile worker; a tile the workers had no memory for is built here instead.
   const here = async () => Buffer.from(await geosplatsBundleGlb(buf, files));
-  const pool = tilePool();
+  const pool = tilePoolFor(SPLAT_TASKS);
   if (!pool) return here();
   const bytes = ownBytes(buf);
   const glb = await runTileTaskOr(pool, SPLAT_TASKS, 'geosplatsTileTask', { buf: bytes, files }, [bytes.buffer], here);

@@ -33,3 +33,30 @@ export function memoizeAsync(builder, { failureTtlMs = 60_000 } = {}) {
     return promise;
   };
 }
+
+/**
+ * The last things read, kept up to a total size: `get(key, load, sizeOf)` answers with the promise of `load()`, the same
+ * one for every caller until it is dropped, so that requests that land together share one read (a fragment, then
+ * the tiles of the file it describes). The least recently used go once the sizes (`sizeOf(value)`, by default the
+ * value's `length`) add up to more than `maxBytes`; the one just read always stays. A load that fails keeps nothing.
+ * @param {number} maxBytes
+ * @returns {(key:string, load:()=>Promise<any>, sizeOf?:(value:any)=>number) => Promise<any>}
+ */
+export function sizedLru(maxBytes) {
+  const entries = new Map();                    // key → { promise, bytes }, oldest first
+  let held = 0;
+  return (key, load, sizeOf = (v) => v?.length ?? 0) => {
+    const hit = entries.get(key);
+    if (hit) { entries.delete(key); entries.set(key, hit); return hit.promise; }
+    const entry = { bytes: 0, promise: null };
+    entry.promise = Promise.resolve().then(load).then((value) => {
+      if (entries.get(key) === entry) {
+        entry.bytes = sizeOf(value); held += entry.bytes;
+        for (const [k, e] of entries) { if (held <= maxBytes || e === entry) break; entries.delete(k); held -= e.bytes; }
+      }
+      return value;
+    }, (e) => { if (entries.get(key) === entry) entries.delete(key); throw e; });
+    entries.set(key, entry);
+    return entry.promise;
+  };
+}

@@ -72,14 +72,12 @@ const LN_SCALE_MAX      = 9;
 function decodeF32LeBytes(data, dims, count) {
   const stride = count * dims;
   const result = new Float32Array(count * dims);
-  const view = new DataView(new ArrayBuffer(4));
-  for (let i = 0; i < count; i++) {
+  // each float's four bytes go straight to their place in the result (little-endian, as typed arrays are), plane by plane
+  const bytes = new Uint8Array(result.buffer);
+  for (let b = 0; b < 4; b++) {
     for (let d = 0; d < dims; d++) {
-      const idx = count * d + i;
-      view.setUint32(0,
-        (data[idx] | (data[idx+stride]<<8) | (data[idx+2*stride]<<16) | (data[idx+3*stride]<<24)) >>> 0,
-        true);
-      result[i*dims+d] = view.getFloat32(0, true);
+      const plane = b * stride + count * d;
+      for (let i = 0, o = d * 4 + b; i < count; i++, o += dims * 4) bytes[o] = data[plane + i];
     }
   }
   return result;
@@ -101,11 +99,13 @@ function halfToFloat(h) {
  * explicitly-named f32_lebytes is byte-transposed and r8_delta is per-channel planar.
  */
 function decodeF16(raw, count) {
+  const table = HALF_FLOATS ??= Float32Array.from({ length: 65536 }, (_, h) => halfToFloat(h));   // every half-float, once
   const result = new Float32Array(count);
   for (let i = 0; i < count; i++)
-    result[i] = halfToFloat(raw[i*2] | (raw[i*2 + 1] << 8));
+    result[i] = table[raw[i*2] | (raw[i*2 + 1] << 8)];
   return result;
 }
+let HALF_FLOATS = null;
 
 /**
  * Decode r8_delta column: channel-planar uint8 with delta accumulation.
@@ -140,12 +140,10 @@ function decodeRgbDelta(raw, count, min = 0, max = 1) {
  */
 function decodeScales(raw, count, lnMin, lnMax) {
   const lnRange = (lnMax - lnMin) / 254;
+  const table = Float32Array.from({ length: 256 }, (_, v) => (v === 0 ? 1e-10 : Math.exp(lnMin + (v - 1) * lnRange)));   // a byte has 256 values: one exp each
   const result = new Float32Array(count * 3);
   for (let c = 0; c < 3; c++) {
-    for (let i = 0; i < count; i++) {
-      const v = raw[c * count + i];
-      result[i * 3 + c] = v === 0 ? 1e-10 : Math.exp(lnMin + (v - 1) * lnRange);
-    }
+    for (let i = 0; i < count; i++) result[i * 3 + c] = table[raw[c * count + i]];
   }
   return result;
 }
@@ -157,6 +155,9 @@ function decodeScales(raw, count, lnMin, lnMax) {
  * per-splat pushing 3 bytes each → interleaved. Reading it planar produced garbage
  * rotations (the "spiky" RAD render). Per-splat math matches `decodeQuatOctXy88R8`.
  */
+// The sine and cosine of half the angle a byte stands for (angle = byte / 255 · π): 256 values, not two calls per splat.
+const HALF_ANGLE_SIN = Float64Array.from({ length: 256 }, (_, a) => Math.sin((a / 255) * Math.PI * 0.5));
+const HALF_ANGLE_COS = Float64Array.from({ length: 256 }, (_, a) => Math.cos((a / 255) * Math.PI * 0.5));
 function decodeOrientationToQuat(raw, count) {
   const result = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
@@ -168,12 +169,11 @@ function decodeOrientationToQuat(raw, count) {
     fx += fx >= 0 ? -t : t;
     fy += fy >= 0 ? -t : t;
     const len = Math.sqrt(fx*fx + fy*fy + fz*fz) || 1;
-    const theta = (angleInt / 255) * Math.PI;
-    const sinH = Math.sin(theta * 0.5);
+    const sinH = HALF_ANGLE_SIN[angleInt];
     result[i*4]   = (fx/len) * sinH;
     result[i*4+1] = (fy/len) * sinH;
     result[i*4+2] = (fz/len) * sinH;
-    result[i*4+3] = Math.cos(theta * 0.5);
+    result[i*4+3] = HALF_ANGLE_COS[angleInt];
   }
   return result;
 }

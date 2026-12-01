@@ -12,16 +12,17 @@
  *   GET /potree/tileset.json?url=<metadata.json | cloud.js URL>
  *   GET /potree/tile/<name>.glb?url=<…>                       → that node's points as a POINTS GLB
  */
-import { tilePool, runTileTaskOr, ownBytes, coordsToKey, keyToCoords, buildSubtreeBuffer, georefFromCrs, buildImplicitTileset, parallelMap, defaultConcurrency, progressStart, progressTick, progressDone, memoizeAsync, fetchSource } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, coordsToKey, keyToCoords, buildSubtreeBuffer, keptSubtree, georefFromCrs, buildImplicitTileset, parallelMap, defaultConcurrency, progressStart, progressTick, progressDone, memoizeAsync, fetchSource, wantedAttributeNames } from '../core/index.js';
 import { readRange } from './range-getter.js';
 import { preparePotree2Schema, parsePotree2Hierarchy, parsePotree2Chunk, decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
-import { loadPotree1 } from '../potree-to-3dtiles/src/potree1.js';
+import { loadPotree1, decodePotree1Node } from '../potree-to-3dtiles/src/potree1.js';
 import { withCrsOverride } from './copc-live.js';
 import { potreeDataGlb } from './points-tile.js';
 
 const TILE_TASKS = new URL('./tile-tasks.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
 const SUBTREE_LEVELS = 3;
+const INLINE_BYTES = 512 * 1024;   // an uncompressed node under this size is built on the server's thread even with tile workers (serveTileGlb)
 // Spatial octree (level,x,y,z) of a node from its box vs root box (exact ints — robust to Potree's
 // octant-bit convention). Same derivation the offline converter uses for implicit tiling.
 function coordsOfBox(box, rootBox, depth) {
@@ -91,23 +92,31 @@ const getCtx = memoizeAsync(async (url) => {
       // external-tileset fragments per chunk instead. Geometry is per-node on demand either way.
       const origin = [0,1,2].map(k => (src.rootBox.min[k] + src.rootBox.max[k]) / 2);
       const rootDiag = Math.hypot(src.rootBox.max[0]-src.rootBox.min[0], src.rootBox.max[1]-src.rootBox.min[1], src.rootBox.max[2]-src.rootBox.min[2]);
-      const availSet = new Set(), loadedChunks = new Set(), processed = new Set();
+      const availSet = new Set(), loadedChunks = new Set();
       const stepSize = src.stepSize;
 
-      // coord (level-x-y-z) → Potree node name, by forward box-containment from the root using the
-      // authoritative octant subdivision (src.boxOf) — no hand-coded octant convention.
+      // coord (level-x-y-z) → Potree node name: one octant digit per level, from the root. Potree's octant index is
+      // bit 2 → X, bit 1 → Y, bit 0 → Z (childBox in potree1.js, which src.boxOf subdivides with), so the digit at depth
+      // d is those bits of x, y and z, most significant first. This is what walking the child boxes for the one that
+      // holds the cell's centre gave (8 boxes a level, each rebuilt from the root: 400 box subdivisions for a level 10
+      // name), including its two edge cases: an axis the root box has no extent on always takes the low half, and a
+      // coordinate outside the octree names the root.
+      const flat = [0,1,2].map(k => !(src.rootBox.max[k] - src.rootBox.min[k] > 0));
       const nameForCoord = (L, x, y, z) => {
         const cells = 2 ** L;
-        const center = [0,1,2].map(k => src.rootBox.min[k] + (([x,y,z][k]) + 0.5) * (src.rootBox.max[k]-src.rootBox.min[k]) / cells);
-        const inBox = (b) => center.every((v,k) => v >= b.min[k] && v <= b.max[k]);
+        if ((!flat[0] && !(x < cells)) || (!flat[1] && !(y < cells)) || (!flat[2] && !(z < cells))) return 'r';
         let name = 'r';
-        for (let d = 0; d < L; d++) { let f = -1; for (let o = 0; o < 8; o++) if (inBox(src.boxOf(name + o))) { f = o; break; } if (f < 0) break; name += f; }
+        for (let s = L - 1; s >= 0; s--) {
+          const bit = (v, k) => (flat[k] ? 0 : Math.floor(v / 2 ** s) % 2);
+          name += (bit(x, 0) << 2) | (bit(y, 1) << 1) | bit(z, 2);
+        }
         return name;
       };
       const chunkRootOf = (nm) => nm.slice(0, 1 + Math.floor((nm.length - 1) / stepSize) * stepSize);
-      const indexLoadedNodes = () => {        // fold newly-loaded nodes into the availability set
-        for (const [nm, node] of src.nodes) { if (processed.has(nm)) continue; processed.add(nm);
-          if (node.numPoints > 0) { const c = coordsOfBox(node.box, src.rootBox, node.depth); availSet.add(coordsToKey(c.level, c.x, c.y, c.z)); } }
+      // Fold a chunk's nodes into the availability set, as the chunk lands. (This walked every node loaded so far at
+      // each subtree request: 3 ms a request on the server's thread with 50 000 nodes in memory.)
+      const indexNodes = (added) => {
+        for (const node of added) if (node.numPoints > 0) { const c = coordsOfBox(node.box, src.rootBox, node.depth); availSet.add(coordsToKey(c.level, c.x, c.y, c.z)); }
       };
       // Idempotent single-chunk load: concurrent subtree requests SHARE one in-flight fetch and only
       // mark `loadedChunks` AFTER the chunk's nodes land in src.nodes. (The old code marked loaded
@@ -124,8 +133,9 @@ const getCtx = memoizeAsync(async (url) => {
       const loadOne = (cr) => {
         if (loadedChunks.has(cr)) return Promise.resolve(chunkBoundaries.get(cr) || []);
         if (inFlight.has(cr)) return inFlight.get(cr);
-        const p = Promise.resolve(src.loadChunk(cr, src.boxOf(cr)))
-          .then(b => { loadedChunks.add(cr); chunkBoundaries.set(cr, b || []); inFlight.delete(cr); progressTick(url); return b || []; })
+        const added = [];
+        const p = Promise.resolve(src.loadChunk(cr, src.boxOf(cr), added))
+          .then(b => { indexNodes(added); loadedChunks.add(cr); chunkBoundaries.set(cr, b || []); inFlight.delete(cr); progressTick(url); return b || []; })
           .catch(e => { inFlight.delete(cr); throw e; });
         inFlight.set(cr, p);
         return p;
@@ -144,7 +154,6 @@ const getCtx = memoizeAsync(async (url) => {
           for (const boundary of boundaries) for (const b of boundary) if (!visited.has(b.name) && accept(b.name)) { visited.add(b.name); next.push(b.name); }
           frontier = next;
         }
-        indexLoadedNodes();
       };
       // Ensure every .hrc chunk intersecting a subtree block [L, L+subtreeLevels] under `rootName` is loaded.
       const ensureBlock = async (rootName, L, subtreeLevels) => {
@@ -159,12 +168,12 @@ const getCtx = memoizeAsync(async (url) => {
               spacing: src.spacing || rootDiag / 128, rootBox: src.rootBox,
               maxLevel: 24,                       // generous cap; subtrees report 0 children at the real leaf level
               availSet, nameForCoord, ensureBlock, drainAll,
-              readTile: name => src.readNode({ name, box: src.boxOf(name) }),
+              readTile: (name, only) => src.readNode({ name, box: src.boxOf(name) }, only),
               rawTile: name => raw1(src, { name, box: src.boxOf(name) }) };
       console.log(`[potree-live] (1.x lazy implicit) ${url} → .hrc chunked (stepSize=${stepSize}), georef=${!!ctx.transform}`);
     } else {
       // inline (1.4) layout → whole tiny hierarchy is in cloud.js already; build it eagerly.
-      ctx = { ...finishCtx(src.nodes, src.rootBox, src.crs, src.spacing, name => src.readNode(src.nodes.get(name))), src,
+      ctx = { ...finishCtx(src.nodes, src.rootBox, src.crs, src.spacing, (name, only) => src.readNode(src.nodes.get(name), only)), src,
               rawTile: name => { const n = src.nodes.get(name); return n ? raw1(src, { name, box: n.box }) : null; } };
       console.log(`[potree-live] (1.4 inline) ${url} → ${src.nodes.size} nodes, georef=${!!ctx.transform}`);
     }
@@ -256,10 +265,10 @@ const getCtx = memoizeAsync(async (url) => {
     // same numPoints > 0 rule, so a subtree request reads it rather than walking every loaded node again.
     const buildAvail2 = () => byCoord2;
 
-    const readTile = async name => {
+    const readTile = async (name, only) => {
       const n = nodes.get(name);
       if (!n || !n.byteSize) return null;
-      return decodePotree2Node(meta, schema, n, await rangeGet(octreeUrl, n.byteOffset, n.byteSize));
+      return decodePotree2Node(meta, schema, n, await rangeGet(octreeUrl, n.byteOffset, n.byteSize), only);
     };
 
     const origin2 = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2);
@@ -322,16 +331,26 @@ async function serveTileGlb(ctx, name, colorsEnc, attrSpec = null) {
   // returning null for a missing/empty node.
   if (ctx.nodes) { const node = ctx.nodes.get(name); if (!node || !node.numPoints) return null; }
   const here = async () => {
-    const data = await ctx.readTile(name);                  // 2.0: range read+decode; 1.x: per-node fetch+decode
+    // 2.0: range read+decode; 1.x: per-node fetch+decode. Only the scalar attributes the tile will carry are decoded.
+    const data = await ctx.readTile(name, wantedAttributeNames(attrSpec));
     const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec });
-    return glb ? Buffer.from(glb) : null;
+    return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null;   // wrapped, not copied
   };
-  const pool = tilePool();
+  const pool = tilePoolFor(TILE_TASKS);
   if (!pool || !ctx.rawTile) return here();
   // TILED_WORKERS: this thread only fetches the node's bytes; a worker decodes them and builds the GLB. A tile the
   // workers had no memory for is built here instead, one at a time (runTileTaskOr).
   const t = await ctx.rawTile(name);
   if (!t) return null;
+  // An uncompressed node of a few thousand points is decoded and written in a fraction of a millisecond (0.25 ms for
+  // 6 500 points): less than the trip to a worker and back, so it is built here from the bytes just read. LAZ and
+  // brotli nodes, and large ones, go to a worker.
+  if (t.raw.length < INLINE_BYTES && !(t.kind === '1' ? t.spec.isLaz : t.schema.isBrotli)) {
+    const only = wantedAttributeNames(attrSpec);
+    const data = t.kind === '2' ? decodePotree2Node(t.meta, t.schema, t.node, t.raw, only) : await decodePotree1Node(t.spec, t.node, t.raw, only);
+    const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec });
+    return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null;
+  }
   const raw = ownBytes(t.raw);
   const glb = await runTileTaskOr(pool, TILE_TASKS, 'potreeTileTask', { ...t, raw, origin: ctx.origin, colors: colorsEnc, attributes: attrSpec }, [raw.buffer], here);
   return !glb || Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
@@ -432,21 +451,28 @@ export async function potreeTile(url, token, opts = {}) {
     : (ctx.lazy ? ctx.nameForCoord(...token.split('-').map(Number)) : ctx.byCoord?.get(token));
   return name ? serveTileGlb(ctx, name, opts.colors, opts.attributes) : null;
 }
+// A subtree is built once per dataset (keptSubtree): when its hierarchy chunks are in, its availability is final. Each
+// request used to walk the chunks of its block again and rebuild the buffer, 585 key lookups, on the server's thread.
+const subtrees = new WeakMap();   // ctx → Map(key → subtree buffer)
 export async function potreeSubtree(url, key) {
   const ctx = await getCtx(url);
-  if (ctx.lazy) {                                // load only the .hrc chunk(s) this subtree block needs
-    const { level, x, y, z } = keyToCoords(key);
-    const rootName = ctx.nameForCoord(level, x, y, z);
-    await ctx.ensureBlock(rootName, level, SUBTREE_LEVELS);
-    if (process.env.POTREE_DEBUG) console.log(`[potree-dbg] subtree ${key} rootName=${rootName} availSet=${ctx.availSet.size} has(key)=${ctx.availSet.has(key)}`);
-    return buildSubtreeBuffer(key, ctx.availSet, SUBTREE_LEVELS);
-  }
-  if (ctx.lazy2) {
-    const { level, x, y, z } = keyToCoords(key);
-    await ctx.ensureBlock2(level, x, y, z);
-    return buildSubtreeBuffer(key, ctx.buildAvail2(), SUBTREE_LEVELS);
-  }
-  return buildSubtreeBuffer(key, ctx.avail, SUBTREE_LEVELS);
+  let kept = subtrees.get(ctx);
+  if (!kept) subtrees.set(ctx, kept = new Map());
+  return keptSubtree(kept, key, async () => {
+    if (ctx.lazy) {                                // load only the .hrc chunk(s) this subtree block needs
+      const { level, x, y, z } = keyToCoords(key);
+      const rootName = ctx.nameForCoord(level, x, y, z);
+      await ctx.ensureBlock(rootName, level, SUBTREE_LEVELS);
+      if (process.env.POTREE_DEBUG) console.log(`[potree-dbg] subtree ${key} rootName=${rootName} availSet=${ctx.availSet.size} has(key)=${ctx.availSet.has(key)}`);
+      return buildSubtreeBuffer(key, ctx.availSet, SUBTREE_LEVELS);
+    }
+    if (ctx.lazy2) {
+      const { level, x, y, z } = keyToCoords(key);
+      await ctx.ensureBlock2(level, x, y, z);
+      return buildSubtreeBuffer(key, ctx.buildAvail2(), SUBTREE_LEVELS);
+    }
+    return buildSubtreeBuffer(key, ctx.avail, SUBTREE_LEVELS);
+  });
 }
 
 /** Try to handle a /potree/* request. Returns true iff it owned the response. */

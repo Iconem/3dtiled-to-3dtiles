@@ -9,13 +9,13 @@
  *   GET /copc/tileset.json?url=<COPC_URL>          → 3D Tiles 1.1 tileset (explicit tree, ADD refine)
  *   GET /copc/tile/<D-X-Y-Z>.glb?url=<COPC_URL>    → that node's points as a POINTS GLB
  */
-import { Copc } from 'copc';
+import { Copc, Las } from 'copc';
 import { rangeGetter } from './range-getter.js';
 import { copcViewGlb, lasScalarAttributes } from './points-tile.js';
 
 export { lasScalarAttributes };
 const TILE_TASKS = new URL('./tile-tasks.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
-import { tilePool, runTileTaskOr, ownBytes, keyToCoords, coordsToKey, buildSubtreeBuffer, georefFromCrs, curvedLocalizer, curvedTileLocalizer, buildImplicitTileset, memoizeAsync } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, keyToCoords, coordsToKey, buildSubtreeBuffer, keptSubtree, georefFromCrs, curvedLocalizer, curvedTileLocalizer, buildImplicitTileset, memoizeAsync } from '../core/index.js';
 
 const SUBTREE_LEVELS = 3;
 
@@ -266,10 +266,12 @@ async function serveTileGlb(ctx, key, curved = null, colorsEnc, attributes = nul
   let sc = null;
   if (curved) { const { level, x, y, z } = keyToCoords(key); sc = subCube(ctx.cube, level, x, y, z); }
   const here = async () => {
-    const view = await Copc.loadPointDataView(ctx.getter, ctx.copc, node);
-    return Buffer.from(await copcViewGlb(view, { origin: ctx.origin, colors: colorsEnc, attributes, toLocal: curved?.toLocal ?? null, subCube: sc }));
+    const { header, eb } = ctx.copc;
+    const buffer = await Copc.loadPointDataBuffer(ctx.getter, header, node);
+    const glb = await copcViewGlb(Las.View.create(buffer, header, eb), { origin: ctx.origin, colors: colorsEnc, attributes, toLocal: curved?.toLocal ?? null, subCube: sc, records: { buffer, header, eb } });
+    return Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
   };
-  const pool = tilePool();
+  const pool = tilePoolFor(TILE_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: this thread only fetches the node's compressed chunk; a worker decodes it and builds the GLB. A
   // tile the workers had no memory for is built here instead, one at a time (runTileTaskOr).
@@ -334,14 +336,21 @@ export async function copcTile(url, key, opts = {}) {
   const ctx = await getCtx(url);
   return serveTileGlb(ctx, key, curvedFor(ctx, opts.crs, opts.curved), opts.colors, opts.attributes);   // &crs= / &curved= / &attributes= ride on the tile URL (stream-live tags them)
 }
+// A subtree is built once per file (keptSubtree): when the hierarchy pages that reach into its block are in, its
+// availability is final. Each request used to go through every pending page again and rebuild the buffer.
+const subtrees = new WeakMap();   // ctx → Map(key → subtree buffer)
 export async function copcSubtree(url, key) {
   const ctx = await getCtx(url);
-  if (ctx.ensureForSubtree) {
-    const { level, x, y, z } = keyToCoords(key);
-    await ctx.ensureForSubtree(level, x, y, z);
-  }
-  // a node without points (it only has children) is a tile without content: the tile route answers 404 for it
-  return buildSubtreeBuffer(key, ctx.nodeMap, SUBTREE_LEVELS, (k) => (ctx.nodeMap.get(k)?.pointCount ?? 0) > 0);
+  let kept = subtrees.get(ctx);
+  if (!kept) subtrees.set(ctx, kept = new Map());
+  return keptSubtree(kept, key, async () => {
+    if (ctx.ensureForSubtree) {
+      const { level, x, y, z } = keyToCoords(key);
+      await ctx.ensureForSubtree(level, x, y, z);
+    }
+    // a node without points (it only has children) is a tile without content: the tile route answers 404 for it
+    return buildSubtreeBuffer(key, ctx.nodeMap, SUBTREE_LEVELS, (k) => (ctx.nodeMap.get(k)?.pointCount ?? 0) > 0);
+  });
 }
 
 // Direct /copc/* HTTP routes were removed 2026-07-02 — /stream/tileset.json?format=copc&url=<…> (+
