@@ -24,15 +24,21 @@ import { Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxG
 import { cn } from '@/lib/utils';
 import type { AppModel } from './App';
 import { Card, CardTitle } from './components/Card';
+import { CrsCombo, type CrsKind } from './components/CrsCombo';
+import { Slider } from '@/components/ui/slider';
 import { Actions, Advanced, Check, Chip, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, MultiCombo, Result, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
 import { PreviewControl } from './StreamTab';
 import { base, openExternal, pickDataset, pickerAvailable, pickerRpc } from './host';
 
 interface ToolOption {
-  key: string; label: string; type: 'int' | 'number' | 'bool' | 'enum' | 'text';
+  key: string; label: string; type: 'int' | 'number' | 'bool' | 'enum' | 'text' | 'crs';
   values?: string[]; default: string | number | boolean; min?: number; max?: number; advanced?: boolean; help: string; placeholder?: string;
   /** A text option that is a list of names (attributes to keep): the known ones, and what joins them. */
   choices?: string[]; sep?: string;
+  /** A CRS option: the kinds the tool reads, and how an EPSG code reaches it (packages/tilers/index.js resolveCrs). */
+  accepts?: CrsKind[]; emit?: 'epsg' | 'code' | 'proj4';
+  /** A thread count: one value for every tool, set with a slider up to this machine's threads. */
+  threads?: boolean;
 }
 interface Tool {
   id: string; name: string; kind: 'pointcloud' | 'mesh' | 'vector' | 'splat'; favorite: boolean; summary: string; homepage: string; licence: string;
@@ -71,6 +77,17 @@ function defaultOutDir(src: string, toolId: string): string {
 }
 const SOURCES: Record<string, string> = { bundled: 'ships with this app', downloaded: 'downloaded by this app', built: 'built from source by this app', path: 'found on PATH', qgis: 'found in a QGIS install', pixi: 'found in pixi', env: 'set by an environment variable' };
 
+const THREADS_KEY = '3dtiled-desktop-tiler-threads';
+/** The shared thread count in a tool's values, within the tool's range ('' leaves a tool's own default). */
+function withThreads(tool: Tool | null, values: Record<string, string | boolean>, threads: string | undefined) {
+  if (!tool || threads === undefined) return values;
+  const out = { ...values };
+  for (const o of tool.options) if (o.threads) out[o.key] = threads === '' ? '' : String(Math.min(o.max ?? Infinity, Math.max(o.min ?? 1, Number(threads))));
+  return out;
+}
+/** What a number field lets through as it is typed: digits, a minus where its range goes below zero, one point in a decimal. */
+const typable = (o: ToolOption, t: string) => new RegExp(`^${(o.min ?? 0) < 0 ? '-?' : ''}\\d*${o.type === 'number' ? '(\\.\\d*)?' : ''}$`).test(t);
+
 /** The arguments of a run: only the options that differ from the tool's defaults, so the command stays short. */
 export function tilerArgs(tool: Tool, input: string, outDir: string, values: Record<string, string | boolean>, install: boolean): string[] {
   const args = [TILER_CLI, 'run', tool.id, input, outDir];
@@ -107,6 +124,11 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const [result, setResult] = useState<TilerResult | null>(null);
   const [info, setInfo] = useState<{ src: string; input: InputInfo; ids: string[] } | null>(null);
   const say = (msg: string, kind: Kind = 'info') => setStatus({ msg, kind });
+  // One thread count for every tool (undefined: each tool's default; '': the tool decides), kept for the next time.
+  const [threads, setThreadsState] = useState<string | undefined>(() => { try { return localStorage.getItem(THREADS_KEY) ?? undefined; } catch { return undefined; } });
+  const setThreads = (t: string) => { setThreadsState(t); try { localStorage.setItem(THREADS_KEY, t); } catch { /* this session only */ } };
+  const [cores, setCores] = useState(() => navigator.hardwareConcurrency || 8);
+  useEffect(() => { pickerRpc?.request.machineInfo({}).then((m) => m?.threads && setCores(m.threads)).catch(() => {}); }, []);
 
   const jobId = useRef<string | null>(null);
   const logEl = useRef<HTMLPreElement>(null);
@@ -161,8 +183,8 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const groups = useMemo(() => (Object.keys(TILER_GROUPS) as Tool['kind'][])
     .map((k) => ({ value: TILER_GROUPS[k], items: offered.filter((t) => t.kind === k) })).filter((g) => g.items.length), [offered]);
   useEffect(() => { if (tool && tool.id !== toolId) setToolId(tool.id); }, [tool, toolId]);
-  const vals = (tool && values[tool.id]) || {};
-  const setVal = (key: string, v: string | boolean) => tool && setValues((all) => ({ ...all, [tool.id]: { ...(all[tool.id] ?? {}), [key]: v } }));
+  const vals = withThreads(tool, (tool && values[tool.id]) || {}, threads);
+  const setVal = (key: string, v: string | boolean) => tool && (tool.options.find((o) => o.key === key)?.threads ? setThreads(String(v)) : setValues((all) => ({ ...all, [tool.id]: { ...(all[tool.id] ?? {}), [key]: v } })));
 
   useLayoutEffect(() => { const el = logEl.current; if (el && follow.current) el.scrollTop = el.scrollHeight; }, [log]);
 
@@ -305,9 +327,36 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
         <MultiCombo id={`tiler-${o.key}`} value={String(v ?? '')} onChange={(c) => setVal(o.key, c)} choices={o.choices} sep={o.sep} placeholder={o.placeholder} />
       </Field>
     );
+    if (o.type === 'crs') return (
+      <Field key={o.key} label={o.label} info={o.help}>
+        <CrsCombo id={`tiler-${o.key}`} value={String(v ?? o.default)} onChange={(c) => setVal(o.key, c)} accepts={o.accepts} emit={o.emit} placeholder={o.placeholder} disabled={running} />
+      </Field>
+    );
+    // a thread count: a slider from the tool's minimum (or "Auto", the tool's own choice, when it has no default) to this machine's threads
+    if (o.threads) {
+      const auto = o.default === '', lo = o.min ?? 1, min = auto ? lo - 1 : lo;
+      const max = Math.max(min + 1, Math.min(o.max ?? cores, cores));
+      const at = v === undefined || (v === '' && !auto) ? (auto ? min : Number(o.default)) : v === '' ? min : Math.min(max, Math.max(lo, Number(v)));
+      const step = Math.ceil((max - min + 1) / 24);
+      const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i).filter((t) => (t - min) % step === 0 || t === max);
+      return (
+        <Field key={o.key} label={o.label} info={o.help}>
+          <div className="flex h-9 items-center gap-3">
+            <Slider id={`tiler-${o.key}`} aria-label={o.label} min={min} max={max} step={1} value={at} ticks={ticks} disabled={running}
+              onValueChange={(n) => setVal(o.key, auto && n === min ? '' : String(n))} className="min-w-0 flex-1" />
+            <span data-threads={auto && at === min ? '' : at} className="w-24 flex-none text-right text-xs tabular-nums">
+              {auto && at === min ? 'Auto' : `${at} of ${cores}`}
+              {String(at) === String(o.default) && <span className="text-muted-foreground"> · default</span>}
+            </span>
+          </div>
+        </Field>
+      );
+    }
+    const numeric = o.type === 'int' || o.type === 'number';
     return (
       <Field key={o.key} label={o.label} info={o.help}>
-        <TextInput id={`tiler-${o.key}`} value={String(v ?? (o.type === 'text' ? '' : o.default))} onChange={(e) => setVal(o.key, e.target.value)} placeholder={o.placeholder ?? String(o.default)} />
+        <TextInput id={`tiler-${o.key}`} value={String(v ?? (o.type === 'text' ? '' : o.default))} inputMode={numeric ? (o.type === 'int' ? 'numeric' : 'decimal') : undefined}
+          onChange={(e) => { if (!numeric || typable(o, e.target.value)) setVal(o.key, e.target.value); }} placeholder={o.placeholder ?? String(o.default)} />
       </Field>
     );
   };

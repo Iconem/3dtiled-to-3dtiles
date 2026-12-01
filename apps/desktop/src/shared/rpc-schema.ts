@@ -159,6 +159,11 @@ export interface DesktopRPC {
         params: { json: string };
         response: boolean;
       };
+      /** This machine: how many threads it runs at once (`os.availableParallelism()`), the top of the tilers' Threads slider. */
+      machineInfo: {
+        params: Record<string, never>;
+        response: { threads: number };
+      };
       /**
        * This build. The version is only the build day, so the hash is what tells two builds apart; `commit` is the git
        * commit it was built from (build.json, stamped by prepare-bundle), null in a dev run.

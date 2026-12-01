@@ -23,6 +23,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { TOOLS, RUNTIMES, SERVICES, RUST_BUILD, toolById } from './tools.js';
+import { crsKind, proj4ForCode } from '../core/epsg.js';
 
 export { TOOLS, RUNTIMES, SERVICES, RUST_BUILD, toolById };
 
@@ -669,7 +670,8 @@ export function resolveOptions(tool, given = {}, partial = false) {
     } else if (o.type === 'enum') {
       v = String(v);
       if (!o.values.includes(v)) throw new Error(`${o.key}: one of ${o.values.join(', ')} (got ${v})`);
-    } else {
+    } else if (o.type === 'crs') v = resolveCrs(o, v);
+    else {
       v = String(v);
       // a list of numbers (angles, the corners of a box) may start with a minus: nothing but numbers and commas gets through
       if (o.numbers) { if (v.trim() && !/^\s*-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?)*\s*$/.test(v)) throw new Error(`${o.key}: numbers separated by commas are expected`); }
@@ -681,6 +683,33 @@ export function resolveOptions(tool, given = {}, partial = false) {
     out[o.key] = v;
   }
   return out;
+}
+
+const CRS_KINDS = { epsg: 'an EPSG code', proj4: 'a proj4 string', wkt: 'WKT', local: '"local"' };
+/**
+ * A CRS option (`type: 'crs'`): `accepts` the kinds the tool reads (epsg, proj4, wkt, local; anything else, an
+ * ESRI: or IGNF: name, goes with wkt), `emit` how an EPSG code reaches it: `epsg` (EPSG:2154, the default), `code`
+ * (2154) or `proj4`, for a tool that reads only proj4, from the definitions bundled in core/epsg.js. A WKT pasted on
+ * several lines becomes one.
+ */
+function resolveCrs(o, given) {
+  // line breaks and tabs are white space (a WKT pasted as printed), other control characters are refused; and
+  // nothing in it may look like a flag
+  if (/[\0-\x08\x0b\x0c\x0e-\x1f]/.test(String(given))) throw new Error(`${o.key}: not a valid value`);
+  const v = String(given).replace(/\s+/g, ' ').trim();
+  if (v.startsWith('-') || v.includes(' --')) throw new Error(`${o.key}: not a valid value`);
+  const accepts = o.accepts ?? ['epsg', 'proj4', 'wkt'];
+  let kind = crsKind(v);
+  if (kind === 'other' && accepts.includes('wkt')) kind = 'wkt';
+  if (!accepts.includes(kind)) throw new Error(`${o.key}: ${accepts.map((k) => CRS_KINDS[k]).join(' or ')} is expected (got ${v.slice(0, 60)})`);
+  if (kind === 'local') return 'local';
+  if (kind !== 'epsg') return v;
+  const code = v.replace(/^epsg:/i, '');
+  if (o.emit === 'code') return code;
+  if (o.emit !== 'proj4') return `EPSG:${code}`;
+  const def = proj4ForCode(code);
+  if (!def) throw new Error(`${o.key}: no proj4 definition of EPSG:${code} here; give the proj4 string (https://epsg.io/${code}.proj4)`);
+  return def;
 }
 
 /**

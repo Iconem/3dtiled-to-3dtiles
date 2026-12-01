@@ -297,9 +297,9 @@ export const TOOLS = [
     output: { format: 'copc', path: (ctx) => path.join(ctx.outDir, `${ctx.name}.copc.laz`), label: 'COPC (.copc.laz)' },
     provide: { env: 'PDAL_BIN', path: ['pdal'], qgis: ['bin/pdal.exe'], pixi: 'pdal' },
     options: [
-      { key: 'srs', label: 'Assign a CRS', type: 'text', default: '', placeholder: 'EPSG:2154', help: '--writers.copc.a_srs: for a file that carries none. It is assigned, not reprojected.' },
+      { key: 'srs', label: 'Assign a CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', placeholder: 'EPSG:2154', help: '--writers.copc.a_srs: for a file that carries none. It is assigned, not reprojected.' },
       { key: 'forward', label: 'Keep the header of the input', type: 'bool', default: true, advanced: true, help: '--writers.copc.forward=all: scale, offset and other header fields are copied from the input.' },
-      { key: 'threads', label: 'Threads', type: 'int', min: 1, max: 64, default: 10, advanced: true, help: '--writers.copc.threads (the writer\'s default is 10).' },
+      { key: 'threads', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: 10, advanced: true, help: '--writers.copc.threads (the writer\'s default is 10).' },
       { key: 'textHeader', label: 'Columns of a text file', type: 'text', default: '', advanced: true, placeholder: 'X Y Z Red Green Blue', help: '--readers.text.header: for a .csv or .txt without a header line, the names of its columns, separated as in the file. Empty: the first line names them.' },
     ],
     steps(ctx) {
@@ -324,7 +324,7 @@ export const TOOLS = [
     output: { format: 'copc', path: (ctx) => path.join(ctx.outDir, `${ctx.name}.copc.laz`), label: 'COPC (.copc.laz)' },
     provide: { env: 'UNTWINE_BIN', path: ['untwine'], qgis: ['apps/qgis/untwine.exe', 'bin/untwine.exe'], pixi: 'untwine' },
     options: [
-      { key: 'srs', label: 'Assign a CRS', type: 'text', default: '', placeholder: 'EPSG:2154', help: '--a_srs: for a file that carries none.' },
+      { key: 'srs', label: 'Assign a CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', placeholder: 'EPSG:2154', help: '--a_srs: for a file that carries none.' },
       { key: 'cube', label: 'Cubic octree', type: 'bool', default: false, advanced: true, help: '--cube: a cube instead of a box fitted to the data.' },
       { key: 'stats', label: 'Statistics', type: 'bool', default: false, advanced: true, help: '--stats: per-dimension statistics, as Entwine writes them.' },
     ],
@@ -353,7 +353,7 @@ export const TOOLS = [
       { key: 'boundary', label: 'Boundary polygons', type: 'bool', default: false, help: '--boundary: the outline of each file\'s points instead of its box. Reads every point.' },
       { key: 'stats', label: 'Statistics', type: 'bool', default: false, advanced: true, help: '--stats: per-dimension statistics of each file. Reads every point.' },
       { key: 'overview', label: 'Overview point cloud', type: 'bool', default: false, advanced: true, help: '--overview: a thinned copy of all the files as one COPC next to the index, shown when zoomed out.' },
-      { key: 'threads', label: 'Threads', type: 'int', min: 1, max: 64, default: '', advanced: true, help: '--threads: empty leaves the tool\'s default.' },
+      { key: 'threads', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, help: '--threads: empty leaves the tool\'s default.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, tmpDir, name, opt } = ctx;
@@ -435,10 +435,10 @@ export const TOOLS = [
     options: [
       { key: 'format', label: 'Node files', type: 'enum', values: ['BINARY', 'LAZ', 'LAS'], default: 'BINARY', help: '--output-format: how each node is stored. BINARY is the tool\'s default; LAZ is much smaller.' },
       { key: 'attributes', label: 'Attributes', type: 'text', default: '', placeholder: 'RGB INTENSITY CLASSIFICATION', choices: ['RGB', 'INTENSITY', 'CLASSIFICATION', 'NORMAL'], sep: ' ', help: '--output-attributes: any of RGB, INTENSITY, CLASSIFICATION, NORMAL, separated by spaces. Empty: RGB, the tool\'s default.' },
-      { key: 'projection', label: 'Projection (proj4)', type: 'text', default: '', placeholder: '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs', help: '--projection: the cloud\'s CRS as a proj4 string, written into cloud.js so that the result is georeferenced.' },
+      { key: 'projection', label: 'Projection', type: 'crs', accepts: ['epsg', 'proj4'], emit: 'proj4', default: '', placeholder: '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs', help: '--projection: the cloud\'s CRS as a proj4 string (an EPSG code is turned into one), written into cloud.js so that the result is georeferenced.' },
+      { key: 'scale', label: 'Coordinate scale', type: 'number', min: 0.0000001, max: 1, default: '', placeholder: '0.001', help: '--scale: precision of stored coordinates, for LAS and LAZ node files.' },
       { key: 'spacing', label: 'Root spacing', type: 'number', min: 0.000001, max: 100000, default: '', advanced: true, placeholder: 'auto', help: '--spacing: distance between points at the root level; it halves at each level. Empty: derived from the bounding box.' },
       { key: 'levels', label: 'Levels', type: 'int', min: 0, max: 30, default: '', advanced: true, placeholder: 'auto', help: '--levels: how many levels are generated. Empty: as many as the points need.' },
-      { key: 'scale', label: 'Coordinate scale', type: 'number', min: 0.0000001, max: 1, default: '', advanced: true, placeholder: '0.001', help: '--scale: precision of stored coordinates, for LAS and LAZ node files.' },
       { key: 'inputFormat', label: 'Columns of a text file', type: 'text', default: '', advanced: true, placeholder: 'xyzrgb', help: '--input-format: for .xyz, .txt and .pts, what each column is: x, y, z, r, g, b, i (intensity), s (skip). Empty: the tool guesses (x y z r g b).' },
     ],
     steps(ctx) {
@@ -467,7 +467,7 @@ export const TOOLS = [
     output: tileset,
     provide: GOTILER,
     options: [
-      { key: 'crs', label: 'Input CRS', type: 'text', default: '', placeholder: 'EPSG:32631, or "local"', help: '--crs: the CRS of the input, an EPSG code or a proj4 string. Empty: read from the file. "local" places a cloud without CRS with the longitude and latitude below.' },
+      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg', 'proj4', 'local'], default: '', placeholder: 'EPSG:32631, or "local"', help: '--crs: the CRS of the input, an EPSG code or a proj4 string. Empty: read from the file. "local" places a cloud without CRS with the longitude and latitude below.' },
       { key: 'version', label: '3D Tiles version', type: 'enum', values: ['1.1', '1.0'], default: '1.1', help: '--version: 1.1 writes GLB tiles, 1.0 writes .pnts.' },
       { key: 'pointsPerTile', label: 'Points per tile', type: 'int', min: 5000, max: 5000000, default: 50000, help: '--points-per-tile: the approximate size of a tile.' },
       { key: 'refine', label: 'Refinement', type: 'enum', values: ['add', 'replace'], default: 'add', help: '--refine-mode: add (children add points to their parent) or replace.' },
@@ -529,7 +529,7 @@ export const TOOLS = [
       },
     },
     options: [
-      { key: 'inputEpsg', label: 'Input EPSG code', type: 'int', min: 1024, max: 999999, default: '', required: true, placeholder: '32631', help: '--input-epsg: the EPSG code of the input coordinates. Required by the tool.' },
+      { key: 'inputEpsg', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', required: true, placeholder: '32631', help: '--input-epsg: the EPSG code of the input coordinates. Required by the tool.' },
       { key: 'min', label: 'Coarsest zoom', type: 'int', min: 0, max: 24, default: 15, help: '--min: the zoom level of the coarsest tiles.' },
       { key: 'max', label: 'Finest zoom', type: 'int', min: 0, max: 24, default: 18, help: '--max: the zoom level of the finest tiles.' },
       { key: 'meshopt', label: 'meshopt compression', type: 'bool', default: false, advanced: true, help: '--meshopt: compress the tiles with EXT_meshopt_compression.' },
@@ -559,13 +559,13 @@ export const TOOLS = [
     // source build fails there: the last version that does is asked for.
     provide: { uv: { version: '12.1.1', spec: 'py3dtiles[las,ply]==12.1.1', python: '3.12', bin: 'py3dtiles', approxBytes: 110e6, with: { 'darwin-x64': ['numba<0.63'] } } },
     options: [
-      { key: 'srsIn', label: 'Input EPSG code', type: 'int', min: 1024, max: 999999, default: '', placeholder: '32631', help: '--srs_in: the EPSG code of the input, for a file that carries none (or to override it).' },
-      { key: 'srsOut', label: 'Output EPSG code', type: 'int', min: 1024, max: 999999, default: 4978, help: '--srs_out: 4978 (Earth-centred, what 3D Tiles viewers expect) when the input has a CRS. Not passed when the input has none.' },
+      { key: 'srsIn', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', placeholder: '32631', help: '--srs_in: the EPSG code of the input, for a file that carries none (or to override it).' },
+      { key: 'srsOut', label: 'Output CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '4978', help: '--srs_out: 4978 (Earth-centred, what 3D Tiles viewers expect) when the input has a CRS. Not passed when the input has none.' },
       // 1.0 is the tool's own default, and ours: the glTF tiles of 1.1 came out wrong with py3dtiles 12.1.1 (byte colours
       // not marked as normalized, so they show saturated; one dot in CesiumJS, a misplaced cloud in 3DTilesRendererJS).
       { key: 'specVersion', label: '3D Tiles version', type: 'enum', values: ['1.0', '1.1'], default: '1.0', help: '--spec-version: 1.0 writes .pnts tiles, the tool\'s default. 1.1 writes glTF tiles, which did not display correctly with py3dtiles 12.1.1 when tried here.' },
       { key: 'noRgb', label: 'Drop colours', type: 'bool', default: false, advanced: true, help: '--no-rgb' },
-      { key: 'jobs', label: 'Parallel jobs', type: 'int', min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs' },
+      { key: 'jobs', label: 'Parallel jobs', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs' },
       { key: 'extraFields', label: 'Extra fields', type: 'text', default: '', advanced: true, placeholder: 'classification', help: '--extra-fields: one more field of the source to keep in the tiles.' },
     ],
     steps(ctx) {
@@ -592,7 +592,7 @@ export const TOOLS = [
     output: archive,
     provide: RUSTY,
     options: [
-      { key: 'sourceCrs', label: 'Source CRS', type: 'text', default: '', required: true, placeholder: 'EPSG:32631, or "local"', help: '--sourceCrs: the CRS of the input, an EPSG code, or "local" for plain metres. Required by the tool.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'local'], default: '', required: true, placeholder: 'EPSG:32631, or "local"', help: '--sourceCrs: the CRS of the input, an EPSG code, or "local" for plain metres. Required by the tool.' },
       { key: 'heightOffset', label: 'Height offset (m)', type: 'number', min: -10000, max: 10000, default: 0, help: '--heightOffset: added to the heights to make them ellipsoidal. The tool wants it stated for a georeferenced cloud; 0 keeps them.' },
       { key: 'maxPoints', label: 'Points per tile', type: 'int', min: 256, max: 8192, default: 8192, advanced: true, help: '--maxPoints: at most 8192.' },
       { key: 'metadata', label: 'Keep every source field', type: 'bool', default: false, advanced: true, help: '--metadata: per-point fields in a property table. Off: position and colour only.' },
@@ -651,7 +651,7 @@ export const TOOLS = [
       },
     },
     options: [
-      { key: 'crs', label: 'Input EPSG code', type: 'text', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857). For a model in local coordinates, leave empty and give longitude and latitude.' },
+      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857). For a model in local coordinates, leave empty and give longitude and latitude.' },
       ...placement({ lon: '--longitude', lat: '--latitude', alt: '--zOffset' }),
       { key: 'tilesVersion', label: '3D Tiles version', type: 'enum', values: ['1.1', '1.0'], default: '1.1', help: '--tilesVersion' },
       { key: 'rotateX', label: 'Rotate about X (°)', type: 'number', min: -360, max: 360, default: 0, help: '--rotateXAxis: 90 for a Y-up model.' },
@@ -762,7 +762,7 @@ export const TOOLS = [
     options: [
       { key: 'profile', label: 'Profile', type: 'enum', values: ['balanced', 'fast', 'quality', 'lossless'], default: 'balanced', help: '--profile: how much the tool simplifies and compresses.' },
       ...placement({ lon: '--anchor', lat: '--anchor', alt: '--anchor' }).map((o) => ({ ...o, help: `${o.help} For a model in local metres.` })),
-      { key: 'sourceCrs', label: 'Source CRS', type: 'text', default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: an EPSG code when the coordinates are in a projected CRS. Empty: local metres, glTF Y up.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg'], default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: an EPSG code when the coordinates are in a projected CRS. Empty: local metres, glTF Y up.' },
       { key: 'sourceAxes', label: 'Axes in that CRS', type: 'enum', values: ['y-up', 'xyz'], default: 'y-up', advanced: true, help: '--sourceAxes: with a source CRS, y-up (east, height, minus north) or xyz (east, north, height).' },
     ],
     steps(ctx) {
@@ -879,7 +879,7 @@ export const TOOLS = [
     provide: RUSTY,
     options: [
       { key: 'layer', label: 'Layer', type: 'text', default: '', placeholder: 'every layer', help: '--layer: one layer of a file that holds several. Empty: every layer (--allLayers).' },
-      { key: 'sourceCrs', label: 'Source CRS', type: 'text', default: '', placeholder: 'from the file', help: '--sourceCrs: overrides the CRS of the input; "local" for XYZ in metres.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'local'], default: '', placeholder: 'from the file', help: '--sourceCrs: overrides the CRS of the input; "local" for XYZ in metres.' },
       { key: 'heightOffset', label: 'Height offset (m)', type: 'number', min: -100000, max: 100000, default: 0, help: '--heightOffset: added to the source heights to make them ellipsoidal.' },
       { key: 'lodLevels', label: 'Coarse levels', type: 'int', min: 1, max: 16, default: 3, advanced: true, help: '--lodLevels: simplified levels above each full-detail leaf.' },
       { key: 'meshopt', label: 'Meshopt compression', type: 'bool', default: false, advanced: true, help: '--meshopt: EXT_meshopt_compression, lossless.' },
@@ -991,7 +991,7 @@ export const TOOLS = [
       { key: 'chunkExtent', label: 'Chunk size (m)', type: 'number', min: 0.1, max: 10000, default: 16, advanced: true, help: '--lod-chunk-extent: approximate size of a leaf in the scene\'s units. 8 for a dense interior, 16 in the open air.' },
       { key: 'chunkMin', label: 'Do not split below (thousands)', type: 'int', min: 1, max: 4096, default: 8, advanced: true, help: '--lod-chunk-min: a region with fewer splats is kept whole instead of being split to the chunk size. 16 keeps sparse regions in one piece.' },
       { key: 'fileCount', label: 'Splats per file (thousands)', type: 'text', numbers: true, default: '', placeholder: '512,512,512,512,128,64,32,16,8,4', advanced: true, help: '--lod-file-count: one value, or one per level from the finest (the last repeats). Empty: the chunk size. Smaller files at the coarse levels keep positions precise, as each file stores them relative to its own bounds.' },
-      { key: 'workers', label: 'Encoding threads', type: 'int', min: 0, max: 64, default: 4, advanced: true, help: '--max-workers: threads for SOG encoding. 0 runs inline.' },
+      { key: 'workers', label: 'Encoding threads', type: 'int', threads: true, min: 0, max: 256, default: 4, advanced: true, help: '--max-workers: threads for SOG encoding. 0 runs inline.' },
       { key: 'gpu', label: 'Device', type: 'enum', values: ['auto', 'cpu', '0', '1', '2', '3'], default: 'auto', advanced: true, help: '-g: SOG compression and adaptive decimation run on the GPU. A number picks an adapter (npx @playcanvas/splat-transform --list-gpus): choose one nothing else is using, as a busy card can reset the device mid-run. "cpu" is slower and works everywhere.' },
     ],
     steps(ctx) {

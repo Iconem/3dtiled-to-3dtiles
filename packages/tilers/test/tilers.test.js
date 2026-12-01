@@ -42,7 +42,7 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
     assert.ok(['bundled', 'download', 'uv', 'cargo', 'detect'].includes(t.delivery));
     assert.equal(t.inputs.includes('ply'), !!t.ply, `${t.id}: a tool that takes PLY says which kind`);
     for (const o of t.options) {
-      assert.ok(o.key && o.label && o.help && ['int', 'number', 'bool', 'enum', 'text'].includes(o.type), `${t.id}.${o.key}`);
+      assert.ok(o.key && o.label && o.help && ['int', 'number', 'bool', 'enum', 'text', 'crs'].includes(o.type), `${t.id}.${o.key}`);
       assert.notEqual(o.default, undefined, `${t.id}.${o.key} has a default`);
       if (o.type === 'enum') assert.ok(o.values.includes(o.default));
       if (o.required) assert.equal(o.default, '', `${t.id}.${o.key}: a required option has no default`);
@@ -136,6 +136,15 @@ test('options: defaults filled, values checked, nothing undeclared or flag-like 
   assert.throws(() => resolveOptions(ptiler), /inputEpsg: point-tiler \(MIERUNE\) needs it/, 'an option the tool cannot run without');
   assert.equal(resolveOptions(ptiler, {}, true).inputEpsg, '', 'a form still being filled is not an error');
   assert.equal(resolveOptions(toolById('potreeconverter1'), { projection: '+proj=utm +zone=31 +datum=WGS84' }).projection, '+proj=utm +zone=31 +datum=WGS84');
+  // CRS options: an EPSG code reaches each tool the way it reads one, "local" only where it is taken
+  assert.equal(resolveOptions(toolById('potreeconverter1'), { projection: 'EPSG:32631' }).projection, '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs', 'PotreeConverter 1.x reads proj4 only');
+  assert.throws(() => resolveOptions(toolById('potreeconverter1'), { projection: 'EPSG:6677' }), /epsg\.io\/6677\.proj4/);
+  assert.equal(resolveOptions(pdal, { srs: '2154' }).srs, 'EPSG:2154');
+  assert.equal(resolveOptions(pdal, { srs: 'PROJCRS["x",\n  BASEGEOGCRS["y"]]' }).srs, 'PROJCRS["x", BASEGEOGCRS["y"]]', 'a WKT pasted on several lines');
+  assert.equal(resolveOptions(toolById('mago-3d-tiler'), { crs: 'EPSG:5186' }).crs, '5186');
+  assert.equal(resolveOptions(toolById('rusty-tiles-points'), { sourceCrs: 'LOCAL' }).sourceCrs, 'local');
+  assert.throws(() => resolveOptions(toolById('rusty-tiles-points'), { sourceCrs: '+proj=utm +zone=31' }), /an EPSG code or "local"/);
+  assert.throws(() => resolveOptions(toolById('rusty-tiles'), { sourceCrs: 'local' }), /an EPSG code is expected/);
   assert.equal(resolveOptions(toolById('gocesiumtiler-splats'), { upAxis: '-y', lon: '-2.5' }).lon, -2.5, 'a negative number and a signed axis are values, not flags');
 });
 

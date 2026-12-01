@@ -378,6 +378,7 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 				return true;
 			},
 
+			machineInfo: async () => ({ threads: (await import("node:os")).availableParallelism() }),
 			appInfo: async () => {
 				const local = await Updater.getLocalInfo().catch(() => null);
 				let commit: string | null = null;
