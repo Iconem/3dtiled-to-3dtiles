@@ -46,7 +46,9 @@ jobs:
 
       - name: Install Hutch
         run: |
-          curl -fsSL https://hutch.blackboard.sh/hutch/install.sh | sh
+          # Pinned: hutch 0.31.0 (2026-12-01) builds a macOS app whose runtime fails at launch ("cottontail: failed to
+          # initialize the embedded JavaScriptCore runtime"); 0.30.0 builds one that starts. Raise it once that is fixed.
+          curl -fsSL https://hutch.blackboard.sh/hutch/install.sh | sh -s -- --version 0.30.0
           echo "$HOME/.hutch/bin" >> "$GITHUB_PATH"
 
       - name: Bundle Node and the tile-server

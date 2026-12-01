@@ -27,7 +27,8 @@ jobs:
 
       - name: Install Hutch
         run: |
-          & ([scriptblock]::Create((irm https://hutch.blackboard.sh/hutch/install.ps1)))
+          # Pinned with the macOS and Linux builds (desktop-unix.yml says why): the same toolchain everywhere
+          & ([scriptblock]::Create((irm https://hutch.blackboard.sh/hutch/install.ps1))) -Version 0.30.0
           "$env:USERPROFILE\.hutch\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Bundle Node and the tile-server
