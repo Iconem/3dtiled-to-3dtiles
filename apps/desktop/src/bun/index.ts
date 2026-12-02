@@ -38,7 +38,9 @@ const WINDOW_TITLE = "3D Tiled — local middleware";
 {
 	const penv = (globalThis as any).process?.env ?? {};
 	const lockDir = penv.LOCALAPPDATA ? `${penv.LOCALAPPDATA}/3D Tiled` : `${penv.HOME ?? "."}/.3dtiled`;
-	if (await focusRunningInstance(WINDOW_TITLE, lockDir)) {
+	// Never holds the launch up: a check that has not answered in 3 s (an FFI load that does not settle) lets it go on.
+	const timeout = new Promise<boolean>((r) => setTimeout(() => r(false), 3000));
+	if (await Promise.race([focusRunningInstance(WINDOW_TITLE, lockDir), timeout])) {
 		console.log("[3dtiled-desktop] already running: brought its window forward");
 		Utils.quit(0);
 		(globalThis as any).process?.exit?.(0);

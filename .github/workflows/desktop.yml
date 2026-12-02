@@ -87,6 +87,9 @@ jobs:
           $tileset = Invoke-RestMethod "http://127.0.0.1:3001/stream/tileset.json?format=copc&url=$url&cache=none" -TimeoutSec 120
           "$title, COPC tileset $($tileset.asset.version), from $($owner.ExecutablePath)"
           Stop-Process $app -Force -ErrorAction SilentlyContinue
+          # the app itself is cottontail.exe, not the launcher: left running, its window makes the next launch (the
+          # portable test) bring it forward and quit, as a second instance does
+          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -match 'com\.iconem\.3dtiled\.desktop' } | Stop-Process -Force
           Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -match 'com\.iconem\.3dtiled\.desktop' } | ForEach-Object { Stop-Process $_.ProcessId -Force }
 
       - name: Smoke test the portable zip
@@ -110,6 +113,7 @@ jobs:
           if ($owner.ExecutablePath -notlike "$dir*") { throw "tile-server runs from $($owner.ExecutablePath)" }
           "$title, from $($owner.ExecutablePath)"
           Stop-Process $app -Force -ErrorAction SilentlyContinue
+          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" } | Stop-Process -Force
 
       - name: Publish the rolling release
         working-directory: apps/desktop
