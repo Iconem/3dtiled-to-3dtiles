@@ -19,8 +19,7 @@ const cesiumBuildRoot = path.dirname(fileURLToPath(new URL('../../node_modules/c
 // The monorepo root, two levels up from apps/viewer — sample-data/ lives there, not under this package.
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
-// Standalone React viewer — see ../../README.md "Vision: towards a TiTiler for 3D" and
-// C:\Users\jonathan\.claude\plans\cuddly-jingling-rabbit.md for the full port plan. Talks to the
+// Standalone React viewer — see ../../README.md "Vision: towards a TiTiler for 3D". Talks to the
 // tile-server directly at http://localhost:3001 (CORS is already wide open there, no proxy needed).
 export default defineConfig({
   // MPA (not SPA): without this, Vite answers any missing asset with 200 + index.html instead of a
