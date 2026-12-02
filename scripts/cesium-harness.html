@@ -3,7 +3,8 @@
      Zero viewer-side reorientation/anchoring logic on purpose: whatever this shows is what ANY
      3D-Tiles client (Cesium for Unreal/Unity, QGIS, …) gets from the served tileset alone — the
      proof harness for the tileset-level placement params and the /aggregate meta-tileset.
-       cesium-harness.html?url=<tileset.json>[&url=<another>…][&zoom=<i>]  (zoom: child index to frame, default whole first tileset) -->
+       cesium-harness.html?url=<tileset.json>[&url=<another>…][&zoom=<i>]  (zoom: child index to frame, default whole first tileset)
+     window.PICK(x, y) returns the attributes of the feature under a pixel. -->
 <html lang="en"><head>
 <meta charset="utf-8" />
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.126.0/Build/Cesium/Cesium.js"></script>
@@ -27,6 +28,12 @@ const viewer = new Cesium.Viewer('v', {
 });
 viewer.scene.globe.enableLighting = false;
 const hud = document.getElementById('hud');
+// PICK(x, y): the attributes of the 3D Tiles feature under a pixel (EXT_structural_metadata, batch tables), or null
+window.PICK = (x, y) => {
+  const f = viewer.scene.pick(new Cesium.Cartesian2(x, y));
+  if (!(f instanceof Cesium.Cesium3DTileFeature)) return null;
+  return Object.fromEntries(f.getPropertyIds().map((k) => [k, f.getProperty(k)]));
+};
 (async () => {
   try {
     const tilesets = [];

@@ -1,0 +1,212 @@
+---
+title: "Buildings on request (Overture Maps)"
+description: "The tile server's /buildings endpoint: Overture Maps building footprints, extruded into OGC 3D Tiles when a tile is asked for, so any 3D Tiles client gets city-wide buildings. How to use it, how it is built, what it costs, and what is still open."
+---
+
+<InlineTOC items={toc} />
+
+`/buildings/tileset.json` is one tileset for the whole world. The tile server makes each tile when a client
+asks for it, from [Overture Maps](https://overturemaps.org/)' building footprints, and keeps it. Nothing is
+imported or converted beforehand.
+
+Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildings/`. Related pages:
+[existing tilers](/docs/guide/existing-tilers) (pg2b3dm does this offline, from PostGIS),
+[geometric error](/docs/guide/geometric-error), [Bing Maps 3D](/docs/guide/bing-maps-3d) (the same lazy tree).
+
+## Why
+
+- **Clients have no buildings of their own.** cesium-native has no vector buildings: its vector work
+  ([cesium-native#1377](https://github.com/CesiumGS/cesium-native/issues/1377)) turns GeoJSON and MVT into raster
+  overlays draped on terrain. So Cesium for Unreal and Unity, the Blender add-on and 3DTilesRendererJS draw no
+  extruded buildings unless someone serves them as 3D Tiles. Cesium OSM Buildings needs an ion token.
+- **The data exists.** Overture's buildings theme carries `height`, `num_floors`, `min_height`, `roof_shape`,
+  `roof_height`, `roof_direction`, `facade_color`, `roof_color`, and `building_part` for multi-part buildings.
+- **pg2b3dm does it offline only.** It needs a PostGIS import and an export step.
+
+## Use it
+
+```
+GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&transform=meshopt]
+```
+
+Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
+pill has Paris, Freiburg and Manhattan). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
+set, for example under a photogrammetry scan.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `release` | the latest | An Overture release, such as `2026-11-18.0`. Without it the server asks Overture's STAC catalog for the latest one, every 6 hours. |
+| `terrain` | `mapterhorn-ellipsoid` | The terrain buildings stand on. `wgs84` puts them on the bare ellipsoid, for a client that draws no terrain. `mapterhorn` and `terrarium` are in sea-level heights. |
+| `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
+
+Two environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none, and
+`BUILDINGS_PMTILES` points to a mirror of the archive (`{release}` in the URL is replaced).
+
+What a tile holds:
+
+- **Walls and a flat roof** for every building, from the ground up to its height. A part that starts above the
+  ground (`min_height`, `min_floor`) gets a base too.
+- **Height**: `height` when the source has it, else `num_floors` × 3 m, else a default by `class` (3 m for a
+  garage, 6 m for a house, 12 m for apartments, and so on; 6 m when the class is unknown).
+- **Colours** from `facade_color` and `roof_color` when the source has them.
+- **A feature id per building** (`EXT_mesh_features`) and an attribute table (`EXT_structural_metadata`), so a
+  client can pick and style buildings:
+
+| Column | Type | |
+|---|---|---|
+| `id` | string | Overture (GERS) id of the building or part |
+| `name` | string | primary name, when there is one |
+| `class`, `subtype` | string | Overture's own |
+| `roof_shape` | string | what the source states; the mesh may be simpler |
+| `height`, `min_height` | float | metres from the ground to the top, and to the base |
+| `num_floors` | uint16 | 0 when unknown |
+| `height_source` | string | `height`, `num_floors` or `default` |
+| `is_part` | uint8 | 1 for a building part |
+
+In CesiumJS: `feature.getProperty('height')`, or a `Cesium3DTileStyle` such as
+`color: "${height_source} === 'default' ? color('orange') : color('white')"`.
+
+## How it is built
+
+**Source.** `https://tiles.overturemaps.org/<release>/buildings.pmtiles`: vector tiles (MVT) at zooms 5 to 14,
+with every building attribute. One HTTP range read gives one tile. The server reads the archive's directories to
+know which tiles exist, without reading tile data.
+
+**Tree.** 3D Tiles implicit tiling cannot describe a Web Mercator quadtree: a client halves a region's latitude,
+Mercator does not. So the tree is explicit, each tile's `region` is computed, and it is sent in pieces, as the
+Bing adapter does:
+
+- The root tileset holds zooms 0 to 2. A tile at zoom 2, 5, 8 or 11 points to an external tileset
+  (`/buildings/<z>/<x>/<y>.json`) with the three levels below it. A client fetches only what it looks at.
+- A tile exists when a z14 tile lies under it. Low zooms cannot answer that: Overture leaves out a low-zoom tile
+  where buildings are sparse. The z14 tiles under a tile are one run of PMTiles ids (ids follow a Hilbert curve),
+  so the check is one lookup in the archive's directories.
+- Zooms 0 to 11 are empty. Zooms 12 and 13 are coarse parents, made from Overture's own simplified tiles, with
+  the smallest buildings left out (under 800 m² at z12, 250 m² at z13). Zoom 14 holds every building.
+
+**Geometric error.** Web Mercator's own rule: a tile is right for about 512 px on screen. With the server's target
+of 16 px, a level's error is its tile width × 16 / 512: about 200 m at z12, 100 m at z13 in Paris. Zoom 14 tiles
+are leaves, with an error of 0. A client therefore shows z14 from about 5 km away.
+
+**Frame.** A tile's GLB is in metres east, north and up of the tile centre, on the ellipsoid, Y-up. The tile
+carries the `transform` to ECEF, written relative to its parent's, since 3D Tiles multiplies transforms down the
+tree. The curve of the earth is in the mesh: a vertex 800 m from the centre sits 5 cm under the tangent plane.
+
+**Ground.** The server samples one terrain patch per tile (265 × 265 heights, from up to 9 elevation tiles
+fetched together). A building stands on the lowest terrain under its footprint.
+
+**Buildings on a tile edge.** A vector tile holds every building that touches it, cut 64 units (about 25 m at
+z14 in Paris) past its edge. Each building must be drawn once, and each tile decides alone:
+
+- A tile that sees a building whole draws it when the centre of its bounding box is inside the tile. Otherwise
+  the neighbour draws it, and sees it whole too.
+- A tile that sees it cut, with less than 25 m of it inside, leaves it to the neighbour.
+- A building that reaches more than 25 m into both tiles is whole in neither. Each tile draws its own part, cut
+  at the edge, with no wall on the cut. Its ground is the lowest terrain where it crosses the edge, so both parts
+  agree. In central Paris that is 7 buildings of 4,600 in a tile.
+
+So nearly every building is one whole footprint, which is what a pitched roof needs.
+
+**Parts.** A building with `has_parts` is replaced by its `building_part` features when the tile has them.
+
+## Tile size
+
+Measured on the three z14 tiles of the proof of concept (uncompressed, as sent with gzip, and with
+`transform=meshopt`):
+
+| Tile | Buildings | Triangles | Plain GLB | gzip on the wire | `transform=meshopt` |
+|---|---|---|---|---|---|
+| Paris, 14/8298/5636 | 4,568 | 111 k | 7.9 MB | 2.1 MB | 1.9 MB |
+| Manhattan, 14/4824/6157 | 4,172 | 74 k | 5.5 MB | 1.5 MB | 1.4 MB |
+| Freiburg, 14/8549/5695 | 3,482 | 68 k | 5.0 MB | 1.4 MB | 1.3 MB |
+
+- **Plain tiles** are float glTF that every client reads, Blender included. The server gzips them when the
+  client accepts it, which brings them to about a quarter.
+- **`transform=meshopt`** stores positions as 16-bit integers (`KHR_mesh_quantization`, 3 cm steps at z14),
+  normals as bytes, and packs every stream with `EXT_meshopt_compression`. About the same size on the wire, but
+  a quarter of the memory once loaded. CesiumJS, cesium-native and three.js read it. The attribute table and the
+  feature ids are kept as they are.
+- The GLB is written by hand: glTF-Transform drops the two metadata extensions unless they are registered, and
+  reading a tile back to compress it would cost more than building it.
+
+## Timings
+
+On the development laptop (i7-12800H; read them as ratios):
+
+| Step, Paris z14 | Time |
+|---|---|
+| Vector tile range read (1.6 MB) | 60–130 ms |
+| Terrain patch, elevation tiles not cached | 0.3–0.9 s |
+| Terrain patch, cached | under 10 ms |
+| Decode, choose footprints | 20–60 ms |
+| Mesh and GLB | 110–150 ms (+35 ms with meshopt) |
+| gzip | about 200 ms |
+
+- **A tile asked for the first time:** 0.5 to 1.8 s, most of it waiting for elevation tiles. With
+  `terrain=wgs84`: 0.65 s.
+- **Asked again:** 3 to 12 ms, from the server's memory (256 MB of tiles are kept).
+- **Tileset pieces:** 0.3 to 1.2 s the first time (directory reads, one terrain patch for the tile heights),
+  3 ms after.
+- With `TILED_WORKERS` the mesh and GLB are built on a worker thread, off the event loop.
+
+**Caching.** A release of Overture never changes. Every URI inside the tileset names the release, and those
+answers carry `Cache-Control: public, max-age=31536000, immutable`. Only the root asked for without `release`
+is short-lived (an hour), since "latest" moves about once a month.
+
+## Checked with
+
+- Unit tests on synthetic tiles (`node --test packages/tile-server/buildings/buildings.test.js`): the edge rule over 4,000 random
+  buildings (each drawn once), closed solids facing outward, volumes, clipping, the table, both GLB flavours read
+  back with glTF-Transform, the tree and its relative transforms.
+- Stock CesiumJS (`scripts/cesium-harness.html`) and stock 3DTilesRendererJS (`scripts/3dtr-harness.html`), in
+  headless Chrome, over Paris, Freiburg and Manhattan, plain and meshopt. Both read the attributes of a picked
+  building.
+
+## Licence
+
+Overture's buildings theme is **ODbL** ([attribution page](https://docs.overturemaps.org/attribution/)): it
+includes OpenStreetMap, and inside it Google Open Buildings and others under CC BY 4.0. The attribution
+"© OpenStreetMap contributors, © Overture Maps Foundation (ODbL)" is in `asset.copyright` of the tileset and of
+every GLB, and `asset.extras` names the release.
+
+Rendered meshes are probably a *Produced Work*, which needs attribution only. A mesh that carries the attribute
+table (ids, heights) may count as a *Derivative Database*, and share-alike would apply to it if published. This
+is an open question, not legal advice.
+
+## Limits and what comes next
+
+- **Roofs are flat.** Skillion, pyramidal, gabled and hipped roofs on near-rectangular footprints are the next
+  step; `roof_shape` is already in the table. General roofs (a straight skeleton on any footprint) come after,
+  with whole footprints from Overture's GeoParquet.
+- **Buildings cut by a tile edge** (deep on both sides) keep a flat roof even then, and a building around a
+  tile corner may show a small step in height between its parts.
+- **Terrain mismatch.** Buildings stand on Mapterhorn terrain, in ellipsoidal heights. Over another terrain
+  (Cesium World Terrain, Google 3D Tiles) they float or sink by up to a few metres. 3D Tiles has no
+  clamp-to-ground.
+- **Tile regions** allow 500 m above the highest ground for buildings; nothing is taller today except a few
+  towers, which a client may cull when only their top is in view.
+- **A z14 tile is not split further.** The densest ones measured stay under 10 MB uncompressed.
+
+## Open questions
+
+- **Licence:** with the attribute table, are tiles a Produced Work or a Derivative Database? Should the table be
+  optional?
+- **Terrain:** offer `&terrain=` values that match Cesium World Terrain or Google's, or a mode with the base at 0
+  for clients that clamp themselves?
+- **`has_parts`:** do some parts miss the lower floors, so that the outline should still be drawn up to the
+  lowest part's `min_height`?
+- **Release tracking:** follow "latest" as now, or pin a release per deployment so that all clients see the same
+  buildings?
+- **Memory:** elevation tiles are kept decoded (1 MB each, up to 512). A busy server may want that lower.
+
+## Other sources
+
+| Source | Access | 3D attributes | Licence |
+|---|---|---|---|
+| **Overture buildings PMTiles** (used) | one range read per tile | all of them | ODbL |
+| Overture GeoParquet | `s3://overturemaps-us-west-2/release/<release>/theme=buildings/`, row-group pruning on `bbox` | all, plus whole footprints, GERS ids, `names`, `sources` | ODbL |
+| OpenFreeMap / OpenMapTiles `building` | PMTiles or MVT, keyless | `render_height`, `render_min_height`, `colour`; no roof shape | ODbL (OSM) |
+| Protomaps basemap `buildings` | PMTiles | `height`, `min_height` only | ODbL (OSM) |
+| Raw OSM (Overpass, extracts) | rate-limited, not for a live server | `building:levels`, `height`, `roof:*`, `building:part` | ODbL |
+
+`scripts/buildings-mvt-poc.mjs` is the one-file proof of concept this endpoint grew from: one tile to one GLB.

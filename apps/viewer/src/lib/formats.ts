@@ -330,6 +330,7 @@ export const PSEUDO_FORMATS: [string, string][] = [
   ['packages', '📦 Packages'],
   ['bing', '🗺 Bing 3D'],
   ['google', '🌍 Google 3D'],
+  ['buildings', '🏢 Buildings'],
   ['threemx', '🏛 3MX'],
   ['geosplats', '✨ GeoSplats'],
   ['aggregate', '🧩 Aggregate'],
@@ -341,7 +342,7 @@ export const PSEUDO_FORMATS: [string, string][] = [
 // in array order. `group` drives the visual separators TopBar renders between clusters:
 //   0: point-cloud octrees (COPC, Potree)
 //   1: splat formats (SOG, LCC, LCC2, GeoSplats, RAD)
-//   2: tileset-native / mesh formats (3D Tiles, Packages, I3S, 3MX, Bing, Google)
+//   2: tileset-native / mesh formats (3D Tiles, Packages, I3S, 3MX, Bing, Google, Buildings)
 //   3: meta-tilesets — /aggregate mosaics that mix all of the above
 export const FORMAT_PILL_ORDER: { id: string; group: number }[] = [
   { id: 'copc', group: 0 },
@@ -360,6 +361,7 @@ export const FORMAT_PILL_ORDER: { id: string; group: number }[] = [
   { id: 'nexus', group: 2 },
   { id: 'bing', group: 2 },
   { id: 'google', group: 2 },
+  { id: 'buildings', group: 2 },
   { id: 'aggregate', group: 3 },
 ];
 

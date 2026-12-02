@@ -55,6 +55,7 @@ const MODULES = {
   tools: () => import('./3dtiles-tools-live.js'), gltf: () => import('./gltf-live.js'), bing: () => import('./bing-live.js'),
   extract: () => import('./extract-live.js'), proxy: () => import('./proxy-live.js'), exportLive: () => import('./export-live.js'),
   aggregate: () => import('./aggregate-live.js'), stats: () => import('./stats-live.js'), tilers: () => import('./tilers-live.js'),
+  buildings: () => import('./buildings-live.js'),
 };
 const handleStream = lazy(MODULES.stream, 'handleStream');
 const handleConvert = lazy(MODULES.convert, 'handleConvert');
@@ -68,6 +69,7 @@ const handleExport = lazy(MODULES.exportLive, 'handleExport');
 const handleAggregate = lazy(MODULES.aggregate, 'handleAggregate');
 const handleStats = lazy(MODULES.stats, 'handleStats');
 const handleTilers = lazy(MODULES.tilers, 'handleTilers');
+const handleBuildings = lazy(MODULES.buildings, 'handleBuildings');
 
 // Port resolution order: --port <n> (CLI, wins) → TILE_PORT → PORT → 3001. The CLI/TILE_PORT escape
 // hatches matter under dev harnesses that inject PORT=<vite port> into the whole `pnpm run dev` process
@@ -156,6 +158,7 @@ http.createServer(async (req, res) => {
     if (await handle3dtilesTools(req, res, u)) return;    // /3dtiles-tools?tool=implicit-to-explicit|upgrade
     if (await handleGltf(req, res, u)) return;            // /gltf?ops=decompress — per-tile glTF-Transform pipeline
     if (await handleBing(req, res, u)) return;            // /bing — Bing Maps 3D (tf=3dv4 GLB) → 3D Tiles
+    if (await handleBuildings(req, res, u)) return;       // /buildings — Overture Maps footprints → 3D Tiles, made on request
     if (await handleExtract(req, res, u)) return;         // /extract/las — bbox crop of a point cloud → LAS
     if (await handleProxy(req, res, u)) return;            // /proxy?url= — generic CORS-open passthrough for public sources
     if (await handleAggregate(req, res, u)) return;
@@ -189,6 +192,7 @@ http.createServer(async (req, res) => {
   console.log(`  3dtiles-tools  /3dtiles-tools/tileset.json?tool=implicit-to-explicit|upgrade&dir=<path>[&base=<url>]`);
   console.log(`  gltf     (per-tile glTF-Transform) /gltf/tileset.json?url=<tileset>&ops=decompress  (Draco/meshopt/KTX2 decode)`);
   console.log(`  bing     Bing Maps 3D (td1 implicit manifest) → /bing/tileset.json?g=<genid>[&decompress=1]`);
+  console.log(`  buildings  Overture Maps footprints, extruded on request → /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=wgs84][&transform=meshopt]`);
   console.log(`  extract  bbox+GE crop/extract → /extract/{las|glb|copc|tileset|zip|splat}?url=<tileset.json>&bbox=...`);
   console.log(`  proxy    generic CORS-open passthrough → /proxy?url=<absolute source URL>`);
   console.log(`  export   materialise any tileset into a local folder → POST /export {url,outDir} ${process.env.TILED_ALLOW_EXPORT === '1' ? '(enabled, loopback only)' : '(disabled — set TILED_ALLOW_EXPORT=1)'}`);

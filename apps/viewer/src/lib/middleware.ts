@@ -164,6 +164,18 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: `${id}-berlin`, label: `${name} — Berlin`, type: 'mesh', url: globeUrl, global: true, flyTo: { lon: 13.3777, lat: 52.5163, height: 1200 } },
     ];
   }
+  if (p.selectedFormat === 'buildings') {
+    // Overture Maps footprints, extruded by the tile server when a tile is asked for (/buildings): one tileset
+    // for the whole world, so every preset is the same URL and another place to fly to.
+    const url = `${MW}/buildings/tileset.json`;
+    const at = (id: string, name: string, lon: number, lat: number, height = 1200): Preset => ({ id: `buildings-${id}`, label: `🏢 Buildings — ${name}`, type: 'mesh', url, global: true, flyTo: { lon, lat, height } });
+    return [
+      at('paris', 'Paris', 2.3376, 48.8606),
+      at('freiburg', 'Freiburg', 7.8522, 47.9959, 900),
+      at('manhattan', 'Manhattan', -73.9857, 40.7484, 1800),
+      { id: 'buildings-world', label: '🏢 Buildings — world', type: 'mesh', url, global: true },
+    ];
+  }
   if (p.selectedFormat === 'threemx') {
     const tmx = (mdl: string) => `${MW}/stream/tileset.json?format=threemx&url=${encodeURIComponent(mdl)}`;
     // rawSrc = the actual .3mx/.3mxb source, NOT the MW-wrapped url — without it, toggling "raw url"

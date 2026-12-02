@@ -5,6 +5,31 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-02 (buildings on request)
+- **`/buildings/tileset.json`: Overture Maps buildings as 3D Tiles, made when a tile is asked for.** One tileset
+  for the whole world, for any 3D Tiles client (CesiumJS, Cesium for Unreal, 3DTilesRendererJS, the viewer's new
+  **🏢 Buildings** pill). Nothing to import or convert first.
+  - Footprints come from Overture's buildings PMTiles, one range read per tile. `&release=` names a release; without
+    it the server follows the latest one from Overture's STAC catalog.
+  - Each building is walls and a flat roof, as high as `height`, else `num_floors` × 3 m, else a default by class.
+    Parts replace their building, and a part that starts above the ground gets a base.
+  - Buildings stand on terrain (Mapterhorn, ellipsoidal heights). `&terrain=wgs84` puts them on the bare ellipsoid.
+  - Each tile has a feature id per building and an attribute table (`EXT_mesh_features`,
+    `EXT_structural_metadata`): id, name, class, subtype, roof shape, height, floors. Picking works in CesiumJS and
+    3DTilesRendererJS.
+  - A building on a tile edge is drawn once, whole, by the tile that holds its centre.
+  - Zooms 12 and 13 are coarse parents, zoom 14 has every building. The tree is explicit over the Web Mercator
+    grid and sent in pieces.
+  - `&transform=meshopt` gives quantized, meshopt-compressed tiles that keep the attribute table. Plain tiles are
+    gzipped on the wire.
+  - A first request for a tile takes 0.5 to 1.8 s (mostly elevation tiles), then a few milliseconds. Tiles of a
+    named release are cached for good.
+  - Overture buildings are ODbL: the attribution is in the tileset's and every tile's `asset.copyright`.
+- **Docs › Buildings on request:** the planning page became a how-to, with sizes, timings, limits and open
+  questions. The endpoint is in the API reference.
+- **`scripts/3dtr-harness.html`:** a stock 3DTilesRendererJS page for screenshots, next to the CesiumJS one. Both
+  have `window.PICK(x, y)` to read the attributes under a pixel.
+
 ### Changed — 2026-12-02 (night)
 - **Docs on GitHub Pages from both forks**: https://iconem.github.io/3dtiled-to-3dtiles/docs/ joins the jo-chemla
   site (Pages enabled on Iconem, the deploy job runs on both).

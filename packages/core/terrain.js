@@ -81,3 +81,62 @@ export async function sampleTerrain(id, lon, lat, zoom = 14) {
   }
   return null;
 }
+
+/** The tile at z/x/y, or the nearest ancestor that exists: { h, n, z, x, y }, or null. */
+async function tileOrAncestor(src, z, x, y) {
+  for (; z >= 0; z--, x >>= 1, y >>= 1) {
+    const t = await tile(src, z, x, y);
+    if (t) return { ...t, z, x, y };
+  }
+  return null;
+}
+
+/**
+ * Heights over one Web Mercator tile and a margin around it, on a grid that is regular in tile space: what a tile
+ * builder needs to sample thousands of points without a promise per point (the buildings adapter). Grid point
+ * (i, j), both from 0 to `cells + 2 * margin`, sits at tile coordinates `((i - margin) / cells, (j - margin) / cells)`,
+ * x to the east and y to the south, and is stored at `heights[j * side + i]`. Each point reads the elevation tile it
+ * falls in, so two neighbouring patches agree on the line they share. The elevation tiles are fetched together.
+ * @returns {Promise<{heights:Float32Array, side:number, cells:number, margin:number, min:number, max:number}|null>}
+ *   null for the bare ellipsoid (`wgs84`) and when no elevation tile could be read
+ */
+export async function terrainPatch(id, z, x, y, { cells = 256, margin = 4 } = {}) {
+  const src = TERRAINS[id];
+  if (!src) throw new Error(`unknown terrain "${id}" — ${Object.keys(TERRAINS).join(', ')}`);
+  if (src.flat) return null;
+  const zt = Math.min(z, src.maxZoom), k = 2 ** (zt - z), nt = 2 ** zt;
+  const side = cells + 2 * margin + 1;
+  // elevation-tile coordinates of the grid's first point and of one step
+  const u0 = (x - margin / cells) * k, v0 = (y - margin / cells) * k, du = k / cells;
+  const wrap = (tx) => ((tx % nt) + nt) % nt, clampY = (ty) => Math.max(0, Math.min(nt - 1, ty));
+  const x0 = Math.floor(u0), x1 = Math.floor(u0 + du * (side - 1)), y0 = Math.floor(v0), y1 = Math.floor(v0 + du * (side - 1));
+  const wanted = [];
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) wanted.push([tx, ty]);
+  const got = await Promise.all(wanted.map(([tx, ty]) => tileOrAncestor(src, zt, wrap(tx), clampY(ty))));
+  if (got.every((t) => !t)) return null;
+  const cols = x1 - x0 + 1;
+  const heights = new Float32Array(side * side);
+  let min = Infinity, max = -Infinity;
+  for (let j = 0; j < side; j++) {
+    const v = v0 + du * j, ty = Math.min(y1, Math.floor(v));
+    for (let i = 0; i < side; i++) {
+      const u = u0 + du * i, tx = Math.min(x1, Math.floor(u));
+      const t = got[(ty - y0) * cols + (tx - x0)];
+      let h = 0;
+      if (t) {
+        // the same clamped bilinear read as sampleTerrain, in the tile found (an ancestor covers 2^d tiles a side)
+        const s = 2 ** (zt - t.z);
+        const px = ((wrap(tx) + (u - tx)) / s - t.x) * t.n - 0.5, py = ((clampY(ty) + (v - ty)) / s - t.y) * t.n - 0.5;
+        const ax = Math.max(0, Math.min(t.n - 1, Math.floor(px))), ay = Math.max(0, Math.min(t.n - 1, Math.floor(py)));
+        const bx = Math.min(t.n - 1, ax + 1), by = Math.min(t.n - 1, ay + 1);
+        const fx = Math.max(0, Math.min(1, px - ax)), fy = Math.max(0, Math.min(1, py - ay));
+        const a = t.h[ay * t.n + ax] * (1 - fx) + t.h[ay * t.n + bx] * fx;
+        const b = t.h[by * t.n + ax] * (1 - fx) + t.h[by * t.n + bx] * fx;
+        h = a * (1 - fy) + b * fy;
+      }
+      heights[j * side + i] = h;
+      if (h < min) min = h; if (h > max) max = h;
+    }
+  }
+  return { heights, side, cells, margin, min, max };
+}
