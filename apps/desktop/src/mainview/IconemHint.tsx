@@ -28,7 +28,10 @@ export function IconemHeightHint({ src, params, onParams }: { src: string; param
     return () => { live = false; clearTimeout(t); };
   }, [want]);
 
-  const move = want && found?.src === want ? platformHeight(found.p) : null;
+  const looked = want && found?.src === want;
+  // not in any set of this app: a dataset newer than the manifest, or no Iconem set imported
+  if (looked && found!.p === null) return <Hint id="iconem-height" className="mt-2">Not in this app's Iconem set: refresh the set to see how the platform aligns it.</Hint>;
+  const move = looked ? platformHeight(found!.p) : null;
   if (!move) return null;
   if ('other' in move) return <Hint id="iconem-height" className="mt-2">The Iconem platform also turns or moves this dataset sideways: not applied here.</Hint>;
 

@@ -9,7 +9,6 @@ import type { DecomposedPlacement, Placement } from '../../../../packages/core/p
 /**
  * Renderer-agnostic contract both CesiumViewer and ThreeDTRjsViewer implement via
  * useImperativeHandle — TopBar/Sidebar call these without knowing which renderer is mounted.
- * See C:\Users\jonathan\.claude\plans\cuddly-jingling-rabbit.md.
  */
 export interface ViewerHandle {
   // skipAutoFrame: the caller is about to issue its OWN flyToCity() right after this — set true so

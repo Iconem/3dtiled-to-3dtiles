@@ -89,9 +89,9 @@ must agree with the vendored headers after every re-sync.
 | `.local/tile-server.env` | `VEXCEL_API_KEY=…` | the Vexcel cities in `world` |
 | `.local/3DTilesRendererJS` | Upstream clone with the fork branches | upstream PR follow-ups |
 | `.local/addskip-harness.mjs`, `addskip-diag.mjs`, `addskip-tree.mjs`, `src-loader.mjs` | Headless 3DTRjs traversal checks | reproducing #1781 |
-| `C:\Users\jonathan\AppData\Local\Temp\3dtiles-samples-repo` | Working copy of the samples repo | adding samples (or re-clone from GitHub) |
+| `%TEMP%\3dtiles-samples-repo` | Working copy of the samples repo | adding samples (or re-clone from GitHub) |
 
-Copy `.local/` from this worktree (`C:\Users\jonathan\.t3\worktrees\3d-tiles-converters\t3code-44db18b4\.local`)
+Copy `.local/` from this worktree (the `t3code-44db18b4` worktree)
 into the new checkout; the server reads `.local/tile-server.env` and `.local/aggregate-sets/` relative
 to the repo root (`AGGREGATE_SETS_DIR` overrides).
 

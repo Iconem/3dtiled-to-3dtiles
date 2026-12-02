@@ -55,6 +55,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Iconem share-links script: `--include-deleted[=<regex>]`** keeps datasets deleted on the platform (a soft
   delete, read with `showDeleted`) when they still have a live share link, marked `deletedAt`; it never creates a
   link for them. Owned projects only (linked ones refuse it).
+- **Desktop: a starting service** (tile server or terrain) gets the amber outline too, not only the amber dot.
+- **Desktop: an Iconem share link that no set of the app holds** now says so under the dataset field (a dataset
+  newer than the manifest, or no Iconem set imported), instead of showing nothing.
 - **Desktop: a stopped terrain service** keeps the usual text colour; amber is only its dot and outline.
 - **Desktop: scrolling back to the Dataset card** stops 80 px below the top of the window instead of flush with it.
 - **Docs › Tile raw input:** how splat-transform cuts a streamed SOG into chunks (count, size, the minimum that keeps
