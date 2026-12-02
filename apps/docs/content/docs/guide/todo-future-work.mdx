@@ -614,6 +614,26 @@ meshopt for point tiles because Draco skips `POINTS`, and `/stream?transform=mes
 Current state, updated 2026-11-02: [Directions: 3D Tiles 2.0 on glTF 2.1](/docs/references/3dtiles-gltf/gltf-2.1-3dtiles-2.0).
 `3DTILES_georeference` below has since become `EXT_georeference`, with its own spec text.
 
+**`EXT_georeference` (draft, read 2026-12-02).** [Spec](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0/extensions/2.1/Vendor/EXT_georeference),
+CesiumJS support tracked in [cesium#14068](https://github.com/CesiumGS/cesium/issues/14068). A glTF **node** carries
+`{ longitude, latitude, height }` (degrees, metres above the WGS84 ellipsoid, or another ellipsoid through
+`EXT_geospatial_crs`); optional, so in `extensionsUsed` only. It translates the node's local origin to that point and
+rotates it onto the tangent plane (geodetic normal): local `+y` up, `+z` north, `-x` east (so `+x` is west, the glTF
+y-up handedness). It applies **after** the node's own transform: a heading is the node's `rotation` about local `y`.
+
+How to conform ahead of ratification, without breaking 3D Tiles 1.1 clients:
+
+- Our placement already matches it: `&lon=&lat=&alt=` is the anchor (ellipsoid height), `&heading=` a rotation about
+  the up axis applied before the anchor. Keep that order and the ellipsoid height (not sea level) in every new
+  placement code path, and say so in the API reference.
+- Do **not** emit the extension on tile glTFs while the tileset `transform` also places them: a client that supports
+  it would apply the placement twice. Emit it only in a 3D Tiles 2.0 / glTF 2.1 output, where it replaces the
+  transform.
+- Meanwhile the tileset can carry the same numbers as data: `asset.extras.georeference = { longitude, latitude,
+  height, heading }` on placed and native-CRS tilesets, cheap to add and read by the Blender add-on and the viewer.
+- Note the axes when writing the root node: our ENU (`core/geo.js` `enuMatrix`) is x east, y north, z up for a
+  z-up tile; the glTF y-up node maps to east = `-x`, north = `+z`, up = `+y`.
+
 Per [CesiumGS/3d-tiles#803](https://github.com/CesiumGS/3d-tiles/issues/803) the plan is to
 **sunset 3D Tiles as a separate spec** and baseline 3D Tiles 2.0 on glTF 2.1, as extensions kept in
 [CesiumGS/glTF, branch `3d-tiles-2.0`](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0). The

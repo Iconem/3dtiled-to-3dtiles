@@ -162,6 +162,7 @@ export function App() {
     setTimeout(() => {
       const card = document.getElementById('dataset-card');
       if (!card) return;
+      card.style.scrollMarginTop = '80px';   // not flush with the window's top edge
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       card.classList.add('ring-2', 'ring-primary/60', 'transition-shadow');
       setTimeout(() => card.classList.remove('ring-2', 'ring-primary/60'), 1400);
@@ -312,7 +313,7 @@ export function App() {
     : terrainState.state === 'running' ? { text: 'Running', title: `The terrain service is running on port ${terrainState.port}`, dot: 'bg-success', cls: '' }
     : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: '' }
     : terrainState.state === 'error' ? { text: 'Error', title: 'The terrain service failed: see the Terrain tab', dot: 'bg-destructive', cls: '' }
-    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-500 text-amber-700 dark:border-amber-400/70 dark:text-amber-400' };
+    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-500 dark:border-amber-400/70' };
   const status = !tilePort
     ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning' }
     : serverUp === false

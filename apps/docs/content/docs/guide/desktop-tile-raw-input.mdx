@@ -109,8 +109,22 @@ It is written on the tool's line, and the button reads *Download and run* when a
 ## The options
 
 The options are the tool's own, with its defaults. The rarer ones are under *More options*, next to the equivalent
-command line. A cloud or a mesh without a georeference takes a CRS or a longitude and latitude there. Another input
-starts from the defaults again: the CRS typed for one file is not carried to the next.
+command line. A cloud or a mesh without a georeference takes a CRS or a longitude and latitude there. The CRS stays
+when you switch tools, and the command shows it as each tool reads it (a proj4 string for PotreeConverter, a bare
+code for py3dtiles, point-tiler and mago, `EPSG:n` for the others). Another input starts from the defaults again:
+the CRS typed for one file is not carried to the next.
+
+### Streamed SOG chunks (splat-transform)
+
+splat-transform cuts each level of a streamed SOG into chunks. A chunk is split when it holds more than *Splats per
+chunk* (`--lod-chunk-count`, 512 thousand), or when it is wider than *Chunk size* (`--lod-chunk-extent`, 16 m) and
+holds more than *Do not split below* (`--lod-chunk-min`, 8 thousand). That minimum keeps sparse regions (sky,
+distant background) from becoming thousands of near-empty chunks: below it a region stays one chunk however wide it
+is. A high chunk count on a scene of very uneven density gives few large chunks, and the sparse parts can end up
+with a single chunk across every level; lower it, or the chunk size, when far or sparse areas show holes. The
+[splat-transform README](https://github.com/playcanvas/splat-transform#lod-options) has the details
+([issue #187](https://github.com/playcanvas/splat-transform/issues/187)). Before 3.4, `-C` was the chunk count;
+it now means `--filter-cluster`.
 
 ### A list of attributes
 

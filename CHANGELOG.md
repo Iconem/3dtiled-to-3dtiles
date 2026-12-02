@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-02 (night)
+- **Docs on GitHub Pages from both forks**: https://iconem.github.io/3dtiled-to-3dtiles/docs/ joins the jo-chemla
+  site (Pages enabled on Iconem, the deploy job runs on both).
+- **Desktop: a stopped terrain service** keeps the usual text colour; amber is only its dot and outline.
+- **Desktop: scrolling back to the Dataset card** stops 80 px below the top of the window instead of flush with it.
+- **Docs › Tile raw input:** how splat-transform cuts a streamed SOG into chunks (count, size, the minimum that keeps
+  sparse regions whole; `-C` is no longer the chunk count), from splat-transform#187, and the CRS staying across
+  tools.
+- **Docs › future work: `EXT_georeference`** (draft glTF 2.1 extension, cesium#14068): what it says (node anchor in
+  lon/lat/ellipsoid height, `+y` up, `+z` north, heading as the node's own rotation) and how to conform ahead of it
+  without placing tiles twice for 3D Tiles 1.1 clients.
+
 ### Changed — 2026-12-02 (evening)
 - **Docs: the deck on the home page too**, under the cards.
 - **The Media: slide decks release is only refreshed when `slides/` changed** (or on a manual run); a docs-only

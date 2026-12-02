@@ -10,8 +10,8 @@ name: Docs on GitHub Pages, deck PDF on the release
 # docs.3dtiled.iconem.com) stays the main deployment; this is the same static export on Pages, at
 # https://<owner>.github.io/<repo>/docs/.
 #
-# Pages is published from jo-chemla only (Settings > Pages > Source: GitHub Actions); the Iconem fork runs the same
-# workflow and refreshes its own release, without a Pages site.
+# Pages is published from both forks (Settings > Pages > Source: GitHub Actions): jo-chemla.github.io and
+# iconem.github.io, each under /3dtiled-to-3dtiles/docs/. A fork without Pages enabled fails only its deploy job.
 on:
   push:
     branches: [main]
@@ -130,7 +130,7 @@ jobs:
           ls -la pdf
 
   deploy:
-    if: github.repository == 'jo-chemla/3dtiled-to-3dtiles'
+    if: github.repository == 'jo-chemla/3dtiled-to-3dtiles' || github.repository == 'Iconem/3dtiled-to-3dtiles'
     needs: build
     runs-on: ubuntu-latest
     permissions:
