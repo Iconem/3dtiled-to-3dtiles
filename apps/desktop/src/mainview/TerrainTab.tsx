@@ -355,7 +355,7 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
   const pill: Record<string, { label: string; cls: string }> = {
     running: { label: 'Running', cls: HEALTH_LOOK.ok.cls },
     error: { label: 'Error', cls: HEALTH_LOOK.err.cls },
-    starting: { label: 'Starting', cls: '' },
+    starting: { label: 'Starting', cls: 'border-amber-500 text-foreground dark:border-amber-400/70' },
     installing: { label: 'Downloading', cls: '' },
     stopped: { label: 'Stopped', cls: 'border-amber-500 text-foreground dark:border-amber-400/70' },
     missing: { label: 'Not installed', cls: '' },

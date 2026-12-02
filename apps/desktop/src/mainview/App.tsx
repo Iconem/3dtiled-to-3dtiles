@@ -70,6 +70,8 @@ const WORKERS_KEY = '3dtiled-desktop-tile-workers';
 const BING_KEY = '3dtiled-desktop-show-bing';
 // The header's service pills: a dot, the service, its state; a click opens its tab.
 const TAB_KEY = '3dtiled-desktop-tab';
+/** A pill waiting on something (starting, stopped): amber dot and outline, the text in its usual colour. */
+const AMBER_OUTLINE = 'border-amber-500 dark:border-amber-400/70';
 const pillCls = 'flex h-6 items-center gap-1.5 cursor-pointer rounded-full border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 const footLink = 'rounded text-muted-foreground no-underline hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 
@@ -311,11 +313,11 @@ export function App() {
   }, []);
   const terrainPill = !terrainState ? null
     : terrainState.state === 'running' ? { text: 'Running', title: `The terrain service is running on port ${terrainState.port}`, dot: 'bg-success', cls: '' }
-    : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: '' }
+    : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: AMBER_OUTLINE }
     : terrainState.state === 'error' ? { text: 'Error', title: 'The terrain service failed: see the Terrain tab', dot: 'bg-destructive', cls: '' }
-    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-500 dark:border-amber-400/70' };
+    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: AMBER_OUTLINE };
   const status = !tilePort
-    ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning' }
+    ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning', cls: AMBER_OUTLINE }
     : serverUp === false
       ? { text: 'Server not answering', title: `The tile-server does not answer on port ${tilePort}`, dot: 'bg-destructive' }
       : { text: 'Running', title: `The tile-server is ${serverUp ? 'running' : 'ready'} on port ${tilePort}: nothing is uploaded, the conversion happens on this machine`, dot: 'bg-success' };
@@ -338,7 +340,7 @@ export function App() {
         <header className="mb-4 flex items-center gap-2">
           <h1 className="m-0 mr-2 text-lg font-semibold tracking-tight">3D Tiled</h1>
           <Tip text={status.title} side="bottom">
-            <button type="button" id="status" className={pillCls} onClick={() => setTab('stream')}>
+            <button type="button" id="status" className={cn(pillCls, 'cls' in status && status.cls)} onClick={() => setTab('stream')}>
               <span className={cn('size-2 rounded-full', status.dot)} /><span className="font-medium text-foreground">Tile server</span>{status.text}
             </button>
           </Tip>
