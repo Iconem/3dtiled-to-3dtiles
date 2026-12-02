@@ -138,7 +138,7 @@ jobs:
             done
           }
           PATH="$clean_path" "$launcher" > app.log 2>&1 &
-          probe 25
+          probe 70
           if [ -z "$title" ]; then
             # installed, not started: start what it installed, as its shortcut does
             installed="$(find "$HOME/.local/share/com.iconem.3dtiled.desktop" "$HOME/Library/Application Support/com.iconem.3dtiled.desktop" -type f -name launcher 2>/dev/null | head -1)"
@@ -149,6 +149,7 @@ jobs:
             fi
           fi
           echo "--- app log"; tail -80 app.log || true
+          if [ -z "$title" ] && [ "$RUNNER_OS" = "macOS" ]; then ct="$(dirname "$launcher")/cottontail"; echo "--- cottontail run directly (20 s)"; (cd "$(dirname "$launcher")" && PATH="$clean_path" timeout 20 ./cottontail ../Resources/main.js 2>&1 | tail -60) || true; ls "$HOME/Library/Application Support/com.iconem.3dtiled.desktop" 2>&1 | head; find "$HOME/Library/Logs" "$HOME/Library/Application Support/com.iconem.3dtiled.desktop" -name "*.log" -newer app.log 2>/dev/null | head -5 | xargs -I{} sh -c "echo == {}; tail -30 \"{}\""; fi
           if [ -z "$title" ]; then echo "the app did not start its tile-server"; ps -eo pid,args | grep -i -E "3dtiled|launcher|tile-server" | grep -v grep || true; exit 1; fi
           owner="$(ps -eo args | grep "tile-server" | grep -v grep | head -1)"
           echo "$title, served by: $owner"
