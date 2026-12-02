@@ -26,6 +26,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   itself is not emitted. Other `asset.extras` are kept.
 - **Tile server: `&dz=<m>`** moves a dataset already on the globe (its own georeference, or a placement) along the
   ellipsoid normal at its anchor, for `/stream`, `/convert` and `/tiles`; ignored for a local dataset.
+- **Desktop: the Iconem platform's height, one click away.** For an Iconem share link, the app looks the URL up in
+  the set manifests it already has (its sets folder, the shared one; no platform login) and, when the platform's
+  shift and scene offsets only move the point cloud up or down, says by how much under the dataset field with an
+  Apply button (sets `&dz=`; Undo takes it back). A shift that turns it or moves it sideways is only mentioned.
 
 ### Changed — 2026-12-02 (evening)
 - **Docs: the deck on the home page too**, under the cards.

@@ -389,6 +389,7 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			cancelCli: ({ id }) => cli.cancel(id),
 			terrainService: ({ action, port }) => terrain.request(action, port),
 			aggregateSets: (p) => aggregateSets.request(p),
+			setPlacement: ({ url }) => aggregateSets.placementFor(url),
 
 			readLibrary: async () => {
 				const { readFile } = await import("node:fs/promises");

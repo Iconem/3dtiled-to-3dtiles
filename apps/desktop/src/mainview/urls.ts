@@ -58,8 +58,37 @@ export function advancedParams(o: DatasetOptions): string {
     if (v && opt.choices.some((c) => c.value === v)) q.set(opt.key, v);
   }
   if (q.has('centroids')) q.delete('sh');           // a point has no harmonics
+  // dz: a vertical move in metres along local up, for a dataset already on the globe (the Iconem height hint sets it)
+  const dz = Number(given.get('dz'));
+  if (given.get('dz') && Number.isFinite(dz) && dz !== 0 && fmt !== 'aggregate' && fmt !== 'bing') q.set('dz', String(dz));
   return q.toString();
 }
+
+/** What a set manifest says of a dataset's placement on its platform (the `setPlacement` RPC). */
+export interface PlatformPlacement { format: string; shift?: number[]; googleOffset?: number; cesiumOffset?: number; epsg?: string }
+
+/**
+ * The net height a platform moves a point cloud by, combined as the server's aggregate-placement.js does (the shift
+ * first, then minus the Google offset, or else plus a typed Cesium offset, along local up): `{ dz }` when that is all
+ * it does, `{ other: true }` when its shift also turns, scales or moves it sideways, null when it moves nothing or is
+ * not a point cloud (a 3D Tiles shift goes through the tileset's own frame, not along up).
+ */
+export function platformHeight(p: PlatformPlacement | null): { dz: number } | { other: true } | null {
+  if (!p || (p.format !== 'potree' && p.format !== 'copc')) return null;
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+  let dz = 0;
+  if (p.shift?.length === 16) {
+    const s = p.shift;
+    if (I.some((v, i) => Math.abs(s[i]! - v) > 1e-6) || Math.abs(s[15]! - 1) > 1e-6 || Math.hypot(s[12]!, s[13]!) > 0.005) return { other: true };
+    dz = s[14]!;
+  }
+  dz += p.googleOffset ? -p.googleOffset : p.cesiumOffset ? p.cesiumOffset : 0;
+  dz = Math.round(dz * 1000) / 1000;
+  return dz ? { dz } : null;
+}
+
+/** Metres as the hint shows them: up to 2 decimals, a real minus sign. */
+export const metres = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(Math.round(v * 100) / 100)} m`;
 
 /**
  * `/tiles` is the front door: it dispatches to /stream for cache=none|hierarchy and /convert for

@@ -19,6 +19,18 @@ export interface AggregateSetInfo {
   /** In the shared folder of Settings (a NAS), not the app's own: listed and baked, never removed from here. */
   shared: boolean;
 }
+/**
+ * The placement a set manifest records for one dataset URL (scripts/iconem-share-links.mjs: the Iconem platform's
+ * asset shift and its scene's offsets), nothing else of the entry. `cesiumOffset` only when typed on the platform.
+ */
+export interface SetPlacement {
+  format: string;
+  /** Column-major 4×4, in the dataset's own frame. */
+  shift?: number[];
+  googleOffset?: number;
+  cesiumOffset?: number;
+  epsg?: string;
+}
 export interface AggregateSetsResult {
   dir: string;
   /** The shared folder chosen in Settings, or null. */
@@ -101,6 +113,11 @@ export interface DesktopRPC {
       aggregateSets: {
         params: { action: 'list' } | { action: 'import'; src: string; name?: string } | { action: 'remove'; name: string } | { action: 'shared'; folder: string | null };
         response: AggregateSetsResult;
+      };
+      /** The placement fields of the entry for this URL in the app's set manifests (its folder, then the shared one), or null. */
+      setPlacement: {
+        params: { url: string };
+        response: SetPlacement | null;
       };
       /** Where a short link (dub.sh…) leads: its redirects followed, up to 5, the last address returned ('' on failure). */
       resolveLink: {
