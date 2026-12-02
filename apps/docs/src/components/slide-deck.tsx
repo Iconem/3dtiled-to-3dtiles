@@ -102,7 +102,7 @@ export function SlideDeckEmbed({ pages = 20 }: { pages?: number }) {
         />
       </div>
       <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
-        <span>{pages} pages · click the deck, then the arrows</span>
+        <span>{pages} pages Â· click the deck, then the arrows</span>
         <button type="button" className={`${linkClass} text-fd-foreground`} onClick={fullscreen}>
           full screen
         </button>
