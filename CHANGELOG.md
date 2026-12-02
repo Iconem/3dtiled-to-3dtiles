@@ -8,6 +8,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed — 2026-12-02 (night)
 - **Docs on GitHub Pages from both forks**: https://iconem.github.io/3dtiled-to-3dtiles/docs/ joins the jo-chemla
   site (Pages enabled on Iconem, the deploy job runs on both).
+- **Iconem share-links script: `--include-deleted[=<regex>]`** keeps datasets deleted on the platform (a soft
+  delete, read with `showDeleted`) when they still have a live share link, marked `deletedAt`; it never creates a
+  link for them. Owned projects only (linked ones refuse it).
 - **Desktop: a stopped terrain service** keeps the usual text colour; amber is only its dot and outline.
 - **Desktop: scrolling back to the Dataset card** stops 80 px below the top of the window instead of flush with it.
 - **Docs › Tile raw input:** how splat-transform cuts a streamed SOG into chunks (count, size, the minimum that keeps
