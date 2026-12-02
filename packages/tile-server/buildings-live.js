@@ -2,7 +2,7 @@
  * buildings-live.js — buildings made on request: **Overture Maps footprints → OGC 3D Tiles**, extruded when a tile
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
- *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&dz=<m>][&transform=meshopt]
+ *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&dz=<m>][&roofs=flat][&transform=meshopt]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
  *   GET /buildings/<z>/<x>/<y>.glb    one tile's buildings (zooms 12 to 14)
  *
@@ -42,7 +42,7 @@ const tiles = sizedLru(256 * 1024 * 1024);       // finished GLBs (and their gzi
 const fragments = sizedLru(32 * 1024 * 1024);    // tileset JSON text
 const patches = sizedLru(64 * 1024 * 1024);      // terrain patches of fragment roots
 
-/** What a request asks for: { release, named, terrain, dz, meshopt, query }; throws a 400 on a bad value. */
+/** What a request asks for: { release, named, terrain, dz, roofs, meshopt, query }; throws a 400 on a bad value. */
 async function options(u) {
   const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
   const asked = u.searchParams.get('release');
@@ -55,9 +55,12 @@ async function options(u) {
   if (transform && transform !== 'meshopt') throw bad(`unknown transform "${transform}" — meshopt`);
   const dz = u.searchParams.has('dz') ? Number(u.searchParams.get('dz')) : 0;
   if (!Number.isFinite(dz) || Math.abs(dz) > 10000) throw bad('dz is a number of metres');
+  const roofsAsked = u.searchParams.get('roofs') || 'shaped';
+  if (roofsAsked !== 'shaped' && roofsAsked !== 'flat') throw bad(`unknown roofs "${roofsAsked}" — shaped, flat`);
+  const roofs = roofsAsked !== 'flat';
   // every URI below the root names the release, so what it points to never changes
-  const query = `?release=${release}` + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (transform ? `&transform=${transform}` : '');
-  return { release, named, terrain, dz, meshopt: transform === 'meshopt', query };
+  const query = `?release=${release}` + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (roofs ? '' : '&roofs=flat') + (transform ? `&transform=${transform}` : '');
+  return { release, named, terrain, dz, roofs, meshopt: transform === 'meshopt', query };
 }
 
 async function fragmentText(z, x, y, o) {
@@ -82,7 +85,7 @@ function tile(z, x, y, o) {
       terrainPatch(o.terrain, z, x, y).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
     ]);
     if (!mvt) return null;
-    const args = { mvt, z, x, y, patch, dz: o.dz, meshopt: o.meshopt, release: o.release };
+    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, meshopt: o.meshopt, release: o.release };
     const here = () => buildingsTileTask(args);
     const pool = tilePoolFor(BUILDINGS_TASKS);
     const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();

@@ -290,7 +290,7 @@ test('mesh: the frame follows the curve of the earth', () => {
 
 test('mesh: the table has one row per building drawn, in feature id order', () => {
   const mesh = buildTileMesh({ extent: 4096, features: [
-    feature([[rect(1000, 1000, 10, 10)]], { id: 'x', '@name': 'Hall', class: 'civic', num_floors: 3, roof_shape: 'gabled' }),
+    feature([[rect(1000, 1000, 10, 10)]], { id: 'x', '@name': 'Hall', class: 'civic', num_floors: 3, roof_shape: 'flat' }),
     feature([[rect(1500, 1000, 10, 10)]], { id: 'gone', height: 5, min_height: 5 }),      // no height left: not drawn
     { ...feature([[rect(2000, 1000, 10, 10)]], { id: 'y', height: 40, min_height: 10 }), part: true },
   ] }, TILE);
@@ -299,6 +299,8 @@ test('mesh: the table has one row per building drawn, in feature id order', () =
   assert.deepEqual(mesh.table.name, ['Hall', '']);
   assert.deepEqual(mesh.table.height, [9, 40]);
   assert.deepEqual(mesh.table.height_source, ['num_floors', 'height']);
+  assert.deepEqual(mesh.table.roof_shape, ['flat', '']);
+  assert.deepEqual(mesh.table.roof, ['flat', 'flat']);
   assert.deepEqual(mesh.table.is_part, [0, 1]);
   assert.deepEqual([...new Set(mesh.featureIds)], [0, 1]);
 });

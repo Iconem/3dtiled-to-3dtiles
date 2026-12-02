@@ -11,11 +11,15 @@
  * `min_floor`) lifts the base. The ground under a building is the lowest terrain under its footprint; under a
  * building cut at the tile's edge it is the lowest terrain where the footprint crosses that edge, which the
  * neighbouring tile computes the same.
+ *
+ * Roofs: flat, or what roofs.js plans from `roof_shape` (see there). A stated `height` is to the top of the roof;
+ * a height guessed from floors or from the class is the walls', and a pitched roof goes on top of it.
  */
 import earcut from 'earcut';
 import { llhToEcef, enuFrame } from '../../core/ecef.js';
 import { tileLon, tileLat } from './grid.js';
 import { ringArea, cleanRing } from './footprints.js';
+import { planRoof, roofFaces } from './roofs.js';
 
 export const FLOOR_M = 3;
 export const DEFAULT_HEIGHT = 6;
@@ -143,6 +147,23 @@ export function wall(mesh, a, b, bottom, topA, topB, color, id) {
   mesh.face(pts, tris, normal, color, id);
 }
 
+/**
+ * A wall whose top is not level: the footprint edge a→b from `bottom` up to `tops`, the [e, n, h] points of its top
+ * from a to b (under a gable: the two eaves and the ridge). One face with one edge on the ground, so that it meets
+ * the base and its neighbours edge to edge. The top of an envelope roof never dips between two points, so the face
+ * is convex and a fan from its first corner fills it.
+ */
+export function wallUnder(mesh, a, b, bottom, tops, color, id) {
+  const ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey);
+  if (len < 1e-6) return;
+  const pts = [[a[0], a[1], bottom], [b[0], b[1], bottom]];
+  for (let k = tops.length - 1; k >= 0; k--) if (tops[k][2] - bottom >= 1e-4) pts.push(tops[k]);
+  if (pts.length < 3) return;
+  const tris = [];
+  for (let k = 1; k + 1 < pts.length; k++) tris.push(0, k, k + 1);
+  mesh.face(pts, tris, [ey / len, -ex / len, 0], color, id);
+}
+
 const CUT_X0 = 1, CUT_X1 = 2, CUT_Y0 = 4, CUT_Y1 = 8;
 /** Two points of a clipped footprint that both lie on the same edge of the tile: the edge between them is the cut. */
 export const onCut = (a, b) => ((a[2] | 0) & (b[2] | 0)) !== 0;
@@ -170,19 +191,37 @@ export function localPolygon(polygon, frame, extent, clipped, minArea = 0.5, tol
   return rings.length ? rings : null;
 }
 
+/** The underside of a part that starts above the ground. */
+function baseFace(mesh, rings, bottom, color, id) {
+  const tris = triangulate(rings);
+  for (let i = 0; i < tris.length; i += 3) { const t = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = t; }
+  mesh.face(rings.flat().map((p) => [p[0], p[1], bottom]), tris, [0, 0, -1], color, id);
+}
+
 /** A flat-roofed block: walls from `bottom` to `top`, a cap, and a base when it does not stand on the ground. */
 export function flatBlock(mesh, rings, bottom, top, hasBase, colors, id) {
-  const pts = rings.flat(), tris = triangulate(rings);
-  mesh.face(pts.map((p) => [p[0], p[1], top]), tris, [0, 0, 1], colors.roof, id);
-  if (hasBase) {
-    const flipped = tris.slice();
-    for (let i = 0; i < flipped.length; i += 3) { const t = flipped[i + 1]; flipped[i + 1] = flipped[i + 2]; flipped[i + 2] = t; }
-    mesh.face(pts.map((p) => [p[0], p[1], bottom]), flipped, [0, 0, -1], colors.facade, id);
-  }
+  mesh.face(rings.flat().map((p) => [p[0], p[1], top]), triangulate(rings), [0, 0, 1], colors.roof, id);
+  if (hasBase) baseFace(mesh, rings, bottom, colors.facade, id);
   for (const ring of rings) for (let i = 0, n = ring.length; i < n; i++) {
     const a = ring[i], b = ring[(i + 1) % n];
     if (!onCut(a, b)) wall(mesh, a, b, bottom, top, top, colors.facade, id);
   }
+}
+
+/**
+ * A block under a planned roof (roofs.js): the roof's faces, walls that rise to meet them, a base if needed.
+ * Returns false, having drawn nothing, when the roof cannot be built on this footprint.
+ */
+export function roofedBlock(mesh, rings, bottom, roof, hasBase, colors, id) {
+  const built = roofFaces(rings, roof, bottom);
+  if (!built) return false;
+  for (const f of built.roof) {
+    if (f.fan) mesh.face(f.rings[0], f.rings[0].length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2], f.normal, colors.roof, id);
+    else mesh.face(f.rings.flat(), triangulate(f.rings), f.normal, colors.roof, id);
+  }
+  for (const w of built.walls) wallUnder(mesh, w.a, w.b, bottom, w.tops, colors.facade, id);
+  if (hasBase) baseFace(mesh, rings, bottom, colors.facade, id);
+  return true;
 }
 
 /** The ground under a feature: see the file comment. */
@@ -199,15 +238,17 @@ function groundOf(feature, extent, groundAt) {
 /**
  * The mesh and the attribute table of one tile.
  * @param {{features:object[], extent:number}} footprints from tileFootprints
- * @param {{z:number, x:number, y:number, patch?:object|null, dz?:number, minArea?:number, tolerance?:number}} o the
- *   tile, its terrain patch, metres to add to every ground height (`&dz=`), and for a coarse parent tile: the
- *   smallest footprint kept (m²) and how far a simplified outline may stray from the footprint (m)
+ * @param {{z:number, x:number, y:number, patch?:object|null, dz?:number, roofs?:boolean, minArea?:number, tolerance?:number}} o
+ *   the tile, its terrain patch, metres to add to every ground height (`&dz=`), whether roofs other than flat are
+ *   built, and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline may
+ *   stray from the footprint (m)
  */
-export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, minArea = 0.5, tolerance = 0.02 }) {
+export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, minArea = 0.5, tolerance = 0.02 }) {
   const frame = tileFrame(z, x, y);
   const groundAt = groundSampler(patch, extent);
   const mesh = new MeshWriter(frame.R);
-  const table = { id: [], name: [], class: [], subtype: [], roof_shape: [], height: [], min_height: [], num_floors: [], height_source: [], is_part: [] };
+  const table = { id: [], name: [], class: [], subtype: [], roof_shape: [], roof: [], height: [], min_height: [], num_floors: [], height_source: [], is_part: [] };
+  const built = {};   // roofs built, by shape
   let minH = Infinity, maxH = -Infinity;
 
   for (const feature of features) {
@@ -216,28 +257,34 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
     if (!(height > base)) continue;
     const ground = groundOf(feature, extent, groundAt) + dz;
     const id = table.id.length;
-    const colors = { facade: colorOf(props.facade_color, FACADE), roof: colorOf(props.roof_color, FLAT_ROOF) };
-    let drawn = false;
+    const facade = colorOf(props.facade_color, FACADE);
+    let drawn = false, top = height, shape = 'flat';
     for (const polygon of feature.polygons) {
       const rings = localPolygon(polygon, frame, extent, feature.mode === 'clipped', minArea, tolerance);
       if (!rings) continue;
-      flatBlock(mesh, rings, ground + base, ground + height, base > 0, colors, id);
+      // a building cut at the tile edge is half a footprint: no roof can be planned on it
+      const roof = roofs && feature.mode === 'whole' ? planRoof(props, rings, { total: height - base, explicit: source === 'height' }) : null;
+      if (roof && roofedBlock(mesh, rings, ground + base, roof, base > 0, { facade, roof: colorOf(props.roof_color, PITCHED_ROOF) }, id)) {
+        shape = roof.shape; top = Math.max(top, base + roof.eave + roof.height);
+      } else flatBlock(mesh, rings, ground + base, ground + height, base > 0, { facade, roof: colorOf(props.roof_color, FLAT_ROOF) }, id);
       drawn = true;
     }
     if (!drawn) continue;
+    built[shape] = (built[shape] || 0) + 1;
     if (ground + base < minH) minH = ground + base;
-    if (ground + height > maxH) maxH = ground + height;
+    if (ground + top > maxH) maxH = ground + top;
     table.id.push(String(props.id ?? ''));
     table.name.push(String(props['@name'] ?? ''));
     table.class.push(String(props.class ?? ''));
     table.subtype.push(String(props.subtype ?? ''));
     table.roof_shape.push(String(props.roof_shape ?? ''));
-    table.height.push(height);
+    table.roof.push(shape);
+    table.height.push(top);
     table.min_height.push(base);
     table.num_floors.push(floors);
     table.height_source.push(source);
     table.is_part.push(feature.part ? 1 : 0);
   }
-  return { ...mesh.arrays(), table, count: table.id.length, transform: frame.transform,
+  return { ...mesh.arrays(), table, count: table.id.length, roofs: built, transform: frame.transform,
     heights: table.id.length ? [minH, maxH] : [0, 0] };
 }

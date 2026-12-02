@@ -28,7 +28,9 @@ export function ringArea(ring) {
 /** Drop the closing point, repeated points, and points within `tol` of the line through their neighbours. */
 export function cleanRing(ring, tol = 0) {
   let pts = ring.slice();
-  if (pts.length > 1) { const a = pts[0], b = pts[pts.length - 1]; if (a[0] === b[0] && a[1] === b[1]) pts.pop(); }
+  // the closing point, or one within the tolerance of the first: left in, the first would go as its repeat and it
+  // would then go as a point on the line to the first, taking a real corner away
+  while (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= tol) pts.pop();
   // again until nothing goes: taking a spike's tip out leaves its two feet on one point
   for (let before = Infinity; pts.length >= 3 && pts.length < before;) {
     before = pts.length;

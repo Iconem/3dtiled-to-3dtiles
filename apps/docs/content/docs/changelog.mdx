@@ -8,6 +8,24 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-02 (roofs on the buildings)
+- **`/buildings`: roofs other than flat.** Zoom 14 tiles build the roof that Overture's `roof_shape` states:
+  gabled, hipped, half-hipped, gambrel, mansard, saltbox, round and skillion roofs, and pyramids, cones, domes and
+  onion domes.
+  - A ridge roof is the lower envelope of a few planes laid on the footprint's bounding rectangle. Walls rise to
+    meet it, gable ends included. `roof_orientation` and `roof_direction` turn the ridge; a skillion roof falls
+    towards `roof_direction`.
+  - `roof_height` is used when stated, else a usual pitch. A stated `height` is to the top of the roof; a height
+    guessed from floors is the walls', and the roof goes on top.
+  - A ridge roof needs a footprint with no courtyard that fills 80 % of its bounding rectangle. An L or U shape,
+    a building cut at a tile edge and the coarse parent tiles keep a flat roof.
+  - Built: 77 % of the stated roofs in a central Paris tile, 83 % in Freiburg, 96 % in Manhattan, for 15 to 25 ms
+    more per tile.
+  - The attribute table gains `roof` (what the mesh has) beside `roof_shape` (what the source states), and
+    `height` is to the top of the roof. `&roofs=flat` turns the shapes off.
+- **Fixed: a footprint could lose a corner** when its first and last points were within the simplification
+  tolerance of each other.
+
 ### Added — 2026-12-02 (buildings on request)
 - **`/buildings/tileset.json`: Overture Maps buildings as 3D Tiles, made when a tile is asked for.** One tileset
   for the whole world, for any 3D Tiles client (CesiumJS, Cesium for Unreal, 3DTilesRendererJS, the viewer's new

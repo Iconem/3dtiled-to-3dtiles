@@ -756,7 +756,7 @@
           "buildings"
         ],
         "summary": "GET /buildings/tileset.json — Overture Maps buildings → OGC 3D Tiles",
-        "description": "A worldwide tileset of extruded buildings, built on request from Overture Maps' buildings PMTiles (ODbL; attribution in asset.copyright). The tree is explicit over the Web Mercator grid and lazy: this root holds zooms 0 to 2, deeper levels come as external tilesets. Zooms 12 and 13 are coarse parents, zoom 14 holds every building. Each tile is a GLB with a feature id per building (EXT_mesh_features) and an attribute table (EXT_structural_metadata): id, name, class, subtype, roof_shape, height, min_height, num_floors, height_source, is_part.",
+        "description": "A worldwide tileset of extruded buildings, built on request from Overture Maps' buildings PMTiles (ODbL; attribution in asset.copyright). The tree is explicit over the Web Mercator grid and lazy: this root holds zooms 0 to 2, deeper levels come as external tilesets. Zooms 12 and 13 are coarse parents, zoom 14 holds every building. Each tile is a GLB with a feature id per building (EXT_mesh_features) and an attribute table (EXT_structural_metadata): id, name, class, subtype, roof_shape, roof, height, min_height, num_floors, height_source, is_part.",
         "parameters": [
           {
             "name": "release",
@@ -790,6 +790,19 @@
               "default": 0
             },
             "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
           },
           {
             "name": "transform",
@@ -879,6 +892,19 @@
             "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
           },
           {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
             "name": "transform",
             "in": "query",
             "schema": {
@@ -906,7 +932,7 @@
           "buildings"
         ],
         "summary": "GET /buildings/<z>/<x>/<y>.glb — one tile of buildings",
-        "description": "The buildings of one Web Mercator tile (zooms 12 to 14) as a GLB, in metres east, north and up of the tile centre (the tile's transform in the tileset places it). Walls, a roof, and a base for parts that start above the ground; a feature id per building and an attribute table. A building on a tile edge is drawn by one tile only.",
+        "description": "The buildings of one Web Mercator tile (zooms 12 to 14) as a GLB, in metres east, north and up of the tile centre (the tile's transform in the tileset places it). Walls, a roof (shaped as roof_shape states at zoom 14, flat otherwise), and a base for parts that start above the ground; a feature id per building and an attribute table. A building on a tile edge is drawn by one tile only.",
         "parameters": [
           {
             "name": "z",
@@ -967,6 +993,19 @@
               "default": 0
             },
             "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
           },
           {
             "name": "transform",
