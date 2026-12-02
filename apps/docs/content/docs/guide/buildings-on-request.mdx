@@ -26,7 +26,7 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 ## Use it
 
 ```
-GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&transform=meshopt]
+GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&dz=<m>][&transform=meshopt]
 ```
 
 Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
@@ -37,6 +37,7 @@ set, for example under a photogrammetry scan.
 |---|---|---|
 | `release` | the latest | An Overture release, such as `2026-11-18.0`. Without it the server asks Overture's STAC catalog for the latest one, every 6 hours. |
 | `terrain` | `mapterhorn-ellipsoid` | The terrain buildings stand on. `wgs84` puts them on the bare ellipsoid, for a client that draws no terrain. `mapterhorn` and `terrarium` are in sea-level heights. |
+| `dz` | 0 | Metres added to every building's ground height, for a client whose terrain sits higher or lower. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
 
 Two environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none, and
@@ -182,7 +183,7 @@ is an open question, not legal advice.
   tile corner may show a small step in height between its parts.
 - **Terrain mismatch.** Buildings stand on Mapterhorn terrain, in ellipsoidal heights. Over another terrain
   (Cesium World Terrain, Google 3D Tiles) they float or sink by up to a few metres. 3D Tiles has no
-  clamp-to-ground.
+  clamp-to-ground. `&dz=` moves all of them by a fixed amount, which is enough over one city.
 - **Tile regions** allow 500 m above the highest ground for buildings; nothing is taller today except a few
   towers, which a client may cull when only their top is in view.
 - **A z14 tile is not split further.** The densest ones measured stay under 10 MB uncompressed.

@@ -17,10 +17,10 @@ export const BUILDINGS_TASKS = new URL(import.meta.url).href;
 export const LEVEL_DETAIL = { 12: { minArea: 800, tolerance: 2 }, 13: { minArea: 250, tolerance: 1 } };
 
 /**
- * @param {{mvt:Uint8Array, z:number, x:number, y:number, patch?:object|null, meshopt?:boolean, release?:string}} a
+ * @param {{mvt:Uint8Array, z:number, x:number, y:number, patch?:object|null, dz?:number, meshopt?:boolean, release?:string}} a
  * @returns {Promise<Uint8Array>} the GLB (one with an empty scene when the tile draws no building)
  */
-export async function buildingsTileTask({ mvt, z, x, y, patch = null, meshopt = false, release }) {
-  const mesh = buildTileMesh(tileFootprints(mvt), { z, x, y, patch, ...LEVEL_DETAIL[z] });
+export async function buildingsTileTask({ mvt, z, x, y, patch = null, dz = 0, meshopt = false, release }) {
+  const mesh = buildTileMesh(tileFootprints(mvt), { z, x, y, patch, dz, ...LEVEL_DETAIL[z] });
   return writeBuildingsGlb(mesh, { meshopt, extras: { source: 'Overture Maps buildings', ...(release ? { release } : {}), tile: `${z}/${x}/${y}` } });
 }

@@ -13,7 +13,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
     it the server follows the latest one from Overture's STAC catalog.
   - Each building is walls and a flat roof, as high as `height`, else `num_floors` × 3 m, else a default by class.
     Parts replace their building, and a part that starts above the ground gets a base.
-  - Buildings stand on terrain (Mapterhorn, ellipsoidal heights). `&terrain=wgs84` puts them on the bare ellipsoid.
+  - Buildings stand on terrain (Mapterhorn, ellipsoidal heights). `&terrain=wgs84` puts them on the bare ellipsoid,
+    and `&dz=<m>` lifts or lowers them all, as on `/stream`.
   - Each tile has a feature id per building and an attribute table (`EXT_mesh_features`,
     `EXT_structural_metadata`): id, name, class, subtype, roof shape, height, floors. Picking works in CesiumJS and
     3DTilesRendererJS.

@@ -199,11 +199,11 @@ function groundOf(feature, extent, groundAt) {
 /**
  * The mesh and the attribute table of one tile.
  * @param {{features:object[], extent:number}} footprints from tileFootprints
- * @param {{z:number, x:number, y:number, patch?:object|null, minArea?:number, tolerance?:number}} o the tile, its
- *   terrain patch, and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline
- *   may stray from the footprint (m)
+ * @param {{z:number, x:number, y:number, patch?:object|null, dz?:number, minArea?:number, tolerance?:number}} o the
+ *   tile, its terrain patch, metres to add to every ground height (`&dz=`), and for a coarse parent tile: the
+ *   smallest footprint kept (m²) and how far a simplified outline may stray from the footprint (m)
  */
-export function buildTileMesh({ features, extent }, { z, x, y, patch = null, minArea = 0.5, tolerance = 0.02 }) {
+export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, minArea = 0.5, tolerance = 0.02 }) {
   const frame = tileFrame(z, x, y);
   const groundAt = groundSampler(patch, extent);
   const mesh = new MeshWriter(frame.R);
@@ -214,7 +214,7 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, min
     const { props } = feature;
     const { height, base, source, floors } = heightsOf(props);
     if (!(height > base)) continue;
-    const ground = groundOf(feature, extent, groundAt);
+    const ground = groundOf(feature, extent, groundAt) + dz;
     const id = table.id.length;
     const colors = { facade: colorOf(props.facade_color, FACADE), roof: colorOf(props.roof_color, FLAT_ROOF) };
     let drawn = false;

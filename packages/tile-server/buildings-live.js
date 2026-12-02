@@ -2,7 +2,7 @@
  * buildings-live.js — buildings made on request: **Overture Maps footprints → OGC 3D Tiles**, extruded when a tile
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
- *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&transform=meshopt]
+ *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&dz=<m>][&transform=meshopt]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
  *   GET /buildings/<z>/<x>/<y>.glb    one tile's buildings (zooms 12 to 14)
  *
@@ -10,6 +10,11 @@
  * over the Web Mercator grid and built lazily (buildings/tileset.js). A tile's footprints become walls and a roof
  * standing on terrain (buildings/footprints.js, mesh.js), written as a GLB with a feature id per building and an
  * attribute table (buildings/glb.js). The work runs on a tile worker when TILED_WORKERS is set.
+ *
+ * `&dz=<m>` lifts (or lowers) every building: for a client whose own terrain sits higher or lower than the one
+ * used here. It is the same parameter as on /stream; there it moves a placed dataset along one normal, here each
+ * building along its own, since this tileset is the whole globe and has no single frame (hence no
+ * `asset.extras.georeference` either: each tile carries its own transform).
  *
  * A release of Overture never changes. A tileset asked for without `release` resolves the latest one and names it
  * in every URI it hands out, so fragments and tiles are cached for good (`immutable`), by the client and here.
@@ -37,7 +42,7 @@ const tiles = sizedLru(256 * 1024 * 1024);       // finished GLBs (and their gzi
 const fragments = sizedLru(32 * 1024 * 1024);    // tileset JSON text
 const patches = sizedLru(64 * 1024 * 1024);      // terrain patches of fragment roots
 
-/** What a request asks for: { release, named, terrain, meshopt, query }; throws a 400 on a bad value. */
+/** What a request asks for: { release, named, terrain, dz, meshopt, query }; throws a 400 on a bad value. */
 async function options(u) {
   const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
   const asked = u.searchParams.get('release');
@@ -48,9 +53,11 @@ async function options(u) {
   if (!TERRAINS[terrain]) throw bad(`unknown terrain "${terrain}" — ${Object.keys(TERRAINS).join(', ')}`);
   const transform = u.searchParams.get('transform') || '';
   if (transform && transform !== 'meshopt') throw bad(`unknown transform "${transform}" — meshopt`);
+  const dz = u.searchParams.has('dz') ? Number(u.searchParams.get('dz')) : 0;
+  if (!Number.isFinite(dz) || Math.abs(dz) > 10000) throw bad('dz is a number of metres');
   // every URI below the root names the release, so what it points to never changes
-  const query = `?release=${release}` + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (transform ? `&transform=${transform}` : '');
-  return { release, named, terrain, meshopt: transform === 'meshopt', query };
+  const query = `?release=${release}` + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (transform ? `&transform=${transform}` : '');
+  return { release, named, terrain, dz, meshopt: transform === 'meshopt', query };
 }
 
 async function fragmentText(z, x, y, o) {
@@ -58,7 +65,7 @@ async function fragmentText(z, x, y, o) {
     const flat = !!TERRAINS[o.terrain].flat;
     // ground heights for the tile regions, where tiles are small enough for it to matter
     const patch = !flat && z >= 8 ? await patches(`${o.terrain}|${z}/${x}/${y}`, () => terrainPatch(o.terrain, z, x, y, { cells: 128, margin: 2 }).catch(() => null), (p) => p?.heights.byteLength ?? 0) : null;
-    const ts = await buildFragment({ z, x, y, query: o.query, flat, patch,
+    const ts = await buildFragment({ z, x, y, query: o.query, flat, patch, dz: o.dz,
       has: (tz, tx, ty) => hasBuildings(o.release, tz, tx, ty),
       hasContent: async (tz, tx, ty) => !!(await tileEntry(o.release, tz, tx, ty)),
       extras: { source: 'Overture Maps buildings', release: o.release, license: 'ODbL-1.0', attribution: ATTRIBUTION, terrain: o.terrain } });
@@ -75,7 +82,7 @@ function tile(z, x, y, o) {
       terrainPatch(o.terrain, z, x, y).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
     ]);
     if (!mvt) return null;
-    const args = { mvt, z, x, y, patch, meshopt: o.meshopt, release: o.release };
+    const args = { mvt, z, x, y, patch, dz: o.dz, meshopt: o.meshopt, release: o.release };
     const here = () => buildingsTileTask(args);
     const pool = tilePoolFor(BUILDINGS_TASKS);
     const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();

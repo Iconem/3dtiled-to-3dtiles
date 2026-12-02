@@ -3,7 +3,7 @@
      Zero viewer-side reorientation/anchoring logic on purpose: whatever this shows is what ANY
      3D-Tiles client (Cesium for Unreal/Unity, QGIS, …) gets from the served tileset alone — the
      proof harness for the tileset-level placement params and the /aggregate meta-tileset.
-       cesium-harness.html?url=<tileset.json>[&url=<another>…][&zoom=<i>]  (zoom: child index to frame, default whole first tileset)
+       cesium-harness.html?url=<tileset.json>[&url=<another>…][&light=camera][&zoom=<i>]  (zoom: child index to frame, default whole first tileset)
      window.PICK(x, y) returns the attributes of the feature under a pixel. -->
 <html lang="en"><head>
 <meta charset="utf-8" />
@@ -27,6 +27,17 @@ const viewer = new Cesium.Viewer('v', {
     Cesium.TileMapServiceImageryProvider.fromUrl(Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII'))),
 });
 viewer.scene.globe.enableLighting = false;
+// &light=camera — light the models from behind the camera instead of from the sun at the current time, which
+// leaves a city dark for half the day (an untextured mesh then shows no relief)
+if (q.get('light') === 'camera') {
+  const light = new Cesium.DirectionalLight({ direction: new Cesium.Cartesian3(1, 0, 0), intensity: 2.5 });
+  viewer.scene.light = light;
+  viewer.scene.preRender.addEventListener(() => {
+    const c = viewer.camera, d = Cesium.Cartesian3.multiplyByScalar(c.right, 0.45, new Cesium.Cartesian3());
+    Cesium.Cartesian3.add(d, c.direction, d); Cesium.Cartesian3.subtract(d, Cesium.Cartesian3.multiplyByScalar(c.up, 0.35, new Cesium.Cartesian3()), d);
+    light.direction = Cesium.Cartesian3.normalize(d, d);
+  });
+}
 const hud = document.getElementById('hud');
 // PICK(x, y): the attributes of the 3D Tiles feature under a pixel (EXT_structural_metadata, batch tables), or null
 window.PICK = (x, y) => {

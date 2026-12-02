@@ -57,21 +57,21 @@ function groundRange(patch, rootZ, rootX, rootY, z, x, y) {
 
 /**
  * The external tileset rooted at z/x/y (z is 0 or a cut level), or null when no building lies under it.
- * @param {{z:number, x:number, y:number, query:string, flat:boolean,
+ * @param {{z:number, x:number, y:number, query:string, flat:boolean, dz?:number,
  *          has:(z:number,x:number,y:number)=>Promise<boolean>, hasContent:(z:number,x:number,y:number)=>Promise<boolean>,
  *          patch?:object|null, extras?:object}} o
  *   `has`: a z14 tile lies under the tile; `hasContent`: the archive holds the tile itself (zooms 12 and 13);
  *   `patch`: terrain over the root tile (see groundRange); `flat`: no terrain, heights are from the ellipsoid;
- *   `query`: what every content URI carries, starting with `?`, or empty
+ *   `query`: what every content URI carries, starting with `?`, or empty; `dz`: metres added to every height
  */
-export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', flat = false, has, hasContent, patch = null, extras }) {
+export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', flat = false, dz = 0, has, hasContent, patch = null, extras }) {
   const nextCut = CUTS.find((c) => c > rootZ) ?? Infinity;
   const up = rootZ === 0 ? '' : '../../';   // fragments and tiles are all at /buildings/<z>/<x>/<y>.<ext>
   const node = async (z, x, y, above = null) => {
     if (!(await has(z, x, y))) return null;
     const range = groundRange(patch, rootZ, rootX, rootY, z, x, y);
     const [lo, hi] = flat ? [-5, TALLEST] : range ? [range[0] - 15, range[1] + 15 + TALLEST] : [FAR_BELOW, FAR_ABOVE];
-    const tile = { boundingVolume: { region: tileRegion(z, x, y, lo, hi) }, geometricError: z >= MAX_ZOOM ? 0 : levelError(z, y), refine: 'REPLACE' };
+    const tile = { boundingVolume: { region: tileRegion(z, x, y, lo + dz, hi + dz) }, geometricError: z >= MAX_ZOOM ? 0 : levelError(z, y), refine: 'REPLACE' };
     if (z === nextCut) {
       tile.content = { uri: `${up}${z}/${x}/${y}.json${query}` };
       return tile;

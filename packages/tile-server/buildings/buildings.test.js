@@ -275,6 +275,8 @@ test('mesh: the ground is the lowest terrain under the footprint; on a cut, unde
   const cut = [[0, 1000], [1760, 1000], [1760, 1100], [0, 1100]];
   const clipped = buildTileMesh({ features: [feature([[cut]], { height: 10 }, 'clipped')], extent: 4096 }, { ...TILE, patch });
   near(lowest(clipped), 100, 1, 'the terrain on the tile edge');
+  const lifted = buildTileMesh({ features: [feature([[ring]], { height: 10 })], extent: 4096 }, { ...TILE, patch, dz: -40 });
+  near(lowest(lifted), lowest(whole) - 40, 1e-3, 'dz moves the ground');
 });
 
 test('mesh: the frame follows the curve of the earth', () => {
@@ -438,6 +440,8 @@ test('tileset: tile heights follow the terrain, or the ellipsoid', async () => {
   assert.deepEqual(onTerrain.slice(4), [285, 815]);
   const flat = leaf(await buildFragment({ z: 11, x: 1037, y: 704, has, hasContent: has, flat: true }));
   assert.deepEqual(flat.slice(4), [-5, 500]);
+  const lifted = leaf(await buildFragment({ z: 11, x: 1037, y: 704, has, hasContent: has, flat: true, dz: 45 }));
+  assert.deepEqual(lifted.slice(4), [40, 545], 'dz moves the tile heights too');
   const unknown = leaf(await buildFragment({ z: 11, x: 1037, y: 704, has, hasContent: has }));
   assert.deepEqual(unknown.slice(4), [-500, 9000]);
 });

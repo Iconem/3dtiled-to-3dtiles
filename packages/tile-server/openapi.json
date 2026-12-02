@@ -783,6 +783,15 @@
             "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
           },
           {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
             "name": "transform",
             "in": "query",
             "schema": {
@@ -859,6 +868,15 @@
               "default": "mapterhorn-ellipsoid"
             },
             "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
           },
           {
             "name": "transform",
@@ -940,6 +958,15 @@
               "default": "mapterhorn-ellipsoid"
             },
             "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
           },
           {
             "name": "transform",
