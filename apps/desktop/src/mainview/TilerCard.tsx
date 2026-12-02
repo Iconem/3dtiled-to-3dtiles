@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import type { AppModel } from './App';
 import { Card, CardTitle } from './components/Card';
 import { CrsCombo, type CrsKind } from './components/CrsCombo';
+import { crsKind, proj4ForCode } from '../../../../packages/core/epsg.js';
 import { Slider } from '@/components/ui/slider';
 import { Actions, Advanced, Check, Chip, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, MultiCombo, Result, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
 import { PreviewControl } from './StreamTab';
@@ -88,13 +89,27 @@ function withThreads(tool: Tool | null, values: Record<string, string | boolean>
 /** What a number field lets through as it is typed: digits, a minus where its range goes below zero, one point in a decimal. */
 const typable = (o: ToolOption, t: string) => new RegExp(`^${(o.min ?? 0) < 0 ? '-?' : ''}\\d*${o.type === 'number' ? '(\\.\\d*)?' : ''}$`).test(t);
 
+/** The input CRS, one value for every tool (an output CRS, py3dtiles' srsOut, stays the tool's own). */
+const sharedCrs = (o: ToolOption) => o.type === 'crs' && !/out$/i.test(o.key);
+
+/**
+ * An EPSG code as the tool reads it, as packages/tilers resolves it (`emit`): EPSG:2154, 2154, or the proj4 string for a
+ * tool that reads only proj4 (PotreeConverter 1.7), so that the command shown is what the tool gets. A code without a
+ * bundled proj4 stays as typed, and the run says so.
+ */
+function crsArg(o: ToolOption, v: string): string {
+  if (crsKind(v) !== 'epsg') return v;
+  const code = v.replace(/^epsg:/i, '');
+  return o.emit === 'code' ? code : o.emit === 'proj4' ? proj4ForCode(code) ?? v : `EPSG:${code}`;
+}
+
 /** The arguments of a run: only the options that differ from the tool's defaults, so the command stays short. */
 export function tilerArgs(tool: Tool, input: string, outDir: string, values: Record<string, string | boolean>, install: boolean): string[] {
   const args = [TILER_CLI, 'run', tool.id, input, outDir];
   for (const o of tool.options) {
     const v = values[o.key];
     if (v === undefined || v === '' || String(v) === String(o.default)) continue;
-    args.push(`--${o.key}`, String(v));
+    args.push(`--${o.key}`, o.type === 'crs' ? crsArg(o, String(v).trim()) : String(v));
   }
   if (install) args.push('--install');
   return args;
@@ -116,6 +131,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const [unavailable, setUnavailable] = useState('');
   const [toolId, setToolId] = useState('');
   const [values, setValues] = useState<Record<string, Record<string, string | boolean>>>({});
+  const [crs, setCrs] = useState('');
   const [outDir, setOutDir] = useState('');
   const [status, setStatus] = useState<Message | null>(null);
   const [running, setRunning] = useState(false);
@@ -152,7 +168,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   useEffect(() => {
     if (lastSrc.current === src) return;
     lastSrc.current = src;
-    setValues({});
+    setValues({}); setCrs('');
     if (!jobId.current) { setResult(null); setStatus(null); setLog(null); }
   }, [src]);
 
@@ -183,8 +199,16 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const groups = useMemo(() => (Object.keys(TILER_GROUPS) as Tool['kind'][])
     .map((k) => ({ value: TILER_GROUPS[k], items: offered.filter((t) => t.kind === k) })).filter((g) => g.items.length), [offered]);
   useEffect(() => { if (tool && tool.id !== toolId) setToolId(tool.id); }, [tool, toolId]);
-  const vals = withThreads(tool, (tool && values[tool.id]) || {}, threads);
-  const setVal = (key: string, v: string | boolean) => tool && (tool.options.find((o) => o.key === key)?.threads ? setThreads(String(v)) : setValues((all) => ({ ...all, [tool.id]: { ...(all[tool.id] ?? {}), [key]: v } })));
+  const vals = { ...withThreads(tool, (tool && values[tool.id]) || {}, threads) };
+  // the input CRS follows from tool to tool: EPSG:2154 typed for untwine is still there for PotreeConverter 1.7
+  for (const o of tool?.options ?? []) if (sharedCrs(o) && crs) vals[o.key] = crs;
+  const setVal = (key: string, v: string | boolean) => {
+    const o = tool?.options.find((x) => x.key === key);
+    if (!tool || !o) return;
+    if (o.threads) return setThreads(String(v));
+    if (sharedCrs(o)) return setCrs(String(v));
+    setValues((all) => ({ ...all, [tool.id]: { ...(all[tool.id] ?? {}), [key]: v } }));
+  };
 
   useLayoutEffect(() => { const el = logEl.current; if (el && follow.current) el.scrollTop = el.scrollHeight; }, [log]);
 

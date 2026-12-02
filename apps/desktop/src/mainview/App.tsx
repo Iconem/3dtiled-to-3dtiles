@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { Check, Choice, Field, Segmented, Tip } from './components/bits';
 import { ExportCard } from './ExportCard';
 import { LINKS } from './catalog';
-import { RELEASE_URL, setServerWorkers, base, buildLabel, docsUrl, fitWindowForPreview, openExternal, pickerAvailable, pickerRpc, restoreWindow, staticPort, tilePort, viewerUrl } from './host';
+import { RELEASE_URL, setServerWorkers, base, buildLabel, docsUrl, fitWindowForPreview, openExternal, pickerAvailable, pickerRpc, restoreWindow, tilePort, viewerUrl } from './host';
 import { LibraryTab } from './LibraryTab';
 import { TerrainTab } from './TerrainTab';
 import { TilerCard } from './TilerCard';
@@ -68,6 +68,8 @@ export interface AppModel {
 // The choice this machine keeps: how many threads the server builds tiles on.
 const WORKERS_KEY = '3dtiled-desktop-tile-workers';
 const BING_KEY = '3dtiled-desktop-show-bing';
+// The header's service pills: a dot, the service, its state; a click opens its tab.
+const pillCls = 'flex h-6 items-center gap-1.5 rounded-full border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 const footLink = 'rounded text-muted-foreground no-underline hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 
 interface Overlay {
@@ -282,6 +284,24 @@ export function App() {
     const t = setInterval(probe, 10_000);
     return () => { stop = true; clearInterval(t); };
   }, []);
+  // The terrain service's state for its pill, asked every 10 s (the Terrain tab asks more often while it is open).
+  const [terrainState, setTerrainState] = useState<{ state: string; installed: boolean; port: number | null } | null>(null);
+  useEffect(() => {
+    if (!pickerAvailable() || !pickerRpc) return;
+    let stop = false;
+    const probe = async () => {
+      const s = await pickerRpc!.request.terrainService({ action: 'status' }).catch(() => null);
+      if (!stop && s) setTerrainState({ state: s.state, installed: s.installed, port: s.port });
+    };
+    void probe();
+    const t = setInterval(probe, 10_000);
+    return () => { stop = true; clearInterval(t); };
+  }, []);
+  const terrainPill = !terrainState ? null
+    : terrainState.state === 'running' ? { text: 'Running', title: `The terrain service is running on port ${terrainState.port}`, dot: 'bg-success', cls: '' }
+    : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: '' }
+    : terrainState.state === 'error' ? { text: 'Error', title: 'The terrain service failed: see the Terrain tab', dot: 'bg-destructive', cls: '' }
+    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-600/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' };
   const status = !tilePort
     ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning' }
     : serverUp === false
@@ -304,8 +324,19 @@ export function App() {
           A column at least as tall as the window, so the footer sits at the bottom of a short tab. */}
       <div className="mx-auto flex min-h-screen max-w-[720px] flex-col px-6 pt-5 pb-3">
         <header className="mb-4 flex items-center gap-2">
-          <h1 className="m-0 text-lg font-semibold tracking-tight">3D Tiled</h1>
-          <Tip text={status.title} side="bottom"><div id="status" className="ml-2 flex items-center gap-1.5 text-xs text-muted-foreground"><span className={cn('size-2 rounded-full', status.dot)} />{status.text}</div></Tip>
+          <h1 className="m-0 mr-2 text-lg font-semibold tracking-tight">3D Tiled</h1>
+          <Tip text={status.title} side="bottom">
+            <button type="button" id="status" className={pillCls} onClick={() => setTab('stream')}>
+              <span className={cn('size-2 rounded-full', status.dot)} /><span className="font-medium text-foreground">Tile server</span>{status.text}
+            </button>
+          </Tip>
+          {terrainPill && (
+            <Tip text={terrainPill.title} side="bottom">
+              <button type="button" id="terrain-status" className={cn(pillCls, terrainPill.cls)} onClick={() => setTab('terrain')}>
+                <span className={cn('size-2 rounded-full', terrainPill.dot)} /><span className={cn('font-medium', !terrainPill.cls && 'text-foreground')}>Terrain</span>{terrainPill.text}
+              </button>
+            </Tip>
+          )}
           <span className="flex-1" />
           <Tip text={update?.title} side="bottom"><Button id="update" variant="default" hidden={!update} disabled={update?.applying} onClick={applyUpdate}>Restart and install</Button></Tip>
 
@@ -317,7 +348,6 @@ export function App() {
               {links.map(([id, href, label]) => href && <DropdownMenuItem key={id} id={id} onClick={() => openExternal(href)}>{label}</DropdownMenuItem>)}
               <DropdownMenuSeparator />
               {tilePort && <DropdownMenuItem id="port-tiles" onClick={() => openExternal(`${base}/`)}>{`Tile-server home (port ${tilePort})`}</DropdownMenuItem>}
-              {staticPort && <DropdownMenuItem id="port-preview" onClick={() => openExternal(`http://127.0.0.1:${staticPort}/cesium-harness.html`)}>{`Preview server (port ${staticPort})`}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -335,7 +365,7 @@ export function App() {
                 <Choice id="stream-workers" value={workers} onChange={setWorkers} options={WORKERS} />
               </Field>
               <SharedSetsFolder say={say} />
-              <Field label="Sources" info={<p className="m-0">Whole-globe sources streamed as 3D Tiles, under a rule in the format menu: Bing Maps 3D for now (no key; its terms are yours to hold).</p>}>
+              <Field label="Sources" info={<p className="m-0">Whole-globe sources streamed as 3D Tiles, under a rule in the format menu: Bing Maps 3D for now.</p>}>
                 <Check id="show-bing" checked={showBing} onChange={setShowBing}>Advanced sources in the format menu</Check>
               </Field>
             </DialogContent>

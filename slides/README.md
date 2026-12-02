@@ -4,7 +4,7 @@ The 3dtiled deck, written as React pages with [open-slide](https://open-slide.de
 screenshots in `slides/3dtiled/assets/`. Each page is a fixed 1920 × 1080 canvas; speaker notes are the `notes` export.
 
 - Live: https://docs.3dtiled.iconem.com/docs/slides/s/3dtiled/
-- PDF: https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/slides/3dtiled.pdf
+- PDF: https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/slide-decks/3dtiled.pdf
 
 This folder is its own pnpm root with its own lockfile, outside the repository's workspace: install and run everything
 from here.
@@ -37,7 +37,7 @@ kept in step with the audience window in the same browser). Arrows, Space or Pag
 
 - **Live deck**: nothing to do by hand. The `docs` Docker image (`Dockerfile`, stage `slides-build`) builds this folder
   and serves it at `/docs/slides/` beside the docs; `docker-publish.yml` rebuilds it on every push to main.
-- **PDF**: `pnpm pdf --release` builds, prints, and uploads `dist/pdf/*.pdf` to the `slides` release of
+- **PDF**: `.github/workflows/docs-pages.yml` prints it and refreshes the release on every push to main. By hand, `pnpm pdf --release` builds, prints, and uploads `dist/pdf/*.pdf` to the `slide-decks` release ("Media: slide decks") of
   jo-chemla/3dtiled-to-3dtiles (`gh release upload --clobber`, creating the release as a prerelease if missing). Needs
   `gh` logged in with write access. The PDF is never committed.
 

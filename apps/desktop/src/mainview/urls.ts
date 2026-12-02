@@ -135,14 +135,28 @@ export function guessFormat(src: string): string {
   return '';
 }
 
-/** A path segment that names nothing: a UUID, a hash, a long run of digits or hex, or a generic word. */
+/**
+ * A word that is a random key, not a name: 10 characters or more, at least 3 digits and 3 letters, switching between
+ * digits and letters 4 times or more ("7qaz52XkpwR08MLnBtUv41"). Names keep their digits together ("V2", "L93",
+ * "20mm", "2023", "3dtiles", "Building3DModelV2").
+ */
+const randomWord = (w: string) => w.length >= 10 && (w.match(/\d/g)?.length ?? 0) >= 3 && (w.match(/[a-z]/gi)?.length ?? 0) >= 3
+  && (w.match(/\d(?=[a-z])|[a-z](?=\d)/gi)?.length ?? 0) >= 4;
+/** How much of a segment is random keys, split at _ - . and spaces: a share id with an underscore in it is still one. */
+function randomShare(t: string): number {
+  const random = t.split(/[_\-. ]+/).filter(randomWord).reduce((n, w) => n + w.length, 0);
+  return t.length ? random / t.length : 0;
+}
+
+/** A path segment that names nothing: a UUID, a hash, a long run of digits or hex, a random key, or a generic word. */
 export function isOpaqueName(s: string): boolean {
   const t = s.replace(/\.[a-z0-9]{1,6}$/i, '');
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)
     // a hash (6 hex digits or more, a digit among them), a long number, or a long run of letters and digits with no
-    // separator, as share links and storage keys are ("NKZO3Y0BvGBnVXiNnmXZEinE2DF0fgw9"); names have _ - . or spaces
+    // separator, as share links and storage keys are ("Q4TZ8W1cHdLmPvRs0YbE7nXa2KfG5jUw"); names have _ - . or spaces
     || (/^[0-9a-f]{6,}$/i.test(t) && /\d/.test(t)) || /^\d{5,}$/.test(t)
     || (t.length >= 16 && /\d/.test(t) && /[a-z]/i.test(t) && !/[_\-. ]/.test(t))
+    || randomShare(t) >= 0.5
     || /^(s|api|v\d+|data|files?|tiles?|tileset|scene|layers?|\d+|output|out|public|static|assets?|latest|sceneserver|mapserver|featureserver|services|rest|arcgis|hosted)$/i.test(t);
 }
 

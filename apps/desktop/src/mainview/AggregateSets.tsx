@@ -33,15 +33,15 @@ export async function importManifest(src: string, say: AppModel['say']): Promise
   return r.imported;
 }
 
-/** The server's built-in sets the picker offers; the others still answer when their name is typed. */
-const BUILTIN_SHOWN = new Set(['open', 'openheritage3d']);
+/** The server's built-in sets the picker and the card list, in this order; the others still answer when their name is typed. */
+const BUILTIN_SHOWN = ['open', 'openheritage3d', 'world', 'cities', 'flai'];
 type SetRow = { name: string; label: string; count: number | null; where: 'built-in' | 'local' | 'shared' };
 
 /**
  * The set names the app's server knows (its demo.json: built-in sets, the app's folder and the shared one, unlisted
  * ones included on this machine), with where each lives, asked again after an import.
  */
-function useSetRows(allBuiltIn = false): SetRow[] {
+function useSetRows(): SetRow[] {
   const [rows, setRows] = useState<SetRow[]>([]);
   useEffect(() => {
     if (!base) return;
@@ -50,8 +50,9 @@ function useSetRows(allBuiltIn = false): SetRow[] {
       const mine = pickerRpc ? await pickerRpc.request.aggregateSets({ action: 'list' }).then((r) => r.sets).catch(() => [] as AggregateSetInfo[]) : [];
       const own = new Map(mine.map((s) => [s.name, s]));
       const out: SetRow[] = mine.map((s) => ({ name: s.name, label: s.label ?? s.name, count: s.count, where: s.shared ? 'shared' : 'local' }));
-      for (const [name, v] of Object.entries(demo)) {
-        if (!own.has(name) && (allBuiltIn || BUILTIN_SHOWN.has(name))) out.push({ name, label: v.label ?? name, count: v.count ?? null, where: 'built-in' });
+      for (const name of BUILTIN_SHOWN) {
+        const v = demo[name];
+        if (v && !own.has(name)) out.push({ name, label: v.label ?? name, count: v.count ?? null, where: 'built-in' });
       }
       setRows(out);
     };
@@ -188,7 +189,7 @@ export function useAggregateSets(say: AppModel['say']) {
 export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType<typeof useAggregateSets> }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   // the server's own sets, after the app's: used like any other, never baked or removed from here
-  const builtIn = useSetRows(true).filter((r) => r.where === 'built-in');
+  const builtIn = useSetRows().filter((r) => r.where === 'built-in');
   if (!agg.host) return null;
 
   async function pick() {

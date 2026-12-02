@@ -66,8 +66,10 @@ export function useStreams() {
     list,
     add: (o: DatasetOptions) => {
       const id = newId(), auto = nameFor(o.src);
-      change((l) => [...l, { ...o, id, name: auto, addedAt: Date.now() }]);
+      // at the top, where it is seen being added
+      change((l) => [{ ...o, id, name: auto, addedAt: Date.now() }, ...l]);
       lookUpTitle(id, o.src, auto);
+      return auto;
     },
     patch: (id: string, p: Partial<StreamEntry>) => change((l) => l.map((e) => (e.id === id ? { ...e, ...p } : e))),
     remove: (id: string) => change((l) => l.filter((e) => e.id !== id)),

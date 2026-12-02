@@ -5,6 +5,27 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-02
+- **Docs: the slide deck live in the Slides page** (an iframe of the published deck, with full screen, a new tab,
+  the presenter view and the PDF under it), below the cover that opens it in a new tab.
+- **Docs on GitHub Pages, deck PDF on the release.** `docs-pages.yml` now runs on every push to main that touches
+  the docs, the deck or the changelog: it builds the static docs with the deck at `/docs/slides/`, prints the PDF and
+  replaces it on the **Media: slide decks** release (tag `slide-decks`, on both forks), and publishes the site to
+  GitHub Pages from jo-chemla. The docs image fetches the PDF from that release.
+- **Desktop: one instance at a time.** Opening the app again brings its window forward instead of starting a second
+  copy with its own servers.
+- **Desktop: service pills in the header**, the tile server and the terrain service, each with its state (a stopped
+  terrain service in amber); a click opens its tab. The terrain service's *Stopped* chip is amber too.
+- **Desktop: five built-in aggregate sets offered** (open, openheritage3d, world, cities, flai), in the picker and
+  the Aggregate sets card; the others still answer by name.
+- **Desktop › Tile raw input: the input CRS follows from tool to tool** (EPSG:2154 typed for untwine is still there
+  for PotreeConverter 1.7), and the equivalent command shows the CRS as the tool reads it: the proj4 string for
+  PotreeConverter 1.7, the bare code for point-tiler, py3dtiles and mago, EPSG:n for the others.
+- **Desktop: a new stream goes to the top** of Running streams, with a toast.
+- **Desktop: stream names.** Random share keys are recognised with an underscore in them too, and a Potree 1.x
+  `cloud.js` is named after the file in its `sources.json`.
+- **Desktop:** the Preview server entry left the Help menu (that page only shows a tileset it is given).
+
 ### Changed — 2026-12-01 (evening)
 - **Tile server — mosaic titles as 3D Tiles 1.1 metadata.** `/aggregate/tileset.json` names the mosaic itself in
   `tileset.metadata` (class `mosaic`: `name` with the NAME semantic, `description` with DESCRIPTION, plus provider and

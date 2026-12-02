@@ -4,7 +4,7 @@
 //    open-slide.config.ts), then an index.html on every route (static-routes.mjs) -> dist/;
 // 2. --pdf: dist/ served under --base by a small static server (as the docs image serves it), every
 //    deck printed to dist/pdf/<deck>.pdf (export-pdf.mjs);
-// 3. --release: those PDFs uploaded to the `slides` release of jo-chemla/3dtiled-to-3dtiles (created
+// 3. --release: those PDFs uploaded to the `slide-decks` release ("Media: slide decks") of GH_REPO, else jo-chemla/3dtiled-to-3dtiles (created
 //    if missing, as a prerelease that never takes the Latest badge), replacing the previous upload.
 //    Needs `gh` logged in with write access. The PDFs are never committed;
 // 4. --serve: keep serving dist/, to try the static site as it will be online.
@@ -26,8 +26,8 @@ const wantRelease = process.argv.includes('--release');
 const wantPdf = wantRelease || process.argv.includes('--pdf');
 const serve = process.argv.includes('--serve');
 const port = Number(arg('--port', '4180'));
-const REPO = 'jo-chemla/3dtiled-to-3dtiles';
-const TAG = 'slides';
+const REPO = process.env.GH_REPO || 'jo-chemla/3dtiled-to-3dtiles';
+const TAG = 'slide-decks';
 
 const run = (cmd, args, env = {}) => {
   // gh is a real executable: no shell, so arguments with spaces stay whole on Windows. pnpm needs one there.
@@ -87,8 +87,8 @@ if (wantRelease) {
     .map((f) => join(out, 'pdf', f));
   const exists = spawnSync('gh', ['release', 'view', TAG, '-R', REPO], { cwd: root, stdio: 'ignore' }).status === 0;
   if (!exists) {
-    run('gh', ['release', 'create', TAG, '-R', REPO, '--title', 'Slides: the 3dtiled deck as PDF', '--notes',
-      'The open-slide deck in slides/, printed to PDF by `pnpm pdf --release` in slides/. Live at https://docs.3dtiled.iconem.com/docs/slides/',
+    run('gh', ['release', 'create', TAG, '-R', REPO, '--title', 'Media: slide decks', '--notes',
+      'The 3dtiled slide deck as PDF, printed from slides/ (pnpm pdf --release, or the Pages deploy). Live deck: https://docs.3dtiled.iconem.com/docs/slides/. Not a software release.',
       '--prerelease', '--latest=false']);
   }
   run('gh', ['release', 'upload', TAG, ...pdfs, '-R', REPO, '--clobber']);

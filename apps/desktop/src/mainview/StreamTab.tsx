@@ -283,7 +283,7 @@ export function StreamTab({ app }: { app: AppModel }) {
   /** Copied, previewed or tested: noted in the history, and added to the streams unless a row is being edited or it is there already. */
   function served() {
     app.noteServedNow();
-    if (url && !editing && !current) streams.add(app.dataset());
+    if (url && !editing && !current) app.say(`${streams.add(app.dataset())}: streaming, added at the top of Running streams.`, 'ok');
   }
   /** The cog: the row's input and settings go into the form; Save writes the form back to the row. */
   function edit(e: StreamEntry) {

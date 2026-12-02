@@ -1,24 +1,30 @@
-name: Deploy docs to GitHub Pages
+name: Docs on GitHub Pages, deck PDF on the release
 
-# Static-exports the Fumadocs site (apps/docs) and publishes it to GitHub Pages.
-# DOCS_STATIC_EXPORT=1 flips next.config.mjs to `output: 'export'` with the repo-name basePath;
-# search ships as a static Orama index (see apps/docs/src/app/api/search/route.ts).
+# Static-exports the Fumadocs site (apps/docs) with the open-slide deck (slides/) at /docs/slides/, publishes it to
+# GitHub Pages, and refreshes the "Media: slide decks" release (tag slide-decks) with the PDF this build printed, so
+# the release always holds the current deck.
 #
-# MANUAL-ONLY, ON PURPOSE. The canonical docs deployment is NOT GitHub Pages — it is the `docs`
-# GHCR image (the same static export, served as files) published by docker-publish.yml and
-# reverse-proxied by Traefik. This workflow is kept as a ready-to-go
-# fallback: a zero-infrastructure static mirror, useful for forks or if the container host is
-# unavailable. It does NOT run on push, because Pages is not enabled on this repo
-# (Settings → Pages → Source: "GitHub Actions") and every push would otherwise fail the run.
-# Enable Pages first, then trigger this from the Actions tab.
+# DOCS_STATIC_EXPORT=1 flips next.config.mjs to `output: 'export'` with the repo-name basePath; search ships as a
+# static Orama index (see apps/docs/src/app/api/search/route.ts). The `docs` GHCR image (docker-publish.yml,
+# docs.3dtiled.iconem.com) stays the main deployment; this is the same static export on Pages, at
+# https://<owner>.github.io/<repo>/docs/.
+#
+# Pages is published from jo-chemla only (Settings > Pages > Source: GitHub Actions); the Iconem fork runs the same
+# workflow and refreshes its own release, without a Pages site.
 on:
+  push:
+    branches: [main]
+    paths:
+      - apps/docs/**
+      - slides/**
+      - CHANGELOG.md
+      - .github/workflows/docs-pages.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Only the newest build matters.
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -26,6 +32,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BASE: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,23 +48,76 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm --filter docs build
+      - name: Docs, static export
+        run: pnpm --filter docs build
         env:
           DOCS_STATIC_EXPORT: '1'
-          # basePath defaults to /3dtiled-to-3dtiles in next.config.mjs; derive it from the repo name
-          # so forks deploy under their own project path without editing the config.
-          DOCS_BASE_PATH: /${{ github.event.repository.name }}
+          # The Pages project path, from the repo name, so a fork deploys under its own path.
+          DOCS_BASE_PATH: ${{ env.BASE }}
+
+      - name: Slide deck (live and PDF)
+        # slides/ is its own pnpm root with its own lockfile. publish.mjs builds it for the sub-path it is served from,
+        # puts an index.html on every route (Pages has no rewrite to the single-page app), serves that layout the way
+        # Pages does and prints the deck to dist/pdf/3dtiled.pdf. Nothing of it is committed.
+        shell: bash
+        run: |
+          pnpm --dir slides install --frozen-lockfile
+          npx --yes playwright@1.63.0 install --with-deps chromium
+          export CHROME_PATH=$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | head -1)
+          node slides/scripts/publish.mjs --base "$BASE/docs/slides/" --pdf
+          mkdir -p apps/docs/out/docs/slides
+          cp -r slides/dist/. apps/docs/out/docs/slides/
+          ls -la apps/docs/out/docs/slides/pdf
+
+      - name: Keep the PDF for the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: slide-decks-pdf
+          path: slides/dist/pdf/*.pdf
+          if-no-files-found: error
+          retention-days: 1
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/docs/out
 
-  deploy:
+  # The rolling release: the PDF this build printed replaces the previous one, so the links to it never go stale.
+  # Created as a pre-release without the Latest badge (that belongs to desktop-latest) if missing. Its own job, so the
+  # write permission stays out of the build.
+  slide-decks-release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: slide-decks-pdf
+          path: pdf
+      - name: Upload the PDF to the slide-decks release
+        shell: bash
+        run: |
+          tag=slide-decks
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --latest=false --title "Media: slide decks" --notes "The 3dtiled slide deck as PDF."
+          fi
+          gh release upload "$tag" pdf/*.pdf --clobber
+          gh release edit "$tag" --notes "The 3dtiled slide deck as PDF, printed from slides/ by the docs deploy (docs-pages.yml) and replaced on every deploy; last built $(date -u +%Y-%m-%dT%H:%MZ) from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}. Live deck: https://docs.3dtiled.iconem.com/docs/slides/. Not a software release."
+          ls -la pdf
+
+  deploy:
+    if: github.repository == 'jo-chemla/3dtiled-to-3dtiles'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}docs/
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

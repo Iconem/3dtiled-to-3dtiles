@@ -4,15 +4,19 @@ description: The 3dtiled deck, live with a presenter view, and as a PDF
 ---
 
 import deckCover from './img/slides-3dtiled.jpg';
-import { SlideDeckHero, SlideDeckPdf, SlidesLink } from '@/components/slide-deck';
+import { SlideDeckEmbed, SlideDeckHero, SlideDeckPdf, SlidesLink } from '@/components/slide-deck';
 
 One deck of 20 slides on 3dtiled: the source trees and formats, where it came from, push and pull, hierarchy and
 geometry, aggregate sets, the desktop app with its Terrain tab, the viewer, the repositories around it and what comes
 next. Written as React pages with [open-slide](https://open-slide.dev) in the repository's `slides/` folder, published
 live beside these pages (<SlidesLink>the deck</SlidesLink>) and as a PDF on the
-[`slides` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/slides).
+[Media: slide decks](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/slide-decks) release, refreshed on every docs deploy.
 
 <SlideDeckHero cover={deckCover} />
+
+## The deck, live
+
+<SlideDeckEmbed pages={20} />
 
 ## Presenting
 

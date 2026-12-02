@@ -27,9 +27,23 @@ import { createCliRunner, defaultSpawn } from "./cli-runner";
 import { createTerrainService } from "./terrain-service";
 import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
+import { focusRunningInstance } from "./single-instance";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
 const STATIC_PORTS = [3041, 3042, 3043];
+
+const WINDOW_TITLE = "3D Tiled — local middleware";
+
+// One instance: a second launch brings the running window forward and quits (single-instance.ts).
+{
+	const penv = (globalThis as any).process?.env ?? {};
+	const lockDir = penv.LOCALAPPDATA ? `${penv.LOCALAPPDATA}/3D Tiled` : `${penv.HOME ?? "."}/.3dtiled`;
+	if (await focusRunningInstance(WINDOW_TITLE, lockDir)) {
+		console.log("[3dtiled-desktop] already running: brought its window forward");
+		Utils.quit(0);
+		(globalThis as any).process?.exit?.(0);
+	}
+}
 
 // Before any window: what the taskbar pins is launcher.exe, not the runtime (see app-user-model.ts).
 await applyAppUserModelId((cmd, cwd) => spawnDetached(cmd, cwd));
@@ -333,9 +347,11 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			datasetTitle: async ({ src }) => {
 				// Entry files whose JSON may carry a title; a folder means the usual entry file inside it.
 				const ENTRY = /\.(json|js|lcc)$/i;
-				// a Potree cloud.js names nothing; a conversion with Potree 2 beside it has a metadata.json that does
+				// a Potree cloud.js names nothing; beside it, a Potree 2 conversion's metadata.json may, and PotreeConverter
+				// 1.x's sources.json lists the files it was made from (one file: its name, without the extension)
 				const path = src.split(/[?#]/)[0]!;
-				const tries = /cloud\.js$/i.test(path) ? [src.replace(/cloud\.js(?=$|[?#])/i, "metadata.json"), src]
+				const sibling = (f: string) => src.replace(/cloud\.js(?=$|[?#])/i, f);
+				const tries = /cloud\.js$/i.test(path) ? [sibling("metadata.json"), sibling("sources.json"), src]
 					: ENTRY.test(path) ? [src] :["tileset.json", "metadata.json", "meta.lcc", "cloud.js"].map((f) => src.replace(/[\\/]*$/, /^https?:/.test(src) ? "/" : "\\") + f);
 				for (const at of tries.slice(0, 4)) {
 					try {
@@ -354,10 +370,13 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 						const ex = j?.asset?.extras ?? {};
 						const props = j?.properties ?? {};
 						const meta = j?.metadata?.properties ?? j?.schema?.name ?? {};
+						const sources: { name?: unknown }[] = Array.isArray(j?.sources) ? j.sources : [];
+						const source = typeof sources[0]?.name === "string"
+							? `${String(sources[0].name).split(/[\\/]/).pop()!.replace(/\.[a-z0-9]{2,5}$/i, "")}${sources.length > 1 ? ` +${sources.length - 1}` : ""}` : null;
 						const t = pick(ex.name, ex.title, ex.label, j?.name, j?.title, j?.label, props.name, props.title, meta?.name, meta?.title,
-							j?.layers?.[0]?.name, j?.layers?.[0]?.alias, ex.description, j?.description);
+							j?.layers?.[0]?.name, j?.layers?.[0]?.alias, source, ex.description, j?.description);
 						if (t) return String(t).trim();
-						return "";
+						// no title in this one: the next candidate may have one
 					} catch { /* the next candidate */ }
 				}
 				return "";
@@ -438,7 +457,7 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 });
 
 const mainWindow = new BrowserWindow({
-	title: "3D Tiled — local middleware",
+	title: WINDOW_TITLE,
 	url: viewUrl({ tilePort: "", staticPort: "", viewerUrl: env.VIEWER_URL || PUBLIC_VIEWER, docsUrl: env.DOCS_URL || PUBLIC_DOCS }),
 	frame: { width: WIN.width, height: WIN.height, x: WIN.x, y: WIN.y },
 	rpc,
@@ -482,7 +501,7 @@ async function setWindowIcon(title: string) {
 		}
 	} catch (e) { console.warn(`[3dtiled-desktop] window icon not set: ${e}`); }
 }
-void setWindowIcon("3D Tiled — local middleware");
+void setWindowIcon(WINDOW_TITLE);
 
 // The update check does not wait for the servers either (it used to start 4 s after them).
 setTimeout(() => { void checkForUpdate(); }, 4000);
