@@ -120,7 +120,7 @@
             "schema": {
               "type": "number"
             },
-            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference."
+            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference. Any tileset placed on the globe through its root transform (by lon/lat or by its own CRS) reports the anchor as asset.extras.georeference = { longitude, latitude, height, heading? } (degrees, metres above the WGS84 ellipsoid), the numbers of the draft glTF EXT_georeference."
           },
           {
             "name": "lat",
@@ -160,6 +160,16 @@
               "default": 1
             },
             "description": "Globe placement: uniform scale factor (with lon/lat)."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Vertical move in metres along the ellipsoid normal at the dataset's anchor, for a dataset already on the globe: its own georeference (COPC/Potree/LAS with a CRS, a georeferenced tileset) or a lon/lat placement. Ignored for a local dataset."
           }
         ],
         "responses": {
@@ -257,7 +267,7 @@
             "schema": {
               "type": "number"
             },
-            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference."
+            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference. Any tileset placed on the globe through its root transform (by lon/lat or by its own CRS) reports the anchor as asset.extras.georeference = { longitude, latitude, height, heading? } (degrees, metres above the WGS84 ellipsoid), the numbers of the draft glTF EXT_georeference."
           },
           {
             "name": "lat",
@@ -297,6 +307,16 @@
               "default": 1
             },
             "description": "Globe placement: uniform scale factor (with lon/lat)."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Vertical move in metres along the ellipsoid normal at the dataset's anchor, for a dataset already on the globe: its own georeference (COPC/Potree/LAS with a CRS, a georeferenced tileset) or a lon/lat placement. Ignored for a local dataset."
           }
         ],
         "responses": {
@@ -405,7 +425,7 @@
             "schema": {
               "type": "number"
             },
-            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference."
+            "description": "Globe placement: longitude (deg). With lat, attaches a LOCAL (non-georeferenced) dataset to a real location as a root ENU transform, so any 3D Tiles client (Cesium for Unreal/Unity, QGIS, CesiumJS) streams it in place. Ignored if the source carries its own georeference. Any tileset placed on the globe through its root transform (by lon/lat or by its own CRS) reports the anchor as asset.extras.georeference = { longitude, latitude, height, heading? } (degrees, metres above the WGS84 ellipsoid), the numbers of the draft glTF EXT_georeference."
           },
           {
             "name": "lat",
@@ -445,6 +465,16 @@
               "default": 1
             },
             "description": "Globe placement: uniform scale factor (with lon/lat)."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Vertical move in metres along the ellipsoid normal at the dataset's anchor, for a dataset already on the globe: its own georeference (COPC/Potree/LAS with a CRS, a georeferenced tileset) or a lon/lat placement. Ignored for a local dataset."
           }
         ],
         "responses": {

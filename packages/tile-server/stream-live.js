@@ -55,7 +55,7 @@ import { osgbTileset, osgbTile, osgbTileRe, osgbNode } from './osgb-live.js';
 import { geosplatsTileset, geosplatsTile, geosplatsTileRe } from './geosplats-live.js';
 import { nexusTileset, nexusTile, nexusTileRe } from './nexus-live.js';
 import { handleSelfContained } from './3dtiles-self-contained.js';
-import { detectFormatByName, compressTile, decompressTile, applyPlacement, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
+import { detectFormatByName, compressTile, decompressTile, applyPlacement, applyVerticalOffset, stampGeoreference, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -352,7 +352,11 @@ export async function handleStream(req, res, u) {
     // local-upright root transform (SOG RX(−90), RAD RX(180), LCC upright, …), so each format's up-axis
     // convention stays normalized at the tileset level. Skipped when the source is already
     // georeferenced (its own placement wins) and for geosplats (own georef params: frame/yaw/alt).
-    if (fmt !== 'geosplats') applyPlacement(ts.root, u.searchParams, `stream:${fmt}`);
+    const placed = fmt !== 'geosplats' && applyPlacement(ts.root, u.searchParams, `stream:${fmt}`);
+    // &dz=<m>: a dataset on the globe (its own georeference or the placement above) moved along local up
+    applyVerticalOffset(ts.root, u.searchParams, `stream:${fmt}`);
+    // asset.extras.georeference: the EXT_georeference numbers of the root anchor, for clients that read them as data
+    stampGeoreference(ts, u.searchParams, placed);
     // colors: COLOR_0 storage of point tiles (u16 default, u8, f32; core/points-glb.js), carried to the tiles
     const colorsQ = /^(u16|u8|f32)$/.test(u.searchParams.get('colors') || '') ? `&colors=${u.searchParams.get('colors')}` : '';
     // attributes: the scalar attributes point tiles carry besides COLOR_0 (PDAL names: `Intensity,Classification`, …, or `all`); none by default

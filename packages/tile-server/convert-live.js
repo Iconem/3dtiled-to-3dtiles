@@ -24,7 +24,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { convert, detectFormat } from '../convert/index.js';
 import { isRemote, mirrorRemote } from '../convert/fetch-source.js';
-import { detectFormatByName, applyPlacement } from '../core/index.js';
+import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference } from '../core/index.js';
 
 const CACHE = path.join(os.tmpdir(), '3dtiles-live-cache');
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
@@ -106,7 +106,9 @@ export async function handleConvert(req, res, u) {
     // Same user-directed globe placement as /stream (&lon=&lat=[&alt=][&heading=][&scale=]) — applied
     // to the served JSON only, never baked into the on-disk cache (so one cached convert can be
     // placed differently per request).
-    if (fmt !== 'geosplats') applyPlacement(tileset.root, u.searchParams, `convert:${fmt}`);
+    const placed = fmt !== 'geosplats' && applyPlacement(tileset.root, u.searchParams, `convert:${fmt}`);
+    applyVerticalOffset(tileset.root, u.searchParams, `convert:${fmt}`);
+    stampGeoreference(tileset, u.searchParams, placed);
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(tileset));
     return true;

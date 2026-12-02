@@ -626,11 +626,17 @@ How to conform ahead of ratification, without breaking 3D Tiles 1.1 clients:
 - Our placement already matches it: `&lon=&lat=&alt=` is the anchor (ellipsoid height), `&heading=` a rotation about
   the up axis applied before the anchor. Keep that order and the ellipsoid height (not sea level) in every new
   placement code path, and say so in the API reference.
+  Done: said in the API reference (`lon`) and the CLI guide's placement section.
 - Do **not** emit the extension on tile glTFs while the tileset `transform` also places them: a client that supports
   it would apply the placement twice. Emit it only in a 3D Tiles 2.0 / glTF 2.1 output, where it replaces the
   transform.
 - Meanwhile the tileset can carry the same numbers as data: `asset.extras.georeference = { longitude, latitude,
   height, heading }` on placed and native-CRS tilesets, cheap to add and read by the Blender add-on and the viewer.
+  **Done (2026-12-02):** `/stream`, `/convert` and `/tiles` write it on every tileset whose root transform puts it
+  on the globe (the transform's origin back to geodetic, heading only when `&heading=` was given), keeping the
+  other `asset.extras`; the order and the ellipsoid height are stated in the API reference and the CLI guide. Not
+  yet read by the Blender add-on or the viewer. A curved tree (tiles already in ECEF, no root transform) has no
+  anchor and carries none.
 - Note the axes when writing the root node: our ENU (`core/geo.js` `enuMatrix`) is x east, y north, z up for a
   z-up tile; the glTF y-up node maps to east = `-x`, north = `+z`, up = `+y`.
 
