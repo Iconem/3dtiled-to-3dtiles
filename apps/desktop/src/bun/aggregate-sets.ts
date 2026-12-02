@@ -11,7 +11,7 @@
  * its own; list says what each holds (datasets, how many with baked bounds); remove deletes one. A manifest's URLs
  * are often share links: nothing here logs them, and what goes back to the view is counts and names only.
  */
-import type { AggregateSetInfo, AggregateSetsResult } from "../shared/rpc-schema";
+import type { AggregateSetInfo, AggregateSetsResult, SetPlacement } from "../shared/rpc-schema";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -126,8 +126,43 @@ export function createAggregateSets(dir: string, extraFile: string) {
 		try { await rm(`${dir}/${name}.json`); return null; } catch (e) { return `could not remove it: ${e instanceof Error ? e.message : e}`; }
 	}
 
+	/**
+	 * The placement fields of the first entry whose url is this one (or a file under it: a Potree share link given with
+	 * its cloud.js), in the app's folder then the shared one. Only those fields go back: the rest of the entry, and the
+	 * manifest's other links, stay here.
+	 */
+	async function placementFor(url: string): Promise<SetPlacement | null> {
+		const { readdir, readFile } = await import("node:fs/promises");
+		const want = url.trim().replace(/\/+$/, "");
+		if (!/^https?:\/\//i.test(want)) return null;
+		const s = await sharedDir();
+		for (const d of s ? [dir, s] : [dir]) {
+			let files: string[] = [];
+			try { files = (await readdir(d)).filter((f) => f.toLowerCase().endsWith(".json")).sort(); } catch { continue; }
+			for (const f of files) {
+				let entries: Array<Record<string, unknown>> | undefined;
+				try { entries = entriesOf(JSON.parse(await readFile(`${d}/${f}`, "utf8"))).entries; } catch { continue; }
+				const e = entries?.find((x) => {
+					const u = String(x["url"]).replace(/\/+$/, "");
+					return u === want || want.startsWith(`${u}/`);
+				});
+				if (!e) continue;
+				const p: SetPlacement = { format: typeof e["format"] === "string" ? e["format"] : "3dtiles" };
+				const shift = e["shift"];
+				if (Array.isArray(shift) && shift.length === 16 && shift.every((v) => Number.isFinite(v))) p.shift = shift as number[];
+				if (Number.isFinite(e["googleOffset"]) && e["googleOffset"]) p.googleOffset = e["googleOffset"] as number;
+				// the server applies a Cesium offset only when it was typed (aggregate-placement.js placementOf)
+				if (Number.isFinite(e["cesiumOffset"]) && e["cesiumOffset"] && e["cesiumOffsetSource"] === "manual") p.cesiumOffset = e["cesiumOffset"] as number;
+				if (e["epsg"] != null && e["epsg"] !== "") p.epsg = String(e["epsg"]);
+				return p;
+			}
+		}
+		return null;
+	}
+
 	return {
 		dir,
+		placementFor,
 		async request(p: { action: "list" } | { action: "import"; src: string; name?: string } | { action: "remove"; name: string } | { action: "shared"; folder: string | null }): Promise<AggregateSetsResult> {
 			let imported: string | undefined, error: string | undefined;
 			if (p.action === "import") {

@@ -6,10 +6,17 @@
  *   ICONEM_EMAIL=… ICONEM_PASSWORD=… node scripts/iconem-share-links.mjs --apply    # create missing links
  *     [--types=pointcloud,tiles]  [--include-copc]  [--name=single-meta-tileset]
  *     [--api=https://api.iconem.com/api]  [--out=.local/aggregate-sets/iconem.json]
- *     [--server=http://localhost:3001]  [--no-bake]  [--create-in=<regex>]
+ *     [--server=http://localhost:3001]  [--no-bake]  [--create-in=<regex>]  [--include-deleted[=<regex>]]
  *
  * `--create-in=<regex>` limits --apply to assets whose `project / scene / asset` label matches (case-insensitive): links are
  * created there only, while every other project's existing links are still reused into the manifest.
+ *
+ * `--include-deleted` also reads projects, scenes and assets deleted on the platform (`showDeleted=true`):
+ * a deletion there is soft, the data and its live share links keep serving, so their entries stay in the
+ * manifest, marked `deletedAt`. Without it a refresh drops every dataset whose project or scene was deleted.
+ * Only owned projects are asked (a linked one answers 403 "Archives are available only in owned projects"),
+ * and a deleted asset is only ever REUSED: it never gets a new link, even with --apply. With `=<regex>`, only
+ * deleted datasets whose `project / scene / asset` label matches are kept.
  *
  * After writing the manifest it runs scripts/aggregate-bake-bounds.mjs on it (new entries only; Potree
  * and COPC ones need the tile server at --server running), unless --no-bake.
@@ -67,6 +74,8 @@ const INCLUDE_COPC = flag('include-copc');
 const TYPES = new Set(opt('types', 'pointcloud,tiles').split(',').map((s) => s.trim()).filter(Boolean));
 if (INCLUDE_COPC) TYPES.add('las');
 const OUT = opt('out', '.local/aggregate-sets/iconem.json');
+const INCLUDE_DELETED = flag('include-deleted') || opt('include-deleted', null) != null;
+const DELETED_IN = opt('include-deleted', null) ? new RegExp(opt('include-deleted'), 'i') : null;
 const CREATE_IN = opt('create-in', null) ? new RegExp(opt('create-in'), 'i') : null;
 const PAGE = 100;                                  // backend caps `limit` at 100
 
@@ -174,10 +183,10 @@ function placementOfScene(s) {
 const liveShare = (s) => s.name === NAME && !s.is_revoked && (!s.expires_at || new Date(s.expires_at) > new Date());
 
 const ASSETS = {
-  pointcloud: { key: 'pointclouds', keep: (a) => a.is_uploaded !== false && !a.deleted_at },
-  tiles: { key: 'tiles', keep: (a) => a.is_uploaded !== false && !a.deleted_at },
+  pointcloud: { key: 'pointclouds', keep: (a) => a.is_uploaded !== false && (INCLUDE_DELETED || !a.deleted_at) },
+  tiles: { key: 'tiles', keep: (a) => a.is_uploaded !== false && (INCLUDE_DELETED || !a.deleted_at) },
   // `las` also holds plain .las/.laz; only COPC is streamable by range request.
-  las: { key: 'las', keep: (a) => a.file_format === 'copc' && a.is_uploaded !== false && !a.deleted_at },
+  las: { key: 'las', keep: (a) => a.file_format === 'copc' && a.is_uploaded !== false && (INCLUDE_DELETED || !a.deleted_at) },
 };
 
 // ── run ──────────────────────────────────────────────────────────────────────────────────────────
@@ -194,35 +203,39 @@ if (!jar.has('jwt')) {
 }
 console.log(`logged in to ${API} · mode=${APPLY ? 'APPLY (creating links)' : 'dry-run'} · types=${[...TYPES]} · name="${NAME}"`);
 
-const projects = await all('/project?showOwned=true&showLinked=true&showPublic=false', 'projects');
+const projects = await all(`/project?showOwned=true&showLinked=true&showPublic=false${INCLUDE_DELETED ? '&showDeleted=true' : ''}`, 'projects');
 const entries = [], counts = { reused: 0, created: 0, wouldCreate: 0, failed: 0 };
 
 for (const p of projects) {
   const base = `/project/${p.type === 'linked' ? 'linked/' : ''}${p.id}`;
+  const DEL_Q = INCLUDE_DELETED && p.type !== 'linked' ? '?showDeleted=true' : '';
   let scenes;
-  try { scenes = await all(`${base}/scene`, 'scenes'); }
+  try { scenes = await all(`${base}/scene${DEL_Q}`, 'scenes'); }
   catch (e) { console.warn(`  skip project ${p.name}: ${e.message}`); continue; }
 
   for (const s0 of scenes) {
     // The scene list may leave `settings` out; read the scene itself once when it does.
     let s = s0;
     if (s.settings === undefined) {
-      try { const r = await api('GET', `${base}/scene/${s0.id}`); s = { ...s0, ...(r?.scene ?? r ?? {}) }; }
+      try { const r = await api('GET', `${base}/scene/${s0.id}${DEL_Q}`); s = { ...s0, ...(r?.scene ?? r ?? {}) }; }
       catch (e) { console.warn(`  scene ${p.name}/${s0.name}: settings not read (${e.message})`); }
     }
     const scenePlacement = placementOfScene(s);
     for (const type of TYPES) {
       const { key, keep } = ASSETS[type];
       let assets;
-      try { assets = (await all(`${base}/scene/${s.id}/${type}`, key)).filter(keep); }
+      try { assets = (await all(`${base}/scene/${s.id}/${type}${DEL_Q}`, key)).filter(keep); }
       catch (e) { console.warn(`  skip ${type} in ${p.name}/${s.name}: ${e.message}`); continue; }
 
       for (const a of assets) {
         const route = `${base}/scene/${s.id}/${type}/${a.id}/share`;
         const label = `${p.name} / ${s.name} / ${a.name}`;
         try {
-          const { shares = [] } = await api('GET', route);
+          const { shares = [] } = await api('GET', `${route}${DEL_Q}`);
           let share = shares.find(liveShare);
+          const isDeleted = Boolean(a.deleted_at ?? s.deleted_at ?? p.deleted_at);
+          if (isDeleted && DELETED_IN && !DELETED_IN.test(label)) continue;
+          if (!share && isDeleted) { console.log(`  skip deleted  [${type}] ${label} (no live link)`); continue; }
           const mayCreate = APPLY && (!CREATE_IN || CREATE_IN.test(label));
           const wasCreated = !share && mayCreate;
           if (!share && mayCreate) share = await api('POST', route, { name: NAME });
@@ -243,6 +256,7 @@ for (const p of projects) {
             projectId: p.id, sceneId: s.id, assetId: a.id,
             ...captureDate(a.date, a.name, s.name, p.name),
             ...placementOfAsset(a), ...scenePlacement,
+            ...((a.deleted_at ?? s.deleted_at ?? p.deleted_at) ? { deletedAt: a.deleted_at ?? s.deleted_at ?? p.deleted_at } : {}),
           });
           console.log(`  ${wasCreated ? 'created' : 'reused '}       [${type}] ${label}`);
         } catch (e) {
@@ -272,6 +286,7 @@ for (const [k, v] of offsets) console.log(`  google offset ${String(v).padStart(
 const cesium = new Map(entries.filter((e) => e.cesiumOffset).map((e) => [`${e.project} / ${e.scene}`, `${e.cesiumOffset} (${e.cesiumOffsetSource})`]));
 console.log(`${cesium.size} scenes with a Cesium-mode offset`);
 for (const [k, v] of cesium) console.log(`  cesium offset ${v.padStart(24)} m  ${k}`);
+console.log(`${entries.filter((e) => e.deletedAt).length} entries deleted on the platform${INCLUDE_DELETED ? ' (kept: --include-deleted)' : ''}`);
 console.log(`\n${projects.length} projects · reused ${counts.reused} · created ${counts.created} · would-create ${counts.wouldCreate} · failed ${counts.failed}`);
 console.log(`manifest → ${OUT}  (gitignored — share URLs are bearer credentials)`);
 if (!APPLY && counts.wouldCreate) console.log('Dry run only. Re-run with --apply to create the missing links.');

@@ -16,6 +16,7 @@ import { newId } from './library';
 import { sameStream, StreamsCard, useStreams, type StreamEntry } from './StreamsList';
 import { guessFormat, isSetName, nameFor, optionsFor, PLACEMENT, typeOfFormat } from './urls';
 import { AggregateSetsCard, importManifest, SetField, useAggregateSets } from './AggregateSets';
+import { IconemHeightHint } from './IconemHint';
 
 /** How many threads the app's server builds tiles on: one setting (next to the dataset, and in Settings), for the tiles it streams and the exports it runs. */
 export const WORKERS = [
@@ -162,6 +163,7 @@ export function DatasetCard({ app }: { app: AppModel }) {
           <Button id="save" size="icon" className={cn('size-9', saved && 'text-foreground')} data-saved={saved ? 'true' : 'false'} aria-pressed={!!saved} aria-label="Bookmark this dataset" disabled={!form.src.trim()} onClick={bookmark}><StarIcon className={cn('size-4', saved && 'fill-current')} /></Button>
         </Tip>
       </UrlBar>
+      {!aggregate && <IconemHeightHint src={form.src} params={form.params} onParams={(params) => patchForm({ params })} />}
 
       <div className="mt-3 flex flex-wrap items-center gap-1">
         <DropdownMenu>

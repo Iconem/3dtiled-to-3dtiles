@@ -71,6 +71,60 @@ export function applyPlacement(root, sp, tag = 'place') {
   return true;
 }
 
+/** The ECEF centre of a root bounding volume (box, sphere or region), or null. */
+function volumeCentre(bv) {
+  if (bv?.box?.length >= 3) return bv.box.slice(0, 3);
+  if (bv?.sphere?.length >= 3) return bv.sphere.slice(0, 3);
+  if (bv?.region?.length >= 6) { const [w, s, e, n, lo, hi] = bv.region; return llhToEcef((w + e) / 2 / DEG, (s + n) / 2 / DEG, (lo + hi) / 2); }
+  return null;
+}
+
+/**
+ * `&dz=<metres>`: move a dataset that is already on the globe (its own georeference, or a `&lon=&lat=` placement
+ * applied just before) along the ellipsoid normal at its anchor. The anchor is the root transform's origin when it
+ * is ECEF-scale, else the centre of a root bounding volume given in ECEF (a curved tree with no root transform).
+ * The move chains in front of the root transform, so the dataset's own frame is untouched. Returns true iff applied.
+ */
+export function applyVerticalOffset(root, sp, tag = 'place') {
+  if (!sp.has('dz')) return false;
+  const dz = Number(sp.get('dz'));
+  if (!Number.isFinite(dz) || !dz) return false;
+  let at = null;
+  if (isEcefPlaced(root.transform)) at = root.transform.slice(12, 15);
+  else if (!root.transform) { const c = volumeCentre(root.boundingVolume); if (c && Math.hypot(...c) > 1e6) at = c; }
+  if (!at) { console.warn(`[${tag}] &dz needs a dataset on the globe (its own georeference or &lon=&lat=): ignored`); return false; }
+  const { UP: u } = enuFrame(...ecefToLlh(...at).slice(0, 2));
+  const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, u[0] * dz, u[1] * dz, u[2] * dz, 1];
+  root.transform = root.transform ? mat4Multiply(T, root.transform) : T;
+  return true;
+}
+
+/**
+ * The `asset.extras.georeference` record of a tileset placed on the globe through its root transform, the numbers
+ * EXT_georeference puts on a glTF node: the origin of the local frame (the transform's translation) back to geodetic
+ * degrees and metres above the WGS84 ellipsoid, plus the heading when the placement was given one. Null when the
+ * root transform is not ECEF-scale (a local dataset, or a curved tree whose tiles are in ECEF already).
+ */
+export function georeferenceOf(transform, heading) {
+  if (!isEcefPlaced(transform)) return null;
+  const [longitude, latitude, height] = ecefToLlh(transform[12], transform[13], transform[14]);
+  const g = { longitude: +longitude.toFixed(9), latitude: +latitude.toFixed(9), height: +height.toFixed(4) };
+  if (Number.isFinite(heading) && heading) g.heading = heading;
+  return g;
+}
+
+/**
+ * Write `asset.extras.georeference` on a served tileset (a fresh `asset` object: the tree may be a kept one), keeping
+ * the other extras. `placed` says whether a `&lon=&lat=` placement was applied, so `&heading=` is reported only then.
+ */
+export function stampGeoreference(ts, sp, placed) {
+  const heading = placed && sp.has('heading') ? Number(sp.get('heading')) : undefined;
+  const g = georeferenceOf(ts.root?.transform, heading);
+  if (!g) return false;
+  ts.asset = { ...(ts.asset || { version: '1.1' }), extras: { ...(ts.asset?.extras || {}), georeference: g } };
+  return true;
+}
+
 /**
  * Root transform placing content that is local to `origin` (source-CRS coordinates minus origin) on
  * the globe.

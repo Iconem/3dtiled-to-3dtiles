@@ -180,6 +180,7 @@ GET /stream/tileset.json?url=<SRC>&format=<fmt>
       [&alt=<m>]                      # ellipsoidal altitude (default 0)
       [&heading=<deg>]                # compass heading, clockwise from north, about local Up
       [&scale=<factor>]               # uniform scale (default 1)
+      [&dz=<m>]                       # vertical move along local up, also for a georeferenced dataset
 ```
 
 Semantics:
@@ -192,6 +193,17 @@ Semantics:
 - On `/convert` the placement is applied to the served JSON only, never baked into the on-disk cache,
   so one cached conversion can be placed differently per request.
 - `geosplats` keeps its own placement params (`frame`/`yaw`/`alt`) and is excluded.
+- `&alt=` is a height above the **WGS84 ellipsoid**, not sea level, and `&heading=` turns the dataset about
+  local up **before** it is moved to the anchor: the order of the draft glTF
+  [`EXT_georeference`](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0/extensions/2.1/Vendor/EXT_georeference).
+- `&dz=<m>` moves a dataset that is already on the globe (its own georeference, or the placement above)
+  along the ellipsoid normal at its anchor: a vertical correction for a georeferenced COPC/Potree/LAS or
+  tileset, which `&alt=` cannot give. Ignored for a local dataset.
+- Every tileset placed on the globe through its root transform (by these params, or by its own CRS)
+  carries `asset.extras.georeference = { longitude, latitude, height, heading? }`: the origin of the local
+  frame in degrees and metres above the ellipsoid, and the heading when one was given. These are the
+  numbers `EXT_georeference` puts on a glTF node; the extension itself is not emitted while the tileset
+  `transform` places the tiles, since a client reading both would place them twice.
 
 Example — stream the (local-frame) Lion Takanawa Potree cloud onto the Eiffel Tower forecourt,
 rotated 45°, for Cesium for Unreal:

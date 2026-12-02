@@ -33,6 +33,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed — 2026-12-02 (night)
 - **Docs on GitHub Pages from both forks**: https://iconem.github.io/3dtiled-to-3dtiles/docs/ joins the jo-chemla
   site (Pages enabled on Iconem, the deploy job runs on both).
+- **Iconem share-links script: `--include-deleted[=<regex>]`** keeps datasets deleted on the platform (a soft
+  delete, read with `showDeleted`) when they still have a live share link, marked `deletedAt`; it never creates a
+  link for them. Owned projects only (linked ones refuse it).
 - **Desktop: a stopped terrain service** keeps the usual text colour; amber is only its dot and outline.
 - **Desktop: scrolling back to the Dataset card** stops 80 px below the top of the window instead of flush with it.
 - **Docs › Tile raw input:** how splat-transform cuts a streamed SOG into chunks (count, size, the minimum that keeps
@@ -41,6 +44,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Docs › future work: `EXT_georeference`** (draft glTF 2.1 extension, cesium#14068): what it says (node anchor in
   lon/lat/ellipsoid height, `+y` up, `+z` north, heading as the node's own rotation) and how to conform ahead of it
   without placing tiles twice for 3D Tiles 1.1 clients.
+- **Tile server: `asset.extras.georeference`** on every `/stream`, `/convert` and `/tiles` tileset placed on the globe
+  through its root transform (a `&lon=&lat=` placement, or a COPC/Potree/LAS with its own CRS): `{ longitude,
+  latitude, height, heading? }`, the origin of the local frame in degrees and metres above the WGS84 ellipsoid, the
+  heading only when `&heading=` was given. The numbers `EXT_georeference` puts on a glTF node, as data; the extension
+  itself is not emitted. Other `asset.extras` are kept.
+- **Tile server: `&dz=<m>`** moves a dataset already on the globe (its own georeference, or a placement) along the
+  ellipsoid normal at its anchor, for `/stream`, `/convert` and `/tiles`; ignored for a local dataset.
+- **Desktop: the Iconem platform's height, one click away.** For an Iconem share link, the app looks the URL up in
+  the set manifests it already has (its sets folder, the shared one; no platform login) and, when the platform's
+  shift and scene offsets only move the point cloud up or down, says by how much under the dataset field with an
+  Apply button (sets `&dz=`; Undo takes it back). A shift that turns it or moves it sideways is only mentioned.
 
 ### Changed — 2026-12-02 (evening)
 - **Docs: the deck on the home page too**, under the cards.

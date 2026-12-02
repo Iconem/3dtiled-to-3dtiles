@@ -67,3 +67,48 @@ test('a placed tileset holds the source under the matrix', () => {
   assert.equal(ts.root.content.uri, 'https://example.org/tileset.json');
   assert.equal(ts.asset.extras.placement.heading, 10);
 });
+
+test('a placed tileset reports its anchor as asset.extras.georeference (the EXT_georeference numbers)', async () => {
+  const { stampGeoreference, georeferenceOf, llhToEcef, enuMatrix } = await import('../core/index.js');
+  // a /stream placement: lon/lat/alt/heading, on top of an adapter's local upright flip; other extras kept
+  const sp = new URLSearchParams('lon=14.4887&lat=40.7514&alt=35&heading=30');
+  const kept = { asset: { version: '1.1', extras: { source: 'x' } }, root: { transform: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1] } };
+  const ts = { ...kept, root: { ...kept.root } };
+  const placed = applyPlacement(ts.root, sp);
+  assert.equal(stampGeoreference(ts, sp, placed), true);
+  const g = ts.asset.extras.georeference;
+  near(g.longitude, 14.4887, 1e-8, 'lon'); near(g.latitude, 40.7514, 1e-8, 'lat'); near(g.height, 35, 1e-3, 'height');
+  assert.equal(g.heading, 30);
+  assert.equal(ts.asset.extras.source, 'x');
+  assert.equal(kept.asset.extras.georeference, undefined, 'the kept tree is not written');
+  // a native-CRS dataset placed by its own root transform: anchor, no heading (none was given)
+  const own = { asset: { version: '1.1' }, root: { transform: enuMatrix(2.35, 48.85, ...llhToEcef(2.35, 48.85, 60)) } };
+  assert.equal(applyPlacement(own.root, sp), false);
+  stampGeoreference(own, sp, false);
+  near(own.asset.extras.georeference.height, 60, 1e-3, 'own height');
+  assert.equal('heading' in own.asset.extras.georeference, false);
+  // a local dataset (no placement) and a curved tree (no root transform) carry none
+  const local = { asset: { version: '1.1' }, root: { transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 5, 5, 1] } };
+  assert.equal(stampGeoreference(local, new URLSearchParams(), false), false);
+  assert.equal(local.asset.extras, undefined);
+  assert.equal(georeferenceOf(undefined), null);
+});
+
+test('&dz moves a georeferenced dataset along local up, and the anchor follows', async () => {
+  const { applyVerticalOffset, stampGeoreference, llhToEcef, ecefToLlh, enuMatrix } = await import('../core/index.js');
+  const root = { transform: enuMatrix(2.35, 48.85, ...llhToEcef(2.35, 48.85, 60)) };
+  assert.equal(applyVerticalOffset(root, new URLSearchParams('dz=-20')), true);
+  const ts = { asset: { version: '1.1' }, root };
+  stampGeoreference(ts, new URLSearchParams(), false);
+  near(ts.asset.extras.georeference.height, 40, 1e-3, 'height');
+  near(ts.asset.extras.georeference.longitude, 2.35, 1e-9, 'lon'); near(ts.asset.extras.georeference.latitude, 48.85, 1e-9, 'lat');
+  // a curved tree: no root transform, ECEF bounding box → a translation-only root transform
+  const c = llhToEcef(10, 45, 100);
+  const curved = { boundingVolume: { box: [...c, 50, 0, 0, 0, 50, 0, 0, 0, 50] } };
+  assert.equal(applyVerticalOffset(curved, new URLSearchParams('dz=5')), true);
+  const moved = c.map((v, i) => v + curved.transform[12 + i]);
+  near(ecefToLlh(...moved)[2], 105, 1e-3, 'curved height');
+  // a local dataset: ignored; dz=0: nothing to do
+  assert.equal(applyVerticalOffset({ transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, new URLSearchParams('dz=3')), false);
+  assert.equal(applyVerticalOffset({ transform: root.transform.slice() }, new URLSearchParams('dz=0')), false);
+});
