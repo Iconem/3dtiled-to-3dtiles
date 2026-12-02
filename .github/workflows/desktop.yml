@@ -2,8 +2,15 @@ name: Desktop app (Windows)
 
 # Builds the Electrobun desktop companion and publishes it on one rolling GitHub Release, `desktop-latest`,
 # replaced on every run. On demand, or by pushing a `desktop-v*` tag. Unsigned. See apps/desktop/README.md.
+# A run dispatched with `publish` off (e.g. to try a branch) only keeps its files as a workflow artifact: every
+# installed copy updates from desktop-latest, so a trial build must never land there.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Replace the Windows files of the desktop-latest release (installed apps update from it)
+        type: boolean
+        default: true
   push:
     tags: ['desktop-v*']
 
@@ -115,7 +122,17 @@ jobs:
           Stop-Process $app -Force -ErrorAction SilentlyContinue
           Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" } | Stop-Process -Force
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 3DTiled-win-x64
+          path: apps/desktop/artifacts
+          retention-days: 14
+          if-no-files-found: warn
+
+      # a tag push has no inputs: it publishes
       - name: Publish the rolling release
+        if: github.event_name == 'push' || inputs.publish
         working-directory: apps/desktop
         env:
           GH_TOKEN: ${{ github.token }}
@@ -127,8 +144,9 @@ jobs:
           Copy-Item artifacts/Setup.exe $setup
           Copy-Item artifacts/Portable.zip $portable
           # The two feed files keep their names: an installed app fetches them from this release to update itself.
-          $assets = @($setup, $portable, 'artifacts/stable-win-x64-update.json', 'artifacts/stable-win-x64-build.json', 'artifacts/stable-win-x64-3DTiled.tar.zst')
-          $notes = "Windows x64 build of $sha, $date. **$setup** installs for your user, with no admin rights, and updates itself. **$portable** runs from any folder after unzipping: start ``3DTiled.cmd``; it does not update itself. Unsigned, so SmartScreen warns on first run (More info, Run anyway). Includes Node and the tile-server; nothing else to install. The other three ``win`` files are the update feed. Files named ``linux-*`` or ``macos-*``, when present, are the builds of the desktop-unix workflow: started and checked by a script only, not tried by hand."
+          # every stable-win-x64-* file Electrobun wrote (update.json, the archive, and whatever manifest its version adds)
+          $assets = @($setup, $portable) + (Get-ChildItem artifacts -Filter 'stable-win-x64-*' | ForEach-Object { "artifacts/$($_.Name)" })
+          $notes = "Windows x64 build of $sha, $date. **$setup** installs for your user, with no admin rights, and updates itself. **$portable** runs from any folder after unzipping: start ``3DTiled.cmd``; it does not update itself. Unsigned, so SmartScreen warns on first run (More info, Run anyway). Includes Node and the tile-server; nothing else to install. The other ``win`` files are the update feed. Files named ``linux-*`` or ``macos-*``, when present, are the builds of the desktop-unix workflow: started and checked by a script only, not tried by hand."
           gh release view desktop-latest *> $null
           if ($LASTEXITCODE -ne 0) { gh release create desktop-latest --title "Desktop app ($date)" --notes $notes --target $env:GITHUB_SHA --latest=false }
           gh release upload desktop-latest @assets --clobber
