@@ -119,7 +119,7 @@ test('which tools take a file or a folder', () => {
 
 test('options: defaults filled, values checked, nothing undeclared or flag-like gets through', () => {
   const potree = toolById('potreeconverter'), splat = toolById('splat-transform'), pdal = toolById('pdal');
-  assert.deepEqual(resolveOptions(potree), { method: 'poisson', encoding: 'UNCOMPRESSED', attributes: '' });
+  assert.deepEqual(resolveOptions(potree), { method: 'poisson', encoding: 'UNCOMPRESSED', projection: '', attributes: '' });
   assert.deepEqual(resolveOptions(splat, { levels: '4', adaptive: 'true', keep: 25 }), { levels: 4, keep: 25, adaptive: true, harmonics: 'keep', rotate: '', box: '', floaters: false, morton: false, chunkCount: 512, chunkExtent: 16, chunkMin: 8, fileCount: '', workers: 4, gpu: 'auto' });
   assert.equal(resolveOptions(splat, { rotate: '-90, 0,0' }).rotate, '-90, 0,0', 'a list of numbers may start with a minus');
   assert.throws(() => resolveOptions(splat, { rotate: '-90,--gpu' }), /numbers separated by commas/);
@@ -143,8 +143,12 @@ test('options: defaults filled, values checked, nothing undeclared or flag-like 
   assert.equal(resolveOptions(pdal, { srs: 'PROJCRS["x",\n  BASEGEOGCRS["y"]]' }).srs, 'PROJCRS["x", BASEGEOGCRS["y"]]', 'a WKT pasted on several lines');
   assert.equal(resolveOptions(toolById('mago-3d-tiler'), { crs: 'EPSG:5186' }).crs, '5186');
   assert.equal(resolveOptions(toolById('rusty-tiles-points'), { sourceCrs: 'LOCAL' }).sourceCrs, 'local');
-  assert.throws(() => resolveOptions(toolById('rusty-tiles-points'), { sourceCrs: '+proj=utm +zone=31' }), /an EPSG code or "local"/);
-  assert.throws(() => resolveOptions(toolById('rusty-tiles'), { sourceCrs: 'local' }), /an EPSG code is expected/);
+  assert.equal(resolveOptions(toolById('rusty-tiles-points'), { sourceCrs: '+proj=utm +zone=31' }).sourceCrs, '+proj=utm +zone=31', 'rusty-tiles reads proj and WKT too');
+  assert.throws(() => resolveOptions(toolById('rusty-tiles'), { sourceCrs: 'local' }), /an EPSG code or a proj4 string or WKT is expected/);
+  // PotreeConverter 2 writes --projection between quotes into metadata.json, unescaped: proj4, not WKT
+  assert.equal(resolveOptions(potree, { projection: 'EPSG:32631' }).projection, '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs');
+  assert.throws(() => resolveOptions(potree, { projection: 'PROJCRS["x"]' }), /an EPSG code or a proj4 string is expected/);
+  assert.equal(resolveOptions(toolById('py3dtiles'), { srsIn: 'EPSG:2154', srsOut: 'local' }).srsOut, 'local');
   assert.equal(resolveOptions(toolById('gocesiumtiler-splats'), { upAxis: '-y', lon: '-2.5' }).lon, -2.5, 'a negative number and a signed axis are values, not flags');
 });
 
@@ -152,6 +156,7 @@ test('commands: each tool is called the way it documents', () => {
   const dir = tmp(), las = path.join(dir, 'scan one.las'), out = path.join(dir, 'out');
   const p = planRun('potreeconverter', las, out, { encoding: 'BROTLI', attributes: 'rgb, intensity' }, found(['C:\\tools\\PotreeConverter.exe']));
   assert.deepEqual(p.steps.map((s) => s.cmd), [['C:\\tools\\PotreeConverter.exe', las, '-o', out, '--method', 'poisson', '--encoding', 'BROTLI', '--attributes', 'rgb', 'intensity']]);
+  assert.deepEqual(planRun('potreeconverter', las, out, { projection: 'EPSG:32631' }, found(['pc'])).steps[0].cmd.slice(-2), ['--projection', '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs']);
   assert.deepEqual([p.output.format, p.output.path, path.basename(p.output.proof)], ['potree', out, 'metadata.json'], 'the Potree folder is what gets streamed');
   assert.equal(planRun('potreeconverter', las, out, {}, found()).steps[0].cmd.includes('--encoding'), false, 'the default encoding is not passed');
 
@@ -161,8 +166,10 @@ test('commands: each tool is called the way it documents', () => {
   const e57 = planRun('pdal', path.join(dir, 'a.e57'), out, {}, found(['pdal']));
   assert.ok(!e57.steps[0].cmd.includes('--writers.copc.forward=all'), 'no LAS header to forward from an E57');
 
-  const u = planRun('untwine', las, out, { cube: true }, found(['untwine']));
-  assert.deepEqual(u.steps[0].cmd, ['untwine', '-i', las, '-o', path.join(out, 'scan one.copc.laz'), '--temp_dir', path.join(out, '.tiler-tmp'), '--cube']);
+  // untwine makes a cube by default, and a bare --cube would invert that (PDAL's flags flip their default)
+  const u = planRun('untwine', las, out, { cube: false }, found(['untwine']));
+  assert.deepEqual(u.steps[0].cmd, ['untwine', '-i', las, '-o', path.join(out, 'scan one.copc.laz'), '--temp_dir', path.join(out, '.tiler-tmp'), '--cube=false']);
+  assert.ok(!planRun('untwine', las, out, {}, found(['untwine'])).steps[0].cmd.some((a) => a.startsWith('--cube')), 'the default cube needs no flag');
 
   const ply = path.join(dir, 'scene.ply');
   const s = planRun('splat-transform', ply, out, { levels: 3, keep: 40, gpu: 'cpu' }, found(['node', 'cli.mjs']));
@@ -192,9 +199,12 @@ test('commands: each tool is called the way it documents', () => {
   assert.deepEqual([p1.output.path, path.basename(p1.output.proof)], [out, 'cloud.js']);
   const py = planRun('py3dtiles', las, out, { srsIn: 32631 }, exe);
   assert.deepEqual(py.steps[0].cmd, ['t.exe', 'convert', las, '--out', out, '--overwrite', '--spec-version', '1.0', '--srs_in', '32631', '--srs_out', '4978']);
-  assert.ok(!planRun('py3dtiles', las, out, {}, exe).steps[0].cmd.includes('--srs_out'), 'no reprojection asked of a file without a CRS');
+  assert.deepEqual(planRun('py3dtiles', las, out, {}, exe).steps[0].cmd.slice(-2), ['--srs_out', '4978'], 'the CRS of a LAS header is reprojected only when --srs_out is given');
+  assert.ok(!planRun('py3dtiles', las, out, { srsOut: 'local' }, exe).steps[0].cmd.includes('--srs_out'), '"local" keeps the input coordinates');
+  assert.ok(!planRun('py3dtiles', path.join(dir, 'c.xyz'), out, {}, exe).steps[0].cmd.includes('--srs_out'), 'an .xyz carries no CRS: nothing to reproject from');
   const m = planRun('mago-3d-tiler', obj, out, { crs: 'EPSG:5186', rotateX: 90 }, found(['java', '-jar', 'mago.jar']));
   assert.deepEqual(m.steps[0].cmd, ['java', '-jar', 'mago.jar', '--input', obj, '--output', out, '--temp', path.join(out, '.tiler-tmp'), '--inputType', 'obj', '--tilesVersion', '1.1', '--crs', '5186', '--rotateXAxis', '90']);
+  assert.ok(planRun('mago-3d-tiler', obj, out, { crs: '+proj=utm +zone=31' }, exe).steps[0].cmd.join(' ').includes('--proj +proj=utm +zone=31'), 'a proj4 string goes to --proj');
   const osgb = path.join(dir, 'oblique'); fs.mkdirSync(path.join(osgb, 'Data'), { recursive: true }); fs.writeFileSync(path.join(osgb, 'Data', 'a.osgb'), '');
   const f = planRun('fanvanzh-3dtiles', osgb, out, { lon: 108.96, lat: 34.22, maxLevel: 18 }, exe);
   assert.deepEqual(f.steps[0].cmd, ['t.exe', '-f', 'osgb', '-i', osgb, '-o', out, '-c', '{"x":108.96,"y":34.22,"max_lvl":18}']);
@@ -206,7 +216,7 @@ test('commands: each tool is called the way it documents', () => {
   assert.deepEqual([rm.output.format, rm.output.path], ['package', path.join(out, 'model.3tz')]);
   const rp = planRun('rusty-tiles-points', las, out, { sourceCrs: 'EPSG:32631' }, exe);
   assert.deepEqual(rp.steps[0].cmd, ['t.exe', 'point-cloud', '--force', '--input', las, '--output', path.join(out, 'scan one.3tz'), '--sourceCrs', 'EPSG:32631', '--maxPoints', '8192', '--heightOffset', '0']);
-  assert.throws(() => planRun('rusty-tiles-points', las, out, {}, exe), /sourceCrs: .* needs it/);
+  assert.ok(planRun('rusty-tiles-points', las, out, {}, exe).steps[0].cmd.join(' ').includes('--sourceCrs header --maxPoints 8192 --heightOffset 0'), 'no CRS given: the one in the LAS header');
   const nx = planRun('nexus', obj, out, { compress: true, colors: true }, found([path.join(os.tmpdir(), 'tools', 'nxsbuild.exe')]));
   assert.deepEqual(nx.steps.map((x) => x.cmd), [
     [path.join(os.tmpdir(), 'tools', 'nxsbuild.exe'), obj, '-o', path.join(out, '.tiler-tmp', 'model.nxs'), '-f', '32768', '-t', '4096', '-s', '0.5', '-r', '2000', '-C'],

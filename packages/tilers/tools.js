@@ -325,14 +325,16 @@ export const TOOLS = [
     provide: { env: 'UNTWINE_BIN', path: ['untwine'], qgis: ['apps/qgis/untwine.exe', 'bin/untwine.exe'], pixi: 'untwine' },
     options: [
       { key: 'srs', label: 'Assign a CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', placeholder: 'EPSG:2154', help: '--a_srs: for a file that carries none.' },
-      { key: 'cube', label: 'Cubic octree', type: 'bool', default: false, advanced: true, help: '--cube: a cube instead of a box fitted to the data.' },
+      // untwine's --cube defaults to true, and PDAL's argument parser turns a bare boolean flag into the opposite of its
+      // default: `--cube` alone would make a fitted box. The value is always written out.
+      { key: 'cube', label: 'Cubic octree', type: 'bool', default: true, advanced: true, help: '--cube: a cube, the tool\'s default. Off (--cube=false): a box fitted to the data.' },
       { key: 'stats', label: 'Statistics', type: 'bool', default: false, advanced: true, help: '--stats: per-dimension statistics, as Entwine writes them.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, tmpDir, name, opt } = ctx;
       const cmd = [...exe, '-i', input, '-o', path.join(outDir, `${name}.copc.laz`), '--temp_dir', tmpDir];
       if (opt.srs) cmd.push('--a_srs', opt.srs);
-      if (opt.cube) cmd.push('--cube');
+      if (!opt.cube) cmd.push('--cube=false');
       if (opt.stats) cmd.push('--stats');
       return [{ cmd, label: 'points → COPC' }];
     },
@@ -396,6 +398,8 @@ export const TOOLS = [
     options: [
       { key: 'method', label: 'Sampling', type: 'enum', values: ['poisson', 'poisson_average', 'random'], default: 'poisson', help: '--method: how the points of coarser levels are picked. poisson is the tool\'s default; random is the fastest.' },
       { key: 'encoding', label: 'Encoding', type: 'enum', values: ['UNCOMPRESSED', 'BROTLI'], default: 'UNCOMPRESSED', help: '--encoding: BROTLI makes octree.bin several times smaller and is slower to write. UNCOMPRESSED is what the tool does by default.' },
+      // written between quotes into metadata.json as given, unescaped: a WKT (which holds quotes) would break the file
+      { key: 'projection', label: 'Projection', type: 'crs', accepts: ['epsg', 'proj4'], emit: 'proj4', default: '', placeholder: '+proj=utm +zone=31 +datum=WGS84 +units=m +no_defs', help: '--projection: the cloud\'s CRS as a proj4 string (an EPSG code is turned into one), written into metadata.json so that the result is georeferenced. The tool does not read it from the LAS header.' },
       { key: 'attributes', label: 'Attributes', type: 'text', default: '', advanced: true, placeholder: 'rgb, intensity, classification', choices: ['rgb', 'intensity', 'classification', 'return number', 'number of returns', 'scan angle rank', 'user data', 'point source id', 'gps-time'], sep: ',', help: '--attributes: the attributes to keep, separated by commas (some names hold a space: "return number"). Empty keeps them all.' },
     ],
     steps(ctx) {
@@ -404,6 +408,7 @@ export const TOOLS = [
       if (opt.encoding !== 'UNCOMPRESSED') cmd.push('--encoding', opt.encoding);
       const attributes = (opt.attributes.includes(',') ? opt.attributes.split(',') : opt.attributes.split(/\s+/)).map((a) => a.trim()).filter(Boolean);
       if (attributes.length) cmd.push('--attributes', ...attributes);
+      if (opt.projection) cmd.push('--projection', opt.projection);
       return [{ cmd, label: 'points → Potree 2' }];
     },
   },
@@ -535,6 +540,7 @@ export const TOOLS = [
       { key: 'meshopt', label: 'meshopt compression', type: 'bool', default: false, advanced: true, help: '--meshopt: compress the tiles with EXT_meshopt_compression.' },
       { key: 'quantize', label: 'Quantize', type: 'bool', default: false, advanced: true, help: '--quantize: KHR_mesh_quantization.' },
       { key: 'maxMemoryMb', label: 'Memory (MB)', type: 'int', min: 256, max: 1048576, default: 4096, advanced: true, help: '--max-memory-mb: what the tool may hold in memory before it spills to disk.' },
+      { key: 'threads', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--threads: empty leaves the tool\'s default.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, tmpDir, opt } = ctx;
@@ -542,6 +548,7 @@ export const TOOLS = [
         '--min', String(opt.min), '--max', String(opt.max), '--max-memory-mb', String(opt.maxMemoryMb), '--temp-dir', tmpDir];
       if (opt.meshopt) cmd.push('--meshopt');
       if (opt.quantize) cmd.push('--quantize');
+      if (opt.threads !== '') cmd.push('--threads', String(opt.threads));
       return [{ cmd, label: 'points → 3D Tiles' }];
     },
   },
@@ -559,8 +566,9 @@ export const TOOLS = [
     // source build fails there: the last version that does is asked for.
     provide: { uv: { version: '12.1.1', spec: 'py3dtiles[las,ply]==12.1.1', python: '3.12', bin: 'py3dtiles', approxBytes: 110e6, with: { 'darwin-x64': ['numba<0.63'] } } },
     options: [
-      { key: 'srsIn', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', placeholder: '32631', help: '--srs_in: the EPSG code of the input, for a file that carries none (or to override it).' },
-      { key: 'srsOut', label: 'Output CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '4978', help: '--srs_out: 4978 (Earth-centred, what 3D Tiles viewers expect) when the input has a CRS. Not passed when the input has none.' },
+      // both go through pyproj's CRS(): an EPSG code, a proj4 string or a WKT
+      { key: 'srsIn', label: 'Input CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], emit: 'code', default: '', placeholder: '32631', help: '--srs_in: the CRS of the input, for a file that carries none (a LAS or LAZ header usually does; .xyz and .ply never).' },
+      { key: 'srsOut', label: 'Output CRS', type: 'crs', accepts: ['epsg', 'local'], emit: 'code', default: '4978', help: '--srs_out: 4978 (Earth-centred, what 3D Tiles viewers expect). Passed when an input CRS is given, or for a LAS or LAZ, whose header the tool reads: one without a CRS then fails and says so. "local" keeps the input\'s coordinates.' },
       // 1.0 is the tool's own default, and ours: the glTF tiles of 1.1 came out wrong with py3dtiles 12.1.1 (byte colours
       // not marked as normalized, so they show saturated; one dot in CesiumJS, a misplaced cloud in 3DTilesRendererJS).
       { key: 'specVersion', label: '3D Tiles version', type: 'enum', values: ['1.0', '1.1'], default: '1.0', help: '--spec-version: 1.0 writes .pnts tiles, the tool\'s default. 1.1 writes glTF tiles, which did not display correctly with py3dtiles 12.1.1 when tried here.' },
@@ -572,7 +580,10 @@ export const TOOLS = [
       const { exe, input, outDir, opt } = ctx;
       // --overwrite: py3dtiles refuses a folder that exists, and ours does (it holds the scratch folder)
       const cmd = [...exe, 'convert', input, '--out', outDir, '--overwrite', '--spec-version', opt.specVersion];
-      if (opt.srsIn !== '') cmd.push('--srs_in', String(opt.srsIn), '--srs_out', String(opt.srsOut));
+      if (opt.srsIn !== '') cmd.push('--srs_in', String(opt.srsIn));
+      // without --srs_out the tool reprojects nothing, not even from the CRS of a LAS header: the tileset would stay in
+      // projected coordinates
+      if (opt.srsOut !== 'local' && (opt.srsIn !== '' || ctx.ext === 'las' || ctx.ext === 'laz')) cmd.push('--srs_out', String(opt.srsOut));
       if (opt.noRgb) cmd.push('--no-rgb');
       if (opt.jobs !== '') cmd.push('--jobs', String(opt.jobs));
       if (opt.extraFields) cmd.push('--extra-fields', opt.extraFields);
@@ -592,15 +603,15 @@ export const TOOLS = [
     output: archive,
     provide: RUSTY,
     options: [
-      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'local'], default: '', required: true, placeholder: 'EPSG:32631, or "local"', help: '--sourceCrs: the CRS of the input, an EPSG code, or "local" for plain metres. Required by the tool.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt', 'local'], default: '', placeholder: 'from the file', help: '--sourceCrs: the CRS of the input (an EPSG code, a proj4 string or a WKT), or "local" for plain metres. Empty: the CRS of the LAS header (--sourceCrs header).' },
       { key: 'heightOffset', label: 'Height offset (m)', type: 'number', min: -10000, max: 10000, default: 0, help: '--heightOffset: added to the heights to make them ellipsoidal. The tool wants it stated for a georeferenced cloud; 0 keeps them.' },
       { key: 'maxPoints', label: 'Points per tile', type: 'int', min: 256, max: 8192, default: 8192, advanced: true, help: '--maxPoints: at most 8192.' },
       { key: 'metadata', label: 'Keep every source field', type: 'bool', default: false, advanced: true, help: '--metadata: per-point fields in a property table. Off: position and colour only.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, name, opt } = ctx;
-      const cmd = [...exe, 'point-cloud', '--force', '--input', input, '--output', path.join(outDir, `${name}.3tz`), '--sourceCrs', opt.sourceCrs, '--maxPoints', String(opt.maxPoints)];
-      if (opt.sourceCrs.toLowerCase() !== 'local') cmd.push('--heightOffset', String(opt.heightOffset));
+      const cmd = [...exe, 'point-cloud', '--force', '--input', input, '--output', path.join(outDir, `${name}.3tz`), '--sourceCrs', opt.sourceCrs || 'header', '--maxPoints', String(opt.maxPoints)];
+      if (opt.sourceCrs !== 'local') cmd.push('--heightOffset', String(opt.heightOffset));
       if (opt.metadata) cmd.push('--metadata');
       return [{ cmd, label: 'points → 3D Tiles archive' }];
     },
@@ -651,7 +662,7 @@ export const TOOLS = [
       },
     },
     options: [
-      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857). For a model in local coordinates, leave empty and give longitude and latitude.' },
+      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg', 'proj4'], emit: 'code', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857), or --proj: a proj4 string. For a model in local coordinates, leave empty and give longitude and latitude.' },
       ...placement({ lon: '--longitude', lat: '--latitude', alt: '--zOffset' }),
       { key: 'tilesVersion', label: '3D Tiles version', type: 'enum', values: ['1.1', '1.0'], default: '1.1', help: '--tilesVersion' },
       { key: 'rotateX', label: 'Rotate about X (°)', type: 'number', min: -360, max: 360, default: 0, help: '--rotateXAxis: 90 for a Y-up model.' },
@@ -668,7 +679,7 @@ export const TOOLS = [
       const { exe, input, outDir, tmpDir, isDir, ext, opt } = ctx;
       const type = { gml: 'citygml' }[ext] ?? ext;
       const cmd = [...exe, '--input', input, '--output', outDir, '--temp', tmpDir, '--inputType', type, '--tilesVersion', opt.tilesVersion];
-      if (opt.crs) cmd.push('--crs', epsg(opt.crs));
+      if (opt.crs) cmd.push(...(opt.crs.startsWith('+') ? ['--proj', opt.crs] : ['--crs', epsg(opt.crs)]));
       if (opt.lon !== '' && opt.lat !== '') cmd.push('--longitude', String(opt.lon), '--latitude', String(opt.lat));
       if (opt.alt !== '') cmd.push('--zOffset', String(opt.alt));
       if (opt.rotateX) cmd.push('--rotateXAxis', String(opt.rotateX));
@@ -762,14 +773,16 @@ export const TOOLS = [
     options: [
       { key: 'profile', label: 'Profile', type: 'enum', values: ['balanced', 'fast', 'quality', 'lossless'], default: 'balanced', help: '--profile: how much the tool simplifies and compresses.' },
       ...placement({ lon: '--anchor', lat: '--anchor', alt: '--anchor' }).map((o) => ({ ...o, help: `${o.help} For a model in local metres.` })),
-      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg'], default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: an EPSG code when the coordinates are in a projected CRS. Empty: local metres, glTF Y up.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', advanced: true, placeholder: 'local', help: '--sourceCrs: a horizontal CRS (an EPSG code, a proj4 string or a WKT) when the coordinates are projected. Empty: local metres, glTF Y up.' },
       { key: 'sourceAxes', label: 'Axes in that CRS', type: 'enum', values: ['y-up', 'xyz'], default: 'y-up', advanced: true, help: '--sourceAxes: with a source CRS, y-up (east, height, minus north) or xyz (east, north, height).' },
+      { key: 'jobs', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'auto', help: '--jobs: capped by the cores and the memory. Empty: auto.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, name, opt } = ctx;
       const cmd = [...exe, 'mesh', '--force', '--input', input, '--output', path.join(outDir, `${name}.3tz`), '--profile', opt.profile];
       if (opt.lon !== '' && opt.lat !== '') cmd.push('--anchor', String(opt.lon), String(opt.lat), String(opt.alt === '' ? 0 : opt.alt));
       if (opt.sourceCrs) cmd.push('--sourceCrs', opt.sourceCrs, '--sourceAxes', opt.sourceAxes);
+      if (opt.jobs !== '') cmd.push('--jobs', String(opt.jobs));
       return [{ cmd, label: 'glTF → 3D Tiles archive' }];
     },
   },
@@ -879,11 +892,12 @@ export const TOOLS = [
     provide: RUSTY,
     options: [
       { key: 'layer', label: 'Layer', type: 'text', default: '', placeholder: 'every layer', help: '--layer: one layer of a file that holds several. Empty: every layer (--allLayers).' },
-      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'local'], default: '', placeholder: 'from the file', help: '--sourceCrs: overrides the CRS of the input; "local" for XYZ in metres.' },
+      { key: 'sourceCrs', label: 'Source CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt', 'local'], default: '', placeholder: 'from the file', help: '--sourceCrs: overrides the CRS of the input (an EPSG code, a proj4 string or a WKT); "local" for XYZ in metres.' },
       { key: 'heightOffset', label: 'Height offset (m)', type: 'number', min: -100000, max: 100000, default: 0, help: '--heightOffset: added to the source heights to make them ellipsoidal.' },
       { key: 'lodLevels', label: 'Coarse levels', type: 'int', min: 1, max: 16, default: 3, advanced: true, help: '--lodLevels: simplified levels above each full-detail leaf.' },
       { key: 'meshopt', label: 'Meshopt compression', type: 'bool', default: false, advanced: true, help: '--meshopt: EXT_meshopt_compression, lossless.' },
       { key: 'skipInvalid', label: 'Skip invalid features', type: 'bool', default: false, advanced: true, help: '--skipInvalid: go on past a feature that cannot be converted; each one is reported.' },
+      { key: 'jobs', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs: encoding threads. Empty: the tool\'s default, every core.' },
     ],
     steps(ctx) {
       const { exe, input, outDir, name, opt } = ctx;
@@ -893,6 +907,7 @@ export const TOOLS = [
       if (opt.heightOffset) cmd.push('--heightOffset', String(opt.heightOffset));
       if (opt.meshopt) cmd.push('--meshopt');
       if (opt.skipInvalid) cmd.push('--skipInvalid');
+      if (opt.jobs !== '') cmd.push('--jobs', String(opt.jobs));
       return [{ cmd, label: 'vector features → 3D Tiles archive' }];
     },
   },
@@ -951,6 +966,7 @@ export const TOOLS = [
       { key: 'topFaces', label: 'Faces in the top node', type: 'int', min: 256, max: 1000000, default: 4096, advanced: true, help: '-t: the size of the coarsest level.' },
       { key: 'scaling', label: 'Decimation per level', type: 'number', min: 0.1, max: 0.9, default: 0.5, advanced: true, help: '-s: the share of faces kept from one level to the next.' },
       { key: 'ram', label: 'Memory (MB)', type: 'int', min: 256, max: 1048576, default: 2000, advanced: true, help: '-r: what the tool may hold in memory (an approximation).' },
+      { key: 'workers', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: 4, advanced: true, help: '-w: worker threads (the tool\'s default is 4).' },
     ],
     steps(ctx) {
       const { exe, input, outDir, tmpDir, name, opt } = ctx;
@@ -958,6 +974,7 @@ export const TOOLS = [
       const build = [...exe, input, '-o', nxs, '-f', String(opt.nodeFaces), '-t', String(opt.topFaces), '-s', String(opt.scaling), '-r', String(opt.ram)];
       if (opt.colors) build.push('-C');
       if (opt.noTextures) build.push('-u');
+      if (opt.workers !== 4) build.push('-w', String(opt.workers));
       const steps = [{ cmd: build, label: 'mesh → Nexus' }];
       // nxscompress ships beside nxsbuild in the same release
       if (opt.compress) steps.push({ cmd: [path.join(path.dirname(exe[exe.length - 1]), path.basename(exe[exe.length - 1]).replace(/nxsbuild/i, 'nxscompress')), nxs, '-o', path.join(outDir, `${name}.nxz`)], label: 'Corto compression' });

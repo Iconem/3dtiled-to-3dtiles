@@ -1,0 +1,193 @@
+---
+title: "Buildings on request from Overture and OSM (draft)"
+description: "Exploration: the tile server extrudes Overture or OpenStreetMap building footprints, roofs included, into 3D Tiles when a tile is asked for, so every 3D Tiles client gets city-wide buildings. Sources, licences, design, a proof of concept with timings, and a phased plan."
+---
+
+Draft, 2026-12-02. Nothing is wired into the server. The proof of concept is
+`scripts/buildings-mvt-poc.mjs`. Related pages: [future work](/docs/guide/todo-future-work),
+[existing tilers](/docs/guide/existing-tilers) (pg2b3dm, fanvanzh/3dtiles) and the
+[one-stop tiler](/docs/guide/planning/one-stop-tiler).
+
+## Why
+
+- **Clients have no buildings of their own.** cesium-native has no vector buildings. Its vector work
+  ([cesium-native#1377](https://github.com/CesiumGS/cesium-native/issues/1377), "MapBox Vector Tile Support", still
+  open; `CesiumVectorData::VectorRasterizer`) turns GeoJSON and MVT into raster overlays draped on terrain. So
+  Cesium for Unreal and Unity, the Blender add-on and 3DTilesRendererJS draw no extruded buildings unless someone
+  serves them as 3D Tiles. Cesium OSM Buildings needs an ion token and has flat-topped shapes only.
+- **The data exists.** Overture's buildings theme already carries `height`, `num_floors`, `min_height`,
+  `roof_shape`, `roof_height`, `roof_direction`, `roof_orientation`, `facade_color` and `roof_color`, plus
+  `building_part` for multi-part buildings. Much of it comes from OSM tags.
+- **pg2b3dm does it offline only.** It needs a PostGIS import and an export step. MapLibre's `fill-extrusion` and
+  its 3D landmarks do it live, but only inside MapLibre.
+- **The server already has the parts it needs:** lazy explicit trees over a Web Mercator quadtree (the Bing adapter,
+  `bing-live.js`), Terrarium terrain sampling (`core/terrain.js`), glTF writing and compression
+  (`core/gltf-compress.js`), caches (`core/cache.js`) and a worker pool (`tile-tasks.js`).
+
+## Sources and access
+
+| Source | Access | 3D attributes | Geometry | Licence |
+|---|---|---|---|---|
+| **Overture buildings PMTiles** | `https://tiles.overturemaps.org/<release>/buildings.pmtiles` (from the STAC catalog `stac.overturemaps.org`; latest is `2026-11-18.0`). One HTTP range read per tile. | All of them: `building` layer at z5–14, `building_part` at z8–14 | MVT, extent 4096, clipped at tile edges with a buffer. At z14 the grid step is 0.6 m at the equator and 0.4 m in Paris. Lower zooms keep fewer, simplified buildings (z13: 8.2 k buildings in 375 KB, against 4–5 k buildings in 1.3–1.6 MB per z14 tile) | ODbL (the theme) |
+| **Overture GeoParquet** | `s3://overturemaps-us-west-2/release/<release>/theme=buildings/type=building/*.zstd.parquet`, also on HTTPS and Azure. The STAC collection lists each file's bbox. A `bbox` struct column with row-group statistics allows pruning, then range reads | All of them, plus GERS ids, `names` and `sources` | Full precision, whole footprints | ODbL |
+| OpenFreeMap / OpenMapTiles `building` | PMTiles or MVT, keyless | `render_height`, `render_min_height`, `colour`, `hide_3d`; no roof shape | MVT | ODbL (OSM) |
+| Protomaps basemap `buildings` | PMTiles | `height`, `min_height` only | MVT | ODbL (OSM) |
+| Raw OSM (Overpass, extracts) | Rate-limited, so not suitable for a live server | `building:levels`, `height`, `roof:*`, `building:part` | Full | ODbL |
+
+**Recommendation: use Overture first.** It already maps the OSM tags (`roof:shape` becomes `roof_shape`, and so on)
+and adds the ML footprints from Microsoft and Google. OpenMapTiles and Protomaps are only a fallback for flat-roofed
+blocks (LOD1).
+
+**Licence.** Overture's
+[attribution page](https://docs.overturemaps.org/attribution/) gives the buildings theme as **ODbL**. Inside it,
+Google Open Buildings and the Zenodo East Asia set are CC BY 4.0. CDLA Permissive 2.0 covers other themes (places),
+not buildings. Rendered meshes are probably a *Produced Work*, which needs attribution only. A mesh that carries the
+attribute table (ids, heights) may count as a *Derivative Database*, and share-alike would apply to it if published.
+Attribution therefore goes in both `asset.copyright` fields (tileset and glTF), as the Bing globe shell already does.
+This is an open question, not legal advice.
+
+## Design
+
+**Endpoint.** `/buildings/tileset.json?source=overture&release=2026-11-18.0&terrain=mapterhorn-ellipsoid&roofs=lod2`.
+Tiles are `/buildings/{z}/{x}/{y}.glb`, and an omitted release resolves to the latest from STAC. A finished
+Overture release never changes, so tiles are cached forever (`Cache-Control: immutable`). The cache key is the
+source, release, z/x/y, terrain and options. Tiles can also be listed in `/aggregate` sets, for example under a
+photogrammetry scan.
+
+**Tiling.** 3D Tiles implicit tiling cannot express a Web Mercator quadtree: CesiumJS splits `region`s evenly in
+latitude. So the server does what the Bing adapter does: **explicit** tiles with computed `region`s, in lazy
+fragments that reference deeper fragments as external tilesets.
+- Levels below z12 are empty and carry a geometric error.
+- z12 and z13 are LOD1 parents. They use Overture's own simplified lower-zoom tiles, flat roofs and no small
+  buildings.
+- z14 holds the full LOD2 content, and its leaves have a geometric error of 0. Optionally, z15 and z16 split the
+  z14 content for finer culling, using the same fetch.
+
+**Geometric error.** Use Web Mercator semantics: a tile at zoom z should look right at about 512 px. With
+`SSE_TARGET` 16, that gives `GE(z) = tileWidth_m(z, lat) · 16 / 512`, which is about 50 m for z14 in Paris.
+Leaves are 0. Each parent's value has to stay above its children's, so the
+[geometric error](/docs/guide/geometric-error) rules apply unchanged.
+
+**Frame.** Positions are in ENU at the tile centre, standing on terrain, with Y-up swizzling `(E, U, −N)`. The tile
+carries an ENU→ECEF `transform`. Within 1.6 km, float32 precision is about a millimetre. Curvature is exact
+because vertices go through `llhToEcef` and are then projected into ENU.
+
+**Base heights.** For each building, take the lowest terrain sample under its footprint vertices from
+`core/terrain.js` (`mapterhorn-ellipsoid` by default, which is ellipsoidal like 3D Tiles). Walls start there.
+`height` is measured from the ground, and `min_height` or `min_floor` raises parts. With no height, use
+`num_floors × 3.2 m`, else 6 m. `&terrain=wgs84` is for clients that draw no terrain. Against another terrain
+(Cesium World Terrain, Google), buildings float or sink by up to a few metres. That is an open question.
+
+**Roofs.** `roof_height` comes off the wall height. Shapes in order of effort:
+1. `flat`: an earcut cap. Done in the PoC.
+2. `skillion`: a plane tilted along `roof_direction` (degrees); the walls follow the slope.
+3. `pyramidal`: a fan to an apex at the pole of inaccessibility (polylabel). Falls back to flat when the
+   footprint is very concave.
+4. `gabled`, `hipped`, `half_hipped`, `gambrel`, `mansard`, `saltbox`:
+   - For near-rectangles (oriented bounding box fill above about 0.85 after simplification), build the roof
+     analytically along the long axis, or as `roof_orientation`/`roof_direction` say.
+   - Otherwise, take a straight skeleton and lift its nodes by their distance to the edge, which gives a hipped
+     roof. Pulling the skeleton's end nodes onto the gable walls gives a gabled roof, as OSM2World and blosm do.
+     Library: `straight-skeleton` (MIT, by StrandedKitty, a CGAL port compiled to WASM, 2 MB unpacked). Streets GL
+     (also MIT, same author) is the JS reference for OSM roofs.
+5. `dome`, `onion`, `round`: fit a circle and revolve a profile for domes; extrude a barrel along the long axis
+   for `round`.
+
+Anything that fails goes back to flat, and the property table keeps the shape that was asked for.
+
+**Cross-tile buildings.** MVT clips each building at tile edges with a buffer. The PoC drops walls that run along
+the clip line (3.4 k of them in a Paris tile), but roofs still overlap in the buffer strip, and a gable cannot be
+built on half a footprint. There are two fixes:
+- (a) clip each cap exactly to the tile rectangle (Sutherland–Hodgman, cheap). Enough for flat and skillion roofs.
+- (b) give each building to the tile that holds its centroid, and use whole footprints. Overture keeps `id` in the
+  MVT, so the pieces could be fetched from the neighbouring tiles and joined (needs a polygon union, which is
+  costly and fragile). The cleaner route is to read GeoParquet, where footprints are whole.
+
+**glTF.** One primitive per tile with `POSITION`, `NORMAL`, `COLOR_0` (facade and roof colours, RGBA8) and
+`_FEATURE_ID_0`.
+- `EXT_mesh_features` maps each feature id to a row of an `EXT_structural_metadata` property table: `id` (GERS),
+  `class`, `roof_shape`, `height` and `num_floors`. Later columns: `names.primary`, `@height_source` and `sources`.
+- CesiumJS can pick and style buildings with this (`Cesium3DTileStyle`), and cesium-native reads both extensions.
+- After that, apply the server's existing compression path (quantization and meshopt). It has to keep the two
+  extensions; glTF-Transform drops extensions it does not know unless they are registered.
+- Facade and roof materials (`facade_material`, `roof_material`) could pick between a few shared textures later.
+
+**Libraries.** Already in the tree, hoisted as transitive dependencies (they need declaring in
+`packages/tile-server`): `pmtiles` 4.4, `@mapbox/vector-tile` 2.0, `pbf` 4, `earcut` 3, `@gltf-transform/*` 4.4,
+`proj4`. To add: `polylabel`, `straight-skeleton` (WASM), and for GeoParquet `hyparquet` with
+`hyparquet-compressors` (pure JS, range reads, MIT). DuckDB (`@duckdb/node-api`, native, with the spatial extension
+downloaded at run time) is too heavy for the desktop app.
+
+## Proof of concept
+
+`node scripts/buildings-mvt-poc.mjs --at <lon,lat> --out <dir>` fetches one z14 tile of Overture's PMTiles. It
+keeps buildings without parts plus every part, skips underground ones, and extrudes flat roofs on Mapterhorn terrain.
+It writes a GLB (feature ids and a property table, hand-written writer) and a `tileset.json`.
+- Checked with glTF-Transform's reader: roof and wall windings agree with their normals, and walls face outward.
+- Rendered in CesiumJS (`scripts/cesium-harness.html`, headless).
+- Not compressed. One tile, no hierarchy.
+
+Cold runs on the laptop (i7-12800H; quote ratios rather than absolute times):
+
+| Tile | Buildings and parts | MVT | Triangles | GLB (gzip) | Fetch | Decode | Extrude incl. terrain | of which terrain | GLB write |
+|---|---|---|---|---|---|---|---|---|---|
+| Paris, 14/8298/5636 | 5,000 | 1.6 MB | 112 k | 8.2 MB (2.0 MB) | 222 ms | 11 ms | 1,082 ms | 945 ms | 97 ms |
+| Manhattan, 14/4824/6157 | 4,583 | 1.6 MB | 74 k | 5.6 MB | 391 ms | 23 ms | about 160 ms of geometry | (cold, sequential: 4.4 s) | 170 ms |
+| Freiburg, 14/8549/5695 | 3,795 | 1.3 MB | 69 k | 5.1 MB | 216 ms | 9 ms | 472 ms | 391 ms | 43 ms |
+
+- **Without terrain** (`--terrain wgs84`), the Paris tile takes about 0.45 s end to end: fetch 350 ms, extrude
+  269 ms. Geometry alone is 120–270 ms for 4–5 k buildings in plain JS.
+- **Terrain is a cold-cache cost:** 3×3 elevation tiles are fetched in parallel, about 0.4–0.9 s. Fetched one by
+  one they took 4–8 s. Once cached, 20 k samples take 32 ms.
+- **Projected budget for a z14 tile:** under 1 s cold and about 0.3 s warm. Roofs (skeletons) might add a few
+  hundred ms, to be measured. A worker keeps this off the event loop; that lesson comes from the
+  [October tile-server stall](/docs/guide/planning/handoff-2026-10-29).
+
+**Coverage in those tiles** (useful for scoping roofs):
+
+| Tile | `height` | `num_floors` | `roof_shape` | Most common shapes |
+|---|---|---|---|---|
+| Paris | 842 | 2,968 | 622 | gabled 162, skillion 133, hipped 89 |
+| Manhattan | 4,478 | 659 | 1,926 | flat 1,761 |
+| Freiburg | 489 | 1,548 | 1,510 | gabled 769, hipped 301, flat 262 |
+
+So gabled and hipped roofs matter in Europe, and heights matter everywhere. Default heights still fill most of the
+rest.
+
+## Recommended phases
+
+1. **LOD1 endpoint (1–2 days).**
+   - `/buildings` from Overture PMTiles: explicit lazy tree as in `bing-live.js`, z12 to z14, flat roofs on
+     terrain, caps clipped to the tile, feature ids and property table, compression that keeps the extensions,
+     worker pool, immutable cache, attribution.
+   - Check it in CesiumJS, Cesium for Unreal and 3DTilesRendererJS. Add a desktop toggle and a viewer preset.
+2. **Simple roofs (2–3 days).**
+   - Skillion, pyramidal, and analytic gabled and hipped roofs on near-rectangles. Colours from `facade_color` and
+     `roof_color`.
+   - Measure the time per tile, and how much of Paris and Freiburg ends up with a real roof.
+3. **Whole footprints and general roofs (about 1 week).**
+   - A GeoParquet reader with `hyparquet`: pick files by STAC bbox, prune row groups on `bbox`, read only the
+     needed columns. Buildings go to tiles by centroid.
+   - Straight-skeleton hipped and gabled roofs on any polygon, domes and barrels. MVT stays as the fast LOD1
+     parents.
+4. **Later.**
+   - An OSM-only source for regions Overture lags on (a planetiler profile building our own PMTiles with
+     `roof:*`).
+   - Shared facade and roof textures, windows from `num_floors`, an "exclude where a scan exists" mask for
+     `/aggregate`, and server variants for the desktop app.
+
+## Open questions
+
+- **Licence:** with the property table, are tiles a Produced Work or a Derivative Database? Should the server offer
+  the table separately, or leave it out by default?
+- **Terrain mismatch** with the client's own terrain (Cesium World Terrain, Google 3D Tiles): do we offer
+  `&terrain=` matching those, or a "base at 0 relative to client terrain" mode? 3D Tiles has no clamp-to-ground.
+- **GeoParquet latency:** are Overture's row groups compact enough that a z14 read stays under about 5 MB and
+  1 s, or do we prebuild our own z16 PMTiles from Overture (with `overture-tiles`' planetiler profile) for exact
+  footprints?
+- **`building` with `has_parts`:** the PoC hides the outline when parts exist, as MapLibre styles do. Do some
+  parts miss the lower floors, so that the outline should still be drawn up to the lowest part's `min_height`?
+- **Do we need z15 and z16 splits** for culling in dense cities (112 k triangles per z14 tile in Paris), or is z14
+  enough once the data is compressed?
+- **Release tracking:** follow `latest` from STAC on the fly, or pin per deployment so cached tiles stay
+  consistent?

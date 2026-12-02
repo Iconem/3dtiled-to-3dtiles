@@ -17,6 +17,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Desktop: actions that fill the form further up show it.** A set's *Use*, a stream's cog, a library entry or a
   sample scrolls the Dataset card back into view and lights it a moment; *Use* also says so in a toast. *Check all*
   in the library ends with a toast, and a failed copy says so.
+- **Tilers: every tool's arguments checked against its pinned release.**
+  - PotreeConverter 2 offers `--projection` (proj4, or an EPSG code turned into proj4; written into metadata.json).
+  - untwine's *Cubic octree* was inverted: it is now on by default, and off passes `--cube=false`.
+  - py3dtiles reprojects LAS/LAZ to EPSG:4978 even without a typed input CRS (it did nothing before, leaving the
+    tileset in projected coordinates); a file with no CRS now stops with py3dtiles' message, and Output CRS
+    `local` keeps the old result. Its input CRS takes proj4 and WKT too.
+  - rusty-tiles reads the CRS from the file when none is given, and takes proj4/WKT; mesh and vector get `--jobs`.
+  - mago passes a proj4 input CRS as `--proj`; point-tiler (`--threads`) and Nexus (`-w`) follow the Threads setting.
+- **Docs: planning page for buildings made on request** from Overture's buildings (heights, roof shapes) as 3D
+  Tiles, with a proof of concept (`scripts/buildings-mvt-poc.mjs`: one z14 tile to a GLB with flat roofs on terrain,
+  under a second cold).
 
 ### Changed — 2026-12-02
 - **Docs: the slide deck live in the Slides page** (an iframe of the published deck, with full screen, a new tab,
