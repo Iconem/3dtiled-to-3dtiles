@@ -25,6 +25,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
     `local` keeps the old result. Its input CRS takes proj4 and WKT too.
   - rusty-tiles reads the CRS from the file when none is given, and takes proj4/WKT; mesh and vector get `--jobs`.
   - mago passes a proj4 input CRS as `--proj`; point-tiler (`--threads`) and Nexus (`-w`) follow the Threads setting.
+- **Aggregate sets keep the Iconem platform's alignment.** `scripts/iconem-share-links.mjs` records each asset's
+  `settings.shift` (a 4×4 matrix, when not identity) and each scene's EPSG code, Google 3D Tiles offset and Cesium
+  offset; the tile server (`aggregate-placement.js`) turns them into a leaf transform: the shift first (in the
+  cloud's native frame about its centre for Potree/COPC, in ECEF for 3D Tiles with the CRS transform on), then
+  minus the scene's Google offset (the platform moved Google to the data; here Google stays put), or plus a typed
+  Cesium offset, along the local up. `&snap=` only adds what is left.
 - **Docs: planning page for buildings made on request** from Overture's buildings (heights, roof shapes) as 3D
   Tiles, with a proof of concept (`scripts/buildings-mvt-poc.mjs`: one z14 tile to a GLB with flat roofs on terrain,
   under a second cold).

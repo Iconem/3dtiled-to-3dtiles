@@ -33,6 +33,7 @@ import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, curvedParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
+import { placementOf, placementTransform } from './aggregate-placement.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -690,7 +691,7 @@ const DATASET_SCHEMA = {
 /** Non-empty values as strings, the rest dropped: the `properties` of a metadata entity. */
 const metadataProperties = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
 
-export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null } = {}) {
+export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null, placements = {} } = {}) {
   // Timings are part of the output because they are the whole cost story of a mosaic: fetching every
   // child root dominates a cold build by orders of magnitude, while the tree itself takes milliseconds.
   const t0 = performance.now();
@@ -722,6 +723,16 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       content: { uri: urls[i], ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
       ...(Object.keys(props).length ? { metadata: { class: 'dataset', properties: props } } : {}),
     });
+    // The platform's own alignment of this dataset (aggregate-placement.js): a leaf transform, ECEF → ECEF,
+    // above the child's root transform. The sphere stays in the leaf's frame, widened by how far the
+    // dataset moves, so the groups built from it in the parent frame still enclose it.
+    const placed = placementTransform(placements[urls[i]], { sphere, native: nativeSrc });
+    if (placed) {
+      const c = children[children.length - 1];
+      c.transform = placed.transform;
+      c.boundingVolume = { sphere: [sphere[0], sphere[1], sphere[2], sphere[3] + placed.moved] };
+      c.extras = { ...(c.extras || {}), placement: { ...placed.extras, moved: +placed.moved.toFixed(2) } };
+    }
   });
   if (!children.length) {
     const err = new Error(`no placeable children (${failed.length} failed, ${unplaced.length} without georeference${failed.length ? ': ' + failed.map(f => f.error).join('; ') : ''})`);
@@ -743,7 +754,12 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       const lo = lon * Math.PI / 180, la = lat * Math.PI / 180;
       const up = n ? [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)] : [0, 0, 0];
       const dz = +r.dz.toFixed(2);
-      c.transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, up[0] * dz, up[1] * dz, up[2] * dz, 1];
+      // dz was measured on the dataset as it is: on top of a placement, only what the placement has not
+      // already moved it along the up remains to do.
+      const P = c.transform;
+      const lift = P ? up[0] * (P[0]*x + P[4]*y + P[8]*z + P[12] - x) + up[1] * (P[1]*x + P[5]*y + P[9]*z + P[13] - y) + up[2] * (P[2]*x + P[6]*y + P[10]*z + P[14] - z) : 0;
+      const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, up[0] * (dz - lift), up[1] * (dz - lift), up[2] * (dz - lift), 1];
+      c.transform = P ? T.map((v, k) => k < 12 ? P[k] : v + P[k] - (k === 15 ? 1 : 0)) : T;
       c.extras = { ...(c.extras || {}), snap: { terrain: snap, dz, bins: r.used, spread: +r.spread.toFixed(1) } };
     });
   }
@@ -924,8 +940,8 @@ export const DEMO_SETS = {
  * single tile — and a 3D Tiles client re-requests the root more than once per session.
  */
 const aggregateCached = ttlCache(async (key) => {
-  const { urls, nest, ttlMs, bv, labels, snap, native, known, title } = JSON.parse(key);
-  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known, title });
+  const { urls, nest, ttlMs, bv, labels, snap, native, known, title, placements } = JSON.parse(key);
+  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known, title, placements });
 });
 
 // ── local sets ───────────────────────────────────────────────────────────────────────────────────
@@ -1451,7 +1467,9 @@ export async function handleAggregate(req, res, u) {
 
     // Baked bounds are trusted unless the request forces a re-read (&ttl=0) or changes placement (&curved=).
     const known = ttlMs > 0 && !curved ? Object.fromEntries(items.filter((it) => it.bounds).map((it) => [it.url, it.bounds])) : {};
-    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title });
+    // Platform alignments carried by manifest entries (shift, Google / Cesium offsets): leaf transforms.
+    const placements = Object.fromEntries(items.filter((it) => it.placement).map((it) => [it.url, it.placement]));
+    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title, placements });
     if (isTileset && ttlMs > 0) {
       viewMemo.delete(viewKey);
       viewMemo.set(viewKey, { at: Date.now(), key, ttlMs });
@@ -1643,13 +1661,13 @@ function selectChildren(req, u, sets) {
   // and a display NAME for the index.
   const set = setName ? sets[setName] : null;
   const labelByUrl = new Map((set && !set.manifest ? set.entries : []).map((e) => [e.url, e.label || e.id]));
-  const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e),
+  const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e),
         name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? m.provider ?? null, attribution: e.attribution ?? m.attribution ?? null, set: m.name, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? m.provider].filter(Boolean).join(' ') }));
   const fromSet = !set ? [] : set.manifest
-    ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e),
+    ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e),
         name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? set.provider ?? null, attribution: e.attribution ?? set.attribution ?? null, set: setName, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,

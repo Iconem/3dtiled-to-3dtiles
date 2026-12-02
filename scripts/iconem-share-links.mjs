@@ -24,6 +24,22 @@
  *   shares  GET  …/:asset/:id/share  → { shares: [...] }   (revoked + expired rows INCLUDED)
  *           POST …/:asset/:id/share  { name } → 201 { token, url, … }
  *
+ * PLACEMENT CORRECTIONS the platform stores and the manifest carries (read in iconem/Frontend, see
+ * placementOfAsset / placementOfScene below; packages/tile-server/aggregate-placement.js applies them):
+ *   asset.settings.shift           THREE Matrix4.toArray() (column-major), applied about the dataset's
+ *                                  bounding-box centre in the dataset's own frame → entry `shift`
+ *   asset.settings.useCrsTransform → entry `useCrsTransform` (a 3D Tiles shift only applies when true)
+ *   scene.crs.code                 (set through `EPSGCode` on PATCH)                → entry `epsg`
+ *   scene.settings.tiles.google3DTilesOffset  metres; the platform raises Google 3D Tiles by it along
+ *                                  the scene CRS's Z axis to meet the data       → entry `googleOffset`
+ *   scene.settings.tiles.google3DTilesUseCrsTransform  false = Google not georeferenced in that scene,
+ *                                  so its offset means nothing in ECEF          → entry not given an offset
+ *   scene.settings.cesium          Cesium mode: data drawn at ellipsoid height z + offset, offset =
+ *                                  offsetCesiumTerrainToPointcloud ?? autoDetectedOffset → `cesiumOffset`
+ *                                  + `cesiumOffsetSource` ('manual' | 'auto')
+ * The platform keeps no record of whether an offset came from its automatic raycast or was typed in:
+ * GOOGLE_3D_TILES_SETTINGS_AUTOMATIC_OFFSET only computes a value and dispatches ..._SET_OFFSET with it.
+ *
  * WHY THE SAFEGUARDS
  *  - Credentials come ONLY from env vars. Never argv (shell history, process listings), never a file
  *    in the repo. There is no API key / PAT on this platform, so these are a real account password.
@@ -126,6 +142,35 @@ function captureDate(apiDate, ...texts) {
   return { date: null, dateSource: null };
 }
 
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** The asset's shift, only when it is a real 4×4 that differs from identity (every saved edit stores one). */
+function placementOfAsset(a) {
+  const out = {};
+  const m = a.settings?.shift;
+  if (Array.isArray(m) && m.length === 16 && m.every(Number.isFinite) && m.some((v, i) => Math.abs(v - IDENTITY[i]) > 1e-9)) out.shift = m;
+  if (typeof a.settings?.useCrsTransform === 'boolean') out.useCrsTransform = a.settings.useCrsTransform;
+  return out;
+}
+/** The scene's CRS code and its Google 3D Tiles offset (only when non-zero and Google is georeferenced). */
+function placementOfScene(s) {
+  const out = {};
+  const code = s.crs?.code ?? s.EPSGCode;
+  if (code != null && code !== '') out.epsg = String(code);
+  const t = s.settings?.tiles || {};
+  const off = Number(t.google3DTilesOffset);
+  if (Number.isFinite(off) && off !== 0 && t.google3DTilesUseCrsTransform !== false) out.googleOffset = off;
+  // Cesium mode draws the data at ellipsoid height z + (offsetCesiumTerrainToPointcloud ?? autoDetectedOffset)
+  // (cesium.settings.layer.js potreeToCesiumPosition). Kept with its source: an automatic value is the
+  // lowest point of the data put on whatever terrain the viewer had, often the bare ellipsoid.
+  const c = s.settings?.cesium;
+  if (c?.useCesium) {
+    const manual = typeof c.offsetCesiumTerrainToPointcloud === 'number';
+    const v = manual ? c.offsetCesiumTerrainToPointcloud : c.autoDetectedOffset;
+    if (Number.isFinite(v) && v !== 0) { out.cesiumOffset = v; out.cesiumOffsetSource = manual ? 'manual' : 'auto'; }
+  }
+  return out;
+}
+
 const liveShare = (s) => s.name === NAME && !s.is_revoked && (!s.expires_at || new Date(s.expires_at) > new Date());
 
 const ASSETS = {
@@ -158,7 +203,14 @@ for (const p of projects) {
   try { scenes = await all(`${base}/scene`, 'scenes'); }
   catch (e) { console.warn(`  skip project ${p.name}: ${e.message}`); continue; }
 
-  for (const s of scenes) {
+  for (const s0 of scenes) {
+    // The scene list may leave `settings` out; read the scene itself once when it does.
+    let s = s0;
+    if (s.settings === undefined) {
+      try { const r = await api('GET', `${base}/scene/${s0.id}`); s = { ...s0, ...(r?.scene ?? r ?? {}) }; }
+      catch (e) { console.warn(`  scene ${p.name}/${s0.name}: settings not read (${e.message})`); }
+    }
+    const scenePlacement = placementOfScene(s);
     for (const type of TYPES) {
       const { key, keep } = ASSETS[type];
       let assets;
@@ -190,6 +242,7 @@ for (const p of projects) {
             // ids let a client group datasets by scene without trusting names to be unique
             projectId: p.id, sceneId: s.id, assetId: a.id,
             ...captureDate(a.date, a.name, s.name, p.name),
+            ...placementOfAsset(a), ...scenePlacement,
           });
           console.log(`  ${wasCreated ? 'created' : 'reused '}       [${type}] ${label}`);
         } catch (e) {
@@ -213,6 +266,12 @@ try {
 await fs.mkdir(path.dirname(OUT), { recursive: true });
 await fs.writeFile(OUT, JSON.stringify({ label: `Iconem — ${NAME} (${entries.length} datasets)`,
   provider: 'Iconem', attribution: '© Iconem', generatedAt: new Date().toISOString(), entries }, null, 2));
+const offsets = new Map(entries.filter((e) => e.googleOffset).map((e) => [`${e.project} / ${e.scene}`, e.googleOffset]));
+console.log(`\nplacement: ${entries.filter((e) => e.shift).length} entries with a non-identity shift · ${offsets.size} scenes with a Google 3D Tiles offset`);
+for (const [k, v] of offsets) console.log(`  google offset ${String(v).padStart(10)} m  ${k}`);
+const cesium = new Map(entries.filter((e) => e.cesiumOffset).map((e) => [`${e.project} / ${e.scene}`, `${e.cesiumOffset} (${e.cesiumOffsetSource})`]));
+console.log(`${cesium.size} scenes with a Cesium-mode offset`);
+for (const [k, v] of cesium) console.log(`  cesium offset ${v.padStart(24)} m  ${k}`);
 console.log(`\n${projects.length} projects · reused ${counts.reused} · created ${counts.created} · would-create ${counts.wouldCreate} · failed ${counts.failed}`);
 console.log(`manifest → ${OUT}  (gitignored — share URLs are bearer credentials)`);
 if (!APPLY && counts.wouldCreate) console.log('Dry run only. Re-run with --apply to create the missing links.');
