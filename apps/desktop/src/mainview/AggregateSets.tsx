@@ -200,6 +200,7 @@ export function AggregateSetsCard({ app, agg }: { app: AppModel; agg: ReturnType
   }
   function use(name: string) {
     app.loadIntoBuilder({ src: name, format: 'aggregate', cache: 'none', lon: '', lat: '', alt: '', heading: '', scale: '' });
+    app.say(`Set ${name} is in the Dataset field above: Stream and copy to serve it.`, 'ok');
   }
 
   const list = agg.sets ?? [];

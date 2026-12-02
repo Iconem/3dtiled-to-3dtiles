@@ -5,6 +5,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-02 (evening)
+- **Docs: the deck on the home page too**, under the cards.
+- **The Media: slide decks release is only refreshed when `slides/` changed** (or on a manual run); a docs-only
+  push redeploys the site alone. The old `slides` release is gone; `slide-decks` is the only one.
+- **Desktop: header pills** show a pointer on hover; a stopped terrain service is an amber outline and amber text
+  on the usual background, in the header and in the Terrain tab.
+- **Desktop: the whole *More options* line folds and unfolds**, not only its words, and each fold (export, tiler,
+  dataset) is remembered across restarts, as is the open tab.
+- **Desktop: Running streams start condensed** (the choice is remembered).
+- **Desktop: actions that fill the form further up show it.** A set's *Use*, a stream's cog, a library entry or a
+  sample scrolls the Dataset card back into view and lights it a moment; *Use* also says so in a toast. *Check all*
+  in the library ends with a toast, and a failed copy says so.
+
 ### Changed — 2026-12-02
 - **Docs: the slide deck live in the Slides page** (an iframe of the published deck, with full screen, a new tab,
   the presenter view and the PDF under it), below the cover that opens it in a new tab.

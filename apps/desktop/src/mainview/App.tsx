@@ -69,7 +69,8 @@ export interface AppModel {
 const WORKERS_KEY = '3dtiled-desktop-tile-workers';
 const BING_KEY = '3dtiled-desktop-show-bing';
 // The header's service pills: a dot, the service, its state; a click opens its tab.
-const pillCls = 'flex h-6 items-center gap-1.5 rounded-full border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
+const TAB_KEY = '3dtiled-desktop-tab';
+const pillCls = 'flex h-6 items-center gap-1.5 cursor-pointer rounded-full border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 const footLink = 'rounded text-muted-foreground no-underline hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 
 interface Overlay {
@@ -110,7 +111,8 @@ function UpdateProgress({ name, progress, bytes }: { name: string; progress?: nu
 
 export function App() {
   const [theme, , setTheme] = useTheme();
-  const [tab, setTab] = useState('stream');
+  const [tab, setTabState] = useState(() => { try { return localStorage.getItem(TAB_KEY) || 'stream'; } catch { return 'stream'; } });
+  const setTab = (t: string) => { setTabState(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* this session */ } };
   // Auto unless this machine chose otherwise: the server is told at start and on every change.
   const [workers, setWorkersState] = useState(() => localStorage.getItem(WORKERS_KEY) ?? 'auto');
   const setWorkers = (v: string) => { setWorkersState(v); localStorage.setItem(WORKERS_KEY, v); };
@@ -153,8 +155,17 @@ export function App() {
     updateLib((l) => noteServed(l, nameFor(f.src), f));
   }, [dataset, updateLib]);
 
+  // Whatever fills the form from further down the page (a set's Use, a stream's cog, the library, a sample) brings the
+  // Dataset card back into view and lights it up a moment: the form may be scrolled away or on another tab.
   const loadIntoBuilder = useCallback((e: DatasetOptions) => {
     setForm({ src: e.src, format: e.format ?? '', cache: e.cache ?? 'none', lon: e.lon ?? '', lat: e.lat ?? '', alt: e.alt ?? '', heading: e.heading ?? '', scale: e.scale ?? '', params: e.params ?? '' });
+    setTimeout(() => {
+      const card = document.getElementById('dataset-card');
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      card.classList.add('ring-2', 'ring-primary/60', 'transition-shadow');
+      setTimeout(() => card.classList.remove('ring-2', 'ring-primary/60'), 1400);
+    }, 60);
   }, []);
 
   // The window keeps the size it has, whatever the tab or the tool shows: a taller page scrolls. Only a preview asks
@@ -301,7 +312,7 @@ export function App() {
     : terrainState.state === 'running' ? { text: 'Running', title: `The terrain service is running on port ${terrainState.port}`, dot: 'bg-success', cls: '' }
     : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: '' }
     : terrainState.state === 'error' ? { text: 'Error', title: 'The terrain service failed: see the Terrain tab', dot: 'bg-destructive', cls: '' }
-    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-600/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' };
+    : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: 'border-amber-500 text-amber-700 dark:border-amber-400/70 dark:text-amber-400' };
   const status = !tilePort
     ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning' }
     : serverUp === false

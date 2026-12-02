@@ -335,7 +335,7 @@ export function ExportCard({ app }: { app: AppModel }) {
         </DropdownMenu>
       </Actions>
 
-      <Advanced>
+      <Advanced id="export-advanced">
         <div className="mt-3 grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <Field label="Check the result" info={<p className="m-0"><strong>Counts</strong> reads every tile's header and compares the total with the source's. <strong>A sample</strong> also reads some tiles in full; <strong>every tile</strong> reads them all.</p>}>
             <Choice id="export-verify" value={s.verify} onChange={(v) => patch({ verify: v })} options={VERIFY} />

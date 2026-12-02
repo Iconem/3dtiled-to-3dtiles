@@ -50,7 +50,7 @@ export function LibraryTab({ app }: { app: AppModel }) {
 
   const open = (e: DatasetOptions) => { app.loadIntoBuilder(e); app.showTab('stream'); };
   const copy = async (e: DatasetOptions) => {
-    try { await navigator.clipboard.writeText(buildUrlFrom(e)); say('Tileset URL copied.', 'ok'); } catch { /* ignore */ }
+    try { await navigator.clipboard.writeText(buildUrlFrom(e)); say('Tileset URL copied.', 'ok'); } catch (err) { say(`Could not copy (${err}).`, 'err'); }
   };
   const preview = (e: DatasetOptions & { name: string }) => app.previewIn('cesium', buildUrlFrom(e), typeOfFormat(e.format || guessFormat(e.src)), e.name);
 
@@ -62,6 +62,7 @@ export function LibraryTab({ app }: { app: AppModel }) {
    */
   async function refreshStats() {
     if (!base || !lib.bookmarks.length) return;
+    let failed = 0;
     for (const e of lib.bookmarks) {
       setRefreshing(`Checking ${e.name}…`);
       let stats: LibraryEntry['stats'];
@@ -73,10 +74,12 @@ export function LibraryTab({ app }: { app: AppModel }) {
         stats = { tiles: s.totalNodes, depth: s.maxDepth, leaves: s.leafNodes, truncated: !!s.truncated, checkedAt: Date.now() };
       } catch {
         stats = undefined;                       // a failed check must clear a stale one, not keep it
+        failed++;
       }
       updateLib((l) => { l.bookmarks = l.bookmarks.map((b) => (b.id === e.id ? { ...b, stats } : b)); });
     }
     setRefreshing(null);
+    say(failed ? `Checked ${lib.bookmarks.length} bookmarks: ${failed} did not answer.` : `Checked ${lib.bookmarks.length} bookmarks.`, failed ? 'err' : 'ok');
   }
 
   function exportJson() {

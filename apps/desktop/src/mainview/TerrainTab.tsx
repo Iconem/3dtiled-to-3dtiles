@@ -357,7 +357,7 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
     error: { label: 'Error', cls: HEALTH_LOOK.err.cls },
     starting: { label: 'Starting', cls: '' },
     installing: { label: 'Downloading', cls: '' },
-    stopped: { label: 'Stopped', cls: 'border-amber-600/40 bg-amber-500/15 text-amber-700 dark:text-amber-400' },
+    stopped: { label: 'Stopped', cls: 'border-amber-500 text-amber-700 dark:border-amber-400/70 dark:text-amber-400' },
     missing: { label: 'Not installed', cls: '' },
     checking: { label: '…', cls: '' },
   };

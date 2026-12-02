@@ -87,7 +87,7 @@ export type Streams = ReturnType<typeof useStreams>;
 const CONDENSED_KEY = '3dtiled-desktop-streams-condensed';
 
 export function StreamsCard({ streams, editing, current, onEdit }: { streams: Streams; editing: string | null; current?: string; onEdit: (e: StreamEntry) => void }) {
-  const [condensed, setCondensedState] = useState(() => { try { return localStorage.getItem(CONDENSED_KEY) === '1'; } catch { return false; } });
+  const [condensed, setCondensedState] = useState(() => { try { return localStorage.getItem(CONDENSED_KEY) !== '0'; } catch { return true; } });
   const setCondensed = (v: boolean) => { setCondensedState(v); try { localStorage.setItem(CONDENSED_KEY, v ? '1' : '0'); } catch { /* this session */ } };
   if (!streams.list.length) return null;
   function remove(e: StreamEntry) {

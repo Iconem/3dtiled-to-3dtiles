@@ -147,13 +147,22 @@ export function Check({ id, checked, onChange, title, children }: { id?: string;
   );
 }
 
-/** The fold under a card for what few people change: a summary line with a chevron, and a border above. */
+/**
+ * The fold under a card for what few people change: a summary line with a chevron, and a border above. The whole
+ * line folds it, not only its words. With an `id` and no `open`, it remembers on this machine whether it was open.
+ */
 export function Advanced({ id, summary = 'More options', hint, open, onOpenChange, className, children }: {
   id?: string; summary?: ReactNode; hint?: ReactNode; open?: boolean; onOpenChange?: (o: boolean) => void; className?: string; children: ReactNode;
 }) {
+  const [kept, setKept] = useState(() => { if (!id) return false; try { return localStorage.getItem(FOLD_KEY + id) === '1'; } catch { return false; } });
+  const controlled = open !== undefined;
+  const change = (o: boolean) => {
+    if (!controlled) { setKept(o); if (id) try { localStorage.setItem(FOLD_KEY + id, o ? '1' : '0'); } catch { /* this session */ } }
+    onOpenChange?.(o);
+  };
   return (
-    <Collapsible id={id} open={open} onOpenChange={onOpenChange} className={cn('mt-4 border-t border-border pt-3', className)}>
-      <CollapsibleTrigger data-fold className="group/fold flex cursor-pointer items-center gap-0 rounded border-0 bg-transparent p-0 text-left text-sm font-medium text-muted-foreground select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none">
+    <Collapsible id={id} open={controlled ? open : kept} onOpenChange={change} className={cn('mt-4 border-t border-border pt-3', className)}>
+      <CollapsibleTrigger data-fold className="group/fold flex min-h-7 w-full cursor-pointer items-center gap-0 rounded border-0 bg-transparent p-0 text-left text-sm font-medium text-muted-foreground select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none">
         <ChevronRightIcon className="mr-1.5 size-3.5 transition-transform duration-150 group-data-[panel-open]/fold:rotate-90" />
         {summary}{hint && <span className="ml-2 text-xs font-normal">{hint}</span>}
       </CollapsibleTrigger>

@@ -518,7 +518,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
             <Button id="tiler-open" onClick={openFolder}>Open folder</Button>
           </Actions>
 
-          <Advanced>
+          <Advanced id="tiler-advanced">
             {advanced.length > 0 && grid(advanced)}
             <FieldLabel className="mt-3 mb-1.5">Same thing from a terminal, at the repo root</FieldLabel>
             <UrlBar>

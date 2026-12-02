@@ -2,7 +2,8 @@ name: Docs on GitHub Pages, deck PDF on the release
 
 # Static-exports the Fumadocs site (apps/docs) with the open-slide deck (slides/) at /docs/slides/, publishes it to
 # GitHub Pages, and refreshes the "Media: slide decks" release (tag slide-decks) with the PDF this build printed, so
-# the release always holds the current deck.
+# the release always holds the current deck. The release is only touched when slides/ changed in the push (or on a
+# manual run); a docs-only push redeploys the site and leaves the release as it is.
 #
 # DOCS_STATIC_EXPORT=1 flips next.config.mjs to `output: 'export'` with the repo-name basePath; search ships as a
 # static Orama index (see apps/docs/src/app/api/search/route.ts). The `docs` GHCR image (docker-publish.yml,
@@ -32,10 +33,30 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      slides: ${{ steps.changed.outputs.slides }}
     env:
       BASE: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Did the deck change?
+        id: changed
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "slides=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git fetch -q --depth=1 origin "$BEFORE" && ! git diff --quiet "$BEFORE" HEAD -- slides; then
+            echo "slides=true" >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BEFORE" 2>/dev/null; then
+            echo "slides=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "slides=true" >> "$GITHUB_OUTPUT"   # the previous tip is gone (a rewrite): refresh to be safe
+          fi
+          cat "$GITHUB_OUTPUT"
 
       # the pnpm version comes from package.json's packageManager
       - uses: pnpm/action-setup@v4
@@ -85,6 +106,7 @@ jobs:
   # write permission stays out of the build.
   slide-decks-release:
     needs: build
+    if: needs.build.outputs.slides == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
