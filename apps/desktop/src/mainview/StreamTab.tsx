@@ -67,6 +67,17 @@ export function DatasetCard({ app }: { app: AppModel }) {
   const { form, patchForm, say } = app;
   const guessed = guessFormat(form.src);
   const placed = form.lon.trim() !== '' && form.lat.trim() !== '';
+  // One altitude for both kinds of dataset: placed by hand it is the origin's altitude (&alt=); on the globe already
+  // (no lon/lat typed) it is a move along local up (&dz=, which the Iconem hint's Apply also sets), so the field shows it.
+  const dzNow = new URLSearchParams(form.params).get('dz') ?? '';
+  const altValue = placed ? form.alt : form.alt || dzNow;
+  const setAlt = (v: string) => {
+    if (placed) return patchForm({ alt: v });
+    const q = new URLSearchParams(form.params);
+    if (v.trim()) q.set('dz', v.trim()); else q.delete('dz');
+    patchForm({ alt: '', params: q.toString() });
+  };
+  const heightOnly = !placed && dzNow !== '' && Number(dzNow) !== 0;
   // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets below)
   const aggregate = form.format === 'aggregate';
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
@@ -208,21 +219,23 @@ export function DatasetCard({ app }: { app: AppModel }) {
           <Tip text="Where the dataset goes on the globe, for one that carries no georeference">
             <PopoverTrigger render={<Button id="place" variant="ghost" className="gap-1.5 px-2" />}>
               <MapPinIcon className="size-3.5" />
-              <span className={placed ? 'text-foreground' : undefined}>{placed ? `${form.lon.trim()}, ${form.lat.trim()}` : 'Place on globe'}</span>
+              <span className={placed || heightOnly ? 'text-foreground' : undefined}>{placed ? `${form.lon.trim()}, ${form.lat.trim()}` : heightOnly ? `Height ${Number(dzNow) > 0 ? '+' : ''}${dzNow} m` : 'Place on globe'}</span>
             </PopoverTrigger>
           </Tip>
           <PopoverContent id="manual-georef-local-tileset" align="end" className="w-80 gap-3">
             <div className="grid grid-cols-2 gap-3">
               {PLACEMENT.map((k) => (
-                <Field key={k} label={PLACEMENT_FIELDS[k].label}>
-                  <TextInput id={k} value={form[k]} onChange={(e) => patchForm({ [k]: e.target.value })} placeholder={PLACEMENT_FIELDS[k].placeholder} />
+                <Field key={k} label={k === 'alt' && !placed ? 'Height move (m)' : PLACEMENT_FIELDS[k].label}>
+                  {k === 'alt'
+                    ? <TextInput id={k} value={altValue} onChange={(e) => setAlt(e.target.value)} placeholder={PLACEMENT_FIELDS[k].placeholder} />
+                    : <TextInput id={k} value={form[k]} onChange={(e) => patchForm({ [k]: e.target.value })} placeholder={PLACEMENT_FIELDS[k].placeholder} />}
                 </Field>
               ))}
             </div>
-            <p className="m-0 text-xs text-muted-foreground">Written in the tileset as a root transform, so every client gets it. A dataset with its own georeference ignores these.</p>
+            <p className="m-0 text-xs text-muted-foreground">Written in the tileset as a root transform, so every client gets it. A dataset with its own georeference ignores them, except the height: with no longitude and latitude it moves the dataset up or down.</p>
             <div className="flex gap-1">
               <Tip text="Place it by hand in the viewer (Local Frame, Transform gizmo), Copy placed URL there, then take its numbers here"><Button id="place-paste" size="sm" variant="outline" onClick={pastePlacement}>Paste placed URL</Button></Tip>
-              {placed && <Button id="place-clear" size="sm" variant="ghost" onClick={() => patchForm({ lon: '', lat: '', alt: '', heading: '', scale: '' })}>Clear</Button>}
+              {(placed || heightOnly) && <Button id="place-clear" size="sm" variant="ghost" onClick={() => { const q = new URLSearchParams(form.params); q.delete('dz'); patchForm({ lon: '', lat: '', alt: '', heading: '', scale: '', params: q.toString() }); }}>Clear</Button>}
             </div>
           </PopoverContent>
         </Popover>}
