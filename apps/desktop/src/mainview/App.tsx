@@ -285,19 +285,23 @@ export function App() {
 
   const app: AppModel = { form, patchForm, dataset, url, lib, updateLib, replaceLib, say, showTab: setTab, previewIn, openTool, loadIntoBuilder, noteServedNow, workers, setWorkers, showBing };
 
-  // The pill says what the server does now, not what the ports said at start: it is probed every 10 s.
+  // The pill says what the server does now, not what the ports said at start: probed every second until it first
+  // answers (it says Starting until then, for up to 30 s), then every 10 s.
   const [serverUp, setServerUp] = useState<boolean | null>(null);
+  const [serverSeen, setServerSeen] = useState(false);
+  const [bootOver, setBootOver] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setBootOver(true), 30_000); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!base) return;
     let stop = false;
     const probe = async () => {
-      try { const r = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(3000) }); if (!stop) setServerUp(r.ok); }
+      try { const r = await fetch(`${base}/openapi.json`, { signal: AbortSignal.timeout(3000) }); if (!stop) { setServerUp(r.ok); if (r.ok) setServerSeen(true); } }
       catch { if (!stop) setServerUp(false); }
     };
     void probe();
-    const t = setInterval(probe, 10_000);
+    const t = setInterval(probe, serverSeen ? 10_000 : 1000);
     return () => { stop = true; clearInterval(t); };
-  }, []);
+  }, [serverSeen]);
   // The terrain service's state for its pill: asked every 10 s, every 0.7 s while it starts, and taken from every
   // answer the Terrain tab gets, so the pill and the tab change together.
   const [terrainState, setTerrainState] = useState<{ state: string; installed: boolean; port: number | null } | null>(null);
@@ -319,7 +323,7 @@ export function App() {
     : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: AMBER_OUTLINE }
     : terrainState.state === 'error' ? { text: 'Error', title: 'The terrain service failed: see the Terrain tab', dot: 'bg-destructive', cls: '' }
     : { text: terrainState.installed ? 'Stopped' : 'Not installed', title: 'The terrain service is not running: start it from the Terrain tab', dot: 'bg-amber-500', cls: AMBER_OUTLINE };
-  const status = !tilePort
+  const status = !tilePort || (!serverSeen && !bootOver)
     ? { text: 'Starting…', title: 'The tile-server is starting', dot: 'bg-warning', cls: AMBER_OUTLINE }
     : serverUp === false
       ? { text: 'Server not answering', title: `The tile-server does not answer on port ${tilePort}`, dot: 'bg-destructive' }
@@ -355,7 +359,12 @@ export function App() {
             </Tip>
           )}
           <span className="flex-1" />
-          <Tip text={update?.title} side="bottom"><Button id="update" variant="default" hidden={!update} disabled={update?.applying} onClick={applyUpdate}>Restart and install</Button></Tip>
+          {update && <Tip text={update?.title} side="bottom">
+            <button type="button" id="update" disabled={update.applying} onClick={applyUpdate}
+              className={cn(pillCls, 'border-primary bg-primary font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-60')}>
+              Restart and install
+            </button>
+          </Tip>}
 
           {docsUrl && <Tip text="Documentation" side="bottom"><Button id="docs" size="icon" variant="ghost" aria-label="Documentation" onClick={() => openExternal(docsUrl)}><BookOpenIcon /></Button></Tip>}
           <DropdownMenu>

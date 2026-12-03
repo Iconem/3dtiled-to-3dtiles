@@ -113,13 +113,21 @@ export function DatasetCard({ app }: { app: AppModel }) {
       el.focus(); el.select();
       try { typed = document.execCommand('insertText', false, text); } catch { typed = false; }
     }
-    patchForm(typed ? { format: '' } : { src: text, format: '' });
+    if (!typed) { const q = new URLSearchParams(form.params); q.delete('dz'); patchForm({ src: text, format: '', lon: '', lat: '', alt: '', heading: '', scale: '', params: q.toString() }); }
+    else patchForm({ format: '' });
   }
 
-  /** Typed or Ctrl+V: a format chosen for the dataset before is dropped when the new name plainly says another. */
+  /**
+   * Typed or Ctrl+V: a format chosen for the dataset before is dropped when the new name plainly says another, and the
+   * placement (Place on globe, the height move &dz=) always goes: it belonged to the dataset before. A Library entry
+   * brings its own placement back (loadIntoBuilder sets the whole form).
+   */
   function typed(src: string) {
     const says = guessFormat(src);
-    patchForm(says && form.format && says !== form.format && says !== guessFormat(form.src) ? { src, format: '' } : { src });
+    const q = new URLSearchParams(form.params);
+    q.delete('dz');
+    const reset = src === form.src ? {} : { lon: '', lat: '', alt: '', heading: '', scale: '', params: q.toString() };
+    patchForm(says && form.format && says !== form.format && says !== guessFormat(form.src) ? { src, format: '', ...reset } : { src, ...reset });
   }
 
   async function browse() {

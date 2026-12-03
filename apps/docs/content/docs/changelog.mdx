@@ -8,6 +8,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-03 (afternoon)
+- **Desktop: a new dataset clears *Place on globe*.** Typing, pasting or browsing to another dataset empties
+  longitude, latitude, altitude, heading, scale and the height move (`&dz=`): they belonged to the dataset before.
+  A Library entry still brings back its own placement.
+- **Desktop: the tile-server pill says Starting** (amber outline) until the server first answers, for up to 30 s; it
+  asks every second until then (it went straight to Running or "not answering").
+- **Desktop: Restart and install** is a pill like the status pills of the header (same height and roundness, filled).
+
 ### Changed — 2026-12-03 (Electrobun 2.0.8)
 - **Desktop: Electrobun 2.0.8** (from 2.0.2). It carries the fix for the updater hang that kept the app off 2.0.6
   (#605/#483). Checked here: a 2.0.8 → 2.0.8 update downloads, applies and relaunches on the new version (about 4
