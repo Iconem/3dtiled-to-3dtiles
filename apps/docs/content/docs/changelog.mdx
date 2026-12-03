@@ -8,6 +8,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-03 (night: other vector sources, Venice from Time Atlas)
+- **`/buildings` reads footprints from any vector tile source.** `&source=` takes an XYZ template with `&bbox=`, a
+  TileJSON, or a short name, with `&layer=`, `&height=`, `&height_attr=`, `&buffer=` and `&attribution=`. Such
+  tiles are cached for an hour, never for good. Without `source` nothing changes: Overture, as before.
+- **Venice from [Time Atlas](https://timeatlas.eu/) (EPFL, CC BY-SA 4.0).**
+  - `source=timeatlas:venice-2024`: today's buildings, with heights measured from an aerial point cloud.
+  - `source=timeatlas:venice-1808`: the parcels of the Napoleonic cadastre, 4 m high.
+  - Both are pills in the viewer's Buildings tab and samples in the desktop app, which gets a Source menu.
+- **Viewer: historical maps of Venice as overlays** (Time Atlas): Harvard and Ughi 1729, the Napoleonic cadastre
+  1808, Bertoja 1834, Clarke 1838, Leventhal 1846. Drawn above the imagery inside the map's bounds, in both
+  renderers, with an opacity slider, a credit line and a Fly to Venice button; `overlay=` and `overlayopacity=`
+  in the page URL.
+- **Every tileset below a `/buildings` root says it is a piece**: `asset.extras.part = { of, z, x, y }`, so a
+  client lists one dataset, not one per piece.
+- **Docs:** on the buildings page the roof names are text laid over the picture, at positions in percent, so
+  another language is one more field per label.
+
+### Changed — 2026-12-03 (night)
+- **`&snap=` at 48 wide, measured on a 671-dataset set:** 22 to 23 s whether the terrain stage runs 16 or 48
+  wide, once the terrain host has the tiles. The wait is reading each dataset's own geometry, which stays at 16.
+  The wider stage only helps when the terrain tiles are new to their host.
+
 ### Added — 2026-12-03 (evening: names, buildings in the viewer, update progress)
 - **Every tileset the server answers has a name.** It is written in `tileset.metadata` (NAME semantic of 3D Tiles
   1.1) and in `asset.extras.name`: `&name=` if given, else the source's own name (a Potree cloud's, an upstream

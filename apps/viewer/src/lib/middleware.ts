@@ -201,11 +201,22 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
     // for the whole world, so every preset is the same URL and another place to fly to.
     const url = `${MW}/buildings/tileset.json?${buildingsQuery(p.buildings, p.transformOp)}`;
     const at = (id: string, name: string, lon: number, lat: number, height = 1200): Preset => ({ id: `buildings-${id}`, label: `🏢 Buildings — ${name}`, type: 'mesh', url, global: true, flyTo: { lon, lat, height } });
+    // Other vector tiles than Overture's (`&source=`): Time Atlas' layers of Venice (EPFL, CC BY-SA 4.0), each its
+    // own tileset. `parents` is left to the server there (it knows which layer has coarse tiles worth reading)
+    // unless the tab asks for fewer than all.
+    const venice = (id: string, source: string, name: string): Preset => {
+      const q = new URLSearchParams(buildingsQuery(p.buildings, p.transformOp));
+      if (q.get('parents') === 'full') q.delete('parents');
+      const rest = q.toString();
+      return { id: `buildings-${id}`, label: `🏛 ${name}`, type: 'mesh', url: `${MW}/buildings/tileset.json?source=${source}${rest ? `&${rest}` : ''}`, global: true, flyTo: { lon: 12.335, lat: 45.4375, height: 1200 } };
+    };
     return [
       at('paris', 'Paris', 2.3376, 48.8606),
       at('freiburg', 'Freiburg', 7.8522, 47.9959, 900),
       at('manhattan', 'Manhattan', -73.9857, 40.7484, 1800),
       { id: 'buildings-world', label: '🏢 Buildings — world', type: 'mesh', url, global: true },
+      venice('venice-2024', 'timeatlas:venice-2024', 'Venice 2024 (Time Atlas)'),
+      venice('venice-1808', 'timeatlas:venice-1808', 'Venice 1808 parcels (Time Atlas)'),
     ];
   }
   if (p.selectedFormat === 'threemx') {

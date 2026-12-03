@@ -10,7 +10,7 @@ import { useViewerStore } from '@/state/store';
 import DatasetTooltip, { MARKER_RING_COLOR, markerColor, type TooltipChannel } from './DatasetTooltip';
 import { MARKER_INACTIVE_PX, MARKER_PX } from './ThreeDatasetMarkers';
 import { createRasterTerrainProvider, RASTER_TERRAINS, REEARTH_QM_URL, resolveTerrainMode, sampleRasterTerrain, snapRasterFor } from '@/lib/terrarium';
-import { basemapLayers, type BasemapId } from '@/lib/basemaps';
+import { basemapLayers, imageryOverlay, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { fetchOutlines, outlineColor } from '@/lib/mosaicOutlines';
 import { datasetGroundSamples, offsetFromSamples } from '@/lib/datasetGround';
@@ -41,13 +41,38 @@ interface Props {
 // Aggregate markers: hide once a dataset's bounds span more than this fraction of the viewport height.
 const MARKER_HIDE_FRACTION = 0.1;
 
-/** Replace the imagery with a basemap's layers (lib/basemaps.ts), bottom first. */
+/** Replace the imagery with a basemap's layers (lib/basemaps.ts), bottom first, then the overlay above them. */
 function setImagery(v: Cesium.Viewer, id: BasemapId) {
   v.imageryLayers.removeAll();
-  if (id === 'none') return;
-  for (const l of basemapLayers(id)) {
-    v.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({ url: l.url, maximumLevel: l.maxZoom, credit: l.credit }));
+  overlayLayers.delete(v);
+  if (id !== 'none') {
+    for (const l of basemapLayers(id)) {
+      v.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({ url: l.url, maximumLevel: l.maxZoom, credit: l.credit }));
+    }
   }
+  setImageryOverlay(v);
+}
+
+/** The imagery overlay each viewer shows now: its id and its layer. */
+const overlayLayers = new WeakMap<Cesium.Viewer, { id: string; layer: Cesium.ImageryLayer }>();
+/**
+ * The store's imagery overlay (lib/basemaps.ts IMAGERY_OVERLAYS) as the top imagery layer: kept to its
+ * rectangle and zooms, so the basemap shows everywhere else and no tile is asked for outside the map.
+ */
+function setImageryOverlay(v: Cesium.Viewer) {
+  const { imageryOverlay: id, imageryOverlayOpacity: opacity } = useViewerStore.getState();
+  const now = overlayLayers.get(v);
+  if (now?.id === id) { now.layer.alpha = opacity; return; }
+  if (now) { v.imageryLayers.remove(now.layer); overlayLayers.delete(v); }
+  const l = imageryOverlay(id)?.layer;
+  if (!l) return;
+  const side = l.tileSize ?? 256;
+  const layer = v.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+    url: l.url, minimumLevel: l.minZoom ?? 0, maximumLevel: l.maxZoom, tileWidth: side, tileHeight: side, credit: l.credit,
+    rectangle: l.bounds ? Cesium.Rectangle.fromDegrees(...l.bounds) : undefined,
+  }));
+  layer.alpha = opacity;
+  overlayLayers.set(v, { id, layer });
 }
 
 /** A mosaic leaf's own dataset id (3D Tiles 1.1 tile metadata, class `dataset`). */
@@ -645,6 +670,10 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
   useEffect(() => {
     const unsub = store.subscribe((s, prev) => {
       if (s.crop !== prev.crop) updateCropBoxInternal();
+      if (s.imageryOverlay !== prev.imageryOverlay || s.imageryOverlayOpacity !== prev.imageryOverlayOpacity) {
+        const v = getViewer();
+        if (v) { setImageryOverlay(v); v.scene.requestRender(); }
+      }
     });
     return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps

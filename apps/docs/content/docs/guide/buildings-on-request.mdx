@@ -1,13 +1,14 @@
 ---
 title: "Buildings on request (Overture Maps)"
-description: "The tile server's /buildings endpoint: Overture Maps building footprints, extruded into OGC 3D Tiles with gabled, hipped and other roofs when a tile is asked for, so any 3D Tiles client gets city-wide buildings. How to use it, how it is built, what it costs, and what is still open."
+description: "The tile server's /buildings endpoint: Overture Maps building footprints, extruded into OGC 3D Tiles with gabled, hipped and other roofs when a tile is asked for, so any 3D Tiles client gets city-wide buildings. Also from any other vector tile source, such as Time Atlas' Venice. How to use it, how it is built, what it costs, and what is still open."
 ---
 
 <InlineTOC items={toc} />
 
 `/buildings/tileset.json` is one tileset for the whole world. The tile server makes each tile when a client
 asks for it, from [Overture Maps](https://overturemaps.org/)' building footprints, and keeps it. Nothing is
-imported or converted beforehand.
+imported or converted beforehand. With `&source=` the footprints come from
+[another vector tile source](#other-vector-tile-sources) instead: Venice in 2024 or in 1808, from Time Atlas.
 
 <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/pr-buildings-roofs-freiburg-cesium.jpg" alt="Freiburg in stock CesiumJS: Overture buildings from /buildings/tileset.json, with gabled and hipped roofs, the minster in the source’s own colours" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
 
@@ -30,15 +31,17 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 ```
 GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
                            [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt]
+                           [&source=<template | TileJSON | name>&bbox=<w,s,e,n>[&layer=][&height=]…]
 ```
 
 Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
-pill has Paris, Freiburg and Manhattan). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
+pill has Paris, Freiburg and Manhattan, and Venice from Time Atlas). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
 set, for example under a photogrammetry scan.
 
 In the **desktop app**: *Stream live*, format menu, **Buildings (Overture Maps)**, under the rule with the
 aggregate sets. *Advanced* then has the options below as menus (roofs, ground, colours, wall colour, what is
-drawn from afar, compression), and *Place on globe* holds the height move (`dz`). Copy the URL into Blender,
+drawn from afar, compression) and a *Source* menu (Overture, or one of the Time Atlas layers). *Place on globe*
+holds the height move (`dz`). The Library's *Samples* have the two Venice layers. Copy the URL into Blender,
 Unreal or any other client.
 
 | Parameter | Default | Meaning |
@@ -51,6 +54,8 @@ Unreal or any other client.
 | `facade` | off-white | The colour of a wall that states none, as `rrggbb`. |
 | `parents` | `full` | The coarse tiles at zooms 12 and 13. `full` keeps Overture's coarse tiles as they are. `thin` drops their smallest buildings (lighter: a coarse tile of a dense city is 9 to 13 MB plain when full). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
+| `source` | Overture | Another vector tile source: see [Other vector tile sources](#other-vector-tile-sources) for it and for `bbox`, `layer`, `minzoom`, `maxzoom`, `buffer`, `height`, `height_attr`, `min_height_attr` and `attribution`. |
+| `name` | by source | What the tileset is called (`asset.extras.name` and the root metadata). |
 
 Three environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none,
 `BUILDINGS_PMTILES` points to a mirror of the archive (`{release}` in the URL is replaced), and `TERRAIN_TILES`
@@ -95,6 +100,10 @@ Bing adapter does:
 
 - The root tileset holds zooms 0 to 2. A tile at zoom 2, 5, 8 or 11 points to an external tileset
   (`/buildings/<z>/<x>/<y>.json`) with the three levels below it. A client fetches only what it looks at.
+- Each of those tilesets says it is a piece: `asset.extras.part = { of: <root name>, z, x, y }`. Only the root
+  carries a name. A client that lists datasets can then show one dataset, not one per piece (the Blender add-on
+  showed each quarter of the globe as its own). A root asked for with `&name=` writes that name on the URIs of
+  its pieces, so `of` is the name the root shows.
 - A tile exists when a z14 tile lies under it. Low zooms cannot answer that: Overture leaves out a low-zoom tile
   where buildings are sparse. The z14 tiles under a tile are one run of PMTiles ids (ids follow a Hilbert curve),
   so the check is one lookup in the archive's directories.
@@ -126,6 +135,98 @@ z14 in Paris) past its edge. Each building must be drawn once, and each tile dec
 
 So nearly every building is one whole footprint, which is what a pitched roof needs.
 
+## Other vector tile sources
+
+`&source=` reads the footprints from another vector tile source. Everything after the footprints is the same:
+ground, walls, roofs, the attribute table, the tree.
+
+```
+GET /buildings/tileset.json?source=https://example.org/tiles/{z}/{x}/{y}.pbf&bbox=12.30,45.40,12.37,45.46
+                           [&layer=<name>][&minzoom=][&maxzoom=][&buffer=<4096ths>]
+                           [&height=<m>][&height_attr=<name>][&min_height_attr=<name>][&attribution=<text>]
+GET /buildings/tileset.json?source=timeatlas:venice-2024
+```
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `source` | | An XYZ template with `{z}`, `{x}` and `{y}`, the URL of a TileJSON, or a [name](#named-sources). http or https only. |
+| `bbox` | the TileJSON's `bounds` | `west,south,east,north` in degrees. Required for a template. |
+| `layer` | every layer | The layer that holds the footprints, or a few with commas. Only polygons are read. |
+| `minzoom`, `maxzoom` | 14, 14 | The zooms the source has. It is read at zoom 14, so 14 must be among them. |
+| `buffer` | 0 | How far past its edge the source cuts a tile, in 4096ths. See below. |
+| `height` | by class, else 6 m | Metres, for a footprint that states no height. |
+| `height_attr` | `height`, then `render_height` | The attribute that holds the height, in metres. Text that is a number counts. |
+| `min_height_attr` | `min_height`, then `render_min_height` | The attribute that holds the height of the base. |
+| `attribution` | the TileJSON's, else the host name | The credit. It ends up in `asset.copyright` of every tileset and tile. |
+| `parents` | `none` | Coarse tiles at zooms 12 and 13 are read only when asked for (`thin`, `full`), and only from `minzoom` up. |
+
+What differs from Overture, and why:
+
+- **Which tiles exist.** Overture's archive has a directory. A template has none. So the tree holds every tile
+  that meets `bbox`, down to zoom 14, and asks the source nothing. A tile the source does not have (404, 204 or
+  an empty answer) is an empty tile, not an error.
+- **Nothing is cached for good.** An Overture release never changes; another source may. Every answer carries
+  `Cache-Control: public, max-age=3600`, never `immutable`. The server keeps its own tiles and tilesets for the
+  hour too, under the source and its options.
+- **Heights.** The attribute named, else the usual ones, else a floor count (`num_floors`, `building:levels`)
+  × 3 m, else `height`. A height above 1,000 m is taken for 1,000 m. `height_source` in the table says which.
+- **Buildings on a tile edge.** The rule above needs to know where the source cuts a tile. Overture cuts 64
+  units past the edge. OpenMapTiles does too. PostGIS cuts at 256 by default. Some sources do not cut at all.
+  - `buffer=0`, the default, is right for all of them: a footprint that touches or crosses an edge is cut at
+    the edge, and each tile draws its own part, with no wall on the cut. It is drawn once, in two pieces.
+  - `buffer=<n>` says the source cuts at `n` or further. A footprint that stops short of that line is then
+    drawn whole, by the tile that holds the centre of its box. Never state more than the source has: a footprint
+    cut nearer than stated would pass for whole in two tiles, and be drawn twice.
+- **Limits on what is read.** A tile of at most 16 MB, with at most 60,000 polygons, answered within 20 s, six
+  requests at a time per host. The URL policy is the one of `/proxy` and `/stream`: an absolute http or https
+  URL, with no user name or password in it. A key in the template's query is kept out of logs and error messages,
+  but it is part of every URI of the tileset, as the client must send it back.
+
+### Named sources
+
+| Name | What | Height | Credit |
+|---|---|---|---|
+| `timeatlas:venice-2024` | The building footprints of Venice in 2024 | Measured: joined from Time Atlas' records, 12 m where there is none | © Time Atlas / EPFL — Footprints of contemporary buildings from 2024, CC BY-SA 4.0 |
+| `timeatlas:venice-1808` | The parcels of the Napoleonic cadastre, 1808 | 4 m: a cadastre drawn in relief, not buildings | © Time Atlas / EPFL — Parcels of 1808, CC BY-SA 4.0 |
+
+A name fills the template, the zooms (11 to 21), the box of Venice, the buffer (256) and the credit. A parameter
+on the request still wins: `&height=8`, `&height_attr=max_height`, `&parents=none`.
+
+[Time Atlas](https://timeatlas.eu/) is the Venice Time Machine's atlas, made at EPFL. Its
+[terms](https://timeatlas.eu/terms) grant use for research and teaching, with enrichments under CC BY-SA 4.0
+unless stated otherwise. The 2024 footprints cite
+[doi.org/10.5075/epfl-thesis-11172](https://doi.org/10.5075/epfl-thesis-11172); the root tileset has that link
+in `asset.extras.about`.
+
+**The heights of 2024.** The footprint tiles carry an id and nothing else. Time Atlas has one record per building
+in the dataset `venice-contemporary-cloudpoints`, measured from an aerial point cloud: `max_height`,
+`mean_height`, sometimes a name. A record does not name its footprint. It names a point of interest, and points
+of interest are served as vector tiles. So the join is by place:
+
+- The records are read once: one request for all 7,334 (2 MB gzipped). They are kept on disk for 30 days, in
+  `.local/buildings-cache/` (`BUILDINGS_CACHE_DIR` moves it). It must be one page: read in pages of 2,000, the
+  list repeats some records and misses others.
+- Each building tile reads the points of interest of the same tile: one more request.
+- A point's heights go to the footprint it lies in. A point in no footprint (the centre of a building around a
+  courtyard) goes to the nearest footprint without a height whose box holds it.
+
+In the central tile (14/8753/5865) 3,372 of 3,422 buildings get a height that way. The others get 12 m.
+`mean_height` is the default: a flat block as high as the roof is on average, so the volume is right.
+`&height_attr=max_height` gives the top of each building, chimneys included (the campanile of San Marco is
+73 m by the first, 97 m by the second). When Time Atlas does not answer, the tile is built with 12 m everywhere,
+sent with a one-minute cache, and not kept.
+
+A join by id would need a request per building (record, then observation, then footprint), about 1,700 for one
+tile. That is not done.
+
+**The parcels of 1808** cover the ground from wall to wall: houses, courtyards, streets and canals are all
+parcels, and the tiles say nothing of which is which. At one height they read as a slab with the parcel lines
+cut in it, not as a city. Telling them apart needs the cadastre's records (owner, use), joined as the heights of
+2024 are. That is not done.
+
+**Not here.** The street network of 1808 is lines. The parishes of 1740 and the medieval ownership zones are
+areas, not buildings. Asking for one answers 400 and says so.
+
 ## Roofs
 
 Zoom 14 tiles build the roof that `roof_shape` states. Three methods cover 12 shapes, and all work on the
@@ -133,7 +234,33 @@ footprint's own outline, so walls and roof always meet. The
 [roof gallery of maplibre-landmarks](https://am2222.github.io/maplibre-landmarks/demo/roofs-gallery.html) shows
 what each shape looks like.
 
-<img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-roof-shapes-en-fr.png" alt="The twelve roof shapes as this server builds them, each with its English and French name" />
+export const ROOF_LABELS = [
+  { en: 'gabled', fr: 'à deux pans', x: 12.5, y: 26.0 },
+  { en: 'hipped', fr: 'à quatre pans', x: 37.5, y: 26.0 },
+  { en: 'half-hipped', fr: 'à demi-croupe', x: 62.5, y: 26.0 },
+  { en: 'gambrel', fr: 'brisé à deux pans', x: 87.5, y: 26.0 },
+  { en: 'mansard', fr: 'à la Mansart', x: 12.5, y: 59.3 },
+  { en: 'saltbox', fr: 'à pans asymétriques', x: 37.5, y: 59.3 },
+  { en: 'round', fr: 'en berceau', x: 62.5, y: 59.3 },
+  { en: 'skillion', fr: 'à un pan', x: 87.5, y: 59.3 },
+  { en: 'pyramidal', fr: 'en pavillon', x: 12.5, y: 92.7 },
+  { en: 'cone', fr: 'conique', x: 37.5, y: 92.7 },
+  { en: 'dome', fr: 'dôme', x: 62.5, y: 92.7 },
+  { en: 'onion', fr: 'à bulbe', x: 87.5, y: 92.7 },
+];
+
+<div style={{ position: 'relative', maxWidth: 760, containerType: 'inline-size' }}>
+  <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-roof-shapes.png" alt="The twelve roof shapes as this server builds them" style={{ display: 'block', width: '100%', margin: 0 }} />
+  {ROOF_LABELS.map((l) => (
+    <div key={l.en} style={{ position: 'absolute', left: `${l.x}%`, top: `${l.y}%`, transform: 'translateX(-50%)', textAlign: 'center', lineHeight: 1.25, whiteSpace: 'nowrap', color: '#2b2826', fontSize: 'clamp(9px, 1.75cqw, 13px)' }}>
+      <div style={{ fontWeight: 600 }}>{l.en}</div>
+      <div style={{ fontStyle: 'italic', color: '#5c5650' }}>{l.fr}</div>
+    </div>
+  ))}
+</div>
+
+The labels are text laid over the picture, each at a position in percent (`ROOF_LABELS` in this page's source), so
+another language is one more field per label.
 
 The sketches are drawn from this server's own roof code. The names in French:
 
@@ -282,7 +409,8 @@ would take a plugin of ours in each.
 
 **Caching.** A release of Overture never changes. Every URI inside the tileset names the release, and those
 answers carry `Cache-Control: public, max-age=31536000, immutable`. Only the root asked for without `release`
-is short-lived (an hour), since "latest" moves about once a month.
+is short-lived (an hour), since "latest" moves about once a month. With `&source=` every answer is short-lived:
+an hour.
 
 ## Checked with
 
@@ -294,6 +422,10 @@ is short-lived (an hour), since "latest" moves about once a month.
   `roof_orientation` and `roof_direction` say; what cannot carry a roof stays flat. Wings: the rectangles of an
   L, T, U, cross and courtyard and their free ends, the volume under the roof against the planes counted on a
   grid (turned by 25° and hand-drawn too), the valley and the hip of an L.
+- Other sources (`xyz-source.test.js`): what a request may say and what is refused, the tree bounded by a box,
+  the edge rule over 33,000 random footprints for sources cut at 0, 64 and 256 units or not cut at all, fixed
+  and attribute heights, the cache headers, the mark on the pieces, and the Time Atlas join, with `fetch`
+  replaced: no test asks the network.
 - Stock CesiumJS (`scripts/cesium-harness.html`) and stock 3DTilesRendererJS (`scripts/3dtr-harness.html`), in
   headless Chrome, over Paris, Freiburg and Manhattan, plain and meshopt. Both read the attributes of a picked
   building.
@@ -308,6 +440,10 @@ every GLB, and `asset.extras` names the release.
 Rendered meshes are probably a *Produced Work*, which needs attribution only. A mesh that carries the attribute
 table (ids, heights) may count as a *Derivative Database*, and share-alike would apply to it if published. This
 is an open question, not legal advice.
+
+Time Atlas' layers are **CC BY-SA 4.0**, for research and teaching (see [Named sources](#named-sources)). The
+credit is in `asset.copyright` in the same way. For any other `source`, the credit is what `&attribution=` or
+the TileJSON says: the licence is the source's own, and yours to check.
 
 ## Limits and what comes next
 
@@ -326,7 +462,13 @@ is an open question, not legal advice.
   clamp-to-ground. `&dz=` moves all of them by a fixed amount, which is enough over one city.
 - **Tile regions** allow 500 m above the highest ground for buildings; nothing is taller today except a few
   towers, which a client may cull when only their top is in view.
-- **A z14 tile is not split further.** The densest ones measured stay under 10 MB uncompressed.
+- **A z14 tile is not split further.** The densest ones measured stay under 10 MB uncompressed with Overture.
+  The 1808 parcels of central Venice are 13,800 in one tile: 22 MB uncompressed, about 5 MB on the wire.
+- **Another source is read at zoom 14 only.** A source that stops at zoom 13, or whose buildings only appear at
+  15, is refused. A footprint more than a tile wide whose end reaches less than the stated `buffer` into a tile
+  loses that end; `buffer=0` has no such case.
+- **Time Atlas heights at a tile edge.** A building's point of interest is read from the building's own tile. A
+  building drawn by one tile whose point lies in the next gets the default height.
 
 ## Open questions
 
@@ -336,8 +478,10 @@ is an open question, not legal advice.
   for clients that clamp themselves?
 - **`has_parts`:** do some parts miss the lower floors, so that the outline should still be drawn up to the
   lowest part's `min_height`?
-- **Source:** Overture only for now. Its roof attributes come from OSM's `roof:*` tags, so an OSM source would
-  add little, and has no release to follow: OSM changes every minute, so tiles could not be cached for good.
+- **Source:** Overture by default. Its roof attributes come from OSM's `roof:*` tags, so an OSM source adds
+  little, and has no release to follow. Any source given with `&source=` is cached for an hour for that reason.
+- **Time Atlas heights:** the join by place rests on two things the API does not document: `dataset_slug` on the
+  points-of-interest tiles, and 10,000 records in one page. If either goes, buildings get the default height.
 
 Settled: the server follows Overture's **latest** release (pin one with `BUILDINGS_RELEASE` if needed), and
 keeps 64 decoded elevation tiles instead of 512 (`TERRAIN_TILES`).
@@ -372,8 +516,8 @@ Overture's tiles are the open tile set that carries all of them, and they follow
 
 ### Time Atlas (Venice Time Machine)
 
-[Time Atlas](https://timeatlas.eu/) publishes historical maps of Venice with an open API. Read on 2026-12-03;
-nothing is built for it yet.
+[Time Atlas](https://timeatlas.eu/) publishes historical maps of Venice with an open API. Read on 2026-12-03.
+Two of its layers are [named sources](#named-sources) of this endpoint.
 
 - **Ten maps of Venice.** Five are scans, served as raster tiles: Harvard and Ughi (1729), Bertoja (1834),
   Clarke (1838), Leventhal (1846). The Napoleonic cadastre (1808) has a scan, a parcel layer and a street layer.
@@ -381,18 +525,19 @@ nothing is built for it yet.
   parish boundaries (1740) and the building footprints of 2024.
 - **Vector tiles.** `https://api.timeatlas.eu/v1/mvt/geometries/{layer}/{z}/{x}/{y}`, MVT, zooms 11 to 21. A
   tile has one layer, `geometries`, and a feature has one attribute, `id`. The 2024 footprints are polygons
-  (1,696 in one z14 tile); the 1808 parcels are polygons too.
+  (3,503 in the central z14 tile); the 1808 parcels are polygons too (13,941 there). Tiles are cut 256 units
+  past their edge. A tile with nothing in it is an empty answer.
 - **Heights.** None in the tiles. The records of the dataset `venice-contemporary-cloudpoints` carry
   `max_height`, `mean_height`, area and volume, measured from an aerial point cloud; a record links to an
-  observation, which links to the footprint. No floor count, no roof shape.
+  observation, which links to the footprint. No floor count, no roof shape. No call lists records by footprint:
+  the filters `geometry=` on records and `layer=` on geometries are ignored.
 - **Dates.** Set per map, per layer and per record (`start_time`, `end_time`), not per polygon. The geometry
   tiles ignore `not_before` and `not_after`; only records and points of interest filter by date. A building of
   2024 and a parcel of 1808 on the same ground are two features with two ids.
 
 So a date is a layer here: one tileset per map, not every date in each tile, and no building repeated across
-dates inside a layer. To read it, `/buildings` would need a source given as an XYZ MVT template (it reads one
-PMTiles archive today), and a height per footprint joined from the records by id, or a fixed height where there
-is none (the 1808 parcels).
+dates inside a layer. `/buildings` reads a layer as any XYZ source, with a height per footprint joined from the
+records by place (2024), or a fixed height where there is none (the 1808 parcels).
 
 The [terms](https://timeatlas.eu/terms) grant use for research and teaching. Enrichments are CC BY-SA 4.0 unless
 stated otherwise; sources may have their own rights. The 2024 footprints cite

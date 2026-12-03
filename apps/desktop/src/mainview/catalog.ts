@@ -19,6 +19,8 @@ export interface Sample {
   src: string;
   /** Where it comes from — shown so nobody mistakes a third-party demo for our own data. */
   origin: string;
+  /** Advanced options the sample sets, as a query string (the buildings' `source=`). */
+  params?: string;
 }
 
 export interface SampleGroup {
@@ -109,6 +111,14 @@ export const CATALOG: SampleGroup[] = [
     samples: [
       { id: 'gargoyle', label: 'Gargoyle', format: 'nexus', origin: '3DHOP sample, CNR-ISTI', src: 'https://raw.githubusercontent.com/cnr-isti-vclab/3dhop/master/examples/models/gargo.nxz' },
       { id: 'dragon', label: 'Stanford dragon', format: 'nexus', origin: 'Stanford 3D Scanning Repository, huggingface.co/datasets/JulyTheMonth/NexusDataset', src: 'https://huggingface.co/datasets/JulyTheMonth/NexusDataset/resolve/main/dragon.nxz' },
+    ],
+  },
+  {
+    // made on request by /buildings: `src` only names the row, `params` picks the footprints
+    format: 'buildings', label: 'Buildings', icon: '🏢', kind: 'mesh',
+    samples: [
+      { id: 'venice-2024', label: 'Venice 2024 (Time Atlas)', format: 'buildings', origin: 'Time Atlas / EPFL, CC BY-SA 4.0: footprints of 2024, heights from an aerial point cloud', src: 'Venice 2024 (Time Atlas)', params: 'source=timeatlas:venice-2024' },
+      { id: 'venice-1808', label: 'Venice 1808 parcels (Time Atlas)', format: 'buildings', origin: 'Time Atlas / EPFL, CC BY-SA 4.0: parcels of the Napoleonic cadastre, drawn 4 m high', src: 'Venice 1808 parcels (Time Atlas)', params: 'source=timeatlas:venice-1808' },
     ],
   },
 ];

@@ -96,6 +96,114 @@ export function ownership([minX, minY, maxX, maxY], extent, buffer) {
   return maxX > 0 && minX < extent && maxY > 0 && minY < extent ? 'clipped' : null;
 }
 
+/** Whether a point is inside a feature's rings (even-odd, so a hole is outside). */
+function inRings(x, y, rings) {
+  let inside = false;
+  for (const r of rings) for (let i = 0, n = r.length, j = n - 1; i < n; j = i++) {
+    const a = r[i], b = r[j];
+    if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Give footprints the attributes of points (a height measured elsewhere, joined by place). A point goes to the
+ * footprint it lies in. A point in no footprint (the centre of a building around a courtyard) goes to the nearest
+ * footprint, by the centre of its box, among those still without a point whose box holds it.
+ * @param {{rings:number[][][], box:number[], props:object}[]} items
+ * @param {{x:number, y:number, props:object}[]} points in the same units as the rings
+ * @returns {number} how many footprints got attributes
+ */
+export function joinPoints(items, points) {
+  const taken = new Array(items.length).fill(false), orphans = [];
+  let joined = 0;
+  const give = (i, p) => { taken[i] = true; joined++; items[i].props = { ...items[i].props, ...p.props }; };
+  for (const p of points) {
+    let hit = -1;
+    for (let i = 0; i < items.length; i++) {
+      const [x0, y0, x1, y1] = items[i].box;
+      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 || !inRings(p.x, p.y, items[i].rings)) continue;
+      hit = i;
+      if (!taken[i]) break;
+    }
+    if (hit < 0) orphans.push(p); else if (!taken[hit]) give(hit, p);
+  }
+  for (const p of orphans) {
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < items.length; i++) {
+      if (taken[i]) continue;
+      const [x0, y0, x1, y1] = items[i].box;
+      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
+      const d = Math.hypot(p.x - (x0 + x1) / 2, p.y - (y0 + y1) / 2);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best >= 0) give(best, p);
+  }
+  return joined;
+}
+
+/**
+ * The footprints a tile draws, from a source that is not Overture's: any vector tile (xyz-source.js).
+ *
+ * Every polygon of the layers named (of every layer when none is) is a building. Who draws one on a tile edge is the
+ * rule above, with the source's own buffer:
+ *
+ *   - `buffer` is how far past its edge the source cuts a tile, in 4096ths (64 for Overture and OpenMapTiles, 256
+ *     for PostGIS's default). A footprint that stops short of that line is whole, and is drawn by the tile that
+ *     holds the centre of its box. The value must not be larger than the source's: a footprint cut nearer than
+ *     stated would pass for whole in two tiles;
+ *   - 0, the default, is safe for any source, clipped at the edge, buffered or not clipped at all: a footprint that
+ *     touches or crosses the edge is cut there, and each tile draws its own part, with no wall on the cut.
+ *
+ * @param {Uint8Array} bytes a decompressed vector tile
+ * @param {{layers?:string[]|null, buffer?:number, maxFeatures?:number, points?:{x:number, y:number, props:object}[]|null}} [o]
+ *   `points`: attributes to join by place, x and y as fractions of the tile (0 to 1)
+ * @returns the same shape as tileFootprints; `stats.joined` counts the footprints that took a point's attributes
+ */
+export function sourceFootprints(bytes, { layers = null, buffer = 0, maxFeatures = Infinity, points = null } = {}) {
+  const vt = new VectorTile(new Pbf(bytes));
+  const stats = { seen: 0, underground: 0, replacedByParts: 0, leftToNeighbour: 0, joined: 0 };
+  const features = [];
+  let extent = 4096;
+  const names = (layers?.length ? layers : Object.keys(vt.layers)).filter((n) => vt.layers[n]);
+  // one extent for the whole tile: the first layer's. A layer on another grid is brought to it.
+  if (names.length) extent = vt.layers[names[0]].extent;
+  const items = [];
+  for (const name of names) {
+    const layer = vt.layers[name], k = extent / layer.extent;
+    for (let i = 0; i < layer.length; i++) {
+      const f = layer.feature(i);
+      if (f.type !== 3) continue;
+      if (++stats.seen > maxFeatures) throw new Error(`the source tile holds more than ${maxFeatures} polygons: refused`);
+      const props = f.properties;
+      if (props.is_underground || props.hide_3d) { stats.underground++; continue; }
+      if (props.id == null && f.id != null) props.id = f.id;
+      if (props['@name'] == null && typeof props.name === 'string') props['@name'] = props.name;
+      const rings = f.loadGeometry().map((r) => r.map((p) => [p.x * k, p.y * k]));
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const r of rings) for (const p of r) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+      items.push({ rings, box: [minX, minY, maxX, maxY], props });
+    }
+  }
+  // before anything is cut or left out: a footprint's point may lie in the part a neighbour draws
+  if (points?.length) stats.joined = joinPoints(items, points.map((p) => ({ x: p.x * extent, y: p.y * extent, props: p.props })));
+  const margin = (buffer / 4096) * extent;
+  for (const { rings, box, props } of items) {
+    const mode = ownership(box, extent, margin);
+    if (!mode) { stats.leftToNeighbour++; continue; }
+    let polygons = polygonsOf(rings.map((r) => cleanRing(r)).filter((r) => r.length));
+    if (mode === 'clipped') {
+      polygons = polygons.map(([outer, ...holes]) => {
+        const cut = (r) => cleanRing(clipRing(r, 0, 0, extent, extent));
+        const o = cut(outer);
+        return o.length && ringArea(o) !== 0 ? [o, ...holes.map(cut).filter((r) => r.length)] : null;
+      }).filter(Boolean);
+    }
+    if (polygons.length) features.push({ props, part: false, mode, polygons });
+  }
+  return { features, extent, stats };
+}
+
 /** Group a feature's rings into polygons ([outer, ...holes]); MVT gives the outer ring first, holes wound the other way. */
 function polygonsOf(rings) {
   const polys = [];

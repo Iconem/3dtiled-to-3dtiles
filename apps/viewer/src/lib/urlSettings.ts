@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useUrlState } from '@/state/urlState';
 import { useViewerStore } from '@/state/store';
+import { imageryOverlay } from '@/lib/basemaps';
 
 type ViewerStore = ReturnType<typeof useViewerStore.getState>;
 
@@ -32,7 +33,10 @@ const choice = <T extends string>(key: string, all: readonly T[], get: (s: Viewe
 
 const SETTINGS: Setting[] = [
   choice('controls', ['auto', 'globe', 'orbit', 'env', 'trackball', 'fly'] as const, (s) => s.controlMode, (s, v) => s.setControlMode(v)),
-  { key: 'imagery', read: (s) => s.basemap, write: (s, v) => s.setBasemap(v as ViewerStore['basemap']) },
+  // an overlay's id is also accepted here (imagery=venice-1838-clarke): it goes above the default basemap
+  { key: 'imagery', read: (s) => s.basemap, write: (s, v) => (imageryOverlay(v) ? s.setImageryOverlay(v) : s.setBasemap(v as ViewerStore['basemap'])) },
+  { key: 'overlay', read: (s) => s.imageryOverlay, write: (s, v) => { if (imageryOverlay(v)) s.setImageryOverlay(v); } },
+  number('overlayopacity', (s) => s.imageryOverlayOpacity, (s, v) => s.setImageryOverlayOpacity(v)),
   { key: 'terrain', read: (s) => s.terrainMode, write: (s, v) => s.setTerrainMode(v as ViewerStore['terrainMode']) },
   choice('debug', ['off', 'cells', 'cells-only', 'tiles'] as const, (s) => s.debugMode, (s, v) => s.setDebugMode(v)),
   // 1 counts as the user's own choice, so a fresh load keeps it (store.zOffsetAutoByUser)

@@ -84,11 +84,12 @@ function bounds(a, stride = 3) {
 /**
  * @param {{positions:Float32Array, normals:Float32Array, colors:Uint8Array, featureIds:Float32Array,
  *          indices:Uint32Array, table:Record<string, any[]>, count:number}} mesh from buildTileMesh
- * @param {{meshopt?:boolean, extras?:object}} [o] `extras` goes into the glTF `asset.extras`
+ * @param {{meshopt?:boolean, extras?:object, copyright?:string}} [o] `extras` goes into the glTF `asset.extras`;
+ *   `copyright` is the credit of a source that is not Overture's
  * @returns {Promise<Uint8Array>}
  */
-export async function writeBuildingsGlb(mesh, { meshopt = false, extras } = {}) {
-  const asset = { version: '2.0', generator: '3dtiled buildings', copyright: ATTRIBUTION, ...(extras ? { extras } : {}) };
+export async function writeBuildingsGlb(mesh, { meshopt = false, extras, copyright } = {}) {
+  const asset = { version: '2.0', generator: '3dtiled buildings', copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) };
   const vertices = mesh.featureIds.length;
   if (!vertices || !mesh.indices.length) return glbOf({ asset, scene: 0, scenes: [{ nodes: [] }] }, new Bin());
 
@@ -129,11 +130,13 @@ export async function writeBuildingsGlb(mesh, { meshopt = false, extras } = {}) 
   for (const [name, col] of Object.entries(COLUMNS)) {
     properties[name] = col.type === 'STRING' ? stringColumn(bin, mesh.table[name]) : { values: bin.view(col.array.from(mesh.table[name])) };
   }
+  const schema = tableSchema();
+  if (copyright) schema.classes.building.properties.id.description = 'id of the feature in its source';
   const gltf = {
     asset,
     extensionsUsed: ['EXT_mesh_features', 'EXT_structural_metadata', ...(meshopt ? ['EXT_meshopt_compression', 'KHR_mesh_quantization'] : [])],
     ...(meshopt ? { extensionsRequired: ['EXT_meshopt_compression', 'KHR_mesh_quantization'] } : {}),
-    extensions: { EXT_structural_metadata: { schema: tableSchema(), propertyTables: [{ name: 'buildings', class: 'building', count: mesh.count, properties }] } },
+    extensions: { EXT_structural_metadata: { schema, propertyTables: [{ name: 'buildings', class: 'building', count: mesh.count, properties }] } },
     scene: 0, scenes: [{ nodes: [0] }], nodes: [node],
     materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.9 } }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2, _FEATURE_ID_0: 3 }, indices: 4, material: 0, mode: 4,

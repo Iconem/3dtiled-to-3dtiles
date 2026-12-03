@@ -33,7 +33,7 @@
     },
     {
       "name": "buildings",
-      "description": "/buildings — Overture Maps building footprints, extruded into OGC 3D Tiles when a tile is asked for."
+      "description": "/buildings — building footprints (Overture Maps, or any vector tile source given as a template), extruded into OGC 3D Tiles when a tile is asked for."
     },
     {
       "name": "misc",
@@ -811,8 +811,8 @@
         "tags": [
           "buildings"
         ],
-        "summary": "GET /buildings/tileset.json — Overture Maps buildings → OGC 3D Tiles",
-        "description": "A worldwide tileset of extruded buildings, built on request from Overture Maps' buildings PMTiles (ODbL; attribution in asset.copyright). The tree is explicit over the Web Mercator grid and lazy: this root holds zooms 0 to 2, deeper levels come as external tilesets. Zooms 12 and 13 are coarse parents, zoom 14 holds every building. Each tile is a GLB with a feature id per building (EXT_mesh_features) and an attribute table (EXT_structural_metadata): id, name, class, subtype, roof_shape, roof, height, min_height, num_floors, height_source, is_part.",
+        "summary": "GET /buildings/tileset.json — building footprints (Overture Maps, or any vector tiles) → OGC 3D Tiles",
+        "description": "A worldwide tileset of extruded buildings, built on request from Overture Maps' buildings PMTiles (ODbL; attribution in asset.copyright). The tree is explicit over the Web Mercator grid and lazy: this root holds zooms 0 to 2, deeper levels come as external tilesets. Zooms 12 and 13 are coarse parents, zoom 14 holds every building. Each tile is a GLB with a feature id per building (EXT_mesh_features) and an attribute table (EXT_structural_metadata): id, name, class, subtype, roof_shape, roof, height, min_height, num_floors, height_source, is_part. With source the footprints come from another vector tile source instead, inside a box: see source. Answers are then cached for an hour, never for good.",
         "parameters": [
           {
             "name": "release",
@@ -822,6 +822,99 @@
               "example": "2026-11-18.0"
             },
             "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "timeatlas:venice-2024"
+            },
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "12.30,45.40,12.37,45.46"
+            },
+            "description": "With source: west,south,east,north in degrees. The tree holds the tiles that meet this box; a template cannot say which tiles it has. Required for a template, optional for a TileJSON that states bounds or a named source. A tile the source lacks (404, 204, empty) is an empty tile."
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the vector tile layer that holds the footprints, or a few separated by commas. Default: every layer. Only polygons are read."
+          },
+          {
+            "name": "minzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the lowest zoom the source has. The source is read at zoom 14; at 12 or below, the coarse tiles of zooms 12 and 13 can be read too (see parents)."
+          },
+          {
+            "name": "maxzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the highest zoom the source has. It must be 14 or more."
+          },
+          {
+            "name": "buffer",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1024
+            },
+            "description": "With source: how far past its edge the source cuts a tile, in 4096ths (64 for OpenMapTiles, 256 for PostGIS's default). A footprint that stops short of that line is drawn whole, by the tile that holds its centre. Never state more than the source has. 0, the default, is right for any source: a footprint on a tile edge is cut there and each tile draws its part."
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "description": "With source: the height in metres of a footprint that states none."
+          },
+          {
+            "name": "height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+          },
+          {
+            "name": "min_height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds the height of a footprint's base. Default: min_height, then render_min_height."
+          },
+          {
+            "name": "attribution",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the credit written in asset.copyright of every tileset and tile. A TileJSON's own attribution is used when this is absent."
           },
           {
             "name": "terrain",
@@ -895,7 +988,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -930,7 +1023,7 @@
           "buildings"
         ],
         "summary": "GET /buildings/<z>/<x>/<y>.json — the tileset under one tile",
-        "description": "The external tileset rooted at a Web Mercator tile of zoom 2, 5, 8 or 11: the three levels below it. Referenced by the root tileset and by one another; rarely fetched directly. 404 when no building lies under the tile.",
+        "description": "The external tileset rooted at a Web Mercator tile of zoom 2, 5, 8 or 11: the three levels below it. Referenced by the root tileset and by one another; rarely fetched directly. 404 when no building lies under the tile. Its asset.extras.part = { of, z, x, y } says it is a piece of the dataset named `of`, not a dataset: a client that lists datasets shows the root only.",
         "parameters": [
           {
             "name": "z",
@@ -969,6 +1062,99 @@
             "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
           },
           {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "timeatlas:venice-2024"
+            },
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "12.30,45.40,12.37,45.46"
+            },
+            "description": "With source: west,south,east,north in degrees. The tree holds the tiles that meet this box; a template cannot say which tiles it has. Required for a template, optional for a TileJSON that states bounds or a named source. A tile the source lacks (404, 204, empty) is an empty tile."
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the vector tile layer that holds the footprints, or a few separated by commas. Default: every layer. Only polygons are read."
+          },
+          {
+            "name": "minzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the lowest zoom the source has. The source is read at zoom 14; at 12 or below, the coarse tiles of zooms 12 and 13 can be read too (see parents)."
+          },
+          {
+            "name": "maxzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the highest zoom the source has. It must be 14 or more."
+          },
+          {
+            "name": "buffer",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1024
+            },
+            "description": "With source: how far past its edge the source cuts a tile, in 4096ths (64 for OpenMapTiles, 256 for PostGIS's default). A footprint that stops short of that line is drawn whole, by the tile that holds its centre. Never state more than the source has. 0, the default, is right for any source: a footprint on a tile edge is cut there and each tile draws its part."
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "description": "With source: the height in metres of a footprint that states none."
+          },
+          {
+            "name": "height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+          },
+          {
+            "name": "min_height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds the height of a footprint's base. Default: min_height, then render_min_height."
+          },
+          {
+            "name": "attribution",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the credit written in asset.copyright of every tileset and tile. A TileJSON's own attribution is used when this is absent."
+          },
+          {
             "name": "terrain",
             "in": "query",
             "schema": {
@@ -1040,7 +1226,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -1052,6 +1238,14 @@
               ]
             },
             "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The name the root tileset was asked for under. The root writes it on the URIs of its pieces, which state it in asset.extras.part.of."
           }
         ],
         "responses": {
@@ -1070,7 +1264,7 @@
           "buildings"
         ],
         "summary": "GET /buildings/<z>/<x>/<y>.glb — one tile of buildings",
-        "description": "The buildings of one Web Mercator tile (zooms 12 to 14) as a GLB, in metres east, north and up of the tile centre (the tile's transform in the tileset places it). Walls, a roof (shaped as roof_shape states at zoom 14, flat otherwise), and a base for parts that start above the ground; a feature id per building and an attribute table. A building on a tile edge is drawn by one tile only.",
+        "description": "The buildings of one Web Mercator tile (zooms 12 to 14) as a GLB, in metres east, north and up of the tile centre (the tile's transform in the tileset places it). Walls, a roof (shaped as roof_shape states at zoom 14, flat otherwise), and a base for parts that start above the ground; a feature id per building and an attribute table. A building on a tile edge is drawn by one tile only. With source: a tile the source lacks is a GLB with an empty scene, heights come from height_attr or height, and a footprint on a tile edge follows buffer.",
         "parameters": [
           {
             "name": "z",
@@ -1109,6 +1303,99 @@
             "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
           },
           {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "timeatlas:venice-2024"
+            },
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "12.30,45.40,12.37,45.46"
+            },
+            "description": "With source: west,south,east,north in degrees. The tree holds the tiles that meet this box; a template cannot say which tiles it has. Required for a template, optional for a TileJSON that states bounds or a named source. A tile the source lacks (404, 204, empty) is an empty tile."
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the vector tile layer that holds the footprints, or a few separated by commas. Default: every layer. Only polygons are read."
+          },
+          {
+            "name": "minzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the lowest zoom the source has. The source is read at zoom 14; at 12 or below, the coarse tiles of zooms 12 and 13 can be read too (see parents)."
+          },
+          {
+            "name": "maxzoom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 14,
+              "minimum": 0,
+              "maximum": 24
+            },
+            "description": "With source: the highest zoom the source has. It must be 14 or more."
+          },
+          {
+            "name": "buffer",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 1024
+            },
+            "description": "With source: how far past its edge the source cuts a tile, in 4096ths (64 for OpenMapTiles, 256 for PostGIS's default). A footprint that stops short of that line is drawn whole, by the tile that holds its centre. Never state more than the source has. 0, the default, is right for any source: a footprint on a tile edge is cut there and each tile draws its part."
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "description": "With source: the height in metres of a footprint that states none."
+          },
+          {
+            "name": "height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+          },
+          {
+            "name": "min_height_attr",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the attribute that holds the height of a footprint's base. Default: min_height, then render_min_height."
+          },
+          {
+            "name": "attribution",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "With source: the credit written in asset.copyright of every tileset and tile. A TileJSON's own attribution is used when this is absent."
+          },
+          {
             "name": "terrain",
             "in": "query",
             "schema": {
@@ -1180,7 +1467,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -1192,6 +1479,14 @@
               ]
             },
             "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The name the root tileset was asked for under. The root writes it on the URIs of its pieces, which state it in asset.extras.part.of."
           }
         ],
         "responses": {
@@ -1199,7 +1494,7 @@
             "description": "A GLB (model/gltf-binary)"
           },
           "404": {
-            "description": "No building in this tile"
+            "description": "No building in this tile (Overture), or a tile outside the source's bbox"
           }
         }
       }

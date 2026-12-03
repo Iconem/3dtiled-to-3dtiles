@@ -43,7 +43,9 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Cell' }, { value: 'sphere', label: 'Sphere' }, { value: 'region', label: 'Region' }, { value: 'box', label: 'Box' }] },
   { key: 'snap', label: 'Ground snap', formats: ['aggregate'], title: 'Put each dataset on the ground, one by one: on the WGS84 ellipsoid, or on the Mapterhorn terrain (ellipsoidal heights, as Cesium World Terrain or a quantized-mesh terrain expect)',
     choices: [{ value: '', label: 'Off' }, { value: 'wgs84', label: 'Ellipsoid' }, { value: 'mapterhorn-ellipsoid', label: 'Terrain' }] },
-  // buildings made on request (/buildings): what the mesh looks like and what it stands on
+  // buildings made on request (/buildings): where the footprints come from, what the mesh looks like and what it stands on
+  { key: 'source', label: 'Source', formats: ['buildings'], title: 'Where the footprints come from. Overture Maps: the whole world. Time Atlas (EPFL, CC BY-SA 4.0): Venice only, its buildings of 2024 with measured heights, or the parcels of the 1808 cadastre as 4 m blocks. From afar then follows the layer unless set',
+    choices: [{ value: '', label: 'Overture Maps (world)' }, { value: 'timeatlas:venice-2024', label: 'Venice 2024 (Time Atlas)' }, { value: 'timeatlas:venice-1808', label: 'Venice 1808 parcels (Time Atlas)' }] },
   { key: 'roofs', label: 'Roofs', formats: ['buildings'], title: 'Shaped: the roof each building states (gabled, hipped, dome…), where its footprint can carry one. Flat: every roof flat, a little quicker and lighter',
     choices: [{ value: '', label: 'Shaped' }, { value: 'flat', label: 'Flat' }] },
   { key: 'terrain', label: 'Ground', formats: ['buildings'], title: 'What buildings stand on. Terrain: Mapterhorn, in ellipsoidal heights (as Cesium World Terrain expects) or in sea-level heights. Ellipsoid: no terrain is read, tiles come quicker; for a client that draws no terrain',

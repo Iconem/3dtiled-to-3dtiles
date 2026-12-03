@@ -158,7 +158,7 @@ http.createServer(async (req, res) => {
     if (await handle3dtilesTools(req, res, u)) return;    // /3dtiles-tools?tool=implicit-to-explicit|upgrade
     if (await handleGltf(req, res, u)) return;            // /gltf?ops=decompress — per-tile glTF-Transform pipeline
     if (await handleBing(req, res, u)) return;            // /bing — Bing Maps 3D (tf=3dv4 GLB) → 3D Tiles
-    if (await handleBuildings(req, res, u)) return;       // /buildings — Overture Maps footprints → 3D Tiles, made on request
+    if (await handleBuildings(req, res, u)) return;       // /buildings — Overture Maps footprints (or &source=, any vector tiles) → 3D Tiles, made on request
     if (await handleExtract(req, res, u)) return;         // /extract/las — bbox crop of a point cloud → LAS
     if (await handleProxy(req, res, u)) return;            // /proxy?url= — generic CORS-open passthrough for public sources
     if (await handleAggregate(req, res, u)) return;
@@ -192,7 +192,7 @@ http.createServer(async (req, res) => {
   console.log(`  3dtiles-tools  /3dtiles-tools/tileset.json?tool=implicit-to-explicit|upgrade&dir=<path>[&base=<url>]`);
   console.log(`  gltf     (per-tile glTF-Transform) /gltf/tileset.json?url=<tileset>&ops=decompress  (Draco/meshopt/KTX2 decode)`);
   console.log(`  bing     Bing Maps 3D (td1 implicit manifest) → /bing/tileset.json?g=<genid>[&decompress=1]`);
-  console.log(`  buildings  Overture Maps footprints, extruded on request → /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=none][&roofs=flat][&colors=plain][&parents=none][&transform=meshopt]`);
+  console.log(`  buildings  Overture Maps footprints, extruded on request → /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=none][&roofs=flat][&colors=plain][&parents=none][&transform=meshopt]  ·  another vector tile source: &source=<template with {z}/{x}/{y}>&bbox=<w,s,e,n>[&layer=][&height=][&height_attr=][&buffer=][&attribution=], or &source=timeatlas:venice-2024|timeatlas:venice-1808`);
   console.log(`  extract  bbox+GE crop/extract → /extract/{las|glb|copc|tileset|zip|splat}?url=<tileset.json>&bbox=...`);
   console.log(`  proxy    generic CORS-open passthrough → /proxy?url=<absolute source URL>`);
   console.log(`  export   materialise any tileset into a local folder → POST /export {url,outDir} ${process.env.TILED_ALLOW_EXPORT === '1' ? '(enabled, loopback only)' : '(disabled — set TILED_ALLOW_EXPORT=1)'}`);

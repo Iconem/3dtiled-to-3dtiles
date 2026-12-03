@@ -2,7 +2,10 @@
 import Pbf from 'pbf';
 import { tileWidthM } from './grid.js';
 
-/** A Mapbox vector tile from `{ layerName: [{ props, rings }] }`, rings as [x, y] in tile units (polygons only). */
+/**
+ * A Mapbox vector tile from `{ layerName: [{ props, rings }] }`, rings as [x, y] in tile units: polygons, or a point
+ * for a feature given as `{ props, point: [x, y] }`.
+ */
 export function encodeTile(layers, extent = 4096) {
   const pbf = new Pbf();
   for (const [name, features] of Object.entries(layers)) {
@@ -10,7 +13,7 @@ export function encodeTile(layers, extent = 4096) {
       out.writeVarintField(15, 2);
       out.writeStringField(1, name);
       const keys = [], values = [], keyOf = new Map(), valueOf = new Map();
-      const encoded = layer.map(({ props = {}, rings }) => {
+      const encoded = layer.map(({ props = {}, rings, point }) => {
         const tags = [];
         for (const [k, v] of Object.entries(props)) {
           if (!keyOf.has(k)) { keyOf.set(k, keys.length); keys.push(k); }
@@ -21,15 +24,16 @@ export function encodeTile(layers, extent = 4096) {
         const geom = [];
         let cx = 0, cy = 0;
         const zz = (n) => (n << 1) ^ (n >> 31);
-        for (const ring of rings) {
+        if (point) geom.push(9, zz(point[0]), zz(point[1]));
+        for (const ring of rings ?? []) {
           geom.push(9, zz(ring[0][0] - cx), zz(ring[0][1] - cy)); [cx, cy] = ring[0];
           geom.push(2 | ((ring.length - 1) << 3));
           for (let i = 1; i < ring.length; i++) { geom.push(zz(ring[i][0] - cx), zz(ring[i][1] - cy)); [cx, cy] = ring[i]; }
           geom.push(15);
         }
-        return { tags, geom };
+        return { tags, geom, type: point ? 1 : 3 };
       });
-      for (const f of encoded) out.writeMessage(2, (g, o) => { o.writePackedVarint(2, g.tags); o.writeVarintField(3, 3); o.writePackedVarint(4, g.geom); }, f);
+      for (const f of encoded) out.writeMessage(2, (g, o) => { o.writePackedVarint(2, g.tags); o.writeVarintField(3, g.type); o.writePackedVarint(4, g.geom); }, f);
       for (const k of keys) out.writeStringField(3, k);
       for (const v of values) out.writeMessage(4, (val, o) => {
         if (typeof val === 'string') o.writeStringField(1, val);

@@ -62,16 +62,18 @@ function groundRange(patch, rootZ, rootX, rootY, z, x, y) {
  *          patch?:object|null, extras?:object}} o
  *   `has`: a z14 tile lies under the tile; `hasContent`: the archive holds the tile itself (zooms 12 and 13);
  *   `patch`: terrain over the root tile (see groundRange); `flat`: no terrain, heights are from the ellipsoid;
- *   `query`: what every content URI carries, starting with `?`, or empty; `dz`: metres added to every height
+ *   `query`: what every content URI carries, starting with `?`, or empty; `dz`: metres added to every height;
+ *   `margin`: how far past its edge a tile's buildings may stand, in tiles (the source's buffer); `copyright`: the
+ *   credit of a source that is not Overture's
  */
-export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', flat = false, dz = 0, has, hasContent, patch = null, extras }) {
+export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', flat = false, dz = 0, has, hasContent, patch = null, extras, margin, copyright }) {
   const nextCut = CUTS.find((c) => c > rootZ) ?? Infinity;
   const up = rootZ === 0 ? '' : '../../';   // fragments and tiles are all at /buildings/<z>/<x>/<y>.<ext>
   const node = async (z, x, y, above = null) => {
     if (!(await has(z, x, y))) return null;
     const range = groundRange(patch, rootZ, rootX, rootY, z, x, y);
     const [lo, hi] = flat ? [-5, TALLEST] : range ? [range[0] - 15, range[1] + 15 + TALLEST] : [FAR_BELOW, FAR_ABOVE];
-    const tile = { boundingVolume: { region: tileRegion(z, x, y, lo + dz, hi + dz) }, geometricError: z >= MAX_ZOOM ? 0 : levelError(z, y), refine: 'REPLACE' };
+    const tile = { boundingVolume: { region: tileRegion(z, x, y, lo + dz, hi + dz, margin) }, geometricError: z >= MAX_ZOOM ? 0 : levelError(z, y), refine: 'REPLACE' };
     if (z === nextCut) {
       tile.content = { uri: `${up}${z}/${x}/${y}.json${query}` };
       return tile;
@@ -91,7 +93,7 @@ export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', 
   const root = await node(rootZ, rootX, rootY);
   if (!root) return null;
   return {
-    asset: { version: '1.1', generator: '3dtiled buildings', copyright: ATTRIBUTION, ...(extras ? { extras } : {}) },
+    asset: { version: '1.1', generator: '3dtiled buildings', copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) },
     geometricError: root.geometricError,
     root,
   };

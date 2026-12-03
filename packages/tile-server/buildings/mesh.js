@@ -80,6 +80,27 @@ export function heightsOf(props) {
   return { height, base, source, floors: floors > 0 ? floors : 0 };
 }
 
+/** The tallest a building of another source may be: a height in centimetres or feet must not make a tile's region wrong. */
+export const MAX_SOURCE_HEIGHT = 1000;
+/**
+ * heightsOf for a source that is not Overture's (xyz-source.js): the attribute named, else the usual ones
+ * (`height`, `render_height`; `min_height`, `render_min_height` for the base), then a floor count, then the
+ * request's own default height, then the class default. A number written as text counts.
+ * @param {{height?:number, heightAttr?:string, minHeightAttr?:string}} o
+ */
+export function sourceHeights(props, { height: fallback, heightAttr, minHeightAttr } = {}) {
+  const num = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+  const first = (names) => { for (const k of names) { const v = num(props[k]); if (v != null) return v; } return null; };
+  const floors = first(['num_floors', 'building:levels']);
+  let height = first(heightAttr ? [heightAttr] : ['height', 'render_height']), source = 'height';
+  if (!(height > 0)) {
+    if (floors > 0) { height = floors * FLOOR_M; source = 'num_floors'; }
+    else { height = fallback > 0 ? fallback : CLASS_HEIGHTS[props.class] ?? DEFAULT_HEIGHT; source = 'default'; }
+  }
+  const base = Math.max(0, first(minHeightAttr ? [minHeightAttr] : ['min_height', 'render_min_height']) ?? 0);
+  return { height: Math.min(height, MAX_SOURCE_HEIGHT), base: Math.min(base, MAX_SOURCE_HEIGHT), source, floors: floors > 0 ? Math.min(65535, Math.round(floors)) : 0 };
+}
+
 // sRGB (0–255) to linear (0–255): glTF's COLOR_0 is linear
 const LINEAR = Uint8Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round(255 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); });
 /** `#rrggbb` to a linear RGB triple, or `fallback` (given in sRGB). */
@@ -272,9 +293,9 @@ function groundOf(feature, extent, groundAt) {
  *   the tile, its terrain patch, metres to add to every ground height (`&dz=`), whether roofs other than flat are
  *   built, whether the source's `facade_color` and `roof_color` are used, the colour of a wall that has none
  *   (`rrggbb`), and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline
- *   may stray from the footprint (m)
+ *   may stray from the footprint (m). `heights`: set for a source that is not Overture's, see sourceHeights
  */
-export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade: wallColor = '', minArea = 0.5, tolerance = 0.02 }) {
+export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade: wallColor = '', minArea = 0.5, tolerance = 0.02, heights = null }) {
   const frame = tileFrame(z, x, y);
   const groundAt = groundSampler(patch, extent);
   const mesh = new MeshWriter(frame.R);
@@ -285,7 +306,7 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
 
   for (const feature of features) {
     const { props } = feature;
-    const { height, base, source, floors } = heightsOf(props);
+    const { height, base, source, floors } = heights ? sourceHeights(props, heights) : heightsOf(props);
     if (!(height > base)) continue;
     const ground = groundOf(feature, extent, groundAt) + dz;
     const id = table.id.length;

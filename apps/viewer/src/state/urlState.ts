@@ -56,6 +56,8 @@ const urlStateParsers = {
   // default, and left out of the URL.
   controls: parseAsString.withDefault(''),
   imagery: parseAsString.withDefault(''),
+  overlay: parseAsString.withDefault(''),
+  overlayopacity: parseAsString.withDefault(''),
   terrain: parseAsString.withDefault(''),
   debug: parseAsString.withDefault(''),
   zauto: parseAsString.withDefault(''),
