@@ -776,11 +776,12 @@
                 "mapterhorn-ellipsoid",
                 "mapterhorn",
                 "terrarium",
-                "wgs84"
+                "wgs84",
+                "none"
               ],
               "default": "mapterhorn-ellipsoid"
             },
-            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
           },
           {
             "name": "dz",
@@ -803,6 +804,42 @@
               "default": "shaped"
             },
             "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
           },
           {
             "name": "transform",
@@ -876,11 +913,12 @@
                 "mapterhorn-ellipsoid",
                 "mapterhorn",
                 "terrarium",
-                "wgs84"
+                "wgs84",
+                "none"
               ],
               "default": "mapterhorn-ellipsoid"
             },
-            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
           },
           {
             "name": "dz",
@@ -903,6 +941,42 @@
               "default": "shaped"
             },
             "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
           },
           {
             "name": "transform",
@@ -979,11 +1053,12 @@
                 "mapterhorn-ellipsoid",
                 "mapterhorn",
                 "terrarium",
-                "wgs84"
+                "wgs84",
+                "none"
               ],
               "default": "mapterhorn-ellipsoid"
             },
-            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"wgs84\" puts every building on the bare ellipsoid, for a client that draws no terrain."
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
           },
           {
             "name": "dz",
@@ -1006,6 +1081,42 @@
               "default": "shaped"
             },
             "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
           },
           {
             "name": "transform",

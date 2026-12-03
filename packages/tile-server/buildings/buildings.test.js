@@ -447,3 +447,16 @@ test('tileset: tile heights follow the terrain, or the ellipsoid', async () => {
   const unknown = leaf(await buildFragment({ z: 11, x: 1037, y: 704, has, hasContent: has }));
   assert.deepEqual(unknown.slice(4), [-500, 9000]);
 });
+
+test('colours: the source\'s own, or plain ones (&colors=plain), and a wall colour of one\'s choice (&facade=)', () => {
+  const tile = { features: [feature([[rect(2000, 2000, 20, 10)]], { height: 9, facade_color: '#ff0000', roof_color: '#0000ff' }), feature([[rect(3000, 2000, 20, 10)]], { height: 9 })], extent: 4096 };
+  const seen = (mesh) => new Set(Array.from({ length: mesh.colors.length / 4 }, (_, i) => [...mesh.colors.subarray(i * 4, i * 4 + 3)].join(',')));
+  const source = seen(buildTileMesh(tile, TILE));
+  assert.ok(source.has('255,0,0') && source.has('0,0,255'), 'facade_color and roof_color are used');
+  const plain = seen(buildTileMesh(tile, { ...TILE, colors: false }));
+  assert.equal(plain.size, 2, 'one wall colour, one roof colour');
+  assert.ok(!plain.has('255,0,0') && !plain.has('0,0,255'));
+  const painted = seen(buildTileMesh(tile, { ...TILE, facade: '00ff00' }));
+  assert.ok(painted.has('0,255,0') && painted.has('255,0,0'), 'the chosen colour, where the source has none');
+  assert.ok(seen(buildTileMesh(tile, { ...TILE, colors: false, facade: '#00ff00' })).has('0,255,0'));
+});

@@ -36,6 +36,8 @@ async function decodePng(buf) {
   return { data: png.data, width: png.width, height: png.height };
 }
 
+/** Decoded elevation tiles kept in memory (a 512 px tile is 1 MB). `TERRAIN_TILES` changes it. */
+const TILES_KEPT = Math.max(8, Number(process.env.TERRAIN_TILES) || 64);
 const cache = new Map();                       // key → Promise<{h, n} | null>
 function tile(src, z, x, y) {
   const key = `${src.url}|${z}/${x}/${y}`;
@@ -52,7 +54,7 @@ function tile(src, z, x, y) {
       return { h, n };
     })().catch(() => null);
     cache.set(key, p);
-    if (cache.size > 512) cache.delete(cache.keys().next().value);
+    if (cache.size > TILES_KEPT) cache.delete(cache.keys().next().value);
   }
   return p;
 }
@@ -97,10 +99,12 @@ async function tileOrAncestor(src, z, x, y) {
  * (i, j), both from 0 to `cells + 2 * margin`, sits at tile coordinates `((i - margin) / cells, (j - margin) / cells)`,
  * x to the east and y to the south, and is stored at `heights[j * side + i]`. Each point reads the elevation tile it
  * falls in, so two neighbouring patches agree on the line they share. The elevation tiles are fetched together.
+ * `own: true` reads only the elevation tile(s) under the tile itself: the margin and the last row and column then
+ * repeat the heights at the tile's edge, and one fetch is enough where the two grids are the same.
  * @returns {Promise<{heights:Float32Array, side:number, cells:number, margin:number, min:number, max:number}|null>}
  *   null for the bare ellipsoid (`wgs84`) and when no elevation tile could be read
  */
-export async function terrainPatch(id, z, x, y, { cells = 256, margin = 4 } = {}) {
+export async function terrainPatch(id, z, x, y, { cells = 256, margin = 4, own = false } = {}) {
   const src = TERRAINS[id];
   if (!src) throw new Error(`unknown terrain "${id}" — ${Object.keys(TERRAINS).join(', ')}`);
   if (src.flat) return null;
@@ -109,7 +113,9 @@ export async function terrainPatch(id, z, x, y, { cells = 256, margin = 4 } = {}
   // elevation-tile coordinates of the grid's first point and of one step
   const u0 = (x - margin / cells) * k, v0 = (y - margin / cells) * k, du = k / cells;
   const wrap = (tx) => ((tx % nt) + nt) % nt, clampY = (ty) => Math.max(0, Math.min(nt - 1, ty));
-  const x0 = Math.floor(u0), x1 = Math.floor(u0 + du * (side - 1)), y0 = Math.floor(v0), y1 = Math.floor(v0 + du * (side - 1));
+  const far = own ? 1 - 1e-9 : 0;   // own: from the tile's first elevation tile to its last
+  const x0 = own ? Math.floor(x * k) : Math.floor(u0), x1 = own ? Math.floor((x + far) * k) : Math.floor(u0 + du * (side - 1));
+  const y0 = own ? Math.floor(y * k) : Math.floor(v0), y1 = own ? Math.floor((y + far) * k) : Math.floor(v0 + du * (side - 1));
   const wanted = [];
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) wanted.push([tx, ty]);
   const got = await Promise.all(wanted.map(([tx, ty]) => tileOrAncestor(src, zt, wrap(tx), clampY(ty))));
@@ -118,9 +124,9 @@ export async function terrainPatch(id, z, x, y, { cells = 256, margin = 4 } = {}
   const heights = new Float32Array(side * side);
   let min = Infinity, max = -Infinity;
   for (let j = 0; j < side; j++) {
-    const v = v0 + du * j, ty = Math.min(y1, Math.floor(v));
+    const v = v0 + du * j, ty = Math.max(y0, Math.min(y1, Math.floor(v)));
     for (let i = 0; i < side; i++) {
-      const u = u0 + du * i, tx = Math.min(x1, Math.floor(u));
+      const u = u0 + du * i, tx = Math.max(x0, Math.min(x1, Math.floor(u)));
       const t = got[(ty - y0) * cols + (tx - x0)];
       let h = 0;
       if (t) {

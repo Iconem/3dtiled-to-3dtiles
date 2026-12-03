@@ -1,6 +1,7 @@
 {
   "redirects": [
-    { "source": "/", "destination": "/docs/", "type": 307 }
+    { "source": "/", "destination": "/docs/", "type": 307 },
+    { "source": "/docs/guide/planning/procedural-buildings", "destination": "/docs/guide/buildings-on-request", "type": 301 }
   ],
   "headers": [
     { "source": "/api/search", "headers": [{ "key": "Content-Type", "value": "application/json" }] },

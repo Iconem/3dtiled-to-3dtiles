@@ -9,6 +9,8 @@ description: "The tile server's /buildings endpoint: Overture Maps building foot
 asks for it, from [Overture Maps](https://overturemaps.org/)' building footprints, and keeps it. Nothing is
 imported or converted beforehand.
 
+<img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/pr-buildings-roofs-freiburg-cesium.jpg" alt="Freiburg in stock CesiumJS: Overture buildings from /buildings/tileset.json, with gabled and hipped roofs, the minster in the source’s own colours" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
+
 Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildings/`. Related pages:
 [existing tilers](/docs/guide/existing-tilers) (pg2b3dm does this offline, from PostGIS),
 [geometric error](/docs/guide/geometric-error), [Bing Maps 3D](/docs/guide/bing-maps-3d) (the same lazy tree).
@@ -26,23 +28,33 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 ## Use it
 
 ```
-GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|wgs84][&dz=<m>][&roofs=flat][&transform=meshopt]
+GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
+                           [&colors=plain][&facade=<rrggbb>][&parents=full|none][&transform=meshopt]
 ```
 
 Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
 pill has Paris, Freiburg and Manhattan). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
 set, for example under a photogrammetry scan.
 
+In the **desktop app**: *Stream live*, format menu, **Buildings (Overture Maps)**, under the rule with the
+aggregate sets. *Advanced* then has the options below as menus (roofs, ground, colours, wall colour, what is
+drawn from afar, compression), and *Place on globe* holds the height move (`dz`). Copy the URL into Blender,
+Unreal or any other client.
+
 | Parameter | Default | Meaning |
 |---|---|---|
 | `release` | the latest | An Overture release, such as `2026-11-18.0`. Without it the server asks Overture's STAC catalog for the latest one, every 6 hours. |
-| `terrain` | `mapterhorn-ellipsoid` | The terrain buildings stand on. `wgs84` puts them on the bare ellipsoid, for a client that draws no terrain. `mapterhorn` and `terrarium` are in sea-level heights. |
+| `terrain` | `mapterhorn-ellipsoid` | The terrain buildings stand on. `none` (or `wgs84`) reads no terrain and puts them on the bare ellipsoid: quicker, and right for a client that draws no terrain. `mapterhorn` and `terrarium` are in sea-level heights. |
 | `dz` | 0 | Metres added to every building's ground height, for a client whose terrain sits higher or lower. |
-| `roofs` | `shaped` | `flat` keeps every roof flat. |
+| `roofs` | `shaped` | `flat` keeps every roof flat: quicker to build and lighter. |
+| `colors` | `source` | `plain` ignores the source's `facade_color` and `roof_color`: one wall colour, one roof colour. |
+| `facade` | off-white | The colour of a wall that states none, as `rrggbb`. |
+| `parents` | `thin` | The coarse tiles at zooms 12 and 13. `thin` drops their smallest buildings. `full` keeps Overture's coarse tiles as they are (heavier). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
 
-Two environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none, and
-`BUILDINGS_PMTILES` points to a mirror of the archive (`{release}` in the URL is replaced).
+Three environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none,
+`BUILDINGS_PMTILES` points to a mirror of the archive (`{release}` in the URL is replaced), and `TERRAIN_TILES`
+sets how many decoded elevation tiles the server keeps (64, about 1 MB each).
 
 What a tile holds:
 
@@ -97,8 +109,10 @@ are leaves, with an error of 0. A client therefore shows z14 from about 5 km awa
 carries the `transform` to ECEF, written relative to its parent's, since 3D Tiles multiplies transforms down the
 tree. The curve of the earth is in the mesh: a vertex 800 m from the centre sits 5 cm under the tangent plane.
 
-**Ground.** The server samples one terrain patch per tile (265 × 265 heights, from up to 9 elevation tiles
-fetched together). A building stands on the lowest terrain under its footprint.
+**Ground.** The server samples one terrain patch per tile (265 × 265 heights), from the one elevation tile under
+it: one fetch per building tile. A building stands on the lowest terrain under its footprint. Past the tile's edge
+the patch repeats the heights of the edge, so a building that overhangs is still on the ground of its own tile.
+With `terrain=none` nothing is fetched.
 
 **Buildings on a tile edge.** A vector tile holds every building that touches it, cut 64 units (about 25 m at
 z14 in Paris) past its edge. Each building must be drawn once, and each tile decides alone:
@@ -114,8 +128,10 @@ So nearly every building is one whole footprint, which is what a pitched roof ne
 
 ## Roofs
 
-Zoom 14 tiles build the roof that `roof_shape` states. Two methods cover 13 shapes, and both work on the
-footprint's own outline, so walls and roof always meet.
+Zoom 14 tiles build the roof that `roof_shape` states. Three methods cover 12 shapes, and all work on the
+footprint's own outline, so walls and roof always meet. The
+[roof gallery of maplibre-landmarks](https://am2222.github.io/maplibre-landmarks/demo/roofs-gallery.html) shows
+what each shape looks like.
 
 **Planes.** A ridge roof is the lower envelope of a few planes: at every point the roof is as high as the lowest
 plane there. The planes are laid on the footprint's smallest bounding rectangle.
@@ -135,8 +151,21 @@ plane there. The planes are laid on the footprint's smallest bounding rectangle.
   along the outline, which makes the gable ends by itself.
 - The ridge runs along the long side of the rectangle. `roof_orientation: across` turns it, and so does a
   `roof_direction` that faces along the long side (the main slope faces `roof_direction`).
-- A ridge roof needs a footprint with no courtyard that fills at least 80 % of its bounding rectangle. A skillion
-  roof is one plane and fits any footprint, courtyards included.
+- This fits a footprint with no courtyard that fills at least 80 % of its bounding rectangle. A skillion roof is
+  one plane and fits any footprint, courtyards included.
+
+**Wings.** A ridge roof on an L, T, U, cross or courtyard footprint, when its sides are square to each other:
+
+<img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/pr-buildings-wings-freiburg-cesium.jpg" alt="Freiburg in stock CesiumJS: L-shaped and row buildings with hipped and gabled roofs that turn the corner, with a valley inside it" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
+
+- The footprint's corners give a grid, turned like its sides. Its largest rectangles are the wings: two for an L,
+  three for a U, four around a courtyard.
+- Each wing gets the shape's planes on its own rectangle, all at one pitch, so a narrower wing has a lower ridge.
+  The roof is as high as the highest wing at each point.
+- A wing's end that runs into another wing is hipped: that makes the valley inside the corner and the hip outside
+  it. A free end keeps the shape's own end, a gable for a gabled roof.
+- Sides may be up to 0.5 m and 15° off. A footprint that is not made of rectangles (within 10 % of its area, and
+  at most 8 wings) keeps a flat roof.
 
 **Fans.** `pyramidal`, `cone`, `dome` and `onion` roofs are the footprint shrunk towards its centroid in steps,
 up to an apex (1 step for a pyramid, 5 for a dome, 7 for an onion). They need a footprint that sees its centroid
@@ -147,20 +176,24 @@ ridge roofs, 12° for a skillion, 35° for a pyramid). A stated `height` is to t
 takes at most 45 % of it. A height guessed from floors or from the class is the walls', and the roof goes on top.
 The table's `height` is always to the top.
 
-**What stays flat:** a shape that is not in the lists, a ridge roof on an L or U shape or over a courtyard, a
-building cut at a tile edge, and the coarse parents at zooms 12 and 13. The table then says `roof: flat` beside
+**What stays flat:** a shape that is not in the lists, a ridge roof on a footprint with sides at odd angles (a
+fan, a bent row, a trapezoid), a building cut at a tile edge, and the coarse parents at zooms 12 and 13. The table then says `roof: flat` beside
 the `roof_shape` the source states.
 
 How many of the stated roofs get built, in the three test tiles:
 
 | Tile | Buildings | State a roof other than flat | Built | Most built |
 |---|---|---|---|---|
-| Paris, 14/8298/5636 | 4,568 | 587 | 452 (77 %) | gabled 111, skillion 100, hipped 69, pyramidal 59 |
-| Freiburg, 14/8549/5695 | 3,482 | 1,156 | 960 (83 %) | gabled 604, hipped 219, pyramidal 34 |
-| Manhattan, 14/4824/6157 | 4,172 | 160 | 154 (96 %) | skillion 80, pyramidal 41, gabled 18 |
+| Paris, 14/8298/5636 | 4,568 | 577 | 465 (81 %) | gabled 117, skillion 100, hipped 74, pyramidal 59 |
+| Freiburg, 14/8549/5695 | 3,482 | 1,156 | 1,046 (90 %) | gabled 649, hipped 249, mansard 36, pyramidal 34 |
+| Manhattan, 14/4824/6157 | 4,172 | 160 | 155 (97 %) | skillion 80, pyramidal 41, gabled 18 |
+
+Wings are 13 of those roofs in Paris, 86 in Freiburg and 1 in Manhattan. What is left is nearly all ridge roofs
+on footprints with sides at odd angles (about 75 in Paris, 100 in Freiburg): they need a straight skeleton.
+Every shape these tiles state is one of the 12, so another shape would add nothing here.
 
 Most buildings state no roof at all (87 % in Paris, 60 % in Freiburg): they stay flat. Roofs add 5 % to the
-triangles in Paris and 9 % in Freiburg, and 15 to 25 ms to a tile.
+triangles in Paris and 13 % in Freiburg, and 10 to 55 ms to a tile (see [Timings](#timings)).
 
 **Parts.** A building with `has_parts` is replaced by its `building_part` features when the tile has them.
 
@@ -171,16 +204,22 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
 
 | Tile | Buildings | Triangles | Plain GLB | gzip on the wire | `transform=meshopt` |
 |---|---|---|---|---|---|
-| Paris, 14/8298/5636 | 4,568 | 116 k | 8.2 MB | 2.1 MB | 2.0 MB |
-| Manhattan, 14/4824/6157 | 4,172 | 75 k | 5.4 MB | 1.5 MB | 1.4 MB |
-| Freiburg, 14/8549/5695 | 3,482 | 74 k | 5.3 MB | 1.4 MB | 1.4 MB |
+| Paris, 14/8298/5636 | 4,568 | 117 k | 8.6 MB | 2.3 MB | 2.1 MB |
+| Manhattan, 14/4824/6157 | 4,172 | 75 k | 5.7 MB | 1.6 MB | 1.5 MB |
+| Freiburg, 14/8549/5695 | 3,482 | 80 k | 5.9 MB | 1.5 MB | 1.5 MB |
 
+- **Why 8 MB for Paris.** 4,568 buildings are 117,000 triangles and 210,000 vertices: 46 per building, since
+  a footprint has 9 points on average, and each wall is its own flat-shaded face with its own four corners. A vertex is 32 bytes (position, normal, colour, feature id) and the indices add 4 bytes each:
+  8.1 MB, plus 0.5 MB of attribute table. On the wire it is 2.3 MB.
 - **Plain tiles** are float glTF that every client reads, Blender included. The server gzips them when the
   client accepts it, which brings them to about a quarter.
 - **`transform=meshopt`** stores positions as 16-bit integers (`KHR_mesh_quantization`, 3 cm steps at z14),
   normals as bytes, and packs every stream with `EXT_meshopt_compression`. About the same size on the wire, but
   a quarter of the memory once loaded. CesiumJS, cesium-native and three.js read it. The attribute table and the
-  feature ids are kept as they are.
+  feature ids are kept as they are. **In Blender**, the
+  [3D Tiles add-on](https://github.com/jo-chemla/blender_ogc3dtiles) lists Draco, meshopt and KTX2 among what it
+  reads, but only plain tiles take its fast reader, and these tiles were not tried there compressed: use plain
+  tiles in Blender. They are gzipped on the wire all the same.
 - The GLB is written by hand: glTF-Transform drops the two metadata extensions unless they are registered, and
   reading a tile back to compress it would cost more than building it.
 
@@ -191,14 +230,21 @@ On the development laptop (i7-12800H; read them as ratios):
 | Step, Paris z14 | Time |
 |---|---|
 | Vector tile range read (1.6 MB) | 60–130 ms |
-| Terrain patch, elevation tiles not cached | 0.3–0.9 s |
+| Terrain patch: one elevation tile, not cached | 0.1–0.4 s |
 | Terrain patch, cached | under 10 ms |
-| Decode, choose footprints | 20–60 ms |
-| Mesh and GLB, roofs included | 110–150 ms (+35 ms with meshopt) |
+| Decode, choose footprints | 15–55 ms |
+| Mesh, flat roofs | 40–65 ms |
+| Mesh, shaped roofs | +10 ms (Manhattan), +20 ms (Paris), +55 ms (Freiburg) |
+| GLB | 13–19 ms (+35 ms with meshopt) |
 | gzip | about 200 ms |
 
-- **A tile asked for the first time:** 0.5 to 1.8 s, most of it waiting for elevation tiles. With
-  `terrain=wgs84`: 0.65 s.
+The mesh step is walls, caps and ground heights for 4,000 buildings; roofs are the small part of it. (An earlier
+version of this page gave 110 to 150 ms for "mesh and GLB": that was a first run, before Node had compiled the
+code.) Freiburg costs more because 1,156 of its buildings state a roof, and the wings of an L or U take the most
+cutting.
+
+- **A tile asked for the first time:** 0.4 to 1.2 s with terrain, 0.2 to 0.3 s with `terrain=none`. The first
+  tile of all also reads the archive's directories.
 - **Asked again:** 3 to 12 ms, from the server's memory (256 MB of tiles are kept).
 - **Tileset pieces:** 0.3 to 1.2 s the first time (directory reads, one terrain patch for the tile heights),
   3 ms after.
@@ -215,7 +261,9 @@ is short-lived (an hour), since "latest" moves about once a month.
   back with glTF-Transform, the tree and its relative transforms.
 - Roof tests (`roofs.test.js`): every shape is a closed solid whose roof meets its walls, with the volume a
   gabled, hipped, pyramidal or skillion roof must have; the ridge runs along the long side, or as
-  `roof_orientation` and `roof_direction` say; what cannot carry a roof stays flat.
+  `roof_orientation` and `roof_direction` say; what cannot carry a roof stays flat. Wings: the rectangles of an
+  L, T, U, cross and courtyard and their free ends, the volume under the roof against the planes counted on a
+  grid (turned by 25° and hand-drawn too), the valley and the hip of an L.
 - Stock CesiumJS (`scripts/cesium-harness.html`) and stock 3DTilesRendererJS (`scripts/3dtr-harness.html`), in
   headless Chrome, over Paris, Freiburg and Manhattan, plain and meshopt. Both read the attributes of a picked
   building.
@@ -233,13 +281,16 @@ is an open question, not legal advice.
 
 ## Limits and what comes next
 
-- **Ridge roofs need a near-rectangle.** An L, a U or a courtyard building keeps a flat roof. The next step is a
-  straight skeleton, which gives hipped and gabled roofs on any footprint (`straight-skeleton`, a WASM port of
-  CGAL's), with whole footprints from Overture's GeoParquet.
+- **Ridge roofs need square corners.** A rectangle, or an L, T, U, cross or courtyard made of rectangles. A
+  footprint with sides at odd angles keeps a flat roof. The next step is a straight skeleton, which gives hipped
+  and gabled roofs on any footprint (`straight-skeleton`, a WASM port of CGAL's), with whole footprints from
+  Overture's GeoParquet.
+- **A wings roof is not always point to point.** On a footprint drawn a little askew, pieces of the roof may meet
+  along a side without sharing every corner, a centimetre apart at most.
 - **A roof is one shape per footprint.** Dormers, towers and wings only appear where the source models them as
   building parts.
-- **Buildings cut by a tile edge** (deep on both sides) keep a flat roof, and a building around a tile corner
-  may show a small step in height between its parts.
+- **Buildings cut by a tile edge** (deep on both sides) keep a flat roof, and may show a small step in height
+  between their parts: each tile reads its own elevation tile, and the two differ a little along the edge.
 - **Terrain mismatch.** Buildings stand on Mapterhorn terrain, in ellipsoidal heights. Over another terrain
   (Cesium World Terrain, Google 3D Tiles) they float or sink by up to a few metres. 3D Tiles has no
   clamp-to-ground. `&dz=` moves all of them by a fixed amount, which is enough over one city.
@@ -250,14 +301,16 @@ is an open question, not legal advice.
 ## Open questions
 
 - **Licence:** with the attribute table, are tiles a Produced Work or a Derivative Database? Should the table be
-  optional?
+  optional? Left open.
 - **Terrain:** offer `&terrain=` values that match Cesium World Terrain or Google's, or a mode with the base at 0
   for clients that clamp themselves?
 - **`has_parts`:** do some parts miss the lower floors, so that the outline should still be drawn up to the
   lowest part's `min_height`?
-- **Release tracking:** follow "latest" as now, or pin a release per deployment so that all clients see the same
-  buildings?
-- **Memory:** elevation tiles are kept decoded (1 MB each, up to 512). A busy server may want that lower.
+- **Source:** Overture only for now. An OSM source (see the table below) would bring `roof:*` tags that
+  Overture drops, but has no release to follow: OSM changes every minute, so tiles could not be cached for good.
+
+Settled: the server follows Overture's **latest** release (pin one with `BUILDINGS_RELEASE` if needed), and
+keeps 64 decoded elevation tiles instead of 512 (`TERRAIN_TILES`).
 
 ## Other sources
 

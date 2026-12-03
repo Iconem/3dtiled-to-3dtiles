@@ -5,6 +5,35 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-03 (buildings: roofs on L and U shapes, options, desktop entry)
+- **`/buildings`: ridge roofs on L, T, U, cross and courtyard footprints.** A footprint made of rectangles is cut
+  into its largest ones (the wings). Each wing gets its own gabled, hipped or other ridge roof at one pitch, and
+  the roof is as high as the highest wing.
+  - A wing's end that runs into another wing is hipped, which makes the valley inside a corner and the hip
+    outside it. A free end keeps its gable.
+  - Sides may be up to 0.5 m and 15° off. Other footprints keep a flat roof, as before.
+  - Roofs built, of those the source states: 81 % in the Paris test tile (was 77 %), 90 % in Freiburg (was 83 %),
+    97 % in Manhattan (was 96 %).
+- **`/buildings`: new options.**
+  - `&terrain=none` reads no terrain (same as `wgs84`): a first tile then takes 0.2 to 0.3 s.
+  - `&colors=plain` ignores the source's wall and roof colours. `&facade=<rrggbb>` sets the colour of a wall
+    that states none.
+  - `&parents=full` keeps Overture's coarse tiles as they are, `&parents=none` has no coarse tiles (only zoom 14
+    is drawn). The default still thins them.
+- **Desktop: Buildings (Overture Maps) in the format menu**, under the rule with the aggregate sets. *Advanced*
+  has its options as menus: roofs, ground, colours, wall colour, what is drawn from afar, compression. *Place on
+  globe* holds the height move. Not yet run inside the built app.
+- **Docs › Buildings on request:** screenshots, the options, a link to the roof gallery of maplibre-landmarks,
+  where the 8 MB of a Paris tile go, and a split of the timings. The old planning URL redirects to the page.
+
+### Changed — 2026-12-03 (buildings: one elevation tile per tile)
+- **`/buildings`: a tile reads one elevation tile instead of up to nine.** The margin around a tile repeats the
+  heights of its edge. A first tile with terrain takes 0.4 to 1.2 s (was 0.5 to 1.8 s).
+- **Terrain: 64 decoded elevation tiles are kept, not 512** (about 1 MB each). `TERRAIN_TILES` changes it. This
+  is the server's shared terrain cache, so it also holds for the aggregate's ground snap.
+- **Docs:** the buildings timings said "mesh and GLB, 110 to 150 ms". That was a first run. Measured again: 40 to
+  65 ms for the mesh with flat roofs, 10 to 55 ms more for shaped roofs, 13 to 19 ms for the GLB.
+
 ### Changed — 2026-12-03
 - **Desktop: one height for both kinds of dataset.** In *Place on globe*, the altitude of a dataset placed by hand
   is still `&alt=`; for a dataset already on the globe (no longitude and latitude typed) the same field is a

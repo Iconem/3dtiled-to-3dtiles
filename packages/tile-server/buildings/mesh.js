@@ -132,6 +132,34 @@ export function triangulate(rings) {
 }
 
 /**
+ * Triangles of a simple polygon without holes ([x, y, …] points, counter-clockwise) that use every point, also one
+ * that lies on a straight side: earcut drops those, and the neighbouring face that ends there would then meet this
+ * one in the middle of an edge. Plain ear clipping; for the few points of a wall or of a piece of roof.
+ */
+export function triangulateAll(pts) {
+  const idx = pts.map((_, i) => i), tris = [];
+  const area = (a, b, c) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1]);
+  const scale = pts.reduce((m, p) => Math.max(m, Math.abs(p[0] - pts[0][0]), Math.abs(p[1] - pts[0][1])), 1e-9), eps = 1e-10 * scale * scale;
+  const inside = (a, b, c, p) => area(a, b, p) >= -eps && area(b, c, p) >= -eps && area(c, a, p) >= -eps;
+  while (idx.length > 3) {
+    let ear = -1, widest = -1, biggest = eps;
+    for (let k = 0, n = idx.length; k < n; k++) {
+      const a = idx[(k + n - 1) % n], b = idx[k], c = idx[(k + 1) % n], w = area(a, b, c);
+      if (w <= eps) continue;
+      if (w > biggest) { biggest = w; widest = k; }
+      if (!idx.some((p) => p !== a && p !== b && p !== c && inside(a, b, c, p))) { ear = k; break; }
+    }
+    if (ear < 0) ear = widest;          // a polygon that folds on itself: take what there is
+    if (ear < 0) break;
+    const n = idx.length;
+    tris.push(idx[(ear + n - 1) % n], idx[ear], idx[(ear + 1) % n]);
+    idx.splice(ear, 1);
+  }
+  if (idx.length === 3 && area(idx[0], idx[1], idx[2]) > eps) tris.push(idx[0], idx[1], idx[2]);
+  return tris;
+}
+
+/**
  * One wall: the footprint edge a→b (outside on its right), from `bottom` up to `topA` above a and `topB` above b.
  * `onCut(a, b)` edges are not walls; a wall with no height is skipped.
  */
@@ -153,14 +181,16 @@ export function wall(mesh, a, b, bottom, topA, topB, color, id) {
  * the base and its neighbours edge to edge. The top of an envelope roof never dips between two points, so the face
  * is convex and a fan from its first corner fills it.
  */
-export function wallUnder(mesh, a, b, bottom, tops, color, id) {
+export function wallUnder(mesh, a, b, bottom, tops, color, id, dips = false) {
   const ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey);
   if (len < 1e-6) return;
   const pts = [[a[0], a[1], bottom], [b[0], b[1], bottom]];
   for (let k = tops.length - 1; k >= 0; k--) if (tops[k][2] - bottom >= 1e-4) pts.push(tops[k]);
   if (pts.length < 3) return;
-  const tris = [];
-  for (let k = 1; k + 1 < pts.length; k++) tris.push(0, k, k + 1);
+  let tris = [];
+  // under a roof with valleys the top may dip: triangulate the face as seen from outside (along the edge, and up)
+  if (dips) tris = triangulateAll(pts.map((p) => [((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / len, p[2]]));
+  else for (let k = 1; k + 1 < pts.length; k++) tris.push(0, k, k + 1);
   mesh.face(pts, tris, [ey / len, -ex / len, 0], color, id);
 }
 
@@ -217,9 +247,9 @@ export function roofedBlock(mesh, rings, bottom, roof, hasBase, colors, id) {
   if (!built) return false;
   for (const f of built.roof) {
     if (f.fan) mesh.face(f.rings[0], f.rings[0].length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2], f.normal, colors.roof, id);
-    else mesh.face(f.rings.flat(), triangulate(f.rings), f.normal, colors.roof, id);
+    else mesh.face(f.rings.flat(), f.keepPoints ? triangulateAll(f.rings[0]) : triangulate(f.rings), f.normal, f.wall ? colors.facade : colors.roof, id);
   }
-  for (const w of built.walls) wallUnder(mesh, w.a, w.b, bottom, w.tops, colors.facade, id);
+  for (const w of built.walls) wallUnder(mesh, w.a, w.b, bottom, w.tops, colors.facade, id, w.dips);
   if (hasBase) baseFace(mesh, rings, bottom, colors.facade, id);
   return true;
 }
@@ -238,18 +268,20 @@ function groundOf(feature, extent, groundAt) {
 /**
  * The mesh and the attribute table of one tile.
  * @param {{features:object[], extent:number}} footprints from tileFootprints
- * @param {{z:number, x:number, y:number, patch?:object|null, dz?:number, roofs?:boolean, minArea?:number, tolerance?:number}} o
+ * @param {{z:number, x:number, y:number, patch?:object|null, dz?:number, roofs?:boolean, colors?:boolean, facade?:string, minArea?:number, tolerance?:number}} o
  *   the tile, its terrain patch, metres to add to every ground height (`&dz=`), whether roofs other than flat are
- *   built, and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline may
- *   stray from the footprint (m)
+ *   built, whether the source's `facade_color` and `roof_color` are used, the colour of a wall that has none
+ *   (`rrggbb`), and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline
+ *   may stray from the footprint (m)
  */
-export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, minArea = 0.5, tolerance = 0.02 }) {
+export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade: wallColor = '', minArea = 0.5, tolerance = 0.02 }) {
   const frame = tileFrame(z, x, y);
   const groundAt = groundSampler(patch, extent);
   const mesh = new MeshWriter(frame.R);
   const table = { id: [], name: [], class: [], subtype: [], roof_shape: [], roof: [], height: [], min_height: [], num_floors: [], height_source: [], is_part: [] };
   const built = {};   // roofs built, by shape
   let minH = Infinity, maxH = -Infinity;
+  const plainFacade = /^#?[0-9a-f]{6}$/i.test(wallColor) ? [1, 3, 5].map((i) => parseInt(wallColor.replace('#', '').slice(i - 1, i + 1), 16)) : FACADE;
 
   for (const feature of features) {
     const { props } = feature;
@@ -257,16 +289,16 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
     if (!(height > base)) continue;
     const ground = groundOf(feature, extent, groundAt) + dz;
     const id = table.id.length;
-    const facade = colorOf(props.facade_color, FACADE);
+    const facade = colorOf(colors ? props.facade_color : null, plainFacade), roofColor = colors ? props.roof_color : null;
     let drawn = false, top = height, shape = 'flat';
     for (const polygon of feature.polygons) {
       const rings = localPolygon(polygon, frame, extent, feature.mode === 'clipped', minArea, tolerance);
       if (!rings) continue;
       // a building cut at the tile edge is half a footprint: no roof can be planned on it
       const roof = roofs && feature.mode === 'whole' ? planRoof(props, rings, { total: height - base, explicit: source === 'height' }) : null;
-      if (roof && roofedBlock(mesh, rings, ground + base, roof, base > 0, { facade, roof: colorOf(props.roof_color, PITCHED_ROOF) }, id)) {
+      if (roof && roofedBlock(mesh, rings, ground + base, roof, base > 0, { facade, roof: colorOf(roofColor, PITCHED_ROOF) }, id)) {
         shape = roof.shape; top = Math.max(top, base + roof.eave + roof.height);
-      } else flatBlock(mesh, rings, ground + base, ground + height, base > 0, { facade, roof: colorOf(props.roof_color, FLAT_ROOF) }, id);
+      } else flatBlock(mesh, rings, ground + base, ground + height, base > 0, { facade, roof: colorOf(roofColor, FLAT_ROOF) }, id);
       drawn = true;
     }
     if (!drawn) continue;

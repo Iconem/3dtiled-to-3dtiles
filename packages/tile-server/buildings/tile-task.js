@@ -17,11 +17,12 @@ export const BUILDINGS_TASKS = new URL(import.meta.url).href;
 export const LEVEL_DETAIL = { 12: { minArea: 800, tolerance: 2 }, 13: { minArea: 250, tolerance: 1 } };
 
 /**
- * @param {{mvt:Uint8Array, z:number, x:number, y:number, patch?:object|null, dz?:number, roofs?:boolean, meshopt?:boolean, release?:string}} a
- *   `roofs`: false keeps every roof flat; the coarse parents (zooms 12 and 13) are flat either way
+ * @param {{mvt:Uint8Array, z:number, x:number, y:number, patch?:object|null, dz?:number, roofs?:boolean, colors?:boolean, facade?:string, thin?:boolean, meshopt?:boolean, release?:string}} a
+ *   `roofs`: false keeps every roof flat; the coarse parents (zooms 12 and 13) are flat either way.
+ *   `colors`, `facade`: see buildTileMesh. `thin`: false leaves a coarse parent as Overture made it (`&parents=full`)
  * @returns {Promise<Uint8Array>} the GLB (one with an empty scene when the tile draws no building)
  */
-export async function buildingsTileTask({ mvt, z, x, y, patch = null, dz = 0, roofs = true, meshopt = false, release }) {
-  const mesh = buildTileMesh(tileFootprints(mvt), { z, x, y, patch, dz, roofs: roofs && !LEVEL_DETAIL[z], ...LEVEL_DETAIL[z] });
+export async function buildingsTileTask({ mvt, z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade = '', thin = true, meshopt = false, release }) {
+  const mesh = buildTileMesh(tileFootprints(mvt), { z, x, y, patch, dz, colors, facade, roofs: roofs && !LEVEL_DETAIL[z], ...(thin ? LEVEL_DETAIL[z] : {}) });
   return writeBuildingsGlb(mesh, { meshopt, extras: { source: 'Overture Maps buildings', ...(release ? { release } : {}), tile: `${z}/${x}/${y}` } });
 }
