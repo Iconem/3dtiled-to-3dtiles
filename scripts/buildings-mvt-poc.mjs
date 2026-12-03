@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * buildings-mvt-poc.mjs — proof of concept for on-request building tiles (not wired into the server).
+ * buildings-mvt-poc.mjs — the proof of concept behind the server's /buildings endpoint
+ * (packages/tile-server/buildings-live.js), kept as a one-file way to turn one tile into a GLB.
  *
  * Reads one z14 tile of Overture's buildings PMTiles (MVT, every building attribute included), extrudes
  * each footprint into a flat-roofed prism standing on open terrain, and writes a .glb with a feature id
  * per building (EXT_mesh_features) and a property table (EXT_structural_metadata), plus a tileset.json
- * so any 3D Tiles client can open it. Plan: apps/docs/content/docs/guide/planning/procedural-buildings.mdx
+ * so any 3D Tiles client can open it. Docs: apps/docs/content/docs/guide/buildings-on-request.mdx
  *
  *   node scripts/buildings-mvt-poc.mjs --at 2.3376,48.8606 --out <dir> [--terrain mapterhorn-ellipsoid]
  *   node scripts/buildings-mvt-poc.mjs --tile 14/8298/5637 --out <dir> [--pmtiles <url>]

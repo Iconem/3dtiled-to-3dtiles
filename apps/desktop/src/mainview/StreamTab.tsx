@@ -38,10 +38,14 @@ const FORMATS = [
 const AGGREGATE = { value: 'aggregate', label: 'Aggregate set (manifest)' };
 /** Behind a setting (App.tsx, "Advanced sources"): a whole-globe source, no dataset to give. */
 const BING = { value: 'bing', label: 'Bing Maps 3D' };
+/** Overture Maps buildings, made on request: the whole globe too, with its own options under Advanced. */
+const BUILDINGS = { value: 'buildings', label: 'Buildings (Overture Maps)' };
+/** What the dataset field holds for a whole-globe source: only the name of its row. */
+const GLOBE_NAMES: Record<string, string> = { bing: 'Bing Maps 3D', buildings: 'Overture buildings' };
 /** The thread count as the dataset bar shows it. */
 const workersShort = (v: string) => (v === 'auto' ? 'auto' : v === '' ? '1' : v);
 /** The format as the dataset bar shows it: its name without the gloss the menu gives. */
-const formatLabel = (value: string) => ([...FORMATS, AGGREGATE, BING].find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
+const formatLabel = (value: string) => ([...FORMATS, AGGREGATE, BING, BUILDINGS].find((f) => f.value === value)?.label ?? value).replace(/ \(.*\)$/, '');
 const MODES = [
   { value: 'none', label: 'Stream', title: 'cache=none: tiles are built when they are asked for, nothing is stored' },
   { value: 'hierarchy', label: 'Index first', title: 'cache=hierarchy: the whole hierarchy is read once and kept in memory, tiles are still built on demand' },
@@ -81,7 +85,7 @@ export function DatasetCard({ app }: { app: AppModel }) {
   // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets below)
   const aggregate = form.format === 'aggregate';
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
-  const others = app.showBing || form.format === 'bing' ? [AGGREGATE, BING] : [AGGREGATE];
+  const others = app.showBing || form.format === 'bing' ? [AGGREGATE, BING, BUILDINGS] : [AGGREGATE, BUILDINGS];
   /** The Advanced options of the format the form goes by; '' removes one (the server's default). */
   const options = optionsFor(form.format || guessed);
   const given = new URLSearchParams(form.params);
@@ -92,8 +96,10 @@ export function DatasetCard({ app }: { app: AppModel }) {
   };
   const changed = options.filter((o) => given.get(o.key) && o.choices.some((c) => c.value === given.get(o.key)));
   function chooseFormat(v: string) {
-    // Bing is the whole globe: the field only names the row
-    patchForm(v === 'bing' ? { format: v, src: form.src.trim() || 'Bing Maps 3D' } : { format: v });
+    // Bing and the buildings are the whole globe: the field only names the row
+    const name = GLOBE_NAMES[v];
+    if (!name) return patchForm(Object.values(GLOBE_NAMES).includes(form.src.trim()) ? { format: v, src: '' } : { format: v });
+    patchForm({ format: v, src: !form.src.trim() || Object.values(GLOBE_NAMES).includes(form.src.trim()) ? name : form.src });
   }
 
   /**

@@ -5,6 +5,35 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-03 (buildings: roofs on L and U shapes, options, desktop entry)
+- **`/buildings`: ridge roofs on L, T, U, cross and courtyard footprints.** A footprint made of rectangles is cut
+  into its largest ones (the wings). Each wing gets its own gabled, hipped or other ridge roof at one pitch, and
+  the roof is as high as the highest wing.
+  - A wing's end that runs into another wing is hipped, which makes the valley inside a corner and the hip
+    outside it. A free end keeps its gable.
+  - Sides may be up to 0.5 m and 15° off. Other footprints keep a flat roof, as before.
+  - Roofs built, of those the source states: 81 % in the Paris test tile (was 77 %), 90 % in Freiburg (was 83 %),
+    97 % in Manhattan (was 96 %).
+- **`/buildings`: new options.**
+  - `&terrain=none` reads no terrain (same as `wgs84`): a first tile then takes 0.2 to 0.3 s.
+  - `&colors=plain` ignores the source's wall and roof colours. `&facade=<rrggbb>` sets the colour of a wall
+    that states none.
+  - `&parents=full` keeps Overture's coarse tiles as they are, `&parents=none` has no coarse tiles (only zoom 14
+    is drawn). The default still thins them.
+- **Desktop: Buildings (Overture Maps) in the format menu**, under the rule with the aggregate sets. *Advanced*
+  has its options as menus: roofs, ground, colours, wall colour, what is drawn from afar, compression. *Place on
+  globe* holds the height move. Not yet run inside the built app.
+- **Docs › Buildings on request:** screenshots, the options, a link to the roof gallery of maplibre-landmarks,
+  where the 8 MB of a Paris tile go, and a split of the timings. The old planning URL redirects to the page.
+
+### Changed — 2026-12-03 (buildings: one elevation tile per tile)
+- **`/buildings`: a tile reads one elevation tile instead of up to nine.** The margin around a tile repeats the
+  heights of its edge. A first tile with terrain takes 0.4 to 1.2 s (was 0.5 to 1.8 s).
+- **Terrain: 64 decoded elevation tiles are kept, not 512** (about 1 MB each). `TERRAIN_TILES` changes it. This
+  is the server's shared terrain cache, so it also holds for the aggregate's ground snap.
+- **Docs:** the buildings timings said "mesh and GLB, 110 to 150 ms". That was a first run. Measured again: 40 to
+  65 ms for the mesh with flat roofs, 10 to 55 ms more for shaped roofs, 13 to 19 ms for the GLB.
+
 ### Changed — 2026-12-03
 - **Desktop: one height for both kinds of dataset.** In *Place on globe*, the altitude of a dataset placed by hand
   is still `&alt=`; for a dataset already on the globe (no longitude and latitude typed) the same field is a
@@ -14,6 +43,50 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   asks every 0.7 s while the service starts (it lagged up to 10 s behind).
 - **Desktop: the Iconem hint shows nothing** for a link that no set of the app holds: most pasted links are in no
   manifest, and a "not in this set" line was noise.
+
+### Added — 2026-12-02 (roofs on the buildings)
+- **`/buildings`: roofs other than flat.** Zoom 14 tiles build the roof that Overture's `roof_shape` states:
+  gabled, hipped, half-hipped, gambrel, mansard, saltbox, round and skillion roofs, and pyramids, cones, domes and
+  onion domes.
+  - A ridge roof is the lower envelope of a few planes laid on the footprint's bounding rectangle. Walls rise to
+    meet it, gable ends included. `roof_orientation` and `roof_direction` turn the ridge; a skillion roof falls
+    towards `roof_direction`.
+  - `roof_height` is used when stated, else a usual pitch. A stated `height` is to the top of the roof; a height
+    guessed from floors is the walls', and the roof goes on top.
+  - A ridge roof needs a footprint with no courtyard that fills 80 % of its bounding rectangle. An L or U shape,
+    a building cut at a tile edge and the coarse parent tiles keep a flat roof.
+  - Built: 77 % of the stated roofs in a central Paris tile, 83 % in Freiburg, 96 % in Manhattan, for 15 to 25 ms
+    more per tile.
+  - The attribute table gains `roof` (what the mesh has) beside `roof_shape` (what the source states), and
+    `height` is to the top of the roof. `&roofs=flat` turns the shapes off.
+- **Fixed: a footprint could lose a corner** when its first and last points were within the simplification
+  tolerance of each other.
+
+### Added — 2026-12-02 (buildings on request)
+- **`/buildings/tileset.json`: Overture Maps buildings as 3D Tiles, made when a tile is asked for.** One tileset
+  for the whole world, for any 3D Tiles client (CesiumJS, Cesium for Unreal, 3DTilesRendererJS, the viewer's new
+  **🏢 Buildings** pill). Nothing to import or convert first.
+  - Footprints come from Overture's buildings PMTiles, one range read per tile. `&release=` names a release; without
+    it the server follows the latest one from Overture's STAC catalog.
+  - Each building is walls and a flat roof, as high as `height`, else `num_floors` × 3 m, else a default by class.
+    Parts replace their building, and a part that starts above the ground gets a base.
+  - Buildings stand on terrain (Mapterhorn, ellipsoidal heights). `&terrain=wgs84` puts them on the bare ellipsoid,
+    and `&dz=<m>` lifts or lowers them all, as on `/stream`.
+  - Each tile has a feature id per building and an attribute table (`EXT_mesh_features`,
+    `EXT_structural_metadata`): id, name, class, subtype, roof shape, height, floors. Picking works in CesiumJS and
+    3DTilesRendererJS.
+  - A building on a tile edge is drawn once, whole, by the tile that holds its centre.
+  - Zooms 12 and 13 are coarse parents, zoom 14 has every building. The tree is explicit over the Web Mercator
+    grid and sent in pieces.
+  - `&transform=meshopt` gives quantized, meshopt-compressed tiles that keep the attribute table. Plain tiles are
+    gzipped on the wire.
+  - A first request for a tile takes 0.5 to 1.8 s (mostly elevation tiles), then a few milliseconds. Tiles of a
+    named release are cached for good.
+  - Overture buildings are ODbL: the attribution is in the tileset's and every tile's `asset.copyright`.
+- **Docs › Buildings on request:** the planning page became a how-to, with sizes, timings, limits and open
+  questions. The endpoint is in the API reference.
+- **`scripts/3dtr-harness.html`:** a stock 3DTilesRendererJS page for screenshots, next to the CesiumJS one. Both
+  have `window.PICK(x, y)` to read the attributes under a pixel.
 
 ### Changed — 2026-12-02 (night)
 - **Docs on GitHub Pages from both forks**: https://iconem.github.io/3dtiled-to-3dtiles/docs/ joins the jo-chemla

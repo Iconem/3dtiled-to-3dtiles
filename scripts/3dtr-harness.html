@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- 3dtr-harness.html — minimal STOCK 3DTilesRendererJS client for verification screenshots, the twin of
+     cesium-harness.html: nothing here places or reorients the data, so what it shows is what three.js gets
+     from the served tileset alone.
+       3dtr-harness.html?url=<tileset.json>&fly=<lon>,<lat>,<alt>,<range>,<pitchDeg>[&camheading=<deg>][&sse=16]
+     window.READY turns true once the tiles in view are loaded; window.TILES counts them; window.PICK(x, y)
+     returns the building attributes under a pixel (EXT_mesh_features + EXT_structural_metadata). -->
+<html lang="en"><head>
+<meta charset="utf-8" />
+<style>html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#9db7c9}canvas{display:block}
+#hud{position:absolute;top:8px;left:8px;z-index:9;background:rgba(0,0,0,.65);color:#fff;font:13px system-ui;padding:6px 10px;border-radius:6px;white-space:pre-line}</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+  "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.js",
+  "3d-tiles-renderer/core": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.core.js",
+  "3d-tiles-renderer/three": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three.js",
+  "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.plugins.js",
+  "3d-tiles-renderer/core/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.core-plugins.js",
+  "3d-tiles-renderer/three/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.three-plugins.js"
+} }</script>
+</head><body>
+<div id="hud">loading…</div>
+<script type="module">
+import * as THREE from 'three';
+import { TilesRenderer } from '3d-tiles-renderer';
+import { GLTFExtensionsPlugin } from '3d-tiles-renderer/plugins';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+window.READY = false; window.TILES = 0; window.ERRORS = [];
+window.addEventListener('error', (e) => window.ERRORS.push(String(e.message)));
+window.addEventListener('unhandledrejection', (e) => window.ERRORS.push(String(e.reason)));
+const q = new URLSearchParams(location.search), hud = document.getElementById('hud');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9db7c9);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 1e8);
+
+// WGS84 → ECEF, and the east/north/up axes at a point
+const A = 6378137, E2 = 0.00669437999014, RAD = Math.PI / 180;
+const ecef = (lon, lat, h) => { const s = Math.sin(lat * RAD), c = Math.cos(lat * RAD), N = A / Math.sqrt(1 - E2 * s * s); return new THREE.Vector3((N + h) * c * Math.cos(lon * RAD), (N + h) * c * Math.sin(lon * RAD), (N * (1 - E2) + h) * s); };
+const [lon, lat, alt, range, pitch] = (q.get('fly') || '2.3376,48.8606,0,1500,-35').split(',').map(Number);
+const heading = Number(q.get('camheading') ?? 0) * RAD;
+const sl = Math.sin(lon * RAD), cl = Math.cos(lon * RAD), sp = Math.sin(lat * RAD), cp = Math.cos(lat * RAD);
+const east = new THREE.Vector3(-sl, cl, 0), north = new THREE.Vector3(-sp * cl, -sp * sl, cp), up = new THREE.Vector3(cp * cl, cp * sl, sp);
+const target = ecef(lon, lat, alt || 0), p = (pitch ?? -35) * RAD;
+// the camera sits `range` back from the target, looking along `heading`, `pitch` below the horizon
+const back = east.clone().multiplyScalar(-Math.sin(heading)).add(north.clone().multiplyScalar(-Math.cos(heading))).multiplyScalar(Math.cos(p)).add(up.clone().multiplyScalar(-Math.sin(p)));
+camera.position.copy(target).addScaledVector(back, range || 1500);
+camera.up.copy(up); camera.lookAt(target); camera.updateMatrixWorld();
+sun.target.position.copy(target);
+sun.position.copy(target).addScaledVector(up, 1000).addScaledVector(east, -700).addScaledVector(north, -500);
+
+const tiles = new TilesRenderer(q.get('url'));
+tiles.registerPlugin(new GLTFExtensionsPlugin({ meshoptDecoder: MeshoptDecoder, metadata: true }));
+tiles.errorTarget = Number(q.get('sse') ?? 16);
+tiles.setCamera(camera); tiles.setResolutionFromRenderer(camera, renderer);
+tiles.addEventListener('load-model', () => { window.TILES++; });
+tiles.addEventListener('load-error', (e) => window.ERRORS.push(String(e.error?.message || e.error || e.url)));
+scene.add(tiles.group);
+
+// the attributes of the building under a pixel, read the way any three.js client would
+window.PICK = (x, y) => {
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObject(tiles.group, true)[0];
+  if (!hit) return null;
+  const { meshFeatures, structuralMetadata } = hit.object.userData;
+  if (!meshFeatures || !structuralMetadata) return { error: 'no metadata on the mesh' };
+  const bary = new THREE.Vector3();
+  THREE.Triangle.getBarycoord(hit.point.clone().applyMatrix4(hit.object.matrixWorld.clone().invert()),
+    ...[hit.face.a, hit.face.b, hit.face.c].map((i) => new THREE.Vector3().fromBufferAttribute(hit.object.geometry.attributes.position, i)), bary);
+  const [id] = meshFeatures.getFeatures(hit.faceIndex, bary);
+  return { featureId: id, ...structuralMetadata.getPropertyTableData(0, id) };
+};
+
+let quiet = 0;
+renderer.setAnimationLoop(() => {
+  camera.updateMatrixWorld(); tiles.update(); renderer.render(scene, camera);
+  const s = tiles.stats, busy = s.downloading + s.parsing + (s.queued ?? 0);
+  quiet = busy === 0 && window.TILES > 0 ? quiet + 1 : 0;
+  if (quiet > 40) window.READY = true;
+  hud.textContent = `3DTilesRendererJS · models loaded: ${window.TILES} · in flight: ${busy}${window.READY ? ' · READY' : ''}${window.ERRORS.length ? '\nERRORS: ' + window.ERRORS.slice(0, 3).join(' | ') : ''}`;
+});
+</script>
+</body></html>

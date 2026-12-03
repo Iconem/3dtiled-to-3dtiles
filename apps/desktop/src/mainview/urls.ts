@@ -43,6 +43,19 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Cell' }, { value: 'sphere', label: 'Sphere' }, { value: 'region', label: 'Region' }, { value: 'box', label: 'Box' }] },
   { key: 'snap', label: 'Ground snap', formats: ['aggregate'], title: 'Put each dataset on the ground, one by one: on the WGS84 ellipsoid, or on the Mapterhorn terrain (ellipsoidal heights, as Cesium World Terrain or a quantized-mesh terrain expect)',
     choices: [{ value: '', label: 'Off' }, { value: 'wgs84', label: 'Ellipsoid' }, { value: 'mapterhorn-ellipsoid', label: 'Terrain' }] },
+  // buildings made on request (/buildings): what the mesh looks like and what it stands on
+  { key: 'roofs', label: 'Roofs', formats: ['buildings'], title: 'Shaped: the roof each building states (gabled, hipped, dome…), where its footprint can carry one. Flat: every roof flat, a little quicker and lighter',
+    choices: [{ value: '', label: 'Shaped' }, { value: 'flat', label: 'Flat' }] },
+  { key: 'terrain', label: 'Ground', formats: ['buildings'], title: 'What buildings stand on. Terrain: Mapterhorn, in ellipsoidal heights (as Cesium World Terrain expects) or in sea-level heights. Ellipsoid: no terrain is read, tiles come quicker; for a client that draws no terrain',
+    choices: [{ value: '', label: 'Terrain' }, { value: 'none', label: 'Ellipsoid (none)' }, { value: 'mapterhorn', label: 'Terrain, sea level' }] },
+  { key: 'colors', label: 'Colours', formats: ['buildings'], title: 'From the source: the wall and roof colours a building states. Plain: one wall colour and one roof colour for all',
+    choices: [{ value: '', label: 'From the source' }, { value: 'plain', label: 'Plain' }] },
+  { key: 'facade', label: 'Wall colour', formats: ['buildings'], title: 'The colour of a wall that states none',
+    choices: [{ value: '', label: 'Off-white' }, { value: 'ffffff', label: 'White' }, { value: 'c8c8c8', label: 'Grey' }, { value: 'd9c7a3', label: 'Sand' }, { value: 'b5654a', label: 'Brick' }] },
+  { key: 'parents', label: 'From afar', formats: ['buildings'], title: 'What is drawn before the full detail (zoom 14) loads. Large buildings: the coarse levels, thinned. All coarse: Overture’s coarse tiles as they are (heavier). Nothing: full detail only, from about 5 km',
+    choices: [{ value: '', label: 'Large buildings' }, { value: 'full', label: 'All coarse' }, { value: 'none', label: 'Nothing' }] },
+  { key: 'transform', label: 'Compression', formats: ['buildings'], title: 'Meshopt: quantized, compressed tiles, a quarter of the memory once loaded. Use None for Blender',
+    choices: [{ value: '', label: 'None (gzip)' }, { value: 'meshopt', label: 'Meshopt' }] },
   { key: 'latest', label: 'Versions', formats: ['aggregate'], title: 'Every version of a dataset, or only the newest of each',
     choices: [{ value: '', label: 'All' }, { value: '1', label: 'Newest only' }] },
 ];
@@ -97,6 +110,7 @@ export const metres = (v: number) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.
 export function buildUrlFrom(o: DatasetOptions): string {
   if (!base) return '';
   if (o.format === 'bing') return `${base}/bing/tileset.json`;
+  if (o.format === 'buildings') { const q = advancedParams(o); return `${base}/buildings/tileset.json${q ? `?${q}` : ''}`; }
   if (!o.src) return '';
   if (o.format === 'aggregate') return aggregateUrl(o.src, o.cache, advancedParams(o));
   const q = new URLSearchParams();

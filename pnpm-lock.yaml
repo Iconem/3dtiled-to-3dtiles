@@ -410,18 +410,33 @@ importers:
       '@loaders.gl/zip':
         specifier: ^4.4.3
         version: 4.4.3(@loaders.gl/core@4.4.3)
+      '@mapbox/vector-tile':
+        specifier: ^2.0.5
+        version: 2.0.5
       '@playcanvas/splat-transform':
         specifier: ^3.11.1
         version: 3.11.1(patch_hash=4d2eac7afddeb3fb292e3f546cf1f98dc60b2fd21ed81fc4e4114a4ce1cc0a78)(playcanvas@2.19.7)
       copc:
         specifier: ^0.0.8
         version: 0.0.8
+      earcut:
+        specifier: ^3.0.2
+        version: 3.0.2
       i3s-to-3dtiles:
         specifier: workspace:*
         version: link:../i3s-to-3dtiles
       implicit-to-explicit:
         specifier: workspace:*
         version: link:../implicit-to-explicit
+      meshoptimizer:
+        specifier: ^1.1.1
+        version: 1.1.1
+      pbf:
+        specifier: ^4.0.2
+        version: 4.0.2
+      pmtiles:
+        specifier: ^4.4.1
+        version: 4.4.1
       proj4:
         specifier: ^2.11.0
         version: 2.20.9

@@ -32,6 +32,10 @@
       "description": "/bing — Bing Maps 3D (td1 implicit manifest) → OGC 3D Tiles."
     },
     {
+      "name": "buildings",
+      "description": "/buildings — Overture Maps building footprints, extruded into OGC 3D Tiles when a tile is asked for."
+    },
+    {
       "name": "misc",
       "description": "/proxy, /progress — CORS proxy and job-progress polling."
     }
@@ -742,6 +746,396 @@
         "responses": {
           "200": {
             "description": "A 3D Tiles tileset.json"
+          }
+        }
+      }
+    },
+    "/buildings/tileset.json": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "GET /buildings/tileset.json — Overture Maps buildings → OGC 3D Tiles",
+        "description": "A worldwide tileset of extruded buildings, built on request from Overture Maps' buildings PMTiles (ODbL; attribution in asset.copyright). The tree is explicit over the Web Mercator grid and lazy: this root holds zooms 0 to 2, deeper levels come as external tilesets. Zooms 12 and 13 are coarse parents, zoom 14 holds every building. Each tile is a GLB with a feature id per building (EXT_mesh_features) and an attribute table (EXT_structural_metadata): id, name, class, subtype, roof_shape, roof, height, min_height, num_floors, height_source, is_part.",
+        "parameters": [
+          {
+            "name": "release",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-18.0"
+            },
+            "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
+          },
+          {
+            "name": "terrain",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mapterhorn-ellipsoid",
+                "mapterhorn",
+                "terrarium",
+                "wgs84",
+                "none"
+              ],
+              "default": "mapterhorn-ellipsoid"
+            },
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt"
+              ]
+            },
+            "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A 3D Tiles 1.1 tileset.json"
+          }
+        }
+      }
+    },
+    "/buildings/{z}/{x}/{y}.json": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "GET /buildings/<z>/<x>/<y>.json — the tileset under one tile",
+        "description": "The external tileset rooted at a Web Mercator tile of zoom 2, 5, 8 or 11: the three levels below it. Referenced by the root tileset and by one another; rarely fetched directly. 404 when no building lies under the tile.",
+        "parameters": [
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Zoom: 2, 5, 8 or 11"
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Tile column"
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Tile row, from the north (XYZ)"
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-18.0"
+            },
+            "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
+          },
+          {
+            "name": "terrain",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mapterhorn-ellipsoid",
+                "mapterhorn",
+                "terrarium",
+                "wgs84",
+                "none"
+              ],
+              "default": "mapterhorn-ellipsoid"
+            },
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt"
+              ]
+            },
+            "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A 3D Tiles 1.1 tileset.json"
+          },
+          "404": {
+            "description": "No building under this tile"
+          }
+        }
+      }
+    },
+    "/buildings/{z}/{x}/{y}.glb": {
+      "get": {
+        "tags": [
+          "buildings"
+        ],
+        "summary": "GET /buildings/<z>/<x>/<y>.glb — one tile of buildings",
+        "description": "The buildings of one Web Mercator tile (zooms 12 to 14) as a GLB, in metres east, north and up of the tile centre (the tile's transform in the tileset places it). Walls, a roof (shaped as roof_shape states at zoom 14, flat otherwise), and a base for parts that start above the ground; a feature id per building and an attribute table. A building on a tile edge is drawn by one tile only.",
+        "parameters": [
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Zoom: 12, 13 or 14"
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Tile column"
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Tile row, from the north (XYZ)"
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-18.0"
+            },
+            "description": "Overture release (YYYY-MM-DD.N). Omitted or \"latest\": the latest release named by Overture's STAC catalog, looked up again every 6 hours. Every URI inside the tileset names the release, so tiles are cached for good."
+          },
+          {
+            "name": "terrain",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mapterhorn-ellipsoid",
+                "mapterhorn",
+                "terrarium",
+                "wgs84",
+                "none"
+              ],
+              "default": "mapterhorn-ellipsoid"
+            },
+            "description": "Terrain the buildings stand on. The default is in ellipsoidal heights, as 3D Tiles are. \"none\" (or \"wgs84\") reads no terrain and puts every building on the bare ellipsoid: quicker, and for a client that draws no terrain."
+          },
+          {
+            "name": "dz",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
+            "description": "Metres added to every building's ground height: for a client whose own terrain sits higher or lower than the one used here."
+          },
+          {
+            "name": "roofs",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "shaped",
+                "flat"
+              ],
+              "default": "shaped"
+            },
+            "description": "\"shaped\": zoom 14 tiles build the roof Overture's roof_shape states (gabled, hipped, half_hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion) where the footprint can carry it. \"flat\": every roof is flat."
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "plain"
+              ],
+              "default": "source"
+            },
+            "description": "\"source\": walls and roofs take Overture's facade_color and roof_color where a building states them. \"plain\": one wall colour and one roof colour for all."
+          },
+          {
+            "name": "facade",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{6}$"
+            },
+            "description": "The colour of a wall that states none, as rrggbb (off-white by default)."
+          },
+          {
+            "name": "parents",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thin",
+                "full",
+                "none"
+              ],
+              "default": "thin"
+            },
+            "description": "The coarse tiles at zooms 12 and 13. \"thin\": Overture's simplified tiles less their smallest buildings. \"full\": those tiles as they are (heavier). \"none\": no coarse tiles, only zoom 14 has content."
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt"
+              ]
+            },
+            "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A GLB (model/gltf-binary)"
+          },
+          "404": {
+            "description": "No building in this tile"
           }
         }
       }

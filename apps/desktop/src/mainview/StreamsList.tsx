@@ -55,7 +55,7 @@ export function useStreams() {
   // Rows named before names were read this way keep an id or an encoded path as their name: named again, once
   useEffect(() => {
     for (const e of list) {
-      if (e.format === 'bing' || e.format === 'aggregate') continue;
+      if (e.format === 'bing' || e.format === 'buildings' || e.format === 'aggregate') continue;
       if (!isOpaqueName(e.name) && !/%[0-9a-f]{2}/i.test(e.name)) continue;
       const auto = nameFor(e.src);
       if (auto !== e.name) change((l) => l.map((x) => (x.id === e.id && x.name === e.name ? { ...x, name: auto } : x)));
