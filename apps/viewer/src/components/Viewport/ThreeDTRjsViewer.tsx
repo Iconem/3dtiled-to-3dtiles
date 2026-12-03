@@ -65,7 +65,7 @@ import { ecefToPose, poseToEcef, type CameraPose } from '@/lib/cameraPose';
 import { installB3dmClientFixes } from '@/lib/b3dmClientFix';
 import { useViewerStore } from '@/state/store';
 import { RASTER_TERRAINS, resolveTerrainMode, sampleRasterTerrain, snapRasterFor, terrariumFromAncestor, type RasterTerrainId } from '@/lib/terrarium';
-import { basemapLayers, imageryOverlay, type BasemapId, type RasterLayer } from '@/lib/basemaps';
+import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
@@ -313,47 +313,12 @@ type LoadArgs = { url: string; type: AssetType; sseOverride?: number | null; ski
 // never matches — every tile silently requests the exact same broken literal-`{x}` URL forever. That's
 // almost certainly what "a previous attempt through the proxy fired zero *varying* tile requests" was.
 /** A basemap's layers as overlays, bottom first (lib/basemaps.ts) — Esri is imagery + a label layer. */
-function makeBasemapOverlays(basemap: BasemapId, overlayId = ''): any[] {
-  const layers = basemapLayers(basemap).map((l) => new XYZTilesOverlay({
+function makeBasemapOverlays(basemap: BasemapId): any[] {
+  return basemapLayers(basemap).map((l) => new XYZTilesOverlay({
     url: l.url,
     levels: l.maxZoom + 1,
     preprocessURL: l.proxy ? (url: string) => `${MW}/proxy?url=${encodeURIComponent(url)}` : undefined,
   } as any));
-  // The imagery overlay goes above the basemap's own layers. It needs one: with imagery "None" there
-  // is no textured surface to draw it on.
-  const over = layers.length ? imageryOverlay(overlayId) : undefined;
-  liveImageryOverlay = over ? new BoundedXYZOverlay(over.layer, useViewerStore.getState().imageryOverlayOpacity) : null;
-  return liveImageryOverlay ? [...layers, liveImageryOverlay] : layers;
-}
-
-// A 1×1 transparent PNG: what a tile the host does not have is drawn as.
-const BLANK_PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
-/** The imagery overlay on the globe now, so its opacity can follow the slider without a remount. */
-let liveImageryOverlay: any = null;
-/**
- * An XYZ overlay kept to its own bounds and zooms (lib/basemaps.ts IMAGERY_OVERLAYS): a scanned map of
- * one city above a basemap of the whole globe. XYZTilesOverlay alone covers the whole projection from
- * level 0, so it would ask the host for every tile in view anywhere on Earth. Here the levels below
- * `minZoom` do not exist (far away, the map is drawn from its first level, a tile or two) and the
- * tiling's content bounds are the map's, so nothing is requested outside it. A tile the host still
- * refuses (the sheet's edge: 400 from GeoWebCache, 404 from the static pyramid) is drawn transparent
- * rather than failing the whole composite.
- */
-class BoundedXYZOverlay extends (XYZTilesOverlay as any) {
-  constructor(private layer: RasterLayer, opacity: number) {
-    super({
-      url: layer.url, opacity, tileDimension: layer.tileSize ?? 256,
-      levels: Array.from({ length: layer.maxZoom + 1 }, (_, z) => (z < (layer.minZoom ?? 0) ? null : {})),
-    });
-  }
-  _initImageSource() {
-    return super._initImageSource().then(() => {
-      if (this.layer.bounds) this.tiling.setContentBounds(...this.layer.bounds.map((d) => d * Math.PI / 180));
-    });
-  }
-  fetch(url: string, options: any) {
-    return super.fetch(url, options).then((res: Response) => (res.ok ? res : new Response(BLANK_PNG)));
-  }
 }
 
 // Real slippy-map (XYZ) tile draping over a procedurally-generated WGS84 ellipsoid — no real terrain
@@ -361,17 +326,17 @@ class BoundedXYZOverlay extends (XYZTilesOverlay as any) {
 // content-tileset is loaded below) generates the ellipsoid mesh itself and textures it directly from
 // the overlay (`applyOverlayTexture: true`); ImageOverlayPlugin, by contrast, only textures EXISTING
 // tile geometry, so it can't be used here on its own for a basemap-with-no-real-terrain case.
-function Globe({ basemap, overlay, gl }: { basemap: BasemapId; overlay: string; gl: THREE.WebGLRenderer }) {
+function Globe({ basemap, gl }: { basemap: BasemapId; gl: THREE.WebGLRenderer }) {
   // The first layer textures the generated surface; any further ones (labels) are layered on top by
   // ImageOverlayPlugin.
   const [pluginArgs, extra] = useMemo(() => {
-    const [base, ...rest] = makeBasemapOverlays(basemap, overlay);
+    const [base, ...rest] = makeBasemapOverlays(basemap);
     if (!base) return [null, null];
     // useRecommendedSettings would pin errorTarget at 1 px: every imagery tile refined until one texel
     // is one pixel, four times the tiles of a 2 px target for no visible gain while flying.
     return [{ overlay: base, shape: 'ellipsoid' as const, applyOverlayTexture: true, useRecommendedSettings: false }, rest.length ? { renderer: gl, overlays: rest } : null];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basemap, overlay]);
+  }, [basemap]);
   if (!pluginArgs) return null;
   // key={basemap}: GeneratedSurfacePlugin has no API to swap its `overlay` post-construction, so a
   // basemap change unregisters the old plugin instance and registers a fresh one (see makeBasemapOverlay
@@ -382,7 +347,7 @@ function Globe({ basemap, overlay, gl }: { basemap: BasemapId; overlay: string; 
   // weird thing when switching xyz/tms tiles"). Forcing a full remount is the only reliable way to
   // guarantee every tile re-fetches against the new overlay.
   return (
-    <TilesRendererR3F key={`${basemap}|${overlay}`} errorTarget={2} ref={useGlobeQueues} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
+    <TilesRendererR3F key={basemap} errorTarget={2} ref={useGlobeQueues} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
       <TilesPlugin plugin={GeneratedSurfacePlugin as any} args={pluginArgs as any} />
       {extra && <TilesPlugin plugin={ImageOverlayPlugin as any} args={extra as any} />}
       <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
@@ -398,12 +363,12 @@ function Globe({ basemap, overlay, gl }: { basemap: BasemapId; overlay: string; 
 // fight with QuantizedMeshPlugin's real one) drapes the SAME basemap imagery on top of that real
 // geometry when a basemap is selected; terrain itself still renders (bare, Cesium's own material) with
 // basemap 'none'. This is the 3DTRJS equivalent of CesiumViewer's terrainMode==='cesium'.
-function TerrainGlobe({ basemap, overlay, gl }: { basemap: BasemapId; overlay: string; gl: THREE.WebGLRenderer }) {
-  const overlays = useMemo(() => makeBasemapOverlays(basemap, overlay),
+function TerrainGlobe({ basemap, gl }: { basemap: BasemapId; gl: THREE.WebGLRenderer }) {
+  const overlays = useMemo(() => makeBasemapOverlays(basemap),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [basemap, overlay]);
+    [basemap]);
   return (
-    <TilesRendererR3F key={`${basemap}|${overlay}`} ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
+    <TilesRendererR3F key={basemap} ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
       <TilesPlugin plugin={PrioritizedCesiumIonAuthPlugin as any} args={{ apiToken: CESIUM_ION_TOKEN, assetId: '1', autoRefreshToken: true } as any} />
       <TilesPlugin plugin={QuantizedMeshPlugin as any} />
       {overlays.length > 0 && <TilesPlugin plugin={ImageOverlayPlugin as any} args={{ renderer: gl, overlays } as any} />}
@@ -458,9 +423,9 @@ class TerrariumFallbackPlugin extends TerrariumMeshPlugin {
     return tileset;
   }
 }
-function TerrariumGlobe({ basemap, overlay: overlayId, source, gl }: { basemap: BasemapId; overlay: string; source: RasterTerrainId; gl: THREE.WebGLRenderer }) {
+function TerrariumGlobe({ basemap, source, gl }: { basemap: BasemapId; source: RasterTerrainId; gl: THREE.WebGLRenderer }) {
   const [args, extra] = useMemo(() => {
-    const [overlay = null, ...rest] = makeBasemapOverlays(basemap, overlayId);
+    const [overlay = null, ...rest] = makeBasemapOverlays(basemap);
     const src = RASTER_TERRAINS[source];
     return [
       // Imagery "None": unlit (no lighting, no bump-map normals) and painted black below, so the
@@ -469,11 +434,11 @@ function TerrariumGlobe({ basemap, overlay: overlayId, source, gl }: { basemap: 
       rest.length ? { renderer: gl, overlays: rest } : null,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basemap, overlayId, source]);
+  }, [basemap, source]);
   return (
     // onLoadModel is always a function: the component registers whatever it is given as a listener, and
     // an undefined one throws at every dispatch, which failed each terrain tile as it loaded.
-    <TilesRendererR3F key={`${basemap}|${overlayId}|${source}`} ref={(t: any) => { terrariumTiles = t ?? null; useGlobeQueues(t); }}
+    <TilesRendererR3F key={`${basemap}|${source}`} ref={(t: any) => { terrariumTiles = t ?? null; useGlobeQueues(t); }}
       onLoadModel={(e: any) => { if (!args.overlay) e.scene.traverse((o: any) => { if (o.isMesh && o.material?.color) o.material.color.setRGB(0, 0, 0); }); }}>
       <TilesPlugin plugin={TerrariumFallbackPlugin as any} args={args as any} />
       {extra && <TilesPlugin plugin={ImageOverlayPlugin as any} args={extra as any} />}
@@ -904,8 +869,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // GoogleCloudAuthPlugin appends (seen 2026-11-13: the root loaded, all 37 first tiles failed, a blank globe).
   const isGoogleData = /tile\.googleapis\.com/.test(tilesUrl ?? '');
   const basemap = useViewerStore((s) => s.basemap);
-  const overlay = useViewerStore((s) => s.imageryOverlay);
-  const overlayOpacity = useViewerStore((s) => s.imageryOverlayOpacity);
   const terrainMode = useViewerStore((s) => s.terrainMode);
   const terrain = resolveTerrainMode(terrainMode, '3dtrjs');
   const globeVisible = useViewerStore((s) => s.globeVisible);
@@ -1689,9 +1652,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // themselves on their own 'change'/'needs-update' events, but a bare controls/plugin remount (switching
   // globe/orbit/env, toggling debug tiles, changing basemap or LOD target) has nothing queued yet, so it'd
   // otherwise sit frozen until the next interaction.
-  useEffect(() => { invalidate(); }, [controlMode, debugMode, basemap, overlay, terrainMode, errorTarget, invalidate]);
-  // the overlay's opacity is read by ImageOverlayPlugin at every frame: no remount, just a redraw
-  useEffect(() => { if (liveImageryOverlay) liveImageryOverlay.opacity = overlayOpacity; invalidate(); }, [overlayOpacity, overlay, basemap, invalidate]);
+  useEffect(() => { invalidate(); }, [controlMode, debugMode, basemap, terrainMode, errorTarget, invalidate]);
   // Trackball and Fly keep the camera level, like Orbit: neither has an up vector of its own
   // (Trackball rotates camera.up with every drag, Fly composes pitch and yaw in the camera's own frame),
   // so the roll they accumulate is removed after each of their updates. The vertical is the ellipsoid
@@ -2354,9 +2315,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           reference when imagery is off. */}
       <group ref={setNavScene}>
       {showGlobe && globeVisible && (terrain === 'cesium' ? (
-        <TerrainGlobe basemap={basemap} overlay={overlay} gl={gl} />
+        <TerrainGlobe basemap={basemap} gl={gl} />
       ) : terrain === 'terrarium' || terrain === 'mapterhorn' || terrain === 'mapterhorn-ellipsoid' ? (
-        <TerrariumGlobe basemap={basemap} overlay={overlay} source={terrain} gl={gl} />
+        <TerrariumGlobe basemap={basemap} source={terrain} gl={gl} />
       ) : terrain === 'google' ? (
         <GoogleGlobe ktxLoader={ktxLoader} />
       ) : basemap === 'none' ? (
@@ -2365,7 +2326,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           <meshBasicMaterial color="#1a2a3a" wireframe />
         </mesh>
       ) : (
-        <Globe basemap={basemap} overlay={overlay} gl={gl} />
+        <Globe basemap={basemap} gl={gl} />
       ))}
       {loadArgs && (
         <TilesRendererR3F

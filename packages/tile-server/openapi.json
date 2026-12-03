@@ -1002,6 +1002,21 @@
             "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
           },
           {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "normals",
+                "ids"
+              ],
+              "default": "0"
+            },
+            "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
+          },
+          {
             "name": "name",
             "in": "query",
             "schema": {
@@ -1238,6 +1253,21 @@
               ]
             },
             "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "normals",
+                "ids"
+              ],
+              "default": "0"
+            },
+            "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
           },
           {
             "name": "name",
@@ -1479,6 +1509,21 @@
               ]
             },
             "description": "\"meshopt\": 16-bit positions (KHR_mesh_quantization) and EXT_meshopt_compression. Without it tiles are plain glTF, gzipped on the wire when the client accepts it."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "normals",
+                "ids"
+              ],
+              "default": "0"
+            },
+            "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
           },
           {
             "name": "name",

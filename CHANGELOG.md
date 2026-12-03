@@ -5,6 +5,27 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-04 (lean building tiles)
+- **`/buildings?lean=1`: tiles without normals, feature ids and attribute table.** A vertex is 16 bytes instead
+  of 32, for a client that shades faces itself and picks no building, such as Blender. Measured on Paris and
+  Manhattan: 44 % less once loaded, a quarter less on the wire, a third less with meshopt. `lean=normals` or
+  `lean=ids` drops only that one.
+  - 3DTilesRendererJS shades lean tiles flat; **CesiumJS draws them unlit**.
+  - It is a pill in the viewer's Buildings tab (`lean=1` in the page URL) and an *Attributes* menu in the
+    desktop app.
+
+### Changed — 2026-12-04
+- **Building tiles are built faster.** The mesh is written straight into typed arrays: 16 to 45 % less mesh time
+  on Paris and Manhattan, 4 % on Freiburg, with the same bytes out. A profile showed that writing vertices and
+  garbage collection were a third of the time, and triangulating the caps under 3 %.
+- **Docs: [Upstream threads](/docs/guide/planning/upstream-threads)** now has what is drafted but not posted,
+  folds each group, and puts an issue and its pull request in one row.
+
+### Removed — 2026-12-04
+- **Viewer: the Venice map overlays and the Overlay select** (added on 2026-12-03). They belong in the terrain
+  viewer. `overlay=` and `overlayopacity=` are no longer read. The two Venice building sources of `/buildings`
+  stay.
+
 ### Added — 2026-12-03 (night: other vector sources, Venice from Time Atlas)
 - **`/buildings` reads footprints from any vector tile source.** `&source=` takes an XYZ template with `&bbox=`, a
   TileJSON, or a short name, with `&layer=`, `&height=`, `&height_attr=`, `&buffer=` and `&attribution=`. Such
@@ -13,10 +34,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   - `source=timeatlas:venice-2024`: today's buildings, with heights measured from an aerial point cloud.
   - `source=timeatlas:venice-1808`: the parcels of the Napoleonic cadastre, 4 m high.
   - Both are pills in the viewer's Buildings tab and samples in the desktop app, which gets a Source menu.
-- **Viewer: historical maps of Venice as overlays** (Time Atlas): Harvard and Ughi 1729, the Napoleonic cadastre
-  1808, Bertoja 1834, Clarke 1838, Leventhal 1846. Drawn above the imagery inside the map's bounds, in both
-  renderers, with an opacity slider, a credit line and a Fly to Venice button; `overlay=` and `overlayopacity=`
-  in the page URL.
 - **Every tileset below a `/buildings` root says it is a piece**: `asset.extras.part = { of, z, x, y }`, so a
   client lists one dataset, not one per piece.
 - **Docs:** on the buildings page the roof names are text laid over the picture, at positions in percent, so

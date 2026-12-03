@@ -299,7 +299,7 @@ ellipsoid; heading clockwise from north, pitch negative looking down), updated a
 view, whatever the dataset and in either renderer. `fly=lon,lat,height` still wins when a link has both.
 
 The side panel's settings are in the address bar too, so a link opens with them and a reload keeps them: `controls=`
-(auto, globe, orbit, env, trackball, fly), `imagery=`, `overlay=` and `overlayopacity=` (a historical map above the imagery), `terrain=`, `debug=` (off, cells, cells-only, tiles),
+(auto, globe, orbit, env, trackball, fly), `imagery=`, `terrain=`, `debug=` (off, cells, cells-only, tiles),
 `zauto=1|0` (the ground snap, counted as the user's choice), `clearance=`, `globe=`, `collision=`, `tbehind=` (terrain
 behind data), `fov=`, `ortho=`, `sse=`, `asset=` (show asset), `material=` (default, xray, wireframe, features),
 `xray=` (its opacity), `pcolor=` (rgb, color, height), `color=#rrggbb`, `psize=`, `pshape=` (square, round, sphere),
@@ -321,6 +321,7 @@ reloads the tileset and keeps the camera.
 | **ground** | `ground=none`, `ground=mapterhorn` | `terrain=`: terrain in ellipsoidal heights, the bare ellipsoid, or terrain in sea-level heights |
 | **from afar** | `parents=thin`, `parents=none` | `parents=`, always sent: all buildings of the coarse tiles (`full`), the large ones only (`thin`), or nothing before full detail (`none`) |
 | **meshopt** | `transform=meshopt` | `transform=meshopt`; off, plain GLB gzipped on the wire |
+| **lean** | `lean=1` | `lean=1`: tiles without normals, feature ids and attribute table, half the vertex bytes. 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building |
 
 Two more pills read other footprints than Overture's, over Venice
 ([Time Atlas](/docs/guide/buildings-on-request#named-sources), EPFL, CC BY-SA 4.0): **Venice 2024 (Time Atlas)**,
@@ -649,33 +650,6 @@ There is no `useHQ` in either renderer: Potree's high-quality splatting (a depth
 depth-weighted blend of the points) exists in neither Cesium's `PointCloudShading` nor 3DTRjs. Cesium's
 attenuation + EDL is the closest it offers; 3DTRjs's `PointCloudEffectsPlugin` (round / sphere point
 shapes, EDL, adaptive size per point from the active octree nodes) is the lab's.
-
-### Imagery overlays: historical maps of Venice
-
-**Overlay**, under **Imagery** in the Basemap & Terrain section, draws one more map above the imagery.
-It is drawn inside its own bounds only, so the imagery stays visible everywhere else, and no tile is
-asked for outside the map. It has an **opacity** slider, its credit line, and a **Fly to Venice**
-button: selecting an overlay does not move the camera. In the page URL: `overlay=<id>` and
-`overlayopacity=0..1` (`imagery=<id>` is accepted too). It works in both renderers and on every terrain
-except Google 3D. In 3DTRjs it needs an imagery under it, so not *None*.
-
-The first group, **Venice, historical (Time Atlas)**, holds the six scanned maps published by
-[Time Atlas](https://timeatlas.eu/) (the Venice Time Machine project, EPFL). The tiles come straight
-from EPFL's GeoServer: 512 px PNG, transparent outside the sheet, with open CORS headers.
-
-| Map | Year | `overlay=` | Zooms | Credit |
-|---|---|---|---|---|
-| Map of Venice from Harvard's Library | c. 1729 | `venice-1729-harvard` | 11 to 21 | © Time Atlas / EPFL, Harvard Library |
-| Ughi's map of Venice | c. 1729 | `venice-1729-ughi` | 11 to 21 | © Time Atlas / EPFL |
-| Cadastral map (the Napoleonic cadastre) | c. 1808 | `venice-1808-cadastre` | 11 to 21 | © Time Atlas / EPFL |
-| Bertoja's map of Venice | 1834 | `venice-1834-bertoja` | 11 to 21 | © Time Atlas / EPFL |
-| Clarke's map of Venice | 1838 | `venice-1838-clarke` | 11 to 21 | © Time Atlas / EPFL |
-| Leventhal's map of Venice | 1846 | `venice-1846-leventhal` | 11 to 21 | © Time Atlas / EPFL |
-
-Licence: the [Time Atlas terms](https://timeatlas.eu/terms) allow research and teaching use. Its
-enrichments are CC BY-SA 4.0 unless stated otherwise, and the source documents may carry their own
-rights. Check them before any other use. The list is `IMAGERY_OVERLAYS` in `src/lib/basemaps.ts`: an
-entry is a tile URL, its zooms, its tile size, its bounds and its credit.
 
 ### Terrain and snap to ground
 

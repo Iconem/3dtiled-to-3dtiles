@@ -209,7 +209,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     densityError: densityErrorOn(url.format, url.ge),
     // colour by intensity / classification (side panel, `pcolor`): the tiles must carry that attribute
     pointAttributes: pointAttributesFor(url.format, url.pcolor),
-    buildings: { roofs: url.roofs, ground: url.ground, colors: url.colors, facade: url.facade, parents: url.parents },
+    buildings: { roofs: url.roofs, ground: url.ground, colors: url.colors, facade: url.facade, parents: url.parents, lean: url.lean === '1' },
   };
   const isBuildings = url.format === 'buildings' && url.mode !== 'tools';
   const facade = facadeHex(url.facade);
@@ -350,7 +350,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   // rather than a run-once flag, because StrictMode runs this effect twice on mount.
   // The point attributes asked of the server (`&attributes=`, from the side panel's point colour) reload too.
   // The options of /buildings count only on its tab: set on another one, they reload nothing.
-  const buildingsKey = isBuildings ? [url.roofs, url.ground, url.colors, facade, url.parents].join(',') : '';
+  const buildingsKey = isBuildings ? [url.roofs, url.ground, url.colors, facade, url.parents, url.lean].join(',') : '';
   const depsKey = [url.mode, url.format, url.tool, url.tilesetOp, url.cache, url.tiling, url.centroids, url.sh, url.ge, url.transform, url.curved, params.pointAttributes, buildingsKey].join('|');
   const startKey = useRef(depsKey);
   // What picks the dataset itself, as opposed to how it is streamed (cache, tiling, centroids, harmonics, density
@@ -613,6 +613,8 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
           </Select>
           <Pill tint="emerald" active={url.transform === 'meshopt'} onClick={() => setUrl({ transform: url.transform === 'meshopt' ? '' : 'meshopt' })}
             title="Compression. Off: plain GLB, gzipped on the wire. On: Meshopt, quantized and compressed tiles, a quarter of the memory once loaded.">⇩ meshopt</Pill>
+          <Pill tint="emerald" active={url.lean === '1'} onClick={() => setUrl({ lean: url.lean === '1' ? '0' : '1' })}
+            title="Lean tiles: no normals, no feature ids, no attribute table. Half the vertex bytes, for a client that shades faces itself and picks no building (Blender, Unreal). Here: 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building.">◇ lean</Pill>
         </PillGroup>
       )}
       </div>

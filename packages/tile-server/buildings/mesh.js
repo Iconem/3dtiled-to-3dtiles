@@ -112,31 +112,45 @@ export function colorOf(text, fallback) {
 }
 export const FACADE = [222, 216, 205], FLAT_ROOF = [176, 174, 168], PITCHED_ROOF = [170, 112, 92];
 
-/** The arrays of one tile's mesh, grown as buildings are added. Triangles are flat-shaded: a face owns its vertices. */
+/**
+ * The arrays of one tile's mesh, grown as buildings are added. Triangles are flat-shaded: a face owns its vertices.
+ * Typed arrays that double when full: a plain array of numbers per attribute cost a fifth of a tile's time, in
+ * pushes, in the copy at the end and in garbage.
+ */
 export class MeshWriter {
-  constructor(R) { this.R = R; this.pos = []; this.nrm = []; this.col = []; this.fid = []; this.idx = []; }
-  get vertexCount() { return this.fid.length; }
+  constructor(R, vertices = 4096) {
+    this.R = R; this.n = 0; this.ni = 0;
+    this.pos = new Float32Array(vertices * 3); this.nrm = new Float32Array(vertices * 3); this.col = new Uint8Array(vertices * 4);
+    this.fid = new Float32Array(vertices); this.idx = new Uint32Array(vertices * 2);
+  }
+  get vertexCount() { return this.n; }
   /** A vertex at (e, n, h) with ENU normal (nx, ny, nz); returns its index. */
   vertex(e, n, h, nx, ny, nz, color, id) {
-    const k = 1 + h / this.R;
-    this.pos.push(e * k, h - (e * e + n * n) / (2 * this.R), -n * k);
-    this.nrm.push(nx, nz, -ny);
-    this.col.push(color[0], color[1], color[2], 255);
-    this.fid.push(id);
-    return this.fid.length - 1;
+    const i = this.n++;
+    if (i === this.fid.length) {
+      const grow = (a, per) => { const b = new a.constructor(i * 2 * per); b.set(a); return b; };
+      this.pos = grow(this.pos, 3); this.nrm = grow(this.nrm, 3); this.col = grow(this.col, 4); this.fid = grow(this.fid, 1);
+    }
+    const k = 1 + h / this.R, p = i * 3, c = i * 4;
+    this.pos[p] = e * k; this.pos[p + 1] = h - (e * e + n * n) / (2 * this.R); this.pos[p + 2] = -n * k;
+    this.nrm[p] = nx; this.nrm[p + 1] = nz; this.nrm[p + 2] = -ny;
+    this.col[c] = color[0]; this.col[c + 1] = color[1]; this.col[c + 2] = color[2]; this.col[c + 3] = 255;
+    this.fid[i] = id;
+    return i;
   }
   /**
    * A flat face: `pts` are [e, n, h] corners, `tris` index triples into them, wound counter-clockwise seen from
    * the side the normal points to.
    */
   face(pts, tris, normal, color, id) {
-    const base = this.vertexCount;
+    const base = this.n;
     for (const p of pts) this.vertex(p[0], p[1], p[2], normal[0], normal[1], normal[2], color, id);
-    for (const t of tris) this.idx.push(base + t);
+    if (this.ni + tris.length > this.idx.length) { const b = new Uint32Array(Math.max(this.idx.length * 2, this.ni + tris.length)); b.set(this.idx); this.idx = b; }
+    for (let t = 0; t < tris.length; t++) this.idx[this.ni++] = base + tris[t];
   }
   arrays() {
-    return { positions: new Float32Array(this.pos), normals: new Float32Array(this.nrm), colors: new Uint8Array(this.col),
-      featureIds: new Float32Array(this.fid), indices: new Uint32Array(this.idx) };
+    return { positions: this.pos.slice(0, this.n * 3), normals: this.nrm.slice(0, this.n * 3), colors: this.col.slice(0, this.n * 4),
+      featureIds: this.fid.slice(0, this.n), indices: this.idx.slice(0, this.ni) };
   }
 }
 

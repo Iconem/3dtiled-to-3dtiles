@@ -48,6 +48,8 @@ const urlStateParsers = {
   colors: parseAsStringEnum<'source' | 'plain'>(['source', 'plain']).withDefault('source'),
   facade: parseAsString.withDefault(''),
   parents: parseAsStringEnum<'thin' | 'full' | 'none'>(['thin', 'full', 'none']).withDefault('full'),
+  // tiles without normals, feature ids and attribute table: `lean=1`
+  lean: parseAsStringEnum<'0' | '1'>(['0', '1']).withDefault('0'),
   // The camera: `lon,lat,height,heading,pitch,roll` (lib/cameraPose.ts), kept up to date as it moves, so a link opens
   // on the same view and a switch between two globes (Bing 3D, Google 3D) lands on the same place.
   view: parseAsString.withDefault(''),
@@ -56,8 +58,6 @@ const urlStateParsers = {
   // default, and left out of the URL.
   controls: parseAsString.withDefault(''),
   imagery: parseAsString.withDefault(''),
-  overlay: parseAsString.withDefault(''),
-  overlayopacity: parseAsString.withDefault(''),
   terrain: parseAsString.withDefault(''),
   debug: parseAsString.withDefault(''),
   zauto: parseAsString.withDefault(''),

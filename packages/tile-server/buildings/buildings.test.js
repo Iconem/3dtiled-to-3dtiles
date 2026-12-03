@@ -376,6 +376,36 @@ test('glb: a standard reader opens it, and the meshopt one holds the same mesh',
   for (let i = 0; i < plain.world.length; i++) { const a = plain.normals.getElement(i, []), b = packed.normals.getElement(i, []); for (let k = 0; k < 3; k++) near(b[k], a[k], 0.01); }
 });
 
+test('glb: lean leaves normals, feature ids and the table out, and a standard reader still opens it', async () => {
+  const mesh = twoBlocks();
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const full = parseGlb(await writeBuildingsGlb(mesh));
+  for (const meshopt of [false, true]) {
+    const glb = await writeBuildingsGlb(mesh, { meshopt, normals: false, ids: false });
+    const { json } = parseGlb(glb);
+    assert.deepEqual(Object.keys(json.meshes[0].primitives[0].attributes), ['POSITION', 'COLOR_0']);
+    assert.equal(json.extensions, undefined, 'no property table');
+    assert.equal(json.meshes[0].primitives[0].extensions, undefined);
+    assert.ok(!(json.extensionsUsed || []).some((e) => /mesh_features|structural_metadata/.test(e)));
+    const prim = (await io.readBinary(glb)).getRoot().listMeshes()[0].listPrimitives()[0];
+    assert.equal(prim.getAttribute('POSITION').getCount(), mesh.featureIds.length);
+    assert.equal(prim.getAttribute('NORMAL'), null);
+    assert.deepEqual([...prim.getIndices().getArray()].length, mesh.indices.length);
+  }
+  // 12 + 4 bytes a vertex instead of 12 + 12 + 4 + 4
+  const lean = parseGlb(await writeBuildingsGlb(mesh, { normals: false, ids: false }));
+  const vertexBytes = (g) => Object.values(g.json.meshes[0].primitives[0].attributes).reduce((n, a) => n + g.json.bufferViews[g.json.accessors[a].bufferView].byteLength, 0);
+  assert.equal(vertexBytes(full) / mesh.featureIds.length, 32);
+  assert.equal(vertexBytes(lean) / mesh.featureIds.length, 16);
+  // one of the two only
+  const noIds = parseGlb(await writeBuildingsGlb(mesh, { ids: false })).json, noNormals = parseGlb(await writeBuildingsGlb(mesh, { normals: false })).json;
+  assert.deepEqual(Object.keys(noIds.meshes[0].primitives[0].attributes), ['POSITION', 'NORMAL', 'COLOR_0']);
+  assert.deepEqual(Object.keys(noNormals.meshes[0].primitives[0].attributes), ['POSITION', 'COLOR_0', '_FEATURE_ID_0']);
+  assert.equal(noNormals.meshes[0].primitives[0].extensions.EXT_mesh_features.featureIds[0].attribute, 0);
+  assert.equal(noNormals.extensions.EXT_structural_metadata.propertyTables[0].count, 2);
+});
+
 test('glb: a tile with nothing to draw is an empty scene', async () => {
   const glb = await buildingsTileTask({ mvt: encodeTile({ building: [{ props: { id: 'u', is_underground: true }, rings: [[[10, 10], [50, 10], [50, 50], [10, 50]]] }] }), ...TILE });
   const { json, bin } = parseGlb(glb);

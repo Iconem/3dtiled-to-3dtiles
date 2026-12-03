@@ -58,6 +58,8 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'All coarse' }, { value: 'thin', label: 'Large buildings' }, { value: 'none', label: 'Nothing' }] },
   { key: 'transform', label: 'Compression', formats: ['buildings'], title: 'Meshopt: quantized, compressed tiles, a quarter of the memory once loaded. Use None for Blender',
     choices: [{ value: '', label: 'None (gzip)' }, { value: 'meshopt', label: 'Meshopt' }] },
+  { key: 'lean', label: 'Attributes', formats: ['buildings'], title: 'Lean: tiles without normals, feature ids and attribute table, half the vertex bytes. For a client that shades faces itself and picks no building, such as Blender. CesiumJS draws lean tiles unlit',
+    choices: [{ value: '', label: 'All' }, { value: '1', label: 'Lean (no normals, no ids)' }] },
   { key: 'latest', label: 'Versions', formats: ['aggregate'], title: 'Every version of a dataset, or only the newest of each',
     choices: [{ value: '', label: 'All' }, { value: '1', label: 'Newest only' }] },
 ];

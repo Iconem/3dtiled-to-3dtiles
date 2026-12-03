@@ -30,7 +30,7 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 
 ```
 GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
-                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt]
+                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1]
                            [&source=<template | TileJSON | name>&bbox=<w,s,e,n>[&layer=][&height=]…]
 ```
 
@@ -40,7 +40,7 @@ set, for example under a photogrammetry scan.
 
 In the **desktop app**: *Stream live*, format menu, **Buildings (Overture Maps)**, under the rule with the
 aggregate sets. *Advanced* then has the options below as menus (roofs, ground, colours, wall colour, what is
-drawn from afar, compression) and a *Source* menu (Overture, or one of the Time Atlas layers). *Place on globe*
+drawn from afar, compression, attributes) and a *Source* menu (Overture, or one of the Time Atlas layers). *Place on globe*
 holds the height move (`dz`). The Library's *Samples* have the two Venice layers. Copy the URL into Blender,
 Unreal or any other client.
 
@@ -54,6 +54,7 @@ Unreal or any other client.
 | `facade` | off-white | The colour of a wall that states none, as `rrggbb`. |
 | `parents` | `full` | The coarse tiles at zooms 12 and 13. `full` keeps Overture's coarse tiles as they are. `thin` drops their smallest buildings (lighter: a coarse tile of a dense city is 9 to 13 MB plain when full). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
+| `lean` | `0` | `1` leaves the normals, the feature ids and the attribute table out of every tile: half the vertex bytes (see [Lean tiles](#lean-tiles)). `normals` or `ids` leaves out only that one. |
 | `source` | Overture | Another vector tile source: see [Other vector tile sources](#other-vector-tile-sources) for it and for `bbox`, `layer`, `minzoom`, `maxzoom`, `buffer`, `height`, `height_attr`, `min_height_attr` and `attribution`. |
 | `name` | by source | What the tileset is called (`asset.extras.name` and the root metadata). |
 
@@ -216,6 +217,10 @@ In the central tile (14/8753/5865) 3,372 of 3,422 buildings get a height that wa
 73 m by the first, 97 m by the second). When Time Atlas does not answer, the tile is built with 12 m everywhere,
 sent with a one-minute cache, and not kept.
 
+**No roof shape.** A footprint in the vector tile carries only an `id`, and a record only the two heights and
+sometimes a name (read on 2026-12-03). So every roof is flat. The gap between `max_height` and `mean_height` hints
+at a pitched roof, but says nothing of its shape or its ridge.
+
 A join by id would need a request per building (record, then observation, then footprint), about 1,700 for one
 tile. That is not done.
 
@@ -260,7 +265,8 @@ export const ROOF_LABELS = [
 </div>
 
 The labels are text laid over the picture, each at a position in percent (`ROOF_LABELS` in this page's source), so
-another language is one more field per label.
+another language is one more field per label. The same sketches with the English and French names drawn in are
+kept as [one picture](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-roof-shapes-en-fr.png).
 
 The sketches are drawn from this server's own roof code. The names in French:
 
@@ -373,6 +379,28 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
 - The GLB is written by hand: glTF-Transform drops the two metadata extensions unless they are registered, and
   reading a tile back to compress it would cost more than building it.
 
+### Lean tiles
+
+`&lean=1` leaves out what some clients never use: the normals, the feature ids and the attribute table. A vertex
+is then 16 bytes (position and colour) instead of 32. It is meant for a client that shades faces itself and
+picks no building: less to download, to parse and to hold, in the loading thread and in the bindings behind it.
+
+| Tile | Plain | `lean=1` | Plain, gzip | `lean=1`, gzip | meshopt | meshopt, `lean=1` |
+|---|---|---|---|---|---|---|
+| Paris, 14/8297/5635 | 6.1 MB | 3.4 MB | 1.6 MB | 1.2 MB | 1.4 MB | 1.0 MB |
+| Manhattan, 14/4824/6158 | 8.3 MB | 4.5 MB | 2.3 MB | 1.7 MB | 2.2 MB | 1.3 MB |
+| Paris, coarse 13/4148/2817 | 17.1 MB | 9.8 MB | 4.3 MB | 3.4 MB | 3.9 MB | 2.8 MB |
+
+So about 44 % less once loaded, a quarter less on the wire, and a third less with meshopt.
+
+- **Who shades without normals.** Blender computes face normals itself, and three.js (3DTilesRendererJS) shades
+  each face flat: checked over Freiburg. **CesiumJS draws such a tile unlit**: walls and roofs keep their
+  colours but every wall has the same brightness, checked too. Cesium for Unreal was not tried.
+- **What is lost.** A click names no building, and there is no table of ids and heights. `lean=ids` keeps the
+  normals and drops only the ids and the table; `lean=normals` does the opposite.
+- Vertices are still one set per face. Sharing them between faces would halve their count once more, and is
+  only possible without normals; it is not done.
+
 ## Timings
 
 On the development laptop (i7-12800H; read them as ratios):
@@ -399,6 +427,13 @@ cutting.
 - **Tileset pieces:** 0.3 to 1.2 s the first time (directory reads, one terrain patch for the tile heights),
   3 ms after.
 - With `TILED_WORKERS` the mesh and GLB are built on a worker thread, off the event loop.
+
+**Where the mesh time goes.** A profile of the Paris and Manhattan tiles gave: writing vertices 20 %, garbage
+collection 14 %, cleaning footprint rings 8 %, walls 4 %, and triangulating the caps under 3 %. So the caps are
+not the cost, and writing them in one batch would gain little. The vertex writing was: every number went through
+a growing array of plain numbers, then was copied. The mesh is now written straight into typed arrays. Measured
+on the three tiles above, same bytes out: 16 to 33 % less mesh time for Paris, 45 % less for Manhattan, 4 % less
+for Freiburg, where cutting roofs is most of the work. (The table above was measured before that change.)
 
 **Could it go faster?** A tile is already built in one pass over all its buildings, and tiles are built side by
 side, one per worker thread. Building one tile's roofs on several threads would not help a busy server, whose
@@ -467,6 +502,8 @@ the TileJSON says: the licence is the source's own, and yours to check.
 - **Another source is read at zoom 14 only.** A source that stops at zoom 13, or whose buildings only appear at
   15, is refused. A footprint more than a tile wide whose end reaches less than the stated `buffer` into a tile
   loses that end; `buffer=0` has no such case.
+- **Landmark models.** A flag could replace a building by its model from
+  [Open Landmarks](https://open-landmarks.benmaps.fr), matched by its OpenStreetMap or Overture id. Not built.
 - **Time Atlas heights at a tile edge.** A building's point of interest is read from the building's own tile. A
   building drawn by one tile whose point lies in the next gets the default height.
 

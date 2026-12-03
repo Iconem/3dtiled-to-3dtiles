@@ -41,8 +41,10 @@ export interface BuildingsOptions {
   /** the colour of a wall that states none, as rrggbb; '' is the server's off-white */
   facade: string;
   parents: 'thin' | 'full' | 'none';
+  /** tiles without normals, feature ids and attribute table (the server's `lean=1`): half the vertex bytes */
+  lean: boolean;
 }
-export const BUILDINGS_DEFAULTS: BuildingsOptions = { roofs: 'shaped', ground: 'mapterhorn-ellipsoid', colors: 'source', facade: '', parents: 'full' };
+export const BUILDINGS_DEFAULTS: BuildingsOptions = { roofs: 'shaped', ground: 'mapterhorn-ellipsoid', colors: 'source', facade: '', parents: 'full', lean: false };
 /** A wall colour as the server reads it (rrggbb, lower case), '' when it is not one. */
 export const facadeHex = (v: string) => { const h = v.replace(/^#/, '').toLowerCase(); return /^[0-9a-f]{6}$/.test(h) ? h : ''; };
 
@@ -59,6 +61,7 @@ export function buildingsQuery(o: BuildingsOptions = BUILDINGS_DEFAULTS, transfo
   if (facadeHex(o.facade)) q.set('facade', facadeHex(o.facade));
   q.set('parents', o.parents);
   if (transform === 'meshopt') q.set('transform', 'meshopt');
+  if (o.lean) q.set('lean', '1');
   return q.toString();
 }
 

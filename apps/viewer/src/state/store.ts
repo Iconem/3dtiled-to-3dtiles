@@ -50,11 +50,6 @@ interface ViewerStore {
   // Globe drawn at all? Off for datasets that sit under the terrain, or a cloud seen from below;
   // the terrain choice is kept for when it comes back.
   globeVisible: boolean;
-  // An imagery overlay drawn above the basemap, inside its own bounds (lib/basemaps.ts IMAGERY_OVERLAYS); '' = none.
-  imageryOverlay: string;
-  imageryOverlayOpacity: number;
-  setImageryOverlay: (v: string) => void;
-  setImageryOverlayOpacity: (v: number) => void;
   setBasemap: (v: ViewerStore['basemap']) => void;
   setTerrainMode: (v: ViewerStore['terrainMode']) => void;
   setGlobeVisible: (v: boolean) => void;
@@ -214,10 +209,6 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   basemap: DEFAULT_BASEMAP,
   terrainMode: 'auto',
   setBasemap: (v) => set({ basemap: v }),
-  imageryOverlay: '',
-  imageryOverlayOpacity: 1,
-  setImageryOverlay: (v) => set({ imageryOverlay: v }),
-  setImageryOverlayOpacity: (v) => set({ imageryOverlayOpacity: Math.min(1, Math.max(0, v)) }),
   setTerrainMode: (v) => set({ terrainMode: v }),
   globeVisible: true,
   setGlobeVisible: (v) => set({ globeVisible: v }),

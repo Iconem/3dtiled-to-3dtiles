@@ -3,7 +3,7 @@
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
  *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
- *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt]
+ *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1|normals|ids]
  *                              [&source=<template with {z}/{x}/{y} | TileJSON URL | timeatlas:venice-2024>&bbox=<w,s,e,n>
  *                               [&layer=][&minzoom=][&maxzoom=][&buffer=][&height=][&height_attr=][&min_height_attr=][&attribution=]]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
@@ -18,6 +18,10 @@
  * used here. It is the same parameter as on /stream; there it moves a placed dataset along one normal, here each
  * building along its own, since this tileset is the whole globe and has no single frame (hence no
  * `asset.extras.georeference` either: each tile carries its own transform).
+ *
+ * `&lean=1` leaves the normals, the feature ids and the attribute table out of every tile (`normals` or `ids`: one
+ * of the two): 16 bytes per vertex instead of 32, for a client that shades faces itself and picks no building.
+ * Blender does; CesiumJS draws a tile without normals unlit.
  *
  * A release of Overture never changes. A tileset asked for without `release` resolves the latest one and names it
  * in every URI it hands out, so fragments and tiles are cached for good (`immutable`), by the client and here.
@@ -69,7 +73,7 @@ const one = (u, name, values) => {
 };
 
 /**
- * What a request asks for: { release, named, terrain, dz, roofs, colors, facade, parents, meshopt, query }; throws a
+ * What a request asks for: { release, named, terrain, dz, roofs, colors, facade, parents, meshopt, normals, ids, query }; throws a
  * 400 on a bad value. `terrain=none` is `wgs84`: no elevation tile is fetched, buildings stand on the ellipsoid.
  */
 async function options(u) {
@@ -91,12 +95,13 @@ async function options(u) {
   const colors = one(u, 'colors', ['source', 'plain']) !== 'plain';
   const facade = (u.searchParams.get('facade') || '').replace(/^#/, '').toLowerCase();
   if (facade && !/^[0-9a-f]{6}$/.test(facade)) throw bad('facade is a colour as rrggbb');
+  const lean = one(u, 'lean', ['0', '1', 'normals', 'ids']);
   // a source's coarse tiles are read only when asked for, or when its entry in the table says so
   const parents = source ? one(u, 'parents', [source.parents ?? 'none', 'full', 'thin', 'none']) : one(u, 'parents', ['full', 'thin', 'none']);
   // every URI below the root names the release, so what it points to never changes
   const query = (source ? `?${source.query}` : `?release=${release}`) + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (roofs ? '' : '&roofs=flat')
-    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '');
-  return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', query, source,
+    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '') + (lean !== '0' ? `&lean=${lean}` : '');
+  return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', normals: lean !== '1' && lean !== 'normals', ids: lean !== '1' && lean !== 'ids', query, source,
     rootName: source ? source.name : BUILDINGS_NAME };
 }
 
@@ -156,7 +161,7 @@ function tile(z, x, y, o) {
       terrainPatch(o.terrain, z, x, y, { own: true }).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
     ]);
     if (!mvt) return null;
-    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, release: o.release };
+    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids, release: o.release };
     const here = () => buildingsTileTask(args);
     const pool = tilePoolFor(BUILDINGS_TASKS);
     const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();
@@ -176,7 +181,7 @@ async function sourceTileGlb(z, x, y, o) {
   const partial = points === null;
   const extras = { source: s.label, tile: `${z}/${x}/${y}` };
   if (!mvt) { const empty = await writeBuildingsGlb({ featureIds: [], indices: [] }, { copyright, extras }); return { glb: Buffer.from(empty.buffer, empty.byteOffset, empty.byteLength), gz: null }; }
-  const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt,
+  const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids,
     source: { label: s.label, copyright, layers: s.layers, buffer: s.buffer, maxFeatures: MAX_FEATURES, height: s.height, heightAttr: s.heightAttr, minHeightAttr: s.minHeightAttr, points: points?.length ? points : null } };
   const here = () => buildingsTileTask(args);
   const pool = tilePoolFor(BUILDINGS_TASKS);
