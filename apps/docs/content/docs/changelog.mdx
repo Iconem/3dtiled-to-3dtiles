@@ -8,6 +8,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-03 (Electrobun 2.0.8)
+- **Desktop: Electrobun 2.0.8** (from 2.0.2). It carries the fix for the updater hang that kept the app off 2.0.6
+  (#605/#483). Checked here: a 2.0.8 → 2.0.8 update downloads, applies and relaunches on the new version (about 4
+  min to download and stage, 80 s to apply). The 2.0.2 → 2.0.8 step every installed copy takes next could not be
+  checked against a local feed. `Utils.openFileDialog` inside an RPC handler no longer deadlocks on 2.0.8
+  (electrobun#156); the app keeps its own Windows dialogs for now.
+- **Desktop workflow: a `publish` input** (default on; a `desktop-v*` tag still publishes): a run with it off keeps
+  its files as a workflow artifact and leaves `desktop-latest` alone. The Windows feed uploads every
+  `stable-win-x64-*` file, which takes in the checksum file 2.0.8 adds.
+
 ### Added — 2026-12-03 (buildings: roofs on L and U shapes, options, desktop entry)
 - **`/buildings`: ridge roofs on L, T, U, cross and courtyard footprints.** A footprint made of rectangles is cut
   into its largest ones (the wings). Each wing gets its own gabled, hipped or other ridge roof at one pitch, and
