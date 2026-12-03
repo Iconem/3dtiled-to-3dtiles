@@ -410,6 +410,9 @@ export async function potreeTileset(url, opts = {}) {
   const ts = await potreeTilesetInner(url, opts);
   const ctx = await getCtx(url);
   ts.root.extras = { ...(ts.root.extras || {}), native: nativeInfo(ctx) };
+  // the cloud's own name (PotreeConverter 2 writes one in metadata.json): what /stream names the tileset after
+  const name = ctx.meta?.name ?? ctx.src?.meta?.name;
+  if (typeof name === 'string' && name.trim()) ts.asset = { ...ts.asset, extras: { ...(ts.asset.extras || {}), name: name.trim() } };
   return ts;
 }
 async function potreeTilesetInner(url, opts) {

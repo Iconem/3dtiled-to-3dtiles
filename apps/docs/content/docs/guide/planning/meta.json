@@ -3,6 +3,7 @@
   "defaultOpen": false,
   "pages": [
     "dependencies",
+    "upstream-threads",
     "candidate-source-formats",
     "sample-data",
     "benchmarks",

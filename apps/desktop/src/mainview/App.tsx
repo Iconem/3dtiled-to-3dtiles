@@ -16,6 +16,7 @@
  */
 import { BookOpenIcon, CircleHelpIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -37,6 +38,7 @@ import { THEMES, useTheme, type Theme } from './theme';
 import { SharedSetsFolder } from './AggregateSets';
 import { advancedParams, buildUrlFrom, EMPTY_FORM, nameFor, previewUrl, typeOfFormat, viewerLink } from './urls';
 import type { Kind } from './components/bits';
+import type { UpdateStatus } from '../shared/rpc-schema';
 
 export type Renderer = 'cesium' | '3dtrjs';
 
@@ -92,21 +94,24 @@ const TAB_TITLES = {
 } as const;
 const TAB_LABELS = { stream: 'Stream live', export: 'Export', tile: 'Tile raw input', terrain: 'Terrain', library: 'Library' } as const;
 
-/** The body of the "Update available" toast: a bar with the percentage, or a line until the download reports one. */
-function UpdateProgress({ name, progress, bytes }: { name: string; progress?: number; bytes?: number }) {
-  const pct = progress == null ? null : Math.max(0, Math.min(100, progress));
-  const size = bytes ? ` (${Math.round(bytes / 1e6)} MB)` : '';
+/**
+ * The body of the "Update available" toast: a bar that always moves. It fills with the percentage while the download
+ * is measured, and slides while there is nothing to measure (before the first bytes, and while the updater verifies).
+ */
+function UpdateProgress({ name, step, progress, done, bytes }: Pick<UpdateStatus, 'step' | 'progress' | 'done' | 'bytes'> & { name: string }) {
+  const pct = step !== 'downloading' || progress == null ? null : Math.max(0, Math.min(100, progress));
+  const mb = (n: number) => Math.round(n / 1e6);
+  const amount = step !== 'downloading' || done == null ? '' : bytes ? `${mb(done)} / ${mb(bytes)} MB` : `${mb(done)} MB`;
+  const label = step === 'verifying' ? 'Verifying…' : pct != null ? [`${Math.round(pct)}%`, amount].filter(Boolean).join(' · ') : amount || 'Preparing…';
   return (
-    <div id="update-progress" className="min-w-0 space-y-1.5">
-      <p className="m-0">{name} is downloading{size}. You choose when to restart into it.</p>
-      {pct == null ? <p className="m-0 text-xs">Starting the download…</p> : (
-        <>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Update download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-            <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
-          </div>
-          <p className="m-0 font-mono text-[11px] tabular-nums">{pct >= 100 ? 'unpacking…' : `${Math.round(pct)}%`}</p>
-        </>
-      )}
+    <div id="update-progress" data-step={step ?? 'preparing'} className="min-w-0 space-y-1.5">
+      <p className="m-0">{name} is downloading.</p>
+      <ProgressPrimitive.Root value={pct} aria-label="Update download" className="w-full">
+        <ProgressPrimitive.Track className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <ProgressPrimitive.Indicator className={cn('h-full rounded-full bg-primary transition-[width] duration-700 ease-linear', pct == null && 'progress-indeterminate')} />
+        </ProgressPrimitive.Track>
+      </ProgressPrimitive.Root>
+      <p className="m-0 font-mono text-[11px] tabular-nums">{label}</p>
     </div>
   );
 }
@@ -218,7 +223,7 @@ export function App() {
   // the header button). Restarting by itself could end a running conversion, so it waits for the click.
   const applyUpdate = useCallback(() => {
     setUpdate((u) => (u ? { ...u, applying: true } : u));
-    toast.loading('Restarting into the update…', { id: 'update', description: 'About half a minute: the app closes, installs it and opens again.', duration: Infinity });
+    toast.loading('Restarting into the update…', { id: 'update', description: 'About a minute: the app closes, installs it and opens again.', duration: Infinity });
     void pickerRpc?.request.applyUpdate({}).then((ok) => {
       if (ok) return;
       setUpdate((u) => (u ? { ...u, applying: false } : u));
@@ -250,12 +255,12 @@ export function App() {
       if (manual && s.state === 'none') { manual = false; toast.success('3D Tiled is up to date', { id: 'update', duration: 4000 }); return; }
       if (manual && s.state === 'error' && !s.version) { manual = false; toast.error('Could not look for an update', { id: 'update', description: s.message, duration: 8000 }); return; }
       if (s.state === 'downloading') {
-        toast('Update available', { id: 'update', description: <UpdateProgress name={name} progress={s.progress} bytes={s.bytes} />, duration: Infinity, closeButton: true });
+        toast('Update available', { id: 'update', description: <UpdateProgress name={name} step={s.step} progress={s.progress} done={s.done} bytes={s.bytes} />, duration: Infinity, closeButton: true });
       } else if (s.state === 'ready') {
         setUpdate({ title: `Restart into ${name}`, applying: false });
         toast('Update downloaded', {
           id: 'update', duration: Infinity, closeButton: true,
-          description: `${name} is ready. Restart and install now (about half a minute, the app opens again by itself), or later from the button at the top.`,
+          description: `${name} is ready. Restart and install now (about a minute, the app opens again by itself), or later from the button at the top.`,
           action: { label: 'Restart and install', onClick: applyUpdate },
         });
         return;

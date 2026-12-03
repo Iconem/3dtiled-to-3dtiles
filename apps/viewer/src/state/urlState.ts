@@ -41,6 +41,13 @@ const urlStateParsers = {
   // COPC on /stream (also every COPC child of a mosaic): points on the ellipsoid (proj4 → ECEF per
   // tile grid) instead of the tangent plane. auto = on past a 20 km extent.
   curved: parseAsStringEnum<'auto' | 'on' | 'off'>(['auto', 'on', 'off']).withDefault('auto'),
+  // Buildings made on request (/buildings), with the server's own value names: roofs, what they stand on (the
+  // server's `terrain`; `terrain` here is the side panel's), colours, the wall colour (rrggbb) and the coarse levels.
+  roofs: parseAsStringEnum<'shaped' | 'flat'>(['shaped', 'flat']).withDefault('shaped'),
+  ground: parseAsStringEnum<'mapterhorn-ellipsoid' | 'none' | 'mapterhorn'>(['mapterhorn-ellipsoid', 'none', 'mapterhorn']).withDefault('mapterhorn-ellipsoid'),
+  colors: parseAsStringEnum<'source' | 'plain'>(['source', 'plain']).withDefault('source'),
+  facade: parseAsString.withDefault(''),
+  parents: parseAsStringEnum<'thin' | 'full' | 'none'>(['thin', 'full', 'none']).withDefault('full'),
   // The camera: `lon,lat,height,heading,pitch,roll` (lib/cameraPose.ts), kept up to date as it moves, so a link opens
   // on the same view and a switch between two globes (Bing 3D, Google 3D) lands on the same place.
   view: parseAsString.withDefault(''),

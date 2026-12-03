@@ -17,6 +17,7 @@
  * `{level}-{x}-{y}` templates can't be per-tile-rewritten, so those pass through untouched.
  */
 import { decompressTile, sendJson, sendGlb, sendErr, CORS } from '../core/index.js';
+import { nameParam, tilesetOwnName, nameFromTilesetUrl, formatName, firstName, stampName } from './tileset-name.js';
 
 const opsToOpts = (ops, tex) => {
   const set = new Set((ops || 'decompress').split(',').map(s => s.trim()));
@@ -62,6 +63,8 @@ export async function handleGltf(req, res, u) {
     if (u.pathname === '/gltf/tileset.json') {
       const ts = JSON.parse((await fetchBuf(url)).toString('utf8'));
       if (ts.root) rewriteTree(ts.root, baseOf(url), qs);
+      // named after `&name=`, else as the tileset it reads names itself, else from that tileset's address
+      if (ts.asset && ts.root) stampName(ts, firstName(nameParam(u.searchParams), tilesetOwnName(ts), nameFromTilesetUrl(url), formatName()));
       sendJson(res, ts);
       return true;
     }

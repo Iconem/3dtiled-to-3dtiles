@@ -76,11 +76,13 @@ test('the mosaic and each dataset carry a NAME through 3D Tiles 1.1 metadata', a
   assert.equal(ts.schema.classes.dataset.properties.id.semantic, 'ID');
 });
 
-test('no title, no tileset.metadata; a cut subtree keeps the mosaic\'s', async () => {
-  const urls = ['https://a.example/x/tileset.json'];
-  const ts = await buildAggregate(urls, { nest: 'off', known: { [urls[0]]: at(10, 45) } });
-  assert.equal(ts.metadata, undefined);
+test('no title: the mosaic is named by what it holds; a cut subtree keeps the mosaic\'s name', async () => {
+  const two = ['https://a.example/x/tileset.json', 'https://a.example/y/tileset.json'];
+  const ts = await buildAggregate(two, { nest: 'off', known: { [two[0]]: at(10, 45), [two[1]]: at(11, 45) } });
+  assert.deepEqual(ts.metadata, { class: 'mosaic', properties: { name: 'Mosaic of 2 datasets' } });
+  assert.equal(ts.asset.extras.name, 'Mosaic of 2 datasets');
   assert.deepEqual(metadataProblems(ts), []);
+  const urls = two.slice(0, 1);
   const named = await buildAggregate(urls, { nest: 'off', known: { [urls[0]]: at(10, 45) }, title: { name: 'Set' } });
   const sub = subtreeTileset(named, named.root, 2, (k) => `?cell=${k}`, '(root)');
   assert.deepEqual(sub.metadata, named.metadata);
@@ -138,10 +140,26 @@ test('?set=: names from the manifest (label, title), never its file name nor a s
     assert.equal(leaves(hidden.root).length, entries.length - 1);
     assert.ok(!leaves(hidden.root).some((t) => t.content.uri === entries[0].url));
 
-    // an unlisted set without a label: no tileset name, so its file name (its secret) is not published
+    // an unlisted set without a label is named by its size: its file name (its secret) is not published
     const s = JSON.parse((await request(env, '/aggregate/tileset.json?set=secret-n4m3&nest=geodetic')).body);
-    assert.equal(s.metadata, undefined);
+    assert.equal(semanticName(s, s.metadata), 'Mosaic of 5 datasets');
+    assert.equal(s.asset.extras.name, 'Mosaic of 5 datasets');
     assert.ok(!JSON.stringify(s).includes('secret-n4m3'));
+
+    // &name= renames the mosaic and changes nothing else of it
+    const renamed = JSON.parse((await request(env, '/aggregate/tileset.json?set=labelled&nest=geodetic&name=My%20survey')).body);
+    assert.deepEqual(metadataProblems(renamed), []);
+    assert.equal(semanticName(renamed, renamed.metadata), 'My survey');
+    assert.equal(renamed.asset.extras.name, 'My survey');
+    assert.equal(renamed.metadata.properties.description, 'Five datasets');
+    assert.deepEqual(renamed.root, ts.root);
+
+    // the groups of the nested tree are named too, through a class of the same schema
+    const groups = [];
+    (function walk(t) { if (t.children) { groups.push(t); t.children.forEach(walk); } })(ts.root);
+    assert.ok(groups.length >= 1);
+    for (const g of groups) assert.match(semanticName(ts, g.metadata), /^\d+ datasets/);
+    assert.match(semanticName(ts, ts.root.metadata), /^5 datasets/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

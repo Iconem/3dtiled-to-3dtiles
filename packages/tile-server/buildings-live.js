@@ -3,7 +3,7 @@
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
  *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
- *                              [&colors=plain][&facade=<rrggbb>][&parents=full|none][&transform=meshopt]
+ *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
  *   GET /buildings/<z>/<x>/<y>.glb    one tile's buildings (zooms 12 to 14)
  *
@@ -32,6 +32,10 @@ import { latestRelease, isRelease, hasBuildings, tileEntry, tileBytes, MAX_ZOOM 
 import { buildFragment, CUTS, MIN_CONTENT_ZOOM } from './buildings/tileset.js';
 import { buildingsTileTask, BUILDINGS_TASKS } from './buildings/tile-task.js';
 import { ATTRIBUTION } from './buildings/glb.js';
+import { nameParam, stampName } from './tileset-name.js';
+
+/** What the root tileset is called (tileset-name.js); `&name=` on the request replaces it. */
+const BUILDINGS_NAME = 'Buildings (Overture Maps)';
 
 const gzipAsync = promisify(gzip);
 
@@ -69,10 +73,10 @@ async function options(u) {
   const colors = one(u, 'colors', ['source', 'plain']) !== 'plain';
   const facade = (u.searchParams.get('facade') || '').replace(/^#/, '').toLowerCase();
   if (facade && !/^[0-9a-f]{6}$/.test(facade)) throw bad('facade is a colour as rrggbb');
-  const parents = one(u, 'parents', ['thin', 'full', 'none']);
+  const parents = one(u, 'parents', ['full', 'thin', 'none']);
   // every URI below the root names the release, so what it points to never changes
   const query = `?release=${release}` + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (roofs ? '' : '&roofs=flat')
-    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + (parents !== 'thin' ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '');
+    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + (parents !== 'full' ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '');
   return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', query };
 }
 
@@ -85,6 +89,7 @@ async function fragmentText(z, x, y, o) {
       has: (tz, tx, ty) => hasBuildings(o.release, tz, tx, ty),
       hasContent: async (tz, tx, ty) => o.parents !== 'none' && !!(await tileEntry(o.release, tz, tx, ty)),
       extras: { source: 'Overture Maps buildings', release: o.release, license: 'ODbL-1.0', attribution: ATTRIBUTION, terrain: o.terrain } });
+    if (ts && z === 0) stampName(ts, BUILDINGS_NAME);   // the root only: the tilesets below it are its parts
     return ts ? JSON.stringify(ts) : '';
   });
   return text || null;
@@ -98,7 +103,7 @@ function tile(z, x, y, o) {
       terrainPatch(o.terrain, z, x, y, { own: true }).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
     ]);
     if (!mvt) return null;
-    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents !== 'full', meshopt: o.meshopt, release: o.release };
+    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, release: o.release };
     const here = () => buildingsTileTask(args);
     const pool = tilePoolFor(BUILDINGS_TASKS);
     const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();
@@ -120,7 +125,8 @@ export async function handleBuildings(req, res, u) {
       if (!text) { sendErr(res, 404, 'no buildings in this release'); return true; }
       // the root names the release it resolved: it may change when Overture publishes
       res.writeHead(200, { 'Content-Type': 'application/json', ...CORS, ...lasting });
-      res.end(text); return true;
+      const asked = nameParam(u.searchParams);   // not in `o.query`: the kept text and the URIs below are the same under any name
+      res.end(asked ? JSON.stringify(stampName(JSON.parse(text), asked)) : text); return true;
     }
 
     const m = /^\/buildings\/(\d+)\/(\d+)\/(\d+)\.(json|glb)$/.exec(u.pathname);

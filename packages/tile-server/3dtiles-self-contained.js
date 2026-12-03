@@ -28,6 +28,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { queryRemoteSqlite } from './sqlite-http.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -286,6 +287,8 @@ export async function handleSelfContained(req, res, u) {
       const ts = JSON.parse(buf.toString('utf8'));
       const enc = encodeURIComponent(urlParam);
       rewriteSelfContainedUris(ts, enc);
+      // the package's root tileset is named: `&name=`, else the name it gives itself, else the package's file stem
+      if (key === 'tileset.json' && ts.asset && ts.root) stampName(ts, firstName(nameParam(u.searchParams), tilesetOwnName(ts), sourceName(urlParam), formatName()));
       const out = Buffer.from(JSON.stringify(ts));
       res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': String(out.length), ...CORS });
       res.end(out);

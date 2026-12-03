@@ -34,6 +34,7 @@
  */
 import { decompressTile, sendJson, sendGlb, sendErr, CORS } from '../core/index.js';
 import { globeTileGlb, resolveBasemap, DEFAULT_GLOBE_MAX_LEVEL } from './bing-globe.js';
+import { nameParam, firstName, stampName } from './tileset-name.js';
 
 const BING_HOST = 't.ssl.ak.tiles.virtualearth.net';
 const DEFAULT_G = '15530';
@@ -205,7 +206,7 @@ export async function handleBing(req, res, u) {
   const decompress = u.searchParams.get('decompress') === '1' || u.searchParams.get('decompress') === 'true';
   try {
     const globe = globeOpts(u);
-    if (u.pathname === '/bing/tileset.json') { sendJson(res, await bingTileset(g, globe)); return true; }
+    if (u.pathname === '/bing/tileset.json') { sendJson(res, stampName(await bingTileset(g, globe), firstName(nameParam(u.searchParams), 'Bing Maps 3D'))); return true; }
 
     const frag = u.pathname.match(/^\/bing\/fragment\/(\d+)-(\d+)-(\d+)-(\d+)\.json$/);
     if (frag) {

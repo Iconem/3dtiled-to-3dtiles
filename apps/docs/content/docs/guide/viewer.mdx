@@ -306,6 +306,22 @@ behind data), `fov=`, `ortho=`, `sse=`, `asset=` (show asset), `material=` (defa
 `adaptive=`, `edl=`, `edls=`, `shadeless=`, `brightness=`. A value equal to the default is left out, so a plain link
 stays plain (`lib/urlSettings.ts`).
 
+### Buildings 🏢
+
+The **Buildings** tab opens the tile server's [`/buildings`](/docs/guide/buildings-on-request): Overture Maps footprints
+extruded when a tile is asked for, one tileset for the whole world. Its pills are places to fly to (Paris, Freiburg,
+Manhattan, world). Next to them, the options of the endpoint, to compare two settings at the same place: a change
+reloads the tileset and keeps the camera.
+
+| Control | Page URL | Sent to `/buildings` |
+|---|---|---|
+| **flat roofs** | `roofs=flat` | `roofs=flat`; off, the roof each building states |
+| **plain colours** | `colors=plain` | `colors=plain`; off, the colours a building states |
+| **walls** | `facade=<rrggbb>` | `facade=`, the colour of a wall that states none: off-white, white, grey, sand, brick, or any colour typed in the link |
+| **ground** | `ground=none`, `ground=mapterhorn` | `terrain=`: terrain in ellipsoidal heights, the bare ellipsoid, or terrain in sea-level heights |
+| **from afar** | `parents=thin`, `parents=none` | `parents=`, always sent: all buildings of the coarse tiles (`full`), the large ones only (`thin`), or nothing before full detail (`none`) |
+| **meshopt** | `transform=meshopt` | `transform=meshopt`; off, plain GLB gzipped on the wire |
+
 ### Aggregate 🧩
 
 `/aggregate` mosaics: one 3D Tiles endpoint over many datasets (see

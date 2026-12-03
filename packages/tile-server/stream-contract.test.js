@@ -235,7 +235,7 @@ test('i3s: a node page that fails does not end the pages, and the next read pick
   const ts = JSON.parse((await get(`${s}/stream/tileset.json?${q}`)).body);
   const count = (n) => 1 + (n.children ?? []).reduce((a, c) => a + count(c), 0);
   assert.equal(count(ts.root), 4);
-  assert.equal(ts.asset.extras, undefined);
+  assert.equal(ts.asset.extras?.hierarchyIncomplete, undefined);
 });
 
 test('i3s: a node the source really lacks is an empty tile, not an error', async (t) => {

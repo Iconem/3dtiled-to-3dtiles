@@ -71,7 +71,12 @@ export interface UpdateStatus {
   state: 'checking' | 'none' | 'downloading' | 'ready' | 'applying' | 'error';
   version: string | null;
   hash: string | null;
+  /** While downloading: what the updater is at. `preparing` and `verifying` have nothing to measure. */
+  step?: 'preparing' | 'downloading' | 'verifying';
+  /** 0 to 100, when the total is known. */
   progress?: number;
+  /** Bytes so far and in all, in the same unit (the download's where its size is known). */
+  done?: number;
   bytes?: number;
   message?: string;
 }
@@ -196,7 +201,7 @@ export interface DesktopRPC {
       };
       /**
        * The update checked for at start: `checking`, then `none` (or not updatable: portable, dev, installed by hand),
-       * `downloading` (with `progress`, 0 to 100, and `bytes` when known), `ready` (downloaded, waits for Restart),
+       * `downloading` (with its `step`, and `progress`, `done` and `bytes` when known), `ready` (downloaded, waits for Restart),
        * `applying` or `error`. `version` and `hash` are the update's.
        */
       updateStatus: {

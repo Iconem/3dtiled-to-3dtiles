@@ -57,6 +57,7 @@ import { nexusTileset, nexusTile, nexusTileRe } from './nexus-live.js';
 import { handleSelfContained } from './3dtiles-self-contained.js';
 import { detectFormatByName, compressTile, decompressTile, applyPlacement, applyVerticalOffset, stampGeoreference, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT, fillNameSlot, withoutNameParam } from './tileset-name.js';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 const gzipAsync = promisify(gzip);
@@ -73,14 +74,17 @@ const CACHED = { 'Cache-Control': `public, max-age=${MAX_AGE}` };
 // SOG's stray scan twice, RAD's topology scan of about 700 range reads), then stringified a tree of up to 25k nodes.
 const WHOLE_TREES = new Set(['i3s', 'nexus', 'lcc', 'lcc2', 'sog', 'rad', 'osgb', 'threemx', 'geosplats']);
 const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree') && sp.get('cache') === 'hierarchy');
-const tilesetJson = new Map();   // query → { text, gz: Promise|null, at }; insertion order = age
+// `&name=` is not part of the key: it changes two strings of the answer and nothing of the tree. The text is kept
+// with a stand-in where the name goes (NAME_SLOT) and each request fills in its own (the source's name by default),
+// so a dataset opened with and without a name, or under two names, is still built and kept once.
+const tilesetJson = new Map();   // query without name → { text, name, gz: Map name → Promise, at }; insertion order = age
 const TILESET_JSON_BYTES = 128 * 1024 * 1024;
 let tilesetJsonBytes = 0;
-const tilesetJsonKey = (sp) => [...sp].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&');
-function keepTilesetJson(key, text) {
+const tilesetJsonKey = (sp) => withoutNameParam(sp).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&');
+function keepTilesetJson(key, text, name) {
   const old = tilesetJson.get(key);
   if (old) { tilesetJson.delete(key); tilesetJsonBytes -= old.text.length; }
-  const entry = { text, gz: null, at: Date.now() };
+  const entry = { text, name, gz: new Map(), at: Date.now() };
   tilesetJson.set(key, entry); tilesetJsonBytes += text.length;
   for (const [k, e] of tilesetJson) {
     if (tilesetJsonBytes <= TILESET_JSON_BYTES || k === key) break;
@@ -93,16 +97,23 @@ function keptTilesetJson(key) {
   if (e && Date.now() - e.at > MAX_AGE * 1000) { tilesetJson.delete(key); tilesetJsonBytes -= e.text.length; return null; }
   return e ?? null;
 }
-async function sendTilesetJson(req, res, entry, cacheable) {
+const GZ_NAMES = 8;              // gzipped answers kept per tileset, one per name it was asked under
+async function sendTilesetJson(req, res, entry, cacheable, asked = null) {
+  const name = asked ?? entry.name;
   const base = { 'Content-Type': 'application/json', ...CORS, ...(cacheable ? CACHED : {}), Vary: 'Accept-Encoding' };
   if (entry.text.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
-    const z = await (entry.gz ??= gzipAsync(entry.text, { level: 6 }));
+    let gz = entry.gz.get(name);
+    if (!gz) {
+      if (entry.gz.size >= GZ_NAMES) entry.gz.delete(entry.gz.keys().next().value);
+      entry.gz.set(name, gz = gzipAsync(fillNameSlot(entry.text, name), { level: 6 }));
+    }
+    const z = await gz;
     res.writeHead(200, { ...base, 'Content-Encoding': 'gzip', 'Content-Length': z.length });
     res.end(z);
     return;
   }
   res.writeHead(200, base);
-  res.end(entry.text);
+  res.end(fillNameSlot(entry.text, name));
 }
 
 // Per-tile glTF-Transform op applied to every streamed tile GLB, the streaming counterpart of the
@@ -248,6 +259,9 @@ export const literalPlus = (reqUrl) => (reqUrl.includes('+') ? reqUrl.replace(/\
 
 const LOCAL_BY_RANGES = new Set(['copc', 'potree', 'sog', 'lcc', 'lcc2', 'rad', 'geosplats']);
 
+/** For tileset-name.test.js: the kept tileset texts and their key. */
+export const __test = { tilesetJson, tilesetJsonKey };
+
 export async function handleStream(req, res, u) {
   if (!u.pathname.startsWith('/stream/')) return false;
   // A path on this machine is a file: URL from here on (source-fetch.js) for the adapters that read their source by
@@ -301,7 +315,8 @@ export async function handleStream(req, res, u) {
     const keep = keepsTileset(fmt, u.searchParams);
     const jsonKey = keep ? tilesetJsonKey(u.searchParams) : null;
     const hit = jsonKey && keptTilesetJson(jsonKey);
-    if (hit) { await sendTilesetJson(req, res, hit, true); return true; }
+    const askedName = nameParam(u.searchParams);
+    if (hit) { await sendTilesetJson(req, res, hit, true, askedName); return true; }
     // Unified live knobs (Axis B): cache=none|hierarchy (default none) + prefetch=<N levels>.
     // octree adapters also honor &tiling (default implicit). Non-octree (sog/lcc) ignore the lot.
     const cache = u.searchParams.get('cache');
@@ -363,8 +378,12 @@ export async function handleStream(req, res, u) {
     const attrsQ = attributesParam(u.searchParams.get('attributes'));
     const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '')
       + (transform ? `&transform=${transform}` + (transform === 'decompress' && tex !== 'jpg' ? `&tex=${tex}` : '') : '');
+    // The tileset's name (tileset-name.js): the source's own (a Potree `name`), else its file stem or folder, else its
+    // format. `&name=` wins, at send time: the text is kept with a stand-in for it.
+    const ownName = firstName(tilesetOwnName(kept), sourceName(url), formatName(fmt));
+    stampName(ts, NAME_SLOT);
     const text = taggedJson(ts, suffix);
-    await sendTilesetJson(req, res, keep ? keepTilesetJson(jsonKey, text) : { text, gz: null }, keep);
+    await sendTilesetJson(req, res, keep ? keepTilesetJson(jsonKey, text, ownName) : { text, name: ownName, gz: new Map() }, keep, askedName);
     return true;
   }
   const m = u.pathname.match(/^\/stream\/tile\/(.+)\.glb$/);

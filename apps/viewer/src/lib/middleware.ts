@@ -28,6 +28,38 @@ export interface MiddlewareParams {
   densityError?: boolean;
   /** point formats: the LAS dimensions the tiles carry besides colour (`&attributes=`), for colouring by them; '' = none */
   pointAttributes?: string;
+  /** Buildings made on request (/buildings): what the mesh looks like and what it stands on */
+  buildings?: BuildingsOptions;
+}
+
+/** The options of the tile server's /buildings (packages/tile-server/buildings-live.js), with its own value names. */
+export interface BuildingsOptions {
+  roofs: 'shaped' | 'flat';
+  /** the server's `terrain`: Mapterhorn in ellipsoidal heights, the bare ellipsoid, or Mapterhorn in sea-level heights */
+  ground: 'mapterhorn-ellipsoid' | 'none' | 'mapterhorn';
+  colors: 'source' | 'plain';
+  /** the colour of a wall that states none, as rrggbb; '' is the server's off-white */
+  facade: string;
+  parents: 'thin' | 'full' | 'none';
+}
+export const BUILDINGS_DEFAULTS: BuildingsOptions = { roofs: 'shaped', ground: 'mapterhorn-ellipsoid', colors: 'source', facade: '', parents: 'full' };
+/** A wall colour as the server reads it (rrggbb, lower case), '' when it is not one. */
+export const facadeHex = (v: string) => { const h = v.replace(/^#/, '').toLowerCase(); return /^[0-9a-f]{6}$/.test(h) ? h : ''; };
+
+/**
+ * The query of a /buildings tileset. A value equal to the server's default is left out, except `parents`, always
+ * named: what is drawn from afar then does not depend on the server's own default. Only Meshopt is a compression
+ * /buildings knows (it answers 400 to another `transform`).
+ */
+export function buildingsQuery(o: BuildingsOptions = BUILDINGS_DEFAULTS, transform = ''): string {
+  const q = new URLSearchParams();
+  if (o.roofs === 'flat') q.set('roofs', 'flat');
+  if (o.ground !== 'mapterhorn-ellipsoid') q.set('terrain', o.ground);
+  if (o.colors === 'plain') q.set('colors', 'plain');
+  if (facadeHex(o.facade)) q.set('facade', facadeHex(o.facade));
+  q.set('parents', o.parents);
+  if (transform === 'meshopt') q.set('transform', 'meshopt');
+  return q.toString();
 }
 
 export function streamParams(f: FormatMeta | undefined, p: Pick<MiddlewareParams, 'tilingMode' | 'centroidsOnly' | 'selectedFormat' | 'shDegree' | 'densityError'>) {
@@ -167,7 +199,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
   if (p.selectedFormat === 'buildings') {
     // Overture Maps footprints, extruded by the tile server when a tile is asked for (/buildings): one tileset
     // for the whole world, so every preset is the same URL and another place to fly to.
-    const url = `${MW}/buildings/tileset.json`;
+    const url = `${MW}/buildings/tileset.json?${buildingsQuery(p.buildings, p.transformOp)}`;
     const at = (id: string, name: string, lon: number, lat: number, height = 1200): Preset => ({ id: `buildings-${id}`, label: `🏢 Buildings — ${name}`, type: 'mesh', url, global: true, flyTo: { lon, lat, height } });
     return [
       at('paris', 'Paris', 2.3376, 48.8606),

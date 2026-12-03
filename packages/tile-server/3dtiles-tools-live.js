@@ -40,6 +40,11 @@ import crypto from 'node:crypto';
 import { buildExplicitFromUrl, transcodeToExplicit } from 'implicit-to-explicit';
 import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, upgradeTilesetReal } from '3dtiles-tools';
 import { pathKey, pathOfKey } from './path-key.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
+
+// The root tileset a tool answers is named: `&name=`, else the name the source tileset gives itself, else a readable
+// piece of its address. `name` is read from our own query only; the tile URIs written below do not carry it.
+const named = (ts, u, src) => stampName(ts, firstName(nameParam(u.searchParams), tilesetOwnName(ts), sourceName(src), formatName()));
 
 const CORS_JSON = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'application/json' };
 const CORS_GLB  = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'model/gltf-binary' };
@@ -132,6 +137,7 @@ async function serveI2ETileset(u, res) {
     wrapTileUri(uri, `tool=implicit-to-explicit&${baseParam}`)
   );
 
+  named(out, u, url || path.resolve(dir));
   res.writeHead(200, CORS_JSON);
   res.end(JSON.stringify(out));
 }
@@ -220,6 +226,7 @@ async function serveUpgradeTileset(u, res) {
     wrapTileUri(uri, `tool=upgrade&${baseParam}`)
   );
 
+  named(out, u, url || path.resolve(dir));
   res.writeHead(200, CORS_JSON); res.end(JSON.stringify(out));
 }
 
@@ -376,6 +383,7 @@ async function serveRealUpgradeTileset(u, res) {
 
   const obj = JSON.parse(await fs.readFile(path.join(outDir, 'tileset.json'), 'utf8'));
   rewriteContentUris(obj.root, (uri) => `tile/${encodeURIComponent(uri)}?tool=upgrade-real&key=${cacheKey}`);
+  named(obj, u, url || path.resolve(dir));
   res.writeHead(200, CORS_JSON); res.end(JSON.stringify(obj));
 }
 

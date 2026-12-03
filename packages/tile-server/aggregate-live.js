@@ -34,6 +34,7 @@ import { llhToEcef, ecefToLlh, curvedParam, httpStatusOf, geRuleParam } from '..
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
+import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -173,7 +174,7 @@ function sphereToParent(sphere, transform, isRegion) {
  */
 function infoKey(url) {
   if (!/\/stream\/tileset\.json\?/.test(url)) return url;
-  return url.replace(/&(cache|prefetch)=[^&]*/g, '').replace(/\?(cache|prefetch)=[^&]*&?/, '?');
+  return url.replace(/&(cache|prefetch|name)=[^&]*/g, '').replace(/\?(cache|prefetch|name)=[^&]*&?/, '?');
 }
 
 // One child's meta entry: fetch its tileset.json (cached per URL, persisted to disk), derive sphere + GE.
@@ -438,10 +439,22 @@ const DEFAULT_BV = 'cell';
  * which chains into the external tileset below it. The leaf's bounding sphere stays as it is — it is
  * expressed in the leaf's own (translated) frame. Cached per dataset like the child roots.
  */
+const FETCH_CONCURRENCY = 16;   // why 16: see pooledSettled below
 const snapSamples = ttlCache((url) => datasetGroundSamples(url));   // per dataset, whatever the terrain
+// Two stages, two limits. Reading a dataset's own geometry stays at FETCH_CONCURRENCY (the hosts of the datasets,
+// often one, and our own loopback). The elevation tiles come from a CDN, about one z14 tile per dataset, each a
+// cache miss of 1.4 to 2.9 s on first use (measured 2026-12-03: 12 tiles one after the other 14.9 s, together 3.3 s),
+// so that stage runs SNAP_CONCURRENCY datasets wide. A tile is asked once per dataset and the offset is then kept on
+// disk, so a 671-dataset set costs the terrain host about 671 small requests, once.
+const SNAP_CONCURRENCY = Math.max(FETCH_CONCURRENCY, Math.min(128, Number(process.env.SNAP_CONCURRENCY) || 48));
+const sampleSlots = { free: FETCH_CONCURRENCY, waiting: [] };
+async function withSampleSlot(fn) {
+  if (sampleSlots.free > 0) sampleSlots.free--; else await new Promise((go) => sampleSlots.waiting.push(go));
+  try { return await fn(); } finally { const next = sampleSlots.waiting.shift(); if (next) next(); else sampleSlots.free++; }
+}
 const snapOffset = ttlCache(async (key) => {
   const { url, terrain, ttlMs } = JSON.parse(key);
-  const samples = await snapSamples(url, ttlMs);
+  const samples = await withSampleSlot(() => snapSamples(url, ttlMs));
   if (!samples) return null;
   const heights = await Promise.all(samples.map((s) => sampleTerrain(terrain, s.lon, s.lat)));
   return offsetFromSamples(samples, heights);
@@ -468,7 +481,7 @@ async function streamSnapOffsets(res, tree, items, terrain, ttlMs) {
       height: +(ecefToLlh(x, y, z)[2] + (dz ?? 0)).toFixed(1),
       snap: r ? { terrain, dz, bins: r.used, spread: +r.spread.toFixed(1) } : { terrain, dz: null },
     })}\n`);
-  });
+  }, SNAP_CONCURRENCY);
   res.end();
 }
 
@@ -490,6 +503,10 @@ function nestLeaves(leaves, schemeName, bv = 'sphere') {
   // Groups may be emitted as regions, but unions are always computed from the children's spheres:
   // a sphere enclosing a region's corners would be far looser than the union of the original balls.
   const sphereOf = new Map();
+  // What a group is called (its `metadata`, class `group`): the datasets below it, counted, and their country
+  // when they share one. `below`: group → { n, country } (`country` null once two differ or one has none).
+  const below = new Map();
+  const tally = (t) => below.get(t) ?? { n: 1, country: t.metadata?.properties?.country ?? null };
   const sph = (t) => sphereOf.get(t) ?? t.boundingVolume.sphere;
   const reg = (t) => t.boundingVolume.region ?? sphereToRegion(t.boundingVolume.sphere);
   // trie over path digits; a node holds the datasets whose own cell stops at that node's level
@@ -536,13 +553,18 @@ function nestLeaves(leaves, schemeName, bv = 'sphere') {
       const box = boxAround(children.map(sph), sphere);
       volume = box ? { box } : { sphere };
     } else volume = { sphere };
+    const tallies = children.map(tally);
+    const n = tallies.reduce((a, t) => a + t.n, 0);
+    const country = tallies.every((t) => t.country && t.country === tallies[0].country) ? tallies[0].country : null;
     const group = {
       boundingVolume: volume,
       geometricError,
       refine: 'ADD',
+      metadata: { class: 'group', properties: { name: groupName(n, country, schemeName, node.path) } },
       extras: { cell: { scheme: schemeName, key: node.path || '(root)', level } },
       children,
     };
+    below.set(group, { n, country });
     sphereOf.set(group, sphere);
     return group;
   };
@@ -649,7 +671,6 @@ export function subtreeTileset(ts, node, depth, uriFor, key) {
 /** max over an array, as a loop: `Math.max(...arr)` overflows the call stack past ~125 000 children (337 206 IGN tiles did). */
 const maxOf = (arr, f) => { let m = -Infinity; for (const x of arr) { const v = f(x); if (v > m) m = v; } return m; };
 
-const FETCH_CONCURRENCY = 16;
 
 async function pooledSettled(items, worker, limit = FETCH_CONCURRENCY) {
   const out = new Array(items.length);
@@ -685,8 +706,22 @@ const DATASET_SCHEMA = {
       description: 'An /aggregate mosaic as a whole: the set it was built from',
       properties: stringProperties(['name', 'description', 'provider', 'attribution']),
     },
+    group: {
+      description: 'A group tile of a nested mosaic: the datasets of one quadtree cell',
+      properties: stringProperties(['name']),
+    },
   },
 };
+
+/**
+ * The name of a group tile of a nested mosaic. Short, as it is repeated per group: "Estonia: 113 datasets" when
+ * every dataset below is of one country, else the count and the quadtree cell, "12 datasets (mercator 1202)".
+ */
+function groupName(n, country, scheme, key) {
+  const count = `${n} dataset${n === 1 ? '' : 's'}`;
+  if (country) return `${COUNTRY_NAMES[country] ?? country}: ${count}`;
+  return key ? `${count} (${scheme} ${key})` : count;
+}
 
 /** Non-empty values as strings, the rest dropped: the `properties` of a metadata entity. */
 const metadataProperties = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
@@ -744,7 +779,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   }
 
   if (snap) {
-    const offsets = await pooledSettled(children, (c) => snapOffset(JSON.stringify({ url: c.content.uri, terrain: snap, ttlMs }), ttlMs));
+    const offsets = await pooledSettled(children, (c) => snapOffset(JSON.stringify({ url: c.content.uri, terrain: snap, ttlMs }), ttlMs), SNAP_CONCURRENCY);
     children.forEach((c, i) => {
       const r = offsets[i].status === 'fulfilled' ? offsets[i].value : null;
       if (!r) { c.extras = { ...(c.extras || {}), snap: { terrain: snap, dz: null } }; return; }
@@ -824,12 +859,16 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   const { depth, groups } = shape(root);
   const t2 = performance.now();
   // `title`: { name, description?, provider?, attribution? } of the set, as its manifest states them
-  const mosaicProps = metadataProperties(title);
+  // A set that states no name is called by what it holds: never by its file name (that of an unlisted set is its secret).
+  const mosaicProps = { ...metadataProperties(title) };
+  mosaicProps.name ??= children.length === 1 && children[0].metadata?.properties?.name
+    ? children[0].metadata.properties.name : `Mosaic of ${children.length} dataset${children.length === 1 ? '' : 's'}`;
 
   return {
     asset: {
       version: '1.1',
       extras: {
+        name: mosaicProps.name,
         datasets: children.length,
         build: {
           builtAt: new Date().toISOString(),
@@ -847,7 +886,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       },
     },
     schema: DATASET_SCHEMA,
-    ...(Object.keys(mosaicProps).length ? { metadata: { class: 'mosaic', properties: mosaicProps } } : {}),
+    metadata: { class: 'mosaic', properties: mosaicProps },
     ...(children.some((c) => c.content?.extensions?.[NATIVE_EXT]) ? { extensionsUsed: [NATIVE_EXT] } : {}),
     geometricError: root.geometricError * 2,
     root,
@@ -1554,15 +1593,48 @@ export async function handleAggregate(req, res, u) {
   }
   // the mosaic is cached and shared: a VPC's report (items streamed, skipped and why) goes on a copy
   if (vpc) out = { ...out, asset: { ...out.asset, extras: { ...out.asset.extras, vpc: vpc.extras } } };
-  await sendJson(req, res, 200, vpc?.headers ?? {}, out);
+  // `&name=` renames the mosaic on a copy too: the cached tree and its key do not know the name.
+  const asked = nameParam(u.searchParams);
+  if (asked) out = stampName({ ...out }, asked, { className: 'mosaic' });
+  await sendJson(req, res, 200, vpc?.headers ?? {}, JSON.stringify(out, childNamer(origin)));
   return true;
+}
+
+/**
+ * How a dataset's name reaches the tileset its leaf points at: as `&name=` on the leaf's URI, added here, while the
+ * answer is written. The tree, the mosaic's cache key and the child-root, snap and placement caches (some kept on
+ * disk) all hold the child URL WITHOUT a name: a name there would empty them at the next deploy and keep a dataset
+ * twice, once named and once not. Only children served by this server get it (/stream, /tiles, /convert, /proxy,
+ * which read it and never pass it on); a tileset on another host is asked exactly what the manifest says.
+ * Left out when the child would find the same name itself (its file's name), which keeps a 100 000-file VPC small.
+ */
+const OWN_CHILD = /^\/(?:(?:stream|tiles|convert)\/tileset\.json|proxy)\?/;
+function childNamer(origin) {
+  return function (k, v) {
+    if (k !== 'content' || !v || typeof v.uri !== 'string' || this.metadata?.class !== 'dataset') return v;
+    const name = this.metadata.properties?.name;
+    if (!name || !v.uri.startsWith(origin) || !OWN_CHILD.test(v.uri.slice(origin.length)) || nameIsInUrl(name, v.uri)) return v;
+    return { ...v, uri: withNameParam(v.uri, name) };
+  };
+}
+/**
+ * Whether a /stream child would name itself after the same file anyway: `name` is its source file's name or stem,
+ * and the format holds no name of its own (a Potree cloud may, so it is always told).
+ */
+function nameIsInUrl(name, uri) {
+  if (!uri.includes('/stream/tileset.json?') || !/[?&]format=(?!potree(&|$))/.test(uri)) return false;
+  const m = /[?&]url=([^&]*)/.exec(uri);
+  if (!m) return false;
+  let file;
+  try { file = decodeURIComponent(decodeURIComponent(m[1]).split(/[?#]/)[0].split('/').pop()); } catch { return false; }
+  return file === name || sourceName(file) === name;
 }
 
 // The mosaic cache key a request derived, by request: what a &cell= subtree request reuses (see handleAggregate).
 const VIEW_MEMO_MS = 10 * 60 * 1000;
 const VIEW_MEMO_MAX = 16;
 const viewMemo = new Map();                        // origin + path + query without &cell= → { at, key, ttlMs }
-const viewKeyOf = (u, origin) => `${origin}${u.pathname}?${[...u.searchParams].filter(([k]) => k !== 'cell').sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&')}`;
+const viewKeyOf = (u, origin) => `${origin}${u.pathname}?${[...u.searchParams].filter(([k]) => k !== 'cell' && k !== NAME_PARAM).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&')}`;
 
 /** Stable short id of a child — hashed from its SOURCE url, so it survives a change of server origin. */
 const idOf = (x) => createHash('sha1').update(x).digest('hex').slice(0, 10);
@@ -1618,17 +1690,6 @@ function supersededSet(pts) {
   return new Set(pts.filter((p, i) => dateSpan(p.date)[1] < newest.get(find(i))).map((p) => p.it));
 }
 
-/** A readable name for an ad-hoc child: the inner source file of a /stream URL, else the URL's tail. */
-function nameFromUrl(x) {
-  try {
-    const u = new URL(x);
-    const inner = u.searchParams.get('url');
-    const p = (inner ? new URL(inner) : u).pathname.split('/').filter(Boolean);
-    const last = p.pop() || u.hostname;
-    return /^(tileset\.json|cloud\.js|metadata\.json|lod-meta\.json)$/i.test(last) ? (p.pop() || last) : last;
-  } catch { return x.slice(-40); }
-}
-
 /**
  * Resolve ?set= / ?url= / ?urls= plus &format= / &only= / &exclude= into the child list. Shared by
  * tileset.json and index.json so the two can never disagree about which datasets a URL means.
@@ -1680,7 +1741,12 @@ function selectChildren(req, u, sets) {
         // code sets may pull in public manifests (the world set includes Aerometrex, through /proxy)
         ...(set.include || []).flatMap((name) => (sets[name]?.manifest ? fromManifest(sets[name].entries, { ...sets[name], name }) : [])),
       ];
-  const adhoc = (x) => ({ id: idOf(x), url: x, fmt: formatOfUrl(x), name: readableNameFromUrl(x) ?? undefined, text: x });
+  // A `&name=` on a child URL of this server is its label, not part of what it is: taken off the URL (the identity
+  // every cache is keyed by) and put back when the mosaic is written (childNamer).
+  const adhoc = (given) => {
+    const { url: x, name } = splitChildName(given, origin);
+    return { id: idOf(x), url: x, fmt: formatOfUrl(x), name: name ?? readableNameFromUrl(x) ?? undefined, text: x };
+  };
   let items = [
     ...fromSet,
     ...u.searchParams.getAll('url').map(adhoc),
@@ -1731,28 +1797,22 @@ function selectChildren(req, u, sets) {
   return { items, nest, ttlMs, bv, latest, snap, native, title };
 }
 
+/** A child URL of this server given with `&name=` → the URL without it, and the name. Any other URL is left as it is. */
+function splitChildName(x, origin) {
+  if (!x.startsWith(origin) || !OWN_CHILD.test(x.slice(origin.length)) || !/[?&]name=/.test(x)) return { url: x, name: null };
+  let name = null;
+  try { name = nameParam(new URL(x).searchParams); } catch { /* left unnamed */ }
+  return { url: x.replace(/&name=[^&]*/g, '').replace(/\?name=[^&]*&?/, '?'), name };
+}
+
 /** A manifest entry's display name: `name`, else `label`, else `title`. */
 function entryName(e) {
   for (const k of ['name', 'label', 'title']) if ((typeof e[k] === 'string' && e[k].trim()) || typeof e[k] === 'number') return String(e[k]).trim();
   return undefined;
 }
 
-/**
- * nameFromUrl, except for a URL whose path holds a credential: a share link (`/s/<token>/cloud.js`) or a
- * long opaque segment would put the token itself in the name, and names are shown, logged and copied.
- */
-function readableNameFromUrl(x) {
-  try {
-    const u = new URL(x);
-    const inner = u.searchParams.get('url');
-    if (/\/s\/[^/]+\//.test((inner ? new URL(inner) : u).pathname)) return null;
-  } catch { return null; }
-  const n = nameFromUrl(x);
-  return /^[A-Za-z0-9_-]{24,}$/.test(n) && /\d/.test(n) && /[A-Za-z]/.test(n) ? null : n;
-}
-
 /** Internals exposed for scripts/debug-aggregate-nesting.mjs. */
-export const __test = { cellBounds, SCHEMES };
+export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, splitChildName };
 
 /**
  * For scripts/aggregate-bake-bounds.mjs: the bounds /aggregate would compute for a manifest entry, via

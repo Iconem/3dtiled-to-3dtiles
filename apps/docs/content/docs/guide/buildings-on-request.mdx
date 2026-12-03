@@ -29,7 +29,7 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 
 ```
 GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
-                           [&colors=plain][&facade=<rrggbb>][&parents=full|none][&transform=meshopt]
+                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt]
 ```
 
 Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
@@ -49,7 +49,7 @@ Unreal or any other client.
 | `roofs` | `shaped` | `flat` keeps every roof flat: quicker to build and lighter. |
 | `colors` | `source` | `plain` ignores the source's `facade_color` and `roof_color`: one wall colour, one roof colour. |
 | `facade` | off-white | The colour of a wall that states none, as `rrggbb`. |
-| `parents` | `thin` | The coarse tiles at zooms 12 and 13. `thin` drops their smallest buildings. `full` keeps Overture's coarse tiles as they are (heavier). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
+| `parents` | `full` | The coarse tiles at zooms 12 and 13. `full` keeps Overture's coarse tiles as they are. `thin` drops their smallest buildings (lighter: a coarse tile of a dense city is 9 to 13 MB plain when full). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
 
 Three environment variables: `BUILDINGS_RELEASE` pins the release used when a request names none,
@@ -98,8 +98,8 @@ Bing adapter does:
 - A tile exists when a z14 tile lies under it. Low zooms cannot answer that: Overture leaves out a low-zoom tile
   where buildings are sparse. The z14 tiles under a tile are one run of PMTiles ids (ids follow a Hilbert curve),
   so the check is one lookup in the archive's directories.
-- Zooms 0 to 11 are empty. Zooms 12 and 13 are coarse parents, made from Overture's own simplified tiles, with
-  the smallest buildings left out (under 800 m² at z12, 250 m² at z13). Zoom 14 holds every building.
+- Zooms 0 to 11 are empty. Zooms 12 and 13 are coarse parents, made from Overture's own simplified tiles. With
+  `parents=thin` the smallest buildings are left out (under 800 m² at z12, 250 m² at z13). Zoom 14 holds every building.
 
 **Geometric error.** Web Mercator's own rule: a tile is right for about 512 px on screen. With the server's target
 of 16 px, a level's error is its tile width × 16 / 512: about 200 m at z12, 100 m at z13 in Paris. Zoom 14 tiles
@@ -132,6 +132,25 @@ Zoom 14 tiles build the roof that `roof_shape` states. Three methods cover 12 sh
 footprint's own outline, so walls and roof always meet. The
 [roof gallery of maplibre-landmarks](https://am2222.github.io/maplibre-landmarks/demo/roofs-gallery.html) shows
 what each shape looks like.
+
+<img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-roof-shapes-en-fr.png" alt="The twelve roof shapes as this server builds them, each with its English and French name" />
+
+The sketches are drawn from this server's own roof code. The names in French:
+
+| `roof_shape` | In French | In short |
+|---|---|---|
+| `gabled` | toit à deux pans (à pignons) | two slopes, a gable wall at each end |
+| `hipped` | toit à quatre pans (en croupe) | four slopes, no gable |
+| `half_hipped` | toit à demi-croupe | a gable whose top is cut by a small slope |
+| `gambrel` | toit brisé à deux pans | two slopes, each in two pitches, with gables |
+| `mansard` | toit à la Mansart (brisé à quatre pans) | four slopes, each in two pitches |
+| `saltbox` | toit à deux pans asymétriques | two slopes, the ridge off centre |
+| `round` | toit en berceau (cintré) | a barrel vault |
+| `skillion` | toit à un pan (monopente, en appentis) | one slope |
+| `pyramidal` | toit en pavillon (pyramidal) | slopes that meet in a point |
+| `cone` | toit conique (en poivrière) | a cone |
+| `dome` | dôme (coupole) | a dome |
+| `onion` | toit à bulbe | a bulb, wider than its base |
 
 **Planes.** A ridge roof is the lower envelope of a few planes: at every point the roof is as high as the lowest
 plane there. The planes are laid on the footprint's smallest bounding rectangle.
@@ -211,6 +230,10 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
 - **Why 8 MB for Paris.** 4,568 buildings are 117,000 triangles and 210,000 vertices: 46 per building, since
   a footprint has 9 points on average, and each wall is its own flat-shaded face with its own four corners. A vertex is 32 bytes (position, normal, colour, feature id) and the indices add 4 bytes each:
   8.1 MB, plus 0.5 MB of attribute table. On the wire it is 2.3 MB.
+- **32 bytes per vertex.** Position (12), normal (12) and feature id (4) as floats, colour on 4 bytes, which
+  is what every client reads without an extension, Blender's fast reader included. `transform=meshopt` is the
+  smaller form: positions on 16 bits, normals on 8, then compressed, for a quarter of the memory once loaded.
+  Sharing vertices between faces would halve the count but round every edge, since a vertex has one normal.
 - **Plain tiles** are float glTF that every client reads, Blender included. The server gzips them when the
   client accepts it, which brings them to about a quarter.
 - **`transform=meshopt`** stores positions as 16-bit integers (`KHR_mesh_quantization`, 3 cm steps at z14),
@@ -249,6 +272,13 @@ cutting.
 - **Tileset pieces:** 0.3 to 1.2 s the first time (directory reads, one terrain patch for the tile heights),
   3 ms after.
 - With `TILED_WORKERS` the mesh and GLB are built on a worker thread, off the event loop.
+
+**Could it go faster?** A tile is already built in one pass over all its buildings, and tiles are built side by
+side, one per worker thread. Building one tile's roofs on several threads would not help a busy server, whose
+cores are taken by other tiles. What a first tile waits for is the network: the vector tile and, most of all, an
+elevation tile not yet seen. `terrain=none` removes that. Moving buildings onto the terrain in the client's
+shader would remove it too, but no stock client (CesiumJS, Unreal, Blender) does that for a 3D Tiles set; it
+would take a plugin of ours in each.
 
 **Caching.** A release of Overture never changes. Every URI inside the tileset names the release, and those
 answers carry `Cache-Control: public, max-age=31536000, immutable`. Only the root asked for without `release`
@@ -306,8 +336,8 @@ is an open question, not legal advice.
   for clients that clamp themselves?
 - **`has_parts`:** do some parts miss the lower floors, so that the outline should still be drawn up to the
   lowest part's `min_height`?
-- **Source:** Overture only for now. An OSM source (see the table below) would bring `roof:*` tags that
-  Overture drops, but has no release to follow: OSM changes every minute, so tiles could not be cached for good.
+- **Source:** Overture only for now. Its roof attributes come from OSM's `roof:*` tags, so an OSM source would
+  add little, and has no release to follow: OSM changes every minute, so tiles could not be cached for good.
 
 Settled: the server follows Overture's **latest** release (pin one with `BUILDINGS_RELEASE` if needed), and
 keeps 64 decoded elevation tiles instead of 512 (`TERRAIN_TILES`).
@@ -321,5 +351,51 @@ keeps 64 decoded elevation tiles instead of 512 (`TERRAIN_TILES`).
 | OpenFreeMap / OpenMapTiles `building` | PMTiles or MVT, keyless | `render_height`, `render_min_height`, `colour`; no roof shape | ODbL (OSM) |
 | Protomaps basemap `buildings` | PMTiles | `height`, `min_height` only | ODbL (OSM) |
 | Raw OSM (Overpass, extracts) | rate-limited, not for a live server | `building:levels`, `height`, `roof:*`, `building:part` | ODbL |
+
+### Who serves roof shapes
+
+OSM holds a roof shape per building (`roof:shape`), on about 1.4 % of its buildings (taginfo, 2026-12). The
+usual OSM basemap tiles drop it. Read on 2026-12-03 from each project's schema:
+
+| Tile set | Format, zoom | Roof shape | Roof height | Roof colour | Roof direction |
+|---|---|---|---|---|---|
+| **Overture buildings** (used) | PMTiles of MVT, 5 to 14 | `roof_shape` | `roof_height` | `roof_color`, `roof_material` | `roof_direction`, `roof_orientation` |
+| Protomaps basemap | PMTiles of MVT, single buildings from 15 | no | no | no | no |
+| OpenMapTiles / OpenFreeMap | MVT, to 14 | no | no | no | no |
+| Shortbread (`vector.openstreetmap.org`) | MVT, from 14 | no | no | no | no |
+| [Streets GL](https://streets.gl/) | MVT, 16 | `roofType` | `roofLevels` only | `roofColor`, `roofMaterial` | no |
+| OSM Buildings | GeoJSON tiles, needs a key | `roofShape` | `roofHeight` | `roofColor`, `roofMaterial` | no |
+| Overpass API | queries, rate-limited | `roof:shape` | `roof:height`, `roof:levels` | `roof:colour` | `roof:direction`, `roof:orientation` |
+
+Overture's tiles are the open tile set that carries all of them, and they follow a monthly release. The
+[maplibre-landmarks](https://github.com/am2222/maplibre-landmarks) roofs layer reads the same Overture file.
+
+### Time Atlas (Venice Time Machine)
+
+[Time Atlas](https://timeatlas.eu/) publishes historical maps of Venice with an open API. Read on 2026-12-03;
+nothing is built for it yet.
+
+- **Ten maps of Venice.** Five are scans, served as raster tiles: Harvard and Ughi (1729), Bertoja (1834),
+  Clarke (1838), Leventhal (1846). The Napoleonic cadastre (1808) has a scan, a parcel layer and a street layer.
+  Four are vector only: the medieval ownership zones (946 to 1408), the Scoto travel manuals (1650 to 1700), the
+  parish boundaries (1740) and the building footprints of 2024.
+- **Vector tiles.** `https://api.timeatlas.eu/v1/mvt/geometries/{layer}/{z}/{x}/{y}`, MVT, zooms 11 to 21. A
+  tile has one layer, `geometries`, and a feature has one attribute, `id`. The 2024 footprints are polygons
+  (1,696 in one z14 tile); the 1808 parcels are polygons too.
+- **Heights.** None in the tiles. The records of the dataset `venice-contemporary-cloudpoints` carry
+  `max_height`, `mean_height`, area and volume, measured from an aerial point cloud; a record links to an
+  observation, which links to the footprint. No floor count, no roof shape.
+- **Dates.** Set per map, per layer and per record (`start_time`, `end_time`), not per polygon. The geometry
+  tiles ignore `not_before` and `not_after`; only records and points of interest filter by date. A building of
+  2024 and a parcel of 1808 on the same ground are two features with two ids.
+
+So a date is a layer here: one tileset per map, not every date in each tile, and no building repeated across
+dates inside a layer. To read it, `/buildings` would need a source given as an XYZ MVT template (it reads one
+PMTiles archive today), and a height per footprint joined from the records by id, or a fixed height where there
+is none (the 1808 parcels).
+
+The [terms](https://timeatlas.eu/terms) grant use for research and teaching. Enrichments are CC BY-SA 4.0 unless
+stated otherwise; sources may have their own rights. The 2024 footprints cite
+[doi.org/10.5075/epfl-thesis-11172](https://doi.org/10.5075/epfl-thesis-11172).
 
 `scripts/buildings-mvt-poc.mjs` is the one-file proof of concept this endpoint grew from: one tile to one GLB.

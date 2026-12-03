@@ -189,6 +189,15 @@ class, whose `id` and `name` properties carry the 3D Tiles 1.1 general semantics
 A reader that looks the name up by semantic, not by property name, works on any tileset that follows
 the standard, not only on 3dtiled's.
 
+The same holds one level up and one level down. The mosaic names itself in `tileset.metadata` (class
+`mosaic`) and in `asset.extras.name`: the set's label, or `Mosaic of N datasets` when it states none.
+`&name=` on the request replaces it. Each group tile of the nested tree has a `group` entity with a short
+name: `Estonia: 113 datasets` when all its datasets are of one country, else the count and the cell, such as
+`12 datasets (geodetic 1202)`. And each dataset's name is passed to its own tileset as `&name=` on the leaf's
+`content.uri`, for the children this server serves (`/stream`, `/tiles`, `/convert`, `/proxy`). The name is
+added when the answer is written: the cached mosaic, its cache key and the child caches hold the URL without
+it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
+
 - **Search** matches dataset name, project, scene, format and date as you type — accent-insensitive,
   every word must match, and **typo-tolerant**: one edit for words of 4–6 letters, two from 7
   ("mes aynek 2011" → MesAynak_2011, "venezzia"), also inside glued names like `MesAynak`. Exact

@@ -5,6 +5,31 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-03 (evening: names, buildings in the viewer, update progress)
+- **Every tileset the server answers has a name.** It is written in `tileset.metadata` (NAME semantic of 3D Tiles
+  1.1) and in `asset.extras.name`: `&name=` if given, else the source's own name (a Potree cloud's, an upstream
+  tileset's), else its file or folder name, never a share-link token. A client such as the Blender add-on can
+  name an entry after it.
+  - In a mosaic the root, each group (`Estonia: 8 datasets`) and each dataset's own tileset are named too.
+  - A name changes no cache key and is never sent to a source host.
+- **Viewer: the Buildings tab has the options of `/buildings`** next to its city pills: flat roofs, plain colours,
+  wall colour, ground, what is drawn from afar, Meshopt. A change reloads the tileset with the camera where it
+  is, and the choices are in the page URL (`roofs=`, `colors=`, `facade=`, `ground=`, `parents=`).
+- **Desktop: the "Update available" toast shows progress**: a bar with percent and MB while the update downloads,
+  then "Verifying…". It sat on "Starting the download…" because Electrobun 2.0.8 no longer reports bytes; the
+  app now watches the update folder grow. Not yet run against a real update.
+- **Docs:** [Upstream threads](/docs/guide/planning/upstream-threads), the issues and pull requests this project
+  follows, with their state. On the buildings page: the twelve roof shapes drawn, with their French names; which
+  open tile sets carry roof shapes; what Time Atlas (Venice Time Machine) serves.
+
+### Changed — 2026-12-03 (evening)
+- **`/buildings`: coarse tiles are no longer thinned by default.** `parents=full` is the default; `parents=thin`
+  drops the smallest buildings of zooms 12 and 13 as before (lighter in dense cities). The desktop and viewer
+  menus follow.
+- **`/aggregate` `&snap=`: terrain is read 48 datasets at a time** (`SNAP_CONCURRENCY`), while reads of the
+  datasets themselves stay at 16. An elevation tile not seen before takes 1.4 to 2.9 s to arrive, about one per
+  dataset, and that wait was the slow part of a first snap.
+
 ### Changed — 2026-12-03 (afternoon)
 - **Desktop: a new dataset clears *Place on globe*.** Typing, pasting or browsing to another dataset empties
   longitude, latitude, altitude, heading, scale and the height move (`&dz=`): they belonged to the dataset before.

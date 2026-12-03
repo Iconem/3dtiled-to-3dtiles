@@ -28,6 +28,7 @@ import { createTerrainService } from "./terrain-service";
 import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
 import { focusRunningInstance } from "./single-instance";
+import { watchStage } from "./update-progress";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
 const STATIC_PORTS = [3041, 3042, 3043];
@@ -563,15 +564,55 @@ async function checkForUpdate() {
 		}
 		const version = info.version ?? "", hash = info.hash ?? null;
 		if (!info.updateReady) {
-			update = { state: "downloading", version, hash };
+			update = { state: "downloading", version, hash, step: "preparing" };
+			// Electrobun's native updater (2.0.8) sends no byte count, only that the download started and, much later,
+			// that it ended: the progress is read from the folder its helper unpacks into (update-progress.ts), against
+			// the tar size the release publishes. The archive's own size, from a HEAD, is what the toast counts in.
+			let tarSize: number | null = null, archiveSize: number | null = null, events = false;
+			const proc = (globalThis as any).process;
+			const os = proc?.platform === "win32" ? "win" : proc?.platform === "darwin" ? "macos" : "linux";
+			const feed = `${local.baseUrl.replace(/\/+$/, "")}/${local.channel}-${os}-${proc?.arch === "arm64" ? "arm64" : "x64"}`;
+			void fetch(`${feed}-checksum.json`).then((r) => (r.ok ? r.json() : null)).then((c: any) => {
+				if (c?.hash === info.hash && c.tarSize > 0) tarSize = Number(c.tarSize);
+			}).catch(() => { /* a bar without a percentage */ });
+			void fetch(`${feed}-update.json`).then((r) => (r.ok ? r.json() : null)).then(async (m: any) => {
+				if (m?.hash !== info.hash || !m.artifact?.file) return;
+				const head = await fetch(`${local.baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(m.artifact.file)}`, { method: "HEAD" });
+				const n = Number(head.headers.get("content-length"));
+				if (head.ok && n > 0) archiveSize = n;
+			}).catch(() => { /* megabytes of the unpacked tar instead */ });
+			// the bundle is the folder above bin/ (the .app on macOS, two above MacOS/)
+			const up = (p: string) => p.replace(/[\\/][^\\/]+$/, "");
+			const exeDir = up(String(proc?.execPath ?? ""));
+			const bundle = proc?.platform === "darwin" ? up(up(exeDir)) : up(exeDir);
+			const stopWatch = watchStage({
+				bundle,
+				total: () => tarSize,
+				onChange: (p) => {
+					if (events || update.state !== "downloading") return;
+					if (p.step !== "downloading") { update = { state: "downloading", version, hash, step: p.step }; return; }
+					// megabytes of the download where its size is known (a share of it, as the archive is unpacked while it
+					// arrives), of the unpacked tar otherwise
+					const shown = p.fraction != null && archiveSize ? archiveSize : tarSize;
+					update = {
+						state: "downloading", version, hash, step: "downloading",
+						...(p.fraction != null ? { progress: p.fraction * 100 } : {}),
+						done: p.fraction != null && shown ? p.fraction * shown : p.staged,
+						...(shown ? { bytes: shown } : {}),
+					};
+				},
+			});
 			Updater.onStatusChange((e) => {
+				// what Electrobun 2.0.2 sent, should a later version send it again: it is exact, the folder is left alone
 				if (e.status === "download-progress" && typeof e.details?.progress === "number") {
-					update = { state: "downloading", version, hash, progress: e.details.progress, bytes: e.details.totalBytes };
-				} else if (e.status === "decompressing") {
-					update = { ...update, progress: 100 };
+					events = true;
+					stopWatch();
+					update = { state: "downloading", version, hash, step: "downloading", progress: e.details.progress, done: e.details.bytesDownloaded, bytes: e.details.totalBytes };
+				} else if (e.status === "decompressing" || e.status === "applying-patch" || e.status === "patch-applied") {
+					update = { state: "downloading", version, hash, step: "verifying" };
 				}
 			});
-			try { await Updater.downloadUpdate(); } finally { Updater.onStatusChange(null); }
+			try { await Updater.downloadUpdate(); } finally { stopWatch(); Updater.onStatusChange(null); }
 		}
 		update = Updater.updateInfo().updateReady
 			? { state: "ready", version, hash }

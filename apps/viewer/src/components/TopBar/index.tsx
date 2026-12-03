@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useUrlState } from '@/state/urlState';
 import { useViewerStore } from '@/state/store';
 import { PSEUDO_FORMATS, FORMAT_PILL_ORDER, STREAM_ONLY_FORMATS, pillMeta, fmtMeta, canCentroids, canSh, canDensityError, MW } from '@/lib/formats';
-import { buildMiddlewareUrl, currentPresets, densityErrorOn, pointAttributesFor, type MiddlewareParams, type Preset } from '@/lib/middleware';
+import { buildMiddlewareUrl, currentPresets, densityErrorOn, facadeHex, pointAttributesFor, type MiddlewareParams, type Preset } from '@/lib/middleware';
 import type { ViewerHandle } from '@/lib/viewer-handle';
 import { formatPose, parsePose, type CameraPose } from '@/lib/cameraPose';
 import { GOOGLE_MAPS_API_KEY } from '@/lib/google';
@@ -59,6 +59,14 @@ const TOOL_PILLS: [string, string][] = [
   ['upgrade', '⬆ upgrade'],
   ['packages', '📦 packages'],
 ];
+// Buildings made on request: the wall colours offered (the desktop app's), '' being the server's off-white.
+const FACADES: [string, string][] = [
+  ['', 'off-white'],
+  ['ffffff', 'white'],
+  ['c8c8c8', 'grey'],
+  ['d9c7a3', 'sand'],
+  ['b5654a', 'brick'],
+];
 const TILING_PILLS: [string, string][] = [
   ['implicit', '⬡ implicit'],
   ['explicit', '⬢ explicit'],
@@ -104,8 +112,8 @@ function Pill({ active, onClick, title, tint, children }: { active: boolean; onC
   );
 }
 
-function PillGroup({ tint, className, children }: { tint: Tint; className?: string; children: React.ReactNode }) {
-  return <div className={cn('flex flex-wrap items-center gap-1 rounded-md p-1', GROUP_TINT[tint], className)}>{children}</div>;
+function PillGroup({ tint, className, children, ...rest }: { tint: Tint; className?: string; children: React.ReactNode; 'data-testid'?: string }) {
+  return <div className={cn('flex flex-wrap items-center gap-1 rounded-md p-1', GROUP_TINT[tint], className)} {...rest}>{children}</div>;
 }
 
 // A compact icon button that copies `text` and shows a check for a moment (the builder's Inspector
@@ -201,7 +209,10 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     densityError: densityErrorOn(url.format, url.ge),
     // colour by intensity / classification (side panel, `pcolor`): the tiles must carry that attribute
     pointAttributes: pointAttributesFor(url.format, url.pcolor),
+    buildings: { roofs: url.roofs, ground: url.ground, colors: url.colors, facade: url.facade, parents: url.parents },
   };
+  const isBuildings = url.format === 'buildings' && url.mode !== 'tools';
+  const facade = facadeHex(url.facade);
 
   const availableSets = useAvailableSets();
   const setsKnown = availableSets != null;
@@ -338,12 +349,15 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   // The startup `?load=` wins only for the mode/format/… the page opened with: keyed on those deps
   // rather than a run-once flag, because StrictMode runs this effect twice on mount.
   // The point attributes asked of the server (`&attributes=`, from the side panel's point colour) reload too.
-  const depsKey = [url.mode, url.format, url.tool, url.tilesetOp, url.cache, url.tiling, url.centroids, url.sh, url.ge, url.transform, url.curved, params.pointAttributes].join('|');
+  // The options of /buildings count only on its tab: set on another one, they reload nothing.
+  const buildingsKey = isBuildings ? [url.roofs, url.ground, url.colors, facade, url.parents].join(',') : '';
+  const depsKey = [url.mode, url.format, url.tool, url.tilesetOp, url.cache, url.tiling, url.centroids, url.sh, url.ge, url.transform, url.curved, params.pointAttributes, buildingsKey].join('|');
   const startKey = useRef(depsKey);
   // What picks the dataset itself, as opposed to how it is streamed (cache, tiling, centroids, harmonics, density
   // error, point attributes): a change of only the latter reloads the same preset and keeps the camera where it is.
   // Not a second run with nothing changed (StrictMode on mount): the camera is still at its default there.
-  const datasetKey = [url.mode, url.format, url.tool, url.tilesetOp, url.transform, url.curved].join('|');
+  // Buildings are one dataset whatever their options, compression included: the camera stays on the city.
+  const datasetKey = [url.mode, url.format, url.tool, url.tilesetOp, isBuildings ? '' : url.transform, url.curved].join('|');
   const shownRef = useRef<{ datasetKey: string; depsKey: string; preset: string } | null>(null);
   useEffect(() => {
     if (START_LOAD && depsKey === startKey.current) {
@@ -378,7 +392,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     const fromStart = depsKey === startKey.current;
     selectPreset(target, fromStart, shown?.datasetKey === datasetKey && shown.depsKey !== depsKey && shown.preset === target.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url.mode, url.format, url.tool, url.tilesetOp, url.cache, url.tiling, url.centroids, url.sh, url.ge, url.transform, url.curved, params.pointAttributes, setsKnown]);
+  }, [url.mode, url.format, url.tool, url.tilesetOp, url.cache, url.tiling, url.centroids, url.sh, url.ge, url.transform, url.curved, params.pointAttributes, buildingsKey, setsKnown]);
 
   const manifestButton = (
     <>
@@ -447,7 +461,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
                   <SelectItem value="upgrade">⬆ legacy b3dm upgrade</SelectItem>
                 </SelectContent>
               </Select>
-            ) : (
+            ) : isBuildings ? null : (
               <Select value={url.transform || 'none'} onValueChange={(v) => setUrl({ transform: v === 'none' ? '' : v })}>
                 <SelectTrigger size="sm" className="h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -509,7 +523,8 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
         </PillGroup>
       </div>
 
-      <PillGroup tint="fuchsia" className="self-start">
+      <div className="flex flex-wrap items-center gap-2">
+      <PillGroup tint="fuchsia">
         {presets.map((p, i) => (
           <Fragment key={p.id}>
             {url.format === 'aggregate' && i === uploadPresets.length && manifestButton}
@@ -556,6 +571,51 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
         ))}
         {url.format === 'aggregate' && presets.length === uploadPresets.length && manifestButton}
       </PillGroup>
+
+      {isBuildings && (
+        // What /buildings makes of each tile: a change reloads the same tileset with the camera where it is.
+        <PillGroup tint="emerald" data-testid="buildings-options">
+          <Pill tint="emerald" active={url.roofs === 'flat'} onClick={() => setUrl({ roofs: url.roofs === 'flat' ? 'shaped' : 'flat' })}
+            title="Off: the roof each building states (gabled, hipped, dome…), where its footprint can carry one. On: every roof flat, a little quicker and lighter.">▭ flat roofs</Pill>
+          <Pill tint="emerald" active={url.colors === 'plain'} onClick={() => setUrl({ colors: url.colors === 'plain' ? 'source' : 'plain' })}
+            title="Off: the wall and roof colours a building states. On: one wall colour and one roof colour for all.">◻ plain colours</Pill>
+          <Select value={facade || 'default'} onValueChange={(v) => setUrl({ facade: v === 'default' ? '' : v })}>
+            <SelectTrigger size="sm" className="h-7 text-xs" title="The colour of a wall that states none" data-testid="buildings-facade">
+              <span className="size-3 rounded-sm border" style={{ background: `#${facade || 'ded8cd'}` }} aria-hidden="true" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FACADES.map(([v, l]) => <SelectItem key={v} value={v || 'default'}>walls: {l}</SelectItem>)}
+              {facade && !FACADES.some(([v]) => v === facade) && <SelectItem value={facade}>walls: #{facade}</SelectItem>}
+            </SelectContent>
+          </Select>
+          <Select value={url.ground} onValueChange={(v) => setUrl({ ground: v as typeof url.ground })}>
+            <SelectTrigger size="sm" className="h-7 text-xs" data-testid="buildings-ground"
+              title="What buildings stand on. Terrain: Mapterhorn, in ellipsoidal heights (as Cesium World Terrain expects) or in sea-level heights. Ellipsoid: no terrain is read, tiles come quicker; for a view without terrain.">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="mapterhorn-ellipsoid">ground: terrain</SelectItem>
+              <SelectItem value="none">ground: ellipsoid</SelectItem>
+              <SelectItem value="mapterhorn">ground: terrain, sea level</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={url.parents} onValueChange={(v) => setUrl({ parents: v as typeof url.parents })}>
+            <SelectTrigger size="sm" className="h-7 text-xs" data-testid="buildings-parents"
+              title="What is drawn before the full detail (zoom 14) loads. All buildings: Overture's coarse tiles as they are. Large buildings: the coarse tiles without their smallest buildings (lighter). Nothing: full detail only, from about 5 km.">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="full">from afar: all buildings</SelectItem>
+              <SelectItem value="thin">from afar: large buildings</SelectItem>
+              <SelectItem value="none">from afar: nothing</SelectItem>
+            </SelectContent>
+          </Select>
+          <Pill tint="emerald" active={url.transform === 'meshopt'} onClick={() => setUrl({ transform: url.transform === 'meshopt' ? '' : 'meshopt' })}
+            title="Compression. Off: plain GLB, gzipped on the wire. On: Meshopt, quantized and compressed tiles, a quarter of the memory once loaded.">⇩ meshopt</Pill>
+        </PillGroup>
+      )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Pill tint="blue" active={rawUrlMode} onClick={toggleRawUrlMode} title="ON: field holds the RAW dataset URL — wrapped with the current format+cache+params. OFF: a ready middleware/tileset URL, loaded as-is.">

@@ -23,6 +23,7 @@ import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as splat from '@playcanvas/splat-transform';
 import { decompressGlb, CORS, fetchSource } from '../core/index.js';
+import { nameParam, nameFromTilesetUrl, firstName, stampName } from './tileset-name.js';
 import { IDENT, parseBbox, orientBox, extractTilesetJson, extractZip, extractLas, extractMeshDocument, extractSplats } from '../core/extract-core.js';
 
 // Resolve the PDAL binary for /extract/copc. Prefer $PDAL_BIN, then the pixi-global shim (`pixi global
@@ -80,6 +81,8 @@ export async function handleExtract(req, res, u) {
     // world transform and points at the original tile). Works for splats too.
     if (kind === 'tileset') {
       const { tileset, tiles } = await extractTilesetJson(o);
+      const of = nameFromTilesetUrl(url);
+      stampName(tileset, firstName(nameParam(u.searchParams), of ? `${of} (crop)` : 'Crop'));
       res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="crop-tileset.json"',
         'X-Extract-Tiles': String(tiles), 'Access-Control-Expose-Headers': 'X-Extract-Tiles', ...CORS });
       res.end(JSON.stringify(tileset)); return true;

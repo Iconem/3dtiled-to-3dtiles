@@ -212,6 +212,44 @@ rotated 45°, for Cesium for Unreal:
 http://localhost:3001/stream/tileset.json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpotree%2Fpotree%2Fdevelop%2Fpointclouds%2Flion_takanawa%2Fcloud.js&format=potree&lon=2.2945&lat=48.8584&alt=100&heading=45
 ```
 
+## Tileset names (`&name=`)
+
+Every `tileset.json` the server answers carries a name, so a client has something better to show than a
+URL.
+
+**Where it is written.**
+
+- `tileset.metadata`, in a property with the 3D Tiles 1.1 semantic `NAME`. The class is in `schema`. This is
+  what the Blender add-on and CesiumJS read first.
+- `asset.extras.name`, for readers that do not know metadata.
+
+A 3D Tiles 1.0 tileset gets `asset.extras.name` only: metadata is a 1.1 feature. A tileset that already has a
+schema or a root metadata entity keeps them. The name is added beside them, never in their place.
+
+**Where it comes from**, in this order:
+
+1. `&name=<text>` on the request.
+2. The source's own name: the `name` of a Potree cloud, or the name an upstream tileset gives itself
+   (`/proxy`, `/gltf`, `/3dtiles-tools`, packages).
+3. A readable piece of the address: the file stem (`autzen.copc.laz` gives `autzen`), or the folder of an
+   entry file (`lion/cloud.js` gives `lion`).
+4. The format, such as `COPC point cloud`.
+
+A share-link token or an opaque id is never used as a name. The query string of a source is never read for it.
+`/buildings` is `Buildings (Overture Maps)` and `/bing` is `Bing Maps 3D`.
+
+```
+GET /stream/tileset.json?format=copc&url=<SRC>&name=Autzen%20stadium
+```
+
+**In a mosaic** (`/aggregate`), the root is named after its set, or `Mosaic of N datasets` when the set states
+no name. Each group tile has a short name too, such as `Estonia: 113 datasets`. Each dataset keeps the name
+its manifest gives it, and the server passes that name to the dataset's own tileset as `&name=` on the leaf's
+`content.uri`. So a client that opens one dataset of a mosaic sees the manifest's name, not a file name.
+
+`&name=` only changes the name. It is not part of any cache key, so a dataset opened with and without a name
+is read and cached once. It is never sent to the source or to an upstream host.
+
 ## Hierarchy statistics & visualization (`/stats`, `/hierarchy`)
 
 `GET /stats/tileset.json?url=<any tileset.json>[&maxNodes=4000][&maxDepth=32]` walks a tileset's tile

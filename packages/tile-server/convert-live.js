@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { convert, detectFormat } from '../convert/index.js';
 import { isRemote, mirrorRemote } from '../convert/fetch-source.js';
 import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference } from '../core/index.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
 const CACHE = path.join(os.tmpdir(), '3dtiles-live-cache');
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
@@ -109,6 +110,8 @@ export async function handleConvert(req, res, u) {
     const placed = fmt !== 'geosplats' && applyPlacement(tileset.root, u.searchParams, `convert:${fmt}`);
     applyVerticalOffset(tileset.root, u.searchParams, `convert:${fmt}`);
     stampGeoreference(tileset, u.searchParams, placed);
+    // the name, on the served JSON only like the placement: `&name=`, else the source's own, its file stem, its format
+    stampName(tileset, firstName(nameParam(u.searchParams), tilesetOwnName(tileset), sourceName(src), formatName(fmt)));
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(tileset));
     return true;

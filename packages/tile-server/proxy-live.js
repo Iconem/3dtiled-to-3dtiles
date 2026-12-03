@@ -25,6 +25,7 @@
  * browser would resolve a relative link, since query strings aren't part of path resolution at all.
  */
 import { CORS, sendErr } from '../core/index.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
 /**
  * Hosts whose API key is added HERE, from the server's environment, on the way out — the rewritten
@@ -90,6 +91,9 @@ export async function handleProxy(req, res, u) {
       try { json = JSON.parse(buf.toString('utf8')); } catch { json = null; }
       if (json && json.asset && json.root) {
         rewriteTree(json.root, url);
+        // `&name=` is ours: it is read here and never part of `url`, the only thing the upstream host is asked.
+        // Else the upstream tileset's own name, else a readable piece of its address (never a share-link token).
+        stampName(json, firstName(nameParam(u.searchParams), tilesetOwnName(json), sourceName(url), formatName()));
         res.writeHead(upstream.status, { 'Content-Type': 'application/json', ...CORS });
         res.end(JSON.stringify(json));
         return true;

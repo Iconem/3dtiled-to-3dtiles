@@ -37,6 +37,7 @@ import { pathToFileURL } from 'node:url';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { fetchSource, fetchSourceRange, crsToEcef, epsgOfCrs, ensureCrs, llhToEcef, densityError, DENSITY_K } from '../core/index.js';
 import { isGridVpc, parseGridVpc } from './vpc-grid.js';
+import { sourceName } from './tileset-name.js';
 
 /** Past this extent a box is sampled on a grid: its faces follow the ellipsoid (as copc-live's curved placement does). */
 const CURVED_MIN_EXTENT = 20000;
@@ -409,7 +410,9 @@ export function vpcToSet(parsed, sorted = { copc: [], skipped: [], sniffed: 0 },
     throw Object.assign(new Error(`no streamable COPC item in this VPC (${parsed.items} items: ${why}). ${hints.join(' ')}`.trim()), { status: 422, detail: { vpc: report } });
   }
   const name = label || (url ? decodeURIComponent(pathOf(url).split('/').pop()) : 'Virtual point cloud');
-  return { set: { label: name, ...(label ? { title: String(label) } : {}), entries, manifest: true, local: false, provider: null, attribution: null }, report };
+  // the mosaic's name: the label the VPC states, else its file's stem (never a share-link token: sourceName)
+  const title = label ? String(label) : sourceName(url);
+  return { set: { label: name, ...(title ? { title } : {}), entries, manifest: true, local: false, provider: null, attribution: null }, report };
 }
 
 // ── the overview, and what a file is worth once the overview shows ───────────────────────────────
