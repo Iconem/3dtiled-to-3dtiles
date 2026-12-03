@@ -17,7 +17,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   is, and the choices are in the page URL (`roofs=`, `colors=`, `facade=`, `ground=`, `parents=`).
 - **Desktop: the "Update available" toast shows progress**: a bar with percent and MB while the update downloads,
   then "Verifying…". It sat on "Starting the download…" because Electrobun 2.0.8 no longer reports bytes; the
-  app now watches the update folder grow. Not yet run against a real update.
+  app now watches the update folder grow. Checked on a real update here: Preparing for 20 s, the bar from 1 % to
+  96 % over 95 s, Verifying for 22 s, then ready.
 - **Docs:** [Upstream threads](/docs/guide/planning/upstream-threads), the issues and pull requests this project
   follows, with their state. On the buildings page: the twelve roof shapes drawn, with their French names; which
   open tile sets carry roof shapes; what Time Atlas (Venice Time Machine) serves.
