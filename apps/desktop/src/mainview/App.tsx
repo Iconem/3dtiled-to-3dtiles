@@ -298,8 +298,11 @@ export function App() {
     const t = setInterval(probe, 10_000);
     return () => { stop = true; clearInterval(t); };
   }, []);
-  // The terrain service's state for its pill, asked every 10 s (the Terrain tab asks more often while it is open).
+  // The terrain service's state for its pill: asked every 10 s, every 0.7 s while it starts, and taken from every
+  // answer the Terrain tab gets, so the pill and the tab change together.
   const [terrainState, setTerrainState] = useState<{ state: string; installed: boolean; port: number | null } | null>(null);
+  const onTerrainStatus = useCallback((s: { state: string; installed: boolean; port: number | null }) => setTerrainState({ state: s.state, installed: s.installed, port: s.port }), []);
+  const terrainStarting = terrainState?.state === 'starting';
   useEffect(() => {
     if (!pickerAvailable() || !pickerRpc) return;
     let stop = false;
@@ -308,9 +311,9 @@ export function App() {
       if (!stop && s) setTerrainState({ state: s.state, installed: s.installed, port: s.port });
     };
     void probe();
-    const t = setInterval(probe, 10_000);
+    const t = setInterval(probe, terrainStarting ? 700 : 10_000);
     return () => { stop = true; clearInterval(t); };
-  }, []);
+  }, [terrainStarting]);
   const terrainPill = !terrainState ? null
     : terrainState.state === 'running' ? { text: 'Running', title: `The terrain service is running on port ${terrainState.port}`, dot: 'bg-success', cls: '' }
     : terrainState.state === 'starting' ? { text: 'Starting…', title: 'The terrain service is starting', dot: 'bg-warning', cls: AMBER_OUTLINE }
@@ -405,7 +408,7 @@ export function App() {
           <TabsContent value="stream" id="panel-stream" keepMounted><StreamTab app={app} /></TabsContent>
           <TabsContent value="export" id="panel-export" keepMounted><ExportCard app={app} /></TabsContent>
           <TabsContent value="tile" id="panel-tile" keepMounted><TilerCard app={app} onStream={() => setTab('stream')} /></TabsContent>
-          <TabsContent value="terrain" id="panel-terrain" keepMounted><TerrainTab app={app} active={tab === 'terrain'} /></TabsContent>
+          <TabsContent value="terrain" id="panel-terrain" keepMounted><TerrainTab app={app} active={tab === 'terrain'} onStatus={onTerrainStatus} /></TabsContent>
           <TabsContent value="library" id="panel-library" keepMounted><LibraryTab app={app} /></TabsContent>
         </Tabs>
 

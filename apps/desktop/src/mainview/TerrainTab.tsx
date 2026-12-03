@@ -514,8 +514,10 @@ function SourceRow({ s, base, keyParam, keyField, condensed, onPatch, onRemove }
 
 const CONDENSED_KEY = '3dtiled-desktop-terrain-condensed';
 
-export function TerrainTab({ app, active }: { app: AppModel; active: boolean }) {
+export function TerrainTab({ app, active, onStatus }: { app: AppModel; active: boolean; onStatus?: (s: TerrainServiceStatus) => void }) {
   const svc = useService(active, app.say);
+  // the header pill reads the same answer as this tab, so both change together (a start from here, a stop…)
+  useEffect(() => { if (svc.st && pickerAvailable()) onStatus?.(svc.st); }, [svc.st, onStatus]);
   const base = svc.st?.state === 'running' ? svc.st.url ?? '' : '';
   const [list, setList] = useState<TerrainSource[]>(load);
   const change = useCallback((f: (l: TerrainSource[]) => TerrainSource[]) => setList((l) => { const next = f(l); save(next); return next; }), []);
