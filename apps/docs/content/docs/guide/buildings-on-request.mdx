@@ -1,6 +1,6 @@
 ---
 title: "Buildings on request (Overture Maps)"
-description: "The tile server's /buildings endpoint: Overture Maps building footprints, extruded into OGC 3D Tiles with gabled, hipped and other roofs when a tile is asked for, so any 3D Tiles client gets city-wide buildings. Also from any other vector tile source, such as Time Atlas' Venice. How to use it, how it is built, what it costs, and what is still open."
+description: "The tile server's /buildings endpoint: Overture Maps building footprints, extruded into OGC 3D Tiles with gabled, hipped and other roofs when a tile is asked for, so any 3D Tiles client gets city-wide buildings. Also from any other vector tile source, and with landmark models from Open Landmarks. How to use it, how it is built, what it costs, and what is still open."
 ---
 
 <InlineTOC items={toc} />
@@ -8,7 +8,8 @@ description: "The tile server's /buildings endpoint: Overture Maps building foot
 `/buildings/tileset.json` is one tileset for the whole world. The tile server makes each tile when a client
 asks for it, from [Overture Maps](https://overturemaps.org/)' building footprints, and keeps it. Nothing is
 imported or converted beforehand. With `&source=` the footprints come from
-[another vector tile source](#other-vector-tile-sources) instead: Venice in 2024 or in 1808, from Time Atlas.
+[another vector tile source](#other-vector-tile-sources) instead. With `&landmarks=1` a
+[landmark model](#landmark-models) stands in for the block of a famous building.
 
 <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/pr-buildings-roofs-freiburg-cesium.jpg" alt="Freiburg in stock CesiumJS: Overture buildings from /buildings/tileset.json, with gabled and hipped roofs, the minster in the source’s own colours" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
 
@@ -30,18 +31,18 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 
 ```
 GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
-                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1]
-                           [&source=<template | TileJSON | name>&bbox=<w,s,e,n>[&layer=][&height=]…]
+                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1][&landmarks=1]
+                           [&source=<template | TileJSON>&bbox=<w,s,e,n>[&layer=][&height=]…]
 ```
 
 Give that URL to CesiumJS, Cesium for Unreal or Unity, 3DTilesRendererJS, or the viewer (the **🏢 Buildings**
-pill has Paris, Freiburg and Manhattan, and Venice from Time Atlas). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
+pill has Paris, Montmartre, Freiburg and Manhattan). It can also be one child of an [`/aggregate`](/docs/guide/meta-tilesets)
 set, for example under a photogrammetry scan.
 
 In the **desktop app**: *Stream live*, format menu, **Buildings (Overture Maps)**, under the rule with the
 aggregate sets. *Advanced* then has the options below as menus (roofs, ground, colours, wall colour, what is
-drawn from afar, compression, attributes) and a *Source* menu (Overture, or one of the Time Atlas layers). *Place on globe*
-holds the height move (`dz`). The Library's *Samples* have the two Venice layers. Copy the URL into Blender,
+drawn from afar, compression, attributes, landmarks). *Place on globe*
+holds the height move (`dz`). Copy the URL into Blender,
 Unreal or any other client.
 
 | Parameter | Default | Meaning |
@@ -55,6 +56,7 @@ Unreal or any other client.
 | `parents` | `full` | The coarse tiles at zooms 12 and 13. `full` keeps Overture's coarse tiles as they are. `thin` drops their smallest buildings (lighter: a coarse tile of a dense city is 9 to 13 MB plain when full). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
 | `lean` | `0` | `1` leaves the normals, the feature ids and the attribute table out of every tile: half the vertex bytes (see [Lean tiles](#lean-tiles)). `normals` or `ids` leaves out only that one. |
+| `landmarks` | `0` | `1` puts the models of [Open Landmarks](#landmark-models) in place of the footprints they replace. `low` takes their light version. |
 | `source` | Overture | Another vector tile source: see [Other vector tile sources](#other-vector-tile-sources) for it and for `bbox`, `layer`, `minzoom`, `maxzoom`, `buffer`, `height`, `height_attr`, `min_height_attr` and `attribution`. |
 | `name` | by source | What the tileset is called (`asset.extras.name` and the root metadata). |
 
@@ -145,12 +147,11 @@ ground, walls, roofs, the attribute table, the tree.
 GET /buildings/tileset.json?source=https://example.org/tiles/{z}/{x}/{y}.pbf&bbox=12.30,45.40,12.37,45.46
                            [&layer=<name>][&minzoom=][&maxzoom=][&buffer=<4096ths>]
                            [&height=<m>][&height_attr=<name>][&min_height_attr=<name>][&attribution=<text>]
-GET /buildings/tileset.json?source=timeatlas:venice-2024
 ```
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `source` | | An XYZ template with `{z}`, `{x}` and `{y}`, the URL of a TileJSON, or a [name](#named-sources). http or https only. |
+| `source` | | An XYZ template with `{z}`, `{x}` and `{y}`, or the URL of a TileJSON. http or https only. |
 | `bbox` | the TileJSON's `bounds` | `west,south,east,north` in degrees. Required for a template. |
 | `layer` | every layer | The layer that holds the footprints, or a few with commas. Only polygons are read. |
 | `minzoom`, `maxzoom` | 14, 14 | The zooms the source has. It is read at zoom 14, so 14 must be among them. |
@@ -183,54 +184,41 @@ What differs from Overture, and why:
   URL, with no user name or password in it. A key in the template's query is kept out of logs and error messages,
   but it is part of every URI of the tileset, as the client must send it back.
 
-### Named sources
+There are no named sources. Two layers of Venice from Time Atlas had a short name for a day (2026-12-03); they
+were taken out, as they belong with the terrain viewer. What was learnt of that source is
+[below](#time-atlas-venice-time-machine).
 
-| Name | What | Height | Credit |
-|---|---|---|---|
-| `timeatlas:venice-2024` | The building footprints of Venice in 2024 | Measured: joined from Time Atlas' records, 12 m where there is none | © Time Atlas / EPFL — Footprints of contemporary buildings from 2024, CC BY-SA 4.0 |
-| `timeatlas:venice-1808` | The parcels of the Napoleonic cadastre, 1808 | 4 m: a cadastre drawn in relief, not buildings | © Time Atlas / EPFL — Parcels of 1808, CC BY-SA 4.0 |
+## Landmark models
 
-A name fills the template, the zooms (11 to 21), the box of Venice, the buffer (256) and the credit. A parameter
-on the request still wins: `&height=8`, `&height_attr=max_height`, `&parents=none`.
+`&landmarks=1` draws a hand-made model where [Open Landmarks](https://open-landmarks.benmaps.fr) has one, in
+place of the extruded footprint. Read on 2026-12-04: 24 approved models, all in Paris (Sacré-Cœur, the Eiffel
+Tower, the Arc de Triomphe, Notre-Dame and others).
 
-[Time Atlas](https://timeatlas.eu/) is the Venice Time Machine's atlas, made at EPFL. Its
-[terms](https://timeatlas.eu/terms) grant use for research and teaching, with enrichments under CC BY-SA 4.0
-unless stated otherwise. The 2024 footprints cite
-[doi.org/10.5075/epfl-thesis-11172](https://doi.org/10.5075/epfl-thesis-11172); the root tileset has that link
-in `asset.extras.about`.
+<img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-landmarks-paris-cesium.jpg" alt="Paris in stock CesiumJS with landmarks=1: the Eiffel Tower and the Palais de Chaillot as Open Landmarks models among the extruded Overture buildings" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
 
-**The heights of 2024.** The footprint tiles carry an id and nothing else. Time Atlas has one record per building
-in the dataset `venice-contemporary-cloudpoints`, measured from an aerial point cloud: `max_height`,
-`mean_height`, sometimes a name. A record does not name its footprint. It names a point of interest, and points
-of interest are served as vector tiles. So the join is by place:
+- **Which buildings go.** A model comes with the outline of what it replaces. A footprint whose middle lies in
+  that outline is left out, building or part. Open Landmarks keys its models by OpenStreetMap id and by the ids
+  of one Protomaps build, not by Overture id, so the match is by place.
+- **Where the model stands.** At its anchor, on the lowest ground under its outline, as a building does. It is
+  in metres, east, up and south, with its base at zero, so it needs no rotation.
+- **Which tile holds it.** The zoom 14 tile that holds the anchor. A neighbour the outline reaches into only
+  leaves its footprints out. Coarse tiles (zooms 12 and 13) keep the extruded block: the model appears when the
+  full detail loads.
+- **In the table.** One feature: `id` is `open-landmarks:<name>`, `class` is `landmark`, `roof` and
+  `height_source` are `model`. Its colours are the model's four or five flat materials (stone, trim, window,
+  metal). There are no textures.
+- **`landmarks=low`** takes the light version: about 6,000 triangles and 200 kB, against 30,000 to 40,000 and
+  1.3 MB. The Sacré-Cœur tile is 11.5 MB plain without, 11.7 MB with the light model, 13.3 MB with the detailed
+  one.
+- **Caching.** The list of models may change, so with `landmarks` no answer is `immutable`: an hour, as for
+  another source. The server keeps the release pointer for an hour, and the models for as long as they fit in
+  96 MB. When Open Landmarks does not answer, the tile is built without, sent with a one-minute cache, and not
+  kept.
+- **Credit.** A tile with a model adds "landmark models © Open Landmarks contributors (CC-BY-4.0)" to its
+  `asset.copyright`, with the licences of the models it holds, and lists them in `asset.extras.landmarks`.
 
-- The records are read once: one request for all 7,334 (2 MB gzipped). They are kept on disk for 30 days, in
-  `.local/buildings-cache/` (`BUILDINGS_CACHE_DIR` moves it). It must be one page: read in pages of 2,000, the
-  list repeats some records and misses others.
-- Each building tile reads the points of interest of the same tile: one more request.
-- A point's heights go to the footprint it lies in. A point in no footprint (the centre of a building around a
-  courtyard) goes to the nearest footprint without a height whose box holds it.
-
-In the central tile (14/8753/5865) 3,372 of 3,422 buildings get a height that way. The others get 12 m.
-`mean_height` is the default: a flat block as high as the roof is on average, so the volume is right.
-`&height_attr=max_height` gives the top of each building, chimneys included (the campanile of San Marco is
-73 m by the first, 97 m by the second). When Time Atlas does not answer, the tile is built with 12 m everywhere,
-sent with a one-minute cache, and not kept.
-
-**No roof shape.** A footprint in the vector tile carries only an `id`, and a record only the two heights and
-sometimes a name (read on 2026-12-03). So every roof is flat. The gap between `max_height` and `mean_height` hints
-at a pitched roof, but says nothing of its shape or its ridge.
-
-A join by id would need a request per building (record, then observation, then footprint), about 1,700 for one
-tile. That is not done.
-
-**The parcels of 1808** cover the ground from wall to wall: houses, courtyards, streets and canals are all
-parcels, and the tiles say nothing of which is which. At one height they read as a slab with the parcel lines
-cut in it, not as a city. Telling them apart needs the cadastre's records (owner, use), joined as the heights of
-2024 are. That is not done.
-
-**Not here.** The street network of 1808 is lines. The parishes of 1740 and the medieval ownership zones are
-areas, not buildings. Asking for one answers 400 and says so.
+Checked in CesiumJS over Montmartre: the basilica stands where its blocks were, and a click names it. Not
+checked: a model on a steep slope, and the 3DTilesRendererJS and Blender views.
 
 ## Roofs
 
@@ -435,6 +423,22 @@ a growing array of plain numbers, then was copied. The mesh is now written strai
 on the three tiles above, same bytes out: 16 to 33 % less mesh time for Paris, 45 % less for Manhattan, 4 % less
 for Freiburg, where cutting roofs is most of the work. (The table above was measured before that change.)
 
+**A second pass, 2026-12-04.** Five more small changes, again with the same bytes out:
+
+- `Math.sqrt` in place of `Math.hypot` where footprint rings are cleaned (it was 11 % of the time);
+- a wall and a flat cap are written straight into the mesh, without a list of corners first;
+- the mesh's arrays are handed over as views, not copies;
+- a text column of the attribute table is encoded in one call, not one per building (it was 8 %);
+- the GLB is gzipped at level 1, not 5.
+
+The whole of one tile (decode, mesh, GLB), best of 12 runs before and after: central Paris 54 → 37 ms, Manhattan
+74 → 52 ms, Paris at zoom 13 130 → 85 ms; with meshopt 70 → 55, 102 → 75 and 169 → 125 ms. The machine was busy,
+so read these as ratios: about a third less. Gzip is not in those figures. On the Paris tile it took 98 ms at
+level 5, more than building the tile, and takes 54 ms at level 1, for 3 % more bytes.
+
+What is left, in order: garbage from the vector tile decoder (a point object per vertex), the trigonometry
+that takes each footprint point to metres (6 %), and the meshopt encoder itself. None is a small change.
+
 **Could it go faster?** A tile is already built in one pass over all its buildings, and tiles are built side by
 side, one per worker thread. Building one tile's roofs on several threads would not help a busy server, whose
 cores are taken by other tiles. What a first tile waits for is the network: the vector tile and, most of all, an
@@ -476,8 +480,8 @@ Rendered meshes are probably a *Produced Work*, which needs attribution only. A 
 table (ids, heights) may count as a *Derivative Database*, and share-alike would apply to it if published. This
 is an open question, not legal advice.
 
-Time Atlas' layers are **CC BY-SA 4.0**, for research and teaching (see [Named sources](#named-sources)). The
-credit is in `asset.copyright` in the same way. For any other `source`, the credit is what `&attribution=` or
+Open Landmarks' models are **CC BY 4.0** for most, CC BY-SA 3.0 for a few; each tile names the licences of
+the models it holds. For another `source`, the credit is what `&attribution=` or
 the TileJSON says: the licence is the source's own, and yours to check.
 
 ## Limits and what comes next
@@ -498,14 +502,12 @@ the TileJSON says: the licence is the source's own, and yours to check.
 - **Tile regions** allow 500 m above the highest ground for buildings; nothing is taller today except a few
   towers, which a client may cull when only their top is in view.
 - **A z14 tile is not split further.** The densest ones measured stay under 10 MB uncompressed with Overture.
-  The 1808 parcels of central Venice are 13,800 in one tile: 22 MB uncompressed, about 5 MB on the wire.
 - **Another source is read at zoom 14 only.** A source that stops at zoom 13, or whose buildings only appear at
   15, is refused. A footprint more than a tile wide whose end reaches less than the stated `buffer` into a tile
   loses that end; `buffer=0` has no such case.
-- **Landmark models.** A flag could replace a building by its model from
-  [Open Landmarks](https://open-landmarks.benmaps.fr), matched by its OpenStreetMap or Overture id. Not built.
-- **Time Atlas heights at a tile edge.** A building's point of interest is read from the building's own tile. A
-  building drawn by one tile whose point lies in the next gets the default height.
+- **Landmark models are few, and matched by place.** Open Landmarks has 24 approved models, all in Paris, and
+  64 more in review (Paris, San Francisco, London), which are not read. A building whose middle falls outside
+  the model's outline stays, and may stand inside the model.
 
 ## Open questions
 
@@ -554,7 +556,8 @@ Overture's tiles are the open tile set that carries all of them, and they follow
 ### Time Atlas (Venice Time Machine)
 
 [Time Atlas](https://timeatlas.eu/) publishes historical maps of Venice with an open API. Read on 2026-12-03.
-Two of its layers are [named sources](#named-sources) of this endpoint.
+Two of its layers were named sources of this endpoint for a day; a layer can still be read with `&source=` and
+its template.
 
 - **Ten maps of Venice.** Five are scans, served as raster tiles: Harvard and Ughi (1729), Bertoja (1834),
   Clarke (1838), Leventhal (1846). The Napoleonic cadastre (1808) has a scan, a parcel layer and a street layer.
@@ -573,8 +576,9 @@ Two of its layers are [named sources](#named-sources) of this endpoint.
   2024 and a parcel of 1808 on the same ground are two features with two ids.
 
 So a date is a layer here: one tileset per map, not every date in each tile, and no building repeated across
-dates inside a layer. `/buildings` reads a layer as any XYZ source, with a height per footprint joined from the
-records by place (2024), or a fixed height where there is none (the 1808 parcels).
+dates inside a layer. `/buildings` can read a layer as any XYZ source, at one height for all (`&height=`). The
+join of measured heights by place went with the named sources; it gave a height to 3,372 of the 3,422 buildings
+of the central tile.
 
 The [terms](https://timeatlas.eu/terms) grant use for research and teaching. Enrichments are CC BY-SA 4.0 unless
 stated otherwise; sources may have their own rights. The 2024 footprints cite

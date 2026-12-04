@@ -322,12 +322,7 @@ reloads the tileset and keeps the camera.
 | **from afar** | `parents=thin`, `parents=none` | `parents=`, always sent: all buildings of the coarse tiles (`full`), the large ones only (`thin`), or nothing before full detail (`none`) |
 | **meshopt** | `transform=meshopt` | `transform=meshopt`; off, plain GLB gzipped on the wire |
 | **lean** | `lean=1` | `lean=1`: tiles without normals, feature ids and attribute table, half the vertex bytes. 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building |
-
-Two more pills read other footprints than Overture's, over Venice
-([Time Atlas](/docs/guide/buildings-on-request#named-sources), EPFL, CC BY-SA 4.0): **Venice 2024 (Time Atlas)**,
-buildings with measured heights (`source=timeatlas:venice-2024`), and **Venice 1808 parcels (Time Atlas)**, the
-Napoleonic cadastre 4 m high (`source=timeatlas:venice-1808`). The options above apply to them too. **from afar**
-is sent for them only when it asks for less than all buildings: the server knows which layer has coarse tiles.
+| **landmarks** | `landmarks=1` | `landmarks=1`: a model from [Open Landmarks](/docs/guide/buildings-on-request#landmark-models) in place of a famous building's block (Paris so far). The **Montmartre** pill flies to one |
 
 ### Aggregate 🧩
 

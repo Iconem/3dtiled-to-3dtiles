@@ -3,8 +3,8 @@
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
  *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
- *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1|normals|ids]
- *                              [&source=<template with {z}/{x}/{y} | TileJSON URL | timeatlas:venice-2024>&bbox=<w,s,e,n>
+ *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1|normals|ids][&landmarks=1|low]
+ *                              [&source=<template with {z}/{x}/{y} | TileJSON URL>&bbox=<w,s,e,n>
  *                               [&layer=][&minzoom=][&maxzoom=][&buffer=][&height=][&height_attr=][&min_height_attr=][&attribution=]]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
  *   GET /buildings/<z>/<x>/<y>.glb    one tile's buildings (zooms 12 to 14)
@@ -23,11 +23,14 @@
  * of the two): 16 bytes per vertex instead of 32, for a client that shades faces itself and picks no building.
  * Blender does; CesiumJS draws a tile without normals unlit.
  *
+ * `&landmarks=1` puts the models of Open Landmarks in place of the footprints they replace (buildings/landmarks.js),
+ * in the full-detail tiles; `low` takes their lighter version. Their list may change, so nothing is then `immutable`.
+ *
  * A release of Overture never changes. A tileset asked for without `release` resolves the latest one and names it
  * in every URI it hands out, so fragments and tiles are cached for good (`immutable`), by the client and here.
  *
  * `&source=` reads the footprints from another vector tile source instead (buildings/xyz-source.js): an XYZ template
- * with `&bbox=`, a TileJSON, or a short name such as `timeatlas:venice-2024`. Such a source may change, so nothing of
+ * with `&bbox=`, or a TileJSON. Such a source may change, so nothing of
  * it is `immutable`: every answer is kept for an hour, by the client and here.
  *
  * Every tileset below the root says so: `asset.extras.part = { of: <root name>, z, x, y }`. A client that lists
@@ -46,7 +49,7 @@ import { buildFragment, CUTS, MIN_CONTENT_ZOOM } from './buildings/tileset.js';
 import { buildingsTileTask, BUILDINGS_TASKS } from './buildings/tile-task.js';
 import { ATTRIBUTION, writeBuildingsGlb } from './buildings/glb.js';
 import { parseSource, resolveSource, sourceTile, tileMeetsBbox, sourceCopyright, MAX_FEATURES } from './buildings/xyz-source.js';
-import { timeAtlasHeightPoints } from './buildings/timeatlas-heights.js';
+import { landmarksFor, landmarksCredit } from './buildings/landmarks.js';
 import { nameParam, stampName, NAME_PARAM } from './tileset-name.js';
 
 /** What the root tileset is called (tileset-name.js); `&name=` on the request replaces it. */
@@ -57,10 +60,8 @@ const gzipAsync = promisify(gzip);
 export const DEFAULT_TERRAIN = 'mapterhorn-ellipsoid';
 const FOREVER = { 'Cache-Control': 'public, max-age=31536000, immutable' };
 const AN_HOUR = { 'Cache-Control': 'public, max-age=3600' };
-const A_MINUTE = { 'Cache-Control': 'public, max-age=60' };   // a tile built without its height join
+const A_MINUTE = { 'Cache-Control': 'public, max-age=60' };   // a tile built without something it asked for
 const HOUR_MS = 3600 * 1000;
-/** Height joins a named source may ask for (xyz-source.js NAMED_SOURCES): tile → points with attributes. */
-const JOINS = { 'timeatlas-heights': timeAtlasHeightPoints };
 
 const tiles = sizedLru(256 * 1024 * 1024);       // finished GLBs (and their gzip), by release, tile and options
 const fragments = sizedLru(32 * 1024 * 1024);    // tileset JSON text
@@ -96,17 +97,18 @@ async function options(u) {
   const facade = (u.searchParams.get('facade') || '').replace(/^#/, '').toLowerCase();
   if (facade && !/^[0-9a-f]{6}$/.test(facade)) throw bad('facade is a colour as rrggbb');
   const lean = one(u, 'lean', ['0', '1', 'normals', 'ids']);
-  // a source's coarse tiles are read only when asked for, or when its entry in the table says so
-  const parents = source ? one(u, 'parents', [source.parents ?? 'none', 'full', 'thin', 'none']) : one(u, 'parents', ['full', 'thin', 'none']);
+  const asLandmarks = one(u, 'landmarks', ['0', '1', 'detail', 'low']), landmarks = asLandmarks === '0' ? null : asLandmarks === 'low' ? 'low' : 'detail';
+  // a source's coarse tiles are read only when asked for
+  const parents = source ? one(u, 'parents', ['none', 'full', 'thin']) : one(u, 'parents', ['full', 'thin', 'none']);
   // every URI below the root names the release, so what it points to never changes
   const query = (source ? `?${source.query}` : `?release=${release}`) + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (roofs ? '' : '&roofs=flat')
-    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '') + (lean !== '0' ? `&lean=${lean}` : '');
-  return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', normals: lean !== '1' && lean !== 'normals', ids: lean !== '1' && lean !== 'ids', query, source,
+    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '') + (lean !== '0' ? `&lean=${lean}` : '') + (landmarks ? `&landmarks=${landmarks === 'low' ? 'low' : '1'}` : '');
+  return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', normals: lean !== '1' && lean !== 'normals', ids: lean !== '1' && lean !== 'ids', landmarks, query, source,
     rootName: source ? source.name : BUILDINGS_NAME };
 }
 
-/** What is kept of a source that may change is kept for the hour it was read in; Overture's, for good. */
-const keyOf = (o, z, x, y) => (o.source ? `${o.query}|${Math.floor(Date.now() / HOUR_MS)}|${z}/${x}/${y}` : `${o.query}|${z}/${x}/${y}`);
+/** What is kept of a source that may change (or with landmark models) is kept for the hour it was read in; Overture's, for good. */
+const keyOf = (o, z, x, y) => (o.source || o.landmarks ? `${o.query}|${Math.floor(Date.now() / HOUR_MS)}|${z}/${x}/${y}` : `${o.query}|${z}/${x}/${y}`);
 
 /** Mark a tileset below the root as a piece of the root's dataset (see the file comment). */
 export function stampPart(ts, of, z, x, y) {
@@ -135,11 +137,12 @@ async function fragmentText(z, x, y, o) {
       // the tree cannot ask a template which coarse tiles it has: every one in the source's zooms is there
       hasContent: async (tz) => o.parents !== 'none' && tz >= s.minzoom,
       margin: Math.max(BUFFER, s.buffer / 4096), copyright: sourceCopyright(s),
-      extras: { source: s.label, ...(s.license ? { license: s.license } : {}), attribution: sourceCopyright(s), ...(s.about ? { about: s.about } : {}), terrain: o.terrain },
+      extras: { source: s.label, attribution: sourceCopyright(s), terrain: o.terrain },
     } : { z, x, y, query: o.query, flat, patch, dz: o.dz,
       has: (tz, tx, ty) => hasBuildings(o.release, tz, tx, ty),
       hasContent: async (tz, tx, ty) => o.parents !== 'none' && !!(await tileEntry(o.release, tz, tx, ty)),
       extras: { source: 'Overture Maps buildings', release: o.release, license: 'ODbL-1.0', attribution: ATTRIBUTION, terrain: o.terrain } });
+    if (ts && o.landmarks) { ts.asset.copyright += `, ${landmarksCredit([])}, each tile names its own`; ts.asset.extras = { ...ts.asset.extras, landmarks: 'Open Landmarks' }; }
     if (ts && z === 0) stampName(ts, o.rootName);   // the root only: the tilesets below it are its parts
     else if (ts) stampPart(ts, o.rootName, z, x, y);
     return ts ? JSON.stringify(ts) : '';
@@ -150,43 +153,40 @@ async function fragmentText(z, x, y, o) {
 /** One tile: { glb, gz } (gz filled on first use), or null when the archive has no such tile. */
 function tile(z, x, y, o) {
   return tiles(keyOf(o, z, x, y), async () => {
-    if (o.source) {
-      const t = await sourceTileGlb(z, x, y, o);
-      // built without its heights (the join did not answer): handed over, not kept
-      if (t?.partial) throw Object.assign(new Error('partial'), { partial: t });
-      return t;
-    }
+    // the models that meet a full-detail tile; when they cannot be read, the tile is built without and not kept
+    let landmarks = null, partial = false;
+    if (o.landmarks && z === MAX_ZOOM) landmarks = await landmarksFor(z, x, y, o.landmarks).catch((e) => { console.warn(`[buildings] landmarks for ${z}/${x}/${y}: ${e.message}; without`); partial = true; return null; });
+    const done = (t) => { if (t && partial) throw Object.assign(new Error('partial'), { partial: { ...t, partial: true } }); return t; };
+    if (o.source) return done(await sourceTileGlb(z, x, y, o, landmarks));
     const [mvt, patch] = await Promise.all([
       tileBytes(o.release, z, x, y),
       terrainPatch(o.terrain, z, x, y, { own: true }).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
     ]);
     if (!mvt) return null;
-    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids, release: o.release };
+    const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids, release: o.release, landmarks: landmarks?.length ? landmarks : null };
     const here = () => buildingsTileTask(args);
     const pool = tilePoolFor(BUILDINGS_TASKS);
     const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();
-    return { glb: Buffer.from(out.buffer, out.byteOffset, out.byteLength), gz: null };
+    return done({ glb: Buffer.from(out.buffer, out.byteOffset, out.byteLength), gz: null });
   }, (v) => (v ? v.glb.length * 1.3 : 0)).catch((e) => { if (e.partial) return e.partial; throw e; });
 }
 
 /** One tile of a source that is not Overture's. A tile the source lacks is an empty one: the tree said it exists. */
-async function sourceTileGlb(z, x, y, o) {
+async function sourceTileGlb(z, x, y, o, landmarks = null) {
   const s = o.source, copyright = sourceCopyright(s);
   if (!tileMeetsBbox(z, x, y, s.bbox) || z < s.minzoom) return null;
-  const [mvt, patch, points] = await Promise.all([
+  const [mvt, patch] = await Promise.all([
     sourceTile(s, z, x, y),
     terrainPatch(o.terrain, z, x, y, { own: true }).catch((e) => { console.warn(`[buildings] terrain for ${z}/${x}/${y}: ${e.message}; on the ellipsoid`); return null; }),
-    JOINS[s.join] ? JOINS[s.join](z, x, y) : [],
   ]);
-  const partial = points === null;
   const extras = { source: s.label, tile: `${z}/${x}/${y}` };
   if (!mvt) { const empty = await writeBuildingsGlb({ featureIds: [], indices: [] }, { copyright, extras }); return { glb: Buffer.from(empty.buffer, empty.byteOffset, empty.byteLength), gz: null }; }
-  const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids,
-    source: { label: s.label, copyright, layers: s.layers, buffer: s.buffer, maxFeatures: MAX_FEATURES, height: s.height, heightAttr: s.heightAttr, minHeightAttr: s.minHeightAttr, points: points?.length ? points : null } };
+  const args = { mvt, z, x, y, patch, dz: o.dz, roofs: o.roofs, colors: o.colors, facade: o.facade, thin: o.parents === 'thin', meshopt: o.meshopt, normals: o.normals, ids: o.ids, landmarks: landmarks?.length ? landmarks : null,
+    source: { label: s.label, copyright, layers: s.layers, buffer: s.buffer, maxFeatures: MAX_FEATURES, height: s.height, heightAttr: s.heightAttr, minHeightAttr: s.minHeightAttr } };
   const here = () => buildingsTileTask(args);
   const pool = tilePoolFor(BUILDINGS_TASKS);
   const out = pool ? await runTileTaskOr(pool, BUILDINGS_TASKS, 'buildingsTileTask', args, undefined, here) : await here();
-  return { glb: Buffer.from(out.buffer, out.byteOffset, out.byteLength), gz: null, partial };
+  return { glb: Buffer.from(out.buffer, out.byteOffset, out.byteLength), gz: null };
 }
 
 const acceptsGzip = (req) => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
@@ -196,7 +196,7 @@ export async function handleBuildings(req, res, u) {
   if (!u.pathname.startsWith('/buildings/')) return false;
   try {
     const o = await options(u);
-    const lasting = o.named ? FOREVER : AN_HOUR;   // a source that is not Overture's is never `named`: an hour
+    const lasting = o.named && !o.landmarks ? FOREVER : AN_HOUR;   // a source that is not Overture's is never `named`: an hour
     const asked = nameParam(u.searchParams);   // not in `o.query`: the kept text is the same under any name
     const none = o.source ? 'no buildings here: outside the source\'s bbox' : null;
 
@@ -229,7 +229,8 @@ export async function handleBuildings(req, res, u) {
     const head = { 'Content-Type': 'model/gltf-binary', ...CORS, ...(t.partial ? A_MINUTE : lasting), Vary: 'Accept-Encoding' };
     // an uncompressed tile is mostly floats that gzip to a quarter; a meshopt one is left as it is
     if (!o.meshopt && t.glb.length > 4096 && acceptsGzip(req)) {
-      const gz = await (t.gz ??= gzipAsync(t.glb, { level: 5 }));
+      // level 1: level 5 took longer than building the tile (98 ms against 37 for central Paris) for 3 % fewer bytes
+      const gz = await (t.gz ??= gzipAsync(t.glb, { level: 1 }));
       res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': gz.length });
       res.end(gz); return true;
     }

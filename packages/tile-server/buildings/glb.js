@@ -69,14 +69,15 @@ class Bin {
 }
 
 function stringColumn(bin, list) {
-  const parts = list.map((s) => enc.encode(s));
-  const offsets = new Uint32Array(parts.length + 1);
+  // one encode for the whole column: a call per string cost a twentieth of a tile's time
+  const data = enc.encode(list.join(''));
+  const offsets = new Uint32Array(list.length + 1);
+  let chars = 0;
+  for (const s of list) chars += s.length;
+  const ascii = chars === data.length;   // then a string's bytes are its characters
   let o = 0;
-  parts.forEach((b, i) => { offsets[i] = o; o += b.length; });
-  offsets[parts.length] = o;
-  const data = new Uint8Array(o);
-  o = 0;
-  for (const b of parts) { data.set(b, o); o += b.length; }
+  for (let i = 0; i < list.length; i++) { offsets[i] = o; o += ascii ? list[i].length : Buffer.byteLength(list[i]); }
+  offsets[list.length] = o;
   return { values: bin.view(data), stringOffsets: bin.view(offsets), stringOffsetType: 'UINT32' };
 }
 

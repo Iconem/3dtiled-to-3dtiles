@@ -192,7 +192,7 @@ http.createServer(async (req, res) => {
   console.log(`  3dtiles-tools  /3dtiles-tools/tileset.json?tool=implicit-to-explicit|upgrade&dir=<path>[&base=<url>]`);
   console.log(`  gltf     (per-tile glTF-Transform) /gltf/tileset.json?url=<tileset>&ops=decompress  (Draco/meshopt/KTX2 decode)`);
   console.log(`  bing     Bing Maps 3D (td1 implicit manifest) → /bing/tileset.json?g=<genid>[&decompress=1]`);
-  console.log(`  buildings  Overture Maps footprints, extruded on request → /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=none][&roofs=flat][&colors=plain][&parents=none][&transform=meshopt]  ·  another vector tile source: &source=<template with {z}/{x}/{y}>&bbox=<w,s,e,n>[&layer=][&height=][&height_attr=][&buffer=][&attribution=], or &source=timeatlas:venice-2024|timeatlas:venice-1808`);
+  console.log(`  buildings  Overture Maps footprints, extruded on request → /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=none][&roofs=flat][&colors=plain][&parents=none][&transform=meshopt]  ·  another vector tile source: &source=<template with {z}/{x}/{y}>&bbox=<w,s,e,n>[&layer=][&height=][&height_attr=][&buffer=][&attribution=], or a TileJSON  ·  &landmarks=1: Open Landmarks models in place of footprints`);
   console.log(`  extract  bbox+GE crop/extract → /extract/{las|glb|copc|tileset|zip|splat}?url=<tileset.json>&bbox=...`);
   console.log(`  proxy    generic CORS-open passthrough → /proxy?url=<absolute source URL>`);
   console.log(`  export   materialise any tileset into a local folder → POST /export {url,outDir} ${process.env.TILED_ALLOW_EXPORT === '1' ? '(enabled, loopback only)' : '(disabled — set TILED_ALLOW_EXPORT=1)'}`);

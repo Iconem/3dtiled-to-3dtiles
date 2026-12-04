@@ -4,123 +4,27 @@ description: "The upstream issues and pull requests this project follows: the on
 ---
 
 This page lists the issues and pull requests in other projects that this one depends on or follows.
-States were read from GitHub on **2026-12-03**. "Ours" means opened by `jo-chemla`.
+States were read from GitHub on **2026-12-04**. "Ours" means opened by `jo-chemla`.
 The date in each row is the last activity on the thread.
 
 - An issue and the pull request that answers it share one row.
 - Every group can be folded. Closed threads and draft texts start folded.
-- [Drafted, not posted](#drafted-not-posted) holds the full text of what is written and waiting.
+- [Drafted, not posted](#drafted-not-posted) comes first: the full text of what is written and waiting.
 
 When a thread closes, move its row to [Closed or merged](#closed-or-merged) and do what its note says
 (drop a patch, remove a vendored copy, lift a version pin).
 
-## Posted by us, still open
-
-### Desktop app (Electrobun)
-
-<details open>
-<summary>Four issues</summary>
-
-| Thread | Kind | Last activity | Why it matters here |
-| --- | --- | --- | --- |
-| [electrobun#641](https://github.com/blackboardsh/electrobun/issues/641) | Issue | 2026-12-03 | No byte progress while an update downloads, since 2.0.6: `download-progress` is never sent, and the changelog does not list it as a breaking change. The desktop app watches the update folder grow instead. When fixed, `update-progress.ts` can read the events again. |
-| [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Issue | 2026-12-03 | One update reads and hashes the whole app four times: about 20 s before the download, 22 s after it, and a slower restart. Six proposals, the cheapest being to ask for the patch before rebuilding the installed app. |
-| [electrobun#600](https://github.com/blackboardsh/electrobun/issues/600) | Issue | 2026-11-03 | An unattended install mode for `Setup.exe`. Needed to publish the desktop app through winget and other package managers. |
-| [electrobun#577](https://github.com/blackboardsh/electrobun/issues/577) | Issue | 2026-10-14 | One update feed name per variant, so two builds of the app can share one release. |
-
-</details>
-
-### Renderers
-
-<details open>
-<summary>Five entries</summary>
-
-| Thread | Kind | Last activity | Why it matters here |
-| --- | --- | --- | --- |
-| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-11-16 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. The PR has no review yet. A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
-| [cesium-native#1486](https://github.com/CesiumGS/cesium-native/issues/1486) | Issue | 2026-11-25 | Geometry clipping by box or polygon. The native counterpart of the viewer's crop tools. |
-| [cesium-native#1501](https://github.com/CesiumGS/cesium-native/issues/1501) | Issue | 2026-11-14 | A `ViewState` for panoramic and other projections, so tile selection works for views that are not a plain perspective camera. |
-| [cesium-unreal#1914](https://github.com/CesiumGS/cesium-unreal/issues/1914) | Issue | 2026-11-16 | Adaptive point size for additively refined point clouds in Unreal. Same need as #1783, for the tilesets this server streams from COPC and Potree. [Our note](https://github.com/CesiumGS/cesium-unreal/issues/1914#issuecomment-6917500391) points to #1792. |
-| [3d-tiles-renderer-3tz#1](https://github.com/zalmoxes-laran/3d-tiles-renderer-3tz/issues/1) and [#2](https://github.com/zalmoxes-laran/3d-tiles-renderer-3tz/pull/2) | Issue and its PR | 2026-11-23 | Reading a `.3tz` archive fails on static hosts: the suffix range needs a CORS preflight and `Content-Range` is hidden. The PR makes archives readable from GitHub Pages and similar hosts. |
-
-</details>
-
-### Libraries and tools
-
-<details open>
-<summary>Five entries</summary>
-
-| Thread | Kind | Last activity | Why it matters here |
-| --- | --- | --- | --- |
-| [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) | PR | 2026-11-16 | Faster GLB writing: a lone, unpadded accessor is copied whole. Once merged and released, `patches/@gltf-transform__core@4.4.0.patch` goes away. See [the writer patch](/docs/guide/gltf-transform#the-writer-patch). |
-| [cesium-native-python#2](https://github.com/calebbuffa/cesium-native-python/issues/2) | Issue | 2026-11-13 | Python 3.13 wheels and the minimum Python version. The bindings are how cesium-native is reached from Python, in Blender for one. |
-| [cesium-native-python#8](https://github.com/calebbuffa/cesium-native-python/issues/8) | Issue | 2026-11-29 | Moving the bindings from cesium-native v0.59.0 to v0.66.0: what it brings and what it costs. |
-| [awesome-3d-tiles#8](https://github.com/pka/awesome-3d-tiles/pull/8) | PR | 2026-11-04 | Adds the `blender_ogc3dtiles` add-on to the list. |
-| [duckdb-spatial#912](https://github.com/duckdb/duckdb-spatial/issues/912) | Issue | 2026-11-05 | `ST_ReadOSM` should read lz4, zstd and raw PBF blobs. From the Blender side of the work. |
-
-</details>
-
-## Followed, with our replies
-
-<details open>
-<summary>Twelve threads opened by others</summary>
-
-| Thread | Kind | Last activity | Why it matters here | Our reply |
-| --- | --- | --- | --- | --- |
-| [electrobun#156](https://github.com/blackboardsh/electrobun/issues/156) | Issue | 2026-12-03 | `Utils.openFileDialog` deadlocks inside an RPC request handler. The desktop app opens its native dialogs that way. | [2026-11-04](https://github.com/blackboardsh/electrobun/issues/156#issuecomment-6639454414): confirmed on 2.0.2. [2026-12-03](https://github.com/blackboardsh/electrobun/issues/156#issuecomment-7379237561): no longer reproduces on 2.0.8. |
-| [cesium-native#1377](https://github.com/CesiumGS/cesium-native/issues/1377) | Issue | 2026-11-29 | Mapbox Vector Tile support. Vector data such as building footprints could then be read without a tiler in between. | [2026-11-29](https://github.com/CesiumGS/cesium-native/issues/1377#issuecomment-7256037274) |
-| [cesium-native#596](https://github.com/CesiumGS/cesium-native/issues/596) | Issue | 2026-11-29 | Tiles on the far side of the globe are not culled. It concerns any globe-wide tileset loaded through cesium-native. | [2026-11-29](https://github.com/CesiumGS/cesium-native/issues/596#issuecomment-7257019321) |
-| [cesium#14068](https://github.com/CesiumGS/cesium/issues/14068) | Issue | 2026-11-19 | `EXT_georeference` in glTF 2.1 and 3D Tiles 2.0. It would let a tile GLB carry its own placement. See [future work](/docs/guide/todo-future-work). | none |
-| [CesiumGS/glTF#139](https://github.com/CesiumGS/glTF/pull/139) | PR | 2026-11-25 | Improvements to `EXT_georeference`. Where the tangent-plane wording below would go. | [2026-10-19](https://github.com/CesiumGS/glTF/pull/139#issuecomment-6270129059) |
-| [3d-tiles#803](https://github.com/CesiumGS/3d-tiles/issues/803) | Issue | 2026-10-13 | What "geolocated" means in 3D Tiles, and the plan to base 3D Tiles 2.0 on glTF 2.1. | none |
-| [3DTilesRendererJS#1579](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1579) | Issue | 2026-11-08 | MVT and vector tile improvements in the renderer the viewer uses. | none |
-| [3DTilesRendererJS#1691](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691) | Issue | 2026-11-08 | Further improvements to the TerrainRGB and Terrarium plugins the viewer's globe uses. | [2026-08-21](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691#issuecomment-5368291986) |
-| [3DTilesRendererJS#943](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943) | Issue | 2026-11-23 | Plugins for other tiled formats. Where the planned COPC plugin belongs. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). | [2026-11-23](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943#issuecomment-7096138880): tiled splats, COPC and 3tz. |
-| [blender_ogc3dtiles#6](https://github.com/jo-chemla/blender_ogc3dtiles/issues/6) | Issue | 2026-12-02 | Place tilesets in the scene's BlenderGIS georeference when there is one. Opened by a user on our add-on repository. | none |
-| [blosm#497](https://github.com/vvoovv/blosm/issues/497) | Issue | 2026-11-11 | 3D Tiles support in the Blosm add-on for Blender. | none |
-| [blosm#498](https://github.com/vvoovv/blosm/issues/498) | Issue | 2026-09-30 | A curated list of public 3D Tiles data sets. Used as a source of [sample data](/docs/guide/planning/sample-data). | none |
-
-</details>
-
 ## Drafted, not posted
 
-Four texts are written and wait for a decision. Each is given in full below its row.
+Three texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
 
 | Draft | Where it would go | Kind | Written | State |
 | --- | --- | --- | --- | --- |
-| hutch 0.31.0 breaks the macOS app | [blackboardsh/hutch](https://github.com/blackboardsh/hutch) | Bug report | 2026-12-01 | Ready. The macOS app built with hutch 0.31.0 fails at launch; CI pins 0.30.0. The re-spin of 2026-12-01 still fails. The draft names Electrobun 2.0.2: the app is on 2.0.8 now, to re-check before posting. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `octree-points-base`. Not opened. It overlaps #1792, so it would follow it. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 
 Neither fork branch was checked against the current upstream `master`.
-
-<details>
-<summary>hutch 0.31.0: the macOS app fails at launch (issue text)</summary>
-
-````md
-Title: hutch 0.31.0: macOS app built with `hutch electrobun build` fails at launch, "cottontail: failed to initialize the embedded JavaScriptCore runtime"
-
-Since hutch 0.31.0, the macOS arm64 app that `hutch electrobun build --env=stable` produces no longer starts its main process. Running the bundled runtime by hand prints:
-
-```
-$ ./3DTiled.app/Contents/MacOS/cottontail ../Resources/main.js
-cottontail: failed to initialize the embedded JavaScriptCore runtime
-```
-
-The launcher installs the app and starts cottontail, but nothing of the main process runs, and nothing is printed through the launcher (its own log only has the self-extractor lines), so it shows up as an app that silently does nothing.
-
-- Same project, same commit, same runner image (GitHub Actions `macos-15-arm64`, image 20261123.0558.1, macOS 15.8.2), same `cottontail 0.7.1` download: built with hutch **0.30.0** it starts; with **0.31.0** it fails, every time (5 runs on 2 repos).
-- Electrobun 2.0.2 (pinned), `bundleCEF: false`, native renderer.
-- Windows and Linux builds made with 0.31.0 start fine.
-- Workaround: `curl -fsSL https://hutch.blackboard.sh/hutch/install.sh | sh -s -- --version 0.30.0`.
-
-Repro: any Electrobun app built on a macOS arm64 runner with hutch 0.31.0, then `Contents/MacOS/cottontail ../Resources/main.js` from the built `.app`.
-
-Public project where it happens: https://github.com/jo-chemla/3dtiled-to-3dtiles (`.github/workflows/desktop-unix.yml`, the smoke test step).
-````
-
-</details>
 
 <details>
 <summary>PotreePlugin: accept a loader and a root transform (PR text)</summary>
@@ -252,13 +156,84 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 </details>
 
 <details>
-<summary>Three drafts dropped or overtaken</summary>
+<summary>Four drafts dropped or overtaken</summary>
 
 | Draft | Where it would have gone | What happened |
 | --- | --- | --- |
+| hutch 0.31.0 breaks the macOS app | [blackboardsh/hutch](https://github.com/blackboardsh/hutch) | A bug report written on 2026-12-01: the macOS app built with hutch 0.31.0 fails at launch. Not to be posted (decided 2026-12-04). CI stays on hutch 0.30.0. |
 | More input formats for the `lod-meta.json` writer | [splat-transform](https://github.com/playcanvas/splat-transform) | A PR text was written on 2026-11-18 and dropped the same day. `patches/@playcanvas__splat-transform@3.11.1.patch` stays here: it lets a level be a `.spz`, `.sog`, `.splat` or `.ksplat` file. |
 | Potree-style adaptive point size for ADD point tilesets | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | A feature request written on 2026-11-04, never posted. #1783 and #1792 cover it. |
 | Pass `lodInflate` and `lodSplatScale` through `sparkRendererOptions` | [3D-Tiles-RendererJS-3DGS-Plugin](https://github.com/WilliamLiu-1997/3D-Tiles-RendererJS-3DGS-Plugin) | Obsolete since 2026-11-16: the plugin left Spark. The text is still in [future work](/docs/guide/todo-future-work). |
+
+</details>
+
+## Posted by us, still open
+
+### Desktop app (Electrobun)
+
+<details open>
+<summary>Four issues</summary>
+
+| Thread | Kind | Last activity | Why it matters here |
+| --- | --- | --- | --- |
+| [electrobun#641](https://github.com/blackboardsh/electrobun/issues/641) | Issue | 2026-12-03 | No byte progress while an update downloads, since 2.0.6: `download-progress` is never sent, and the changelog does not list it as a breaking change. The desktop app watches the update folder grow instead. When fixed, `update-progress.ts` can read the events again. |
+| [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Issue | 2026-12-03 | One update reads and hashes the whole app four times: about 20 s before the download, 22 s after it, and a slower restart. Six proposals, the cheapest being to ask for the patch before rebuilding the installed app. |
+| [electrobun#600](https://github.com/blackboardsh/electrobun/issues/600) | Issue | 2026-11-03 | An unattended install mode for `Setup.exe`. Needed to publish the desktop app through winget and other package managers. |
+| [electrobun#577](https://github.com/blackboardsh/electrobun/issues/577) | Issue | 2026-10-14 | One update feed name per variant, so two builds of the app can share one release. |
+
+</details>
+
+### Renderers
+
+<details open>
+<summary>Six entries</summary>
+
+| Thread | Kind | Last activity | Why it matters here |
+| --- | --- | --- | --- |
+| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-11-16 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. The PR has no review yet. A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
+| [cesium-native#1486](https://github.com/CesiumGS/cesium-native/issues/1486) | Issue | 2026-11-25 | Geometry clipping by box or polygon. The native counterpart of the viewer's crop tools. |
+| [cesium-native#1501](https://github.com/CesiumGS/cesium-native/issues/1501) | Issue | 2026-11-14 | A `ViewState` for panoramic and other projections, so tile selection works for views that are not a plain perspective camera. |
+| [cesium-unreal#1914](https://github.com/CesiumGS/cesium-unreal/issues/1914) | Issue | 2026-11-16 | Adaptive point size for additively refined point clouds in Unreal. Same need as #1783, for the tilesets this server streams from COPC and Potree. [Our note](https://github.com/CesiumGS/cesium-unreal/issues/1914#issuecomment-6917500391) points to #1792. |
+| [cesium#13035](https://github.com/CesiumGS/cesium/issues/13035) | Issue | 2026-06-10 | TerrainRGB and Terrarium terrain encodings in CesiumJS, so that it reads the same elevation tiles as the other viewers. The last comment is ours. |
+| [3d-tiles-renderer-3tz#1](https://github.com/zalmoxes-laran/3d-tiles-renderer-3tz/issues/1) and [#2](https://github.com/zalmoxes-laran/3d-tiles-renderer-3tz/pull/2) | Issue and its PR | 2026-11-23 | Reading a `.3tz` archive fails on static hosts: the suffix range needs a CORS preflight and `Content-Range` is hidden. The PR makes archives readable from GitHub Pages and similar hosts. |
+
+</details>
+
+### Libraries and tools
+
+<details open>
+<summary>Five entries</summary>
+
+| Thread | Kind | Last activity | Why it matters here |
+| --- | --- | --- | --- |
+| [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) | PR | 2026-11-16 | Faster GLB writing: a lone, unpadded accessor is copied whole. Once merged and released, `patches/@gltf-transform__core@4.4.0.patch` goes away. See [the writer patch](/docs/guide/gltf-transform#the-writer-patch). |
+| [cesium-native-python#2](https://github.com/calebbuffa/cesium-native-python/issues/2) | Issue | 2026-11-13 | Python 3.13 wheels and the minimum Python version. The bindings are how cesium-native is reached from Python, in Blender for one. |
+| [cesium-native-python#8](https://github.com/calebbuffa/cesium-native-python/issues/8) | Issue | 2026-11-29 | Moving the bindings from cesium-native v0.59.0 to v0.66.0: what it brings and what it costs. |
+| [awesome-3d-tiles#8](https://github.com/pka/awesome-3d-tiles/pull/8) | PR | 2026-11-04 | Adds the `blender_ogc3dtiles` add-on to the list. |
+| [duckdb-spatial#912](https://github.com/duckdb/duckdb-spatial/issues/912) | Issue | 2026-11-05 | `ST_ReadOSM` should read lz4, zstd and raw PBF blobs. From the Blender side of the work. |
+
+</details>
+
+## Followed, with our replies
+
+<details open>
+<summary>Thirteen threads opened by others</summary>
+
+| Thread | Kind | Last activity | Why it matters here | Our reply |
+| --- | --- | --- | --- | --- |
+| [electrobun#156](https://github.com/blackboardsh/electrobun/issues/156) | Issue | 2026-12-03 | `Utils.openFileDialog` deadlocks inside an RPC request handler. The desktop app opens its native dialogs that way. | [2026-11-04](https://github.com/blackboardsh/electrobun/issues/156#issuecomment-6639454414): confirmed on 2.0.2. [2026-12-03](https://github.com/blackboardsh/electrobun/issues/156#issuecomment-7379237561): no longer reproduces on 2.0.8. |
+| [cesium-native#1377](https://github.com/CesiumGS/cesium-native/issues/1377) | Issue | 2026-11-29 | Mapbox Vector Tile support. Vector data such as building footprints could then be read without a tiler in between. | [2026-11-29](https://github.com/CesiumGS/cesium-native/issues/1377#issuecomment-7256037274) |
+| [cesium-native#596](https://github.com/CesiumGS/cesium-native/issues/596) | Issue | 2026-11-29 | Tiles on the far side of the globe are not culled. It concerns any globe-wide tileset loaded through cesium-native. | [2026-11-29](https://github.com/CesiumGS/cesium-native/issues/596#issuecomment-7257019321) |
+| [cesium-native#1465](https://github.com/CesiumGS/cesium-native/issues/1465) | Issue | 2026-11-25 | glTF 2.1 external assets. See [glTF 2.1 and 3D Tiles 2.0](/docs/references/3dtiles-gltf/gltf-2.1-3dtiles-2.0). | none |
+| [cesium#14068](https://github.com/CesiumGS/cesium/issues/14068) | Issue | 2026-11-19 | `EXT_georeference` in glTF 2.1 and 3D Tiles 2.0. It would let a tile GLB carry its own placement. See [future work](/docs/guide/todo-future-work). | none |
+| [CesiumGS/glTF#139](https://github.com/CesiumGS/glTF/pull/139) | PR | 2026-11-25 | Improvements to `EXT_georeference`. Where the tangent-plane wording below would go. | [2026-10-19](https://github.com/CesiumGS/glTF/pull/139#issuecomment-6270129059) |
+| [3d-tiles#803](https://github.com/CesiumGS/3d-tiles/issues/803) | Issue | 2026-10-13 | What "geolocated" means in 3D Tiles, and the plan to base 3D Tiles 2.0 on glTF 2.1. | none |
+| [3DTilesRendererJS#1579](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1579) | Issue | 2026-11-08 | MVT and vector tile improvements in the renderer the viewer uses. | none |
+| [3DTilesRendererJS#1691](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691) | Issue | 2026-11-08 | Further improvements to the TerrainRGB and Terrarium plugins the viewer's globe uses. | [2026-08-21](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691#issuecomment-5368291986) |
+| [3DTilesRendererJS#943](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943) | Issue | 2026-11-23 | Plugins for other tiled formats. Where the planned COPC plugin belongs. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). | [2026-11-23](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943#issuecomment-7096138880): tiled splats, COPC and 3tz. |
+| [blender_ogc3dtiles#6](https://github.com/jo-chemla/blender_ogc3dtiles/issues/6) | Issue | 2026-12-02 | Place tilesets in the scene's BlenderGIS georeference when there is one. Opened by a user on our add-on repository. | none |
+| [blosm#497](https://github.com/vvoovv/blosm/issues/497) | Issue | 2026-11-11 | 3D Tiles support in the Blosm add-on for Blender. | none |
+| [blosm#498](https://github.com/vvoovv/blosm/issues/498) | Issue | 2026-09-30 | A curated list of public 3D Tiles data sets. Used as a source of [sample data](/docs/guide/planning/sample-data). | none |
 
 </details>
 
@@ -286,7 +261,7 @@ Things seen while working that may deserve a report. Nothing is written for them
 ## Closed or merged
 
 <details>
-<summary>Fifteen threads, closed or merged</summary>
+<summary>Seventeen threads, closed or merged</summary>
 
 | Thread | Kind | State | Why it mattered here |
 | --- | --- | --- | --- |
@@ -295,6 +270,8 @@ Things seen while working that may deserve a report. Nothing is written for them
 | [electrobun#483](https://github.com/blackboardsh/electrobun/issues/483) | Issue | Closed 2026-12-02 | Command-line arguments passed to the app on Linux and Windows. |
 | [3DTilesRendererJS#1780](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1780) | PR, ours | Merged 2026-11-03 | Point-cloud fixes. Released in v0.5.4, which the viewer uses. |
 | [3DTilesRendererJS#1781](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1781) and [#1782](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1782) | Issue and its PR, ours | Merged 2026-11-03 | Implicit ADD tilesets drew nothing once the root met the error target. The additive parent error skip now applies only when the parent renders content. Released in v0.5.4. |
+| [3DTilesRendererJS#1370](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1370) | Issue, ours | Closed 2026-08-21 | TerrainRGB and Terrarium through `XYZTilesPlugin`. Its follow-up is #1691, above. |
+| [3DTilesRendererJS#722](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/722) | Issue, ours | Closed 2026-05-15 | `.3tz` single-file archives in the renderer. The 3tz plugin repository continues it (its #1 and #2, above). |
 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912) | Issue, ours | Closed 2026-09-10 | Better point-cloud rendering. [Our note on Potree colours](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-6901134824) was added on 2026-11-15. |
 | [cesium-native#1488](https://github.com/CesiumGS/cesium-native/pull/1488) | PR, ours | Merged 2026-11-09 | Adds `blender_ogc3dtiles` to the community projects in their README. |
 | [cesium-native-python#3](https://github.com/calebbuffa/cesium-native-python/pull/3), [#4](https://github.com/calebbuffa/cesium-native-python/pull/4), [#5](https://github.com/calebbuffa/cesium-native-python/pull/5), [#7](https://github.com/calebbuffa/cesium-native-python/pull/7) | PRs, ours | Merged 2026-10-23 to 2026-11-13 | `pip install` on the three systems, wheels and PyPI publishing, wider bindings, and `GltfModifier` subclasses in Python. What the Blender add-on runs on. |

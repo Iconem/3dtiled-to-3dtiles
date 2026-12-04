@@ -9,7 +9,7 @@ import { CATALOG, type Sample } from './catalog';
 import { FoldCard, Tip } from './components/bits';
 
 export function SamplesCard({ app }: { app: AppModel }) {
-  const load = (s: Sample) => { app.loadIntoBuilder({ src: s.src, format: s.format, cache: 'none', ...(s.params ? { params: s.params } : {}) }); app.showTab('stream'); };
+  const load = (s: Sample) => { app.loadIntoBuilder({ src: s.src, format: s.format, cache: 'none' }); app.showTab('stream'); };
   return (
     <FoldCard id="samples" title="Samples" hint="public datasets, one click to stream" defaultOpen={false}>
       <dl id="sample-list" className="m-0 mt-1 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">

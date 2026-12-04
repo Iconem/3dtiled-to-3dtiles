@@ -10,7 +10,7 @@
  *   - heights come from an attribute (`&height_attr=`), else from `&height=`;
  *   - a tile's buffer is not known: `&buffer=` states it (footprints.js sourceFootprints).
  *
- * `&source=` is also a short name of the table below (`timeatlas:venice-2024`), or the URL of a TileJSON.
+ * `&source=` is also the URL of a TileJSON.
  *
  * Outbound requests follow what /proxy and /stream allow: an absolute http(s) URL, redirects followed, no
  * credentials added. On top of that a tile is read with a timeout and a size cap, a few at a time per host.
@@ -30,42 +30,6 @@ const MAX_BUFFER = 1024;
 
 const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
 
-const TIME_ATLAS = 'https://api.timeatlas.eu/v1/mvt/geometries';
-/**
- * Sources with a short name. Each entry is what the request parameters would say; a parameter on the request wins.
- * `join` names a height join (buildings-live.js); `about` is where the data is described.
- *
- * Time Atlas (Venice Time Machine, EPFL): https://timeatlas.eu/terms grants use for research and teaching, with
- * enrichments under CC BY-SA 4.0. Its tiles are cut 256 units past their edge. Read on 2026-12-03.
- */
-export const NAMED_SOURCES = {
-  'timeatlas:venice-2024': {
-    template: `${TIME_ATLAS}/980e7390-9c4e-5e56-a6ce-ab141a7fff5a/{z}/{x}/{y}`,
-    layer: 'geometries', minzoom: 11, maxzoom: 21, buffer: 256,
-    bbox: [12.30324, 45.39963, 12.36650, 45.46171],
-    height: 12, heightAttr: 'mean_height', join: 'timeatlas-heights', parents: 'thin',
-    name: 'Venice 2024 buildings (Time Atlas)',
-    attribution: '© Time Atlas / EPFL — Footprints of contemporary buildings from 2024, CC BY-SA 4.0',
-    license: 'CC-BY-SA-4.0', about: 'https://doi.org/10.5075/epfl-thesis-11172',
-  },
-  'timeatlas:venice-1808': {
-    template: `${TIME_ATLAS}/524373ad-2701-5c13-8f4c-b2d1b0cb394a/{z}/{x}/{y}`,
-    layer: 'geometries', minzoom: 11, maxzoom: 21, buffer: 256,
-    bbox: [12.30650, 45.42415, 12.36984, 45.45221],
-    height: 4, parents: 'none',
-    name: 'Venice 1808 parcels (Time Atlas)',
-    attribution: '© Time Atlas / EPFL — Parcels of 1808, CC BY-SA 4.0',
-    license: 'CC-BY-SA-4.0', about: 'https://timeatlas.eu/',
-  },
-};
-/** Time Atlas layers that are not buildings, so that asking for one says why it is not here. */
-const NOT_BUILDINGS = {
-  'timeatlas:venice-1808-streets': 'the 1808 street network is lines',
-  'timeatlas:venice-1740-parishes': 'the 1740 parishes are administrative areas',
-  'timeatlas:venice-medieval-zones': 'the medieval ownership zones are areas, not buildings',
-};
-
-const isNamed = (s) => /^[a-z][a-z0-9]*:(?!\/\/)[\w.-]+$/i.test(s);
 const hasXyz = (s) => s.includes('{z}') && s.includes('{x}') && s.includes('{y}');
 /** A value shown to people (a credit, a name): one line, no markup, no control characters. */
 // eslint-disable-next-line no-control-regex
@@ -116,43 +80,34 @@ const PARAMS = ['source', 'layer', 'minzoom', 'maxzoom', 'bbox', 'buffer', 'heig
  * Nothing is fetched here: a TileJSON is read by resolveSource.
  * @returns {null | {id:string, template?:string, tilejson?:string, layers:string[]|null, minzoom?:number, maxzoom?:number,
  *   bbox?:number[], buffer:number, height?:number, heightAttr?:string, minHeightAttr?:string, attribution?:string,
- *   name?:string, join?:string, parents?:string, license?:string, about?:string, label:string, query:string}}
+ *   name:string, label:string, query:string}}
  *   `query`: the source's part of every URI below the root, also the key of what is kept for it.
  */
 export function parseSource(sp) {
   const source = (sp.get('source') || '').trim();
   if (!source) return null;   // the companions alone say nothing: Overture, as before
   if (source.length > 2000) throw bad('source is too long');
-  let spec;
-  if (isNamed(source) && !/^https?:/i.test(source)) {
-    const id = source.toLowerCase();
-    const named = NAMED_SOURCES[id];
-    if (!named) throw bad(`${NOT_BUILDINGS[id] ? `${id}: ${NOT_BUILDINGS[id]}. ` : `unknown source "${source}". `}Named sources: ${Object.keys(NAMED_SOURCES).join(', ')}`);
-    spec = { id, ...named, label: named.name };
-  } else {
-    const u = outboundUrl(source);
-    spec = hasXyz(source) ? { id: source, template: source } : { id: source, tilejson: source };
-    if (!spec.template && /\{[^}]*\}/.test(source)) throw bad('a source template holds {z}, {x} and {y}');
-    spec.label = `vector tiles of ${u.hostname}`;
-    spec.name = `Buildings (${u.hostname})`;
-  }
+  const u = outboundUrl(source);
+  const spec = hasXyz(source) ? { id: source, template: source } : { id: source, tilejson: source };
+  if (!spec.template && /\{[^}]*\}/.test(source)) throw bad('a source template holds {z}, {x} and {y}');
+  spec.label = `vector tiles of ${u.hostname}`;
+  spec.name = `Buildings (${u.hostname})`;
   const layer = sp.get('layer');
   if (layer != null) {
     const names = layer.split(',').map((s) => s.trim()).filter(Boolean);
     if (!names.length || names.length > 16 || names.some((n) => n.length > 100)) throw bad('layer is one layer name, or a few separated by commas');
     spec.layers = names;
-  } else spec.layers = spec.layer ? [spec.layer] : null;
-  delete spec.layer;
+  } else spec.layers = null;
   const minzoom = numberParam(sp, 'minzoom', { min: 0, max: 24, integer: true }), maxzoom = numberParam(sp, 'maxzoom', { min: 0, max: 24, integer: true });
   if (minzoom !== undefined) spec.minzoom = minzoom;
   if (maxzoom !== undefined) spec.maxzoom = maxzoom;
   if (sp.has('bbox')) spec.bbox = bboxParam(sp.get('bbox'));
   const buffer = numberParam(sp, 'buffer', { min: 0, max: MAX_BUFFER });
-  spec.buffer = buffer ?? spec.buffer ?? 0;
+  spec.buffer = buffer ?? 0;
   const height = numberParam(sp, 'height', { min: 0.1, max: 1000 });
   if (height !== undefined) spec.height = height;
-  spec.heightAttr = attrParam(sp, 'height_attr') ?? spec.heightAttr;
-  spec.minHeightAttr = attrParam(sp, 'min_height_attr') ?? spec.minHeightAttr;
+  spec.heightAttr = attrParam(sp, 'height_attr');
+  spec.minHeightAttr = attrParam(sp, 'min_height_attr');
   if (sp.has('attribution')) { const a = oneLine(sp.get('attribution'), 300); if (a) spec.attribution = a; }
 
   if (spec.template) checkZooms(spec);

@@ -76,6 +76,8 @@ export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', 
     const tile = { boundingVolume: { region: tileRegion(z, x, y, lo + dz, hi + dz, margin) }, geometricError: z >= MAX_ZOOM ? 0 : levelError(z, y), refine: 'REPLACE' };
     if (z === nextCut) {
       tile.content = { uri: `${up}${z}/${x}/${y}.json${query}` };
+      // a paging file of this same tree, not a dataset: what /aggregate writes on its groups, and what clients test
+      tile.extras = { cell: { scheme: 'webmercator', key: `${z}/${x}/${y}`, level: z } };
       return tile;
     }
     let frame = above;

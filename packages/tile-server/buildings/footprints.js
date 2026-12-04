@@ -27,25 +27,27 @@ export function ringArea(ring) {
 
 /** Drop the closing point, repeated points, and points within `tol` of the line through their neighbours. */
 export function cleanRing(ring, tol = 0) {
+  // Math.sqrt, not Math.hypot: hypot is several times slower, and this runs on every point of every footprint
+  const dist = (x, y) => Math.sqrt(x * x + y * y);
   let pts = ring.slice();
   // the closing point, or one within the tolerance of the first: left in, the first would go as its repeat and it
   // would then go as a point on the line to the first, taking a real corner away
-  while (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= tol) pts.pop();
+  while (pts.length > 1 && dist(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= tol) pts.pop();
   // again until nothing goes: taking a spike's tip out leaves its two feet on one point
   for (let before = Infinity; pts.length >= 3 && pts.length < before;) {
     before = pts.length;
     const out = [];
     for (let i = 0, n = pts.length; i < n; i++) {
       const p = out.length ? out[out.length - 1] : pts[n - 1], c = pts[i], q = pts[(i + 1) % n];
-      const ex = q[0] - p[0], ey = q[1] - p[1], len = Math.hypot(ex, ey);
-      if (len === 0 || Math.hypot(c[0] - p[0], c[1] - p[1]) <= tol) continue;        // a spike back to p, or p again
+      const ex = q[0] - p[0], ey = q[1] - p[1], len = dist(ex, ey);
+      if (len === 0 || dist(c[0] - p[0], c[1] - p[1]) <= tol) continue;        // a spike back to p, or p again
       // distance from c to the line p→q; c must lie between them, or a spike would pass for a point on the line
       const off = Math.abs((c[0] - p[0]) * ey - (c[1] - p[1]) * ex) / len;
       const between = (c[0] - p[0]) * ex + (c[1] - p[1]) * ey >= 0 && (c[0] - q[0]) * ex + (c[1] - q[1]) * ey <= 0;
       if (off <= tol && between) continue;
       // a spike: the outline goes out to c and comes straight back
       const dx = c[0] - p[0], dy = c[1] - p[1], back = dx * (q[0] - c[0]) + dy * (q[1] - c[1]) < 0;
-      if (back && Math.abs(dx * (q[1] - p[1]) - dy * (q[0] - p[0])) / Math.hypot(dx, dy) <= tol) continue;
+      if (back && Math.abs(dx * (q[1] - p[1]) - dy * (q[0] - p[0])) / dist(dx, dy) <= tol) continue;
       out.push(c);
     }
     pts = out;
@@ -107,42 +109,6 @@ function inRings(x, y, rings) {
 }
 
 /**
- * Give footprints the attributes of points (a height measured elsewhere, joined by place). A point goes to the
- * footprint it lies in. A point in no footprint (the centre of a building around a courtyard) goes to the nearest
- * footprint, by the centre of its box, among those still without a point whose box holds it.
- * @param {{rings:number[][][], box:number[], props:object}[]} items
- * @param {{x:number, y:number, props:object}[]} points in the same units as the rings
- * @returns {number} how many footprints got attributes
- */
-export function joinPoints(items, points) {
-  const taken = new Array(items.length).fill(false), orphans = [];
-  let joined = 0;
-  const give = (i, p) => { taken[i] = true; joined++; items[i].props = { ...items[i].props, ...p.props }; };
-  for (const p of points) {
-    let hit = -1;
-    for (let i = 0; i < items.length; i++) {
-      const [x0, y0, x1, y1] = items[i].box;
-      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 || !inRings(p.x, p.y, items[i].rings)) continue;
-      hit = i;
-      if (!taken[i]) break;
-    }
-    if (hit < 0) orphans.push(p); else if (!taken[hit]) give(hit, p);
-  }
-  for (const p of orphans) {
-    let best = -1, bestD = Infinity;
-    for (let i = 0; i < items.length; i++) {
-      if (taken[i]) continue;
-      const [x0, y0, x1, y1] = items[i].box;
-      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
-      const d = Math.hypot(p.x - (x0 + x1) / 2, p.y - (y0 + y1) / 2);
-      if (d < bestD) { bestD = d; best = i; }
-    }
-    if (best >= 0) give(best, p);
-  }
-  return joined;
-}
-
-/**
  * The footprints a tile draws, from a source that is not Overture's: any vector tile (xyz-source.js).
  *
  * Every polygon of the layers named (of every layer when none is) is a building. Who draws one on a tile edge is the
@@ -156,13 +122,12 @@ export function joinPoints(items, points) {
  *     touches or crosses the edge is cut there, and each tile draws its own part, with no wall on the cut.
  *
  * @param {Uint8Array} bytes a decompressed vector tile
- * @param {{layers?:string[]|null, buffer?:number, maxFeatures?:number, points?:{x:number, y:number, props:object}[]|null}} [o]
- *   `points`: attributes to join by place, x and y as fractions of the tile (0 to 1)
- * @returns the same shape as tileFootprints; `stats.joined` counts the footprints that took a point's attributes
+ * @param {{layers?:string[]|null, buffer?:number, maxFeatures?:number}} [o]
+ * @returns the same shape as tileFootprints
  */
-export function sourceFootprints(bytes, { layers = null, buffer = 0, maxFeatures = Infinity, points = null } = {}) {
+export function sourceFootprints(bytes, { layers = null, buffer = 0, maxFeatures = Infinity } = {}) {
   const vt = new VectorTile(new Pbf(bytes));
-  const stats = { seen: 0, underground: 0, replacedByParts: 0, leftToNeighbour: 0, joined: 0 };
+  const stats = { seen: 0, underground: 0, replacedByParts: 0, leftToNeighbour: 0 };
   const features = [];
   let extent = 4096;
   const names = (layers?.length ? layers : Object.keys(vt.layers)).filter((n) => vt.layers[n]);
@@ -185,8 +150,6 @@ export function sourceFootprints(bytes, { layers = null, buffer = 0, maxFeatures
       items.push({ rings, box: [minX, minY, maxX, maxY], props });
     }
   }
-  // before anything is cut or left out: a footprint's point may lie in the part a neighbour draws
-  if (points?.length) stats.joined = joinPoints(items, points.map((p) => ({ x: p.x * extent, y: p.y * extent, props: p.props })));
   const margin = (buffer / 4096) * extent;
   for (const { rings, box, props } of items) {
     const mode = ownership(box, extent, margin);

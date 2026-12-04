@@ -8,6 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-04 (landmark models)
+- **`/buildings?landmarks=1`: models from [Open Landmarks](https://open-landmarks.benmaps.fr) in place of
+  extruded footprints.** Where it has a model (24 approved, all in Paris: Sacré-Cœur, the Eiffel Tower, the Arc
+  de Triomphe…), the zoom 14 tile draws it and leaves out the footprints under it. `landmarks=low` takes the
+  light version.
+  - The match is by place: Open Landmarks keys models by OpenStreetMap id, not by Overture id.
+  - A model is one feature (`id` `open-landmarks:<name>`, `class` `landmark`). Its licence is added to the
+    tile's `asset.copyright`.
+  - With `landmarks` no answer is `immutable`: an hour, as the list of models may change.
+  - A **landmarks** pill and a **Montmartre** preset in the viewer's Buildings tab; a *Landmarks* menu in the
+    desktop app.
+- **`/buildings`: a tile that points to a paging file carries `extras.cell`**, as the groups of `/aggregate`
+  do. A client can then tell such a file from a dataset without guessing from its size.
+
 ### Added — 2026-12-04 (lean building tiles)
 - **`/buildings?lean=1`: tiles without normals, feature ids and attribute table.** A vertex is 16 bytes instead
   of 32, for a client that shades faces itself and picks no building, such as Blender. Measured on Paris and
@@ -21,22 +35,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Building tiles are built faster.** The mesh is written straight into typed arrays: 16 to 45 % less mesh time
   on Paris and Manhattan, 4 % on Freiburg, with the same bytes out. A profile showed that writing vertices and
   garbage collection were a third of the time, and triangulating the caps under 3 %.
+- **Building tiles, a second pass:** about a third less time for a whole tile (central Paris 54 → 37 ms), same
+  bytes out. Footprint cleaning without `Math.hypot`, walls and caps written straight into the mesh, no copy of
+  the arrays, one text encode per table column.
+- **Building tiles are gzipped at level 1, not 5.** Level 5 took longer than building the tile (98 ms against
+  37) for 3 % fewer bytes.
 - **Docs: [Upstream threads](/docs/guide/planning/upstream-threads)** now has what is drafted but not posted,
-  folds each group, and puts an issue and its pull request in one row.
+  first on the page, folds each group, and puts an issue and its pull request in one row. Four threads added.
+- **Docs: the title of a folded section shows a pointer on hover.**
 
 ### Removed — 2026-12-04
 - **Viewer: the Venice map overlays and the Overlay select** (added on 2026-12-03). They belong in the terrain
-  viewer. `overlay=` and `overlayopacity=` are no longer read. The two Venice building sources of `/buildings`
-  stay.
+  viewer. `overlay=` and `overlayopacity=` are no longer read.
+- **`/buildings`: the two Venice sources of Time Atlas** (`source=timeatlas:venice-2024`, `…-1808`, added on
+  2026-12-03), with their height join, their viewer pills and the desktop *Source* menu. `&source=` still reads
+  any XYZ template or TileJSON.
 
-### Added — 2026-12-03 (night: other vector sources, Venice from Time Atlas)
-- **`/buildings` reads footprints from any vector tile source.** `&source=` takes an XYZ template with `&bbox=`, a
-  TileJSON, or a short name, with `&layer=`, `&height=`, `&height_attr=`, `&buffer=` and `&attribution=`. Such
+### Added — 2026-12-03 (night: other vector sources)
+- **`/buildings` reads footprints from any vector tile source.** `&source=` takes an XYZ template with `&bbox=`, or a
+  TileJSON, with `&layer=`, `&height=`, `&height_attr=`, `&buffer=` and `&attribution=`. Such
   tiles are cached for an hour, never for good. Without `source` nothing changes: Overture, as before.
-- **Venice from [Time Atlas](https://timeatlas.eu/) (EPFL, CC BY-SA 4.0).**
-  - `source=timeatlas:venice-2024`: today's buildings, with heights measured from an aerial point cloud.
-  - `source=timeatlas:venice-1808`: the parcels of the Napoleonic cadastre, 4 m high.
-  - Both are pills in the viewer's Buildings tab and samples in the desktop app, which gets a Source menu.
 - **Every tileset below a `/buildings` root says it is a piece**: `asset.extras.part = { of, z, x, y }`, so a
   client lists one dataset, not one per piece.
 - **Docs:** on the buildings page the roof names are text laid over the picture, at positions in percent, so

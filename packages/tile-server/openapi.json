@@ -828,9 +828,9 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "example": "timeatlas:venice-2024"
+              "example": "https://example.org/tiles/{z}/{x}/{y}.pbf"
             },
-            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), or the URL of a TileJSON. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
           },
           {
             "name": "bbox",
@@ -898,7 +898,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height."
           },
           {
             "name": "min_height_attr",
@@ -988,7 +988,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\", and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -1015,6 +1015,21 @@
               "default": "0"
             },
             "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
+          },
+          {
+            "name": "landmarks",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "detail",
+                "low"
+              ],
+              "default": "0"
+            },
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
           },
           {
             "name": "name",
@@ -1081,9 +1096,9 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "example": "timeatlas:venice-2024"
+              "example": "https://example.org/tiles/{z}/{x}/{y}.pbf"
             },
-            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), or the URL of a TileJSON. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
           },
           {
             "name": "bbox",
@@ -1151,7 +1166,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height."
           },
           {
             "name": "min_height_attr",
@@ -1241,7 +1256,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\", and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -1268,6 +1283,21 @@
               "default": "0"
             },
             "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
+          },
+          {
+            "name": "landmarks",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "detail",
+                "low"
+              ],
+              "default": "0"
+            },
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
           },
           {
             "name": "name",
@@ -1337,9 +1367,9 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "example": "timeatlas:venice-2024"
+              "example": "https://example.org/tiles/{z}/{x}/{y}.pbf"
             },
-            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), the URL of a TileJSON, or a short name: \"timeatlas:venice-2024\" (the 2024 building footprints of Venice, heights joined from Time Atlas' records) or \"timeatlas:venice-1808\" (the parcels of the 1808 cadastre, 4 m high). Time Atlas is EPFL's, CC BY-SA 4.0. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
+            "description": "Read the footprints from another vector tile source than Overture: an XYZ template with {z}, {x} and {y} (http or https; needs bbox), or the URL of a TileJSON. Such a source may change: no answer is immutable, all are cached for an hour. The parameters below, down to attribution, go with it and are carried on every URI of the tileset."
           },
           {
             "name": "bbox",
@@ -1407,7 +1437,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height. For timeatlas:venice-2024: mean_height (the default) or max_height."
+            "description": "With source: the attribute that holds a footprint's height in metres. Default: height, then render_height."
           },
           {
             "name": "min_height_attr",
@@ -1497,7 +1527,7 @@
               ],
               "default": "full"
             },
-            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\" (\"thin\" for timeatlas:venice-2024), and coarse tiles exist only from the source's minzoom."
+            "description": "The coarse tiles at zooms 12 and 13. \"full\": Overture's simplified tiles as they are. \"thin\": those tiles less their smallest buildings (lighter). \"none\": no coarse tiles, only zoom 14 has content. With source the default is \"none\", and coarse tiles exist only from the source's minzoom."
           },
           {
             "name": "transform",
@@ -1524,6 +1554,21 @@
               "default": "0"
             },
             "description": "Leaves attributes out of every tile, for a client that does not use them. \"1\": no normals, no feature ids and no attribute table, so a vertex is 16 bytes instead of 32. \"normals\" or \"ids\": only that one. A client must then shade faces itself (Blender and three.js do; CesiumJS draws a tile without normals unlit), and cannot pick a building."
+          },
+          {
+            "name": "landmarks",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "detail",
+                "low"
+              ],
+              "default": "0"
+            },
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
           },
           {
             "name": "name",

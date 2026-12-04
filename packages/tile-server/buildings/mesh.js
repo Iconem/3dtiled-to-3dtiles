@@ -20,6 +20,7 @@ import { llhToEcef, enuFrame } from '../../core/ecef.js';
 import { tileLon, tileLat } from './grid.js';
 import { ringArea, cleanRing } from './footprints.js';
 import { planRoof, roofFaces } from './roofs.js';
+import { replacedBy, addModel, tileXY } from './landmarks.js';
 
 export const FLOOR_M = 3;
 export const DEFAULT_HEIGHT = 6;
@@ -148,9 +149,20 @@ export class MeshWriter {
     if (this.ni + tris.length > this.idx.length) { const b = new Uint32Array(Math.max(this.idx.length * 2, this.ni + tris.length)); b.set(this.idx); this.idx = b; }
     for (let t = 0; t < tris.length; t++) this.idx[this.ni++] = base + tris[t];
   }
+  /** Triangles between vertices already written: `indices` count from vertex `base`. */
+  triangles(base, indices) {
+    if (this.ni + indices.length > this.idx.length) { const b = new Uint32Array(Math.max(this.idx.length * 2, this.ni + indices.length)); b.set(this.idx); this.idx = b; }
+    for (let t = 0; t < indices.length; t++) this.idx[this.ni++] = base + indices[t];
+  }
+  /** The arrays as written so far: views, not copies. */
+  /** Room for `count` more indices; returns where the next one goes. */
+  room(count) {
+    if (this.ni + count > this.idx.length) { const b = new Uint32Array(Math.max(this.idx.length * 2, this.ni + count)); b.set(this.idx); this.idx = b; }
+    return this.ni;
+  }
   arrays() {
-    return { positions: this.pos.slice(0, this.n * 3), normals: this.nrm.slice(0, this.n * 3), colors: this.col.slice(0, this.n * 4),
-      featureIds: this.fid.slice(0, this.n), indices: this.idx.slice(0, this.ni) };
+    return { positions: this.pos.subarray(0, this.n * 3), normals: this.nrm.subarray(0, this.n * 3), colors: this.col.subarray(0, this.n * 4),
+      featureIds: this.fid.subarray(0, this.n), indices: this.idx.subarray(0, this.ni) };
   }
 }
 
@@ -203,11 +215,13 @@ export function wall(mesh, a, b, bottom, topA, topB, color, id) {
   if (len < 1e-6) return;
   const ha = topA - bottom, hb = topB - bottom;
   if (ha < 1e-4 && hb < 1e-4) return;
-  const normal = [ey / len, -ex / len, 0];
-  const pts = [[a[0], a[1], bottom], [b[0], b[1], bottom]], tris = [];
-  if (hb >= 1e-4) { pts.push([b[0], b[1], topB]); tris.push(0, 1, 2); }
-  if (ha >= 1e-4) { pts.push([a[0], a[1], topA]); tris.push(0, pts.length - 2, pts.length - 1); }
-  mesh.face(pts, tris, normal, color, id);
+  // written straight into the mesh: a wall is most of a tile's faces, and a list of corners per wall was garbage
+  const nx = ey / len, ny = -ex / len;
+  const base = mesh.vertex(a[0], a[1], bottom, nx, ny, 0, color, id);
+  mesh.vertex(b[0], b[1], bottom, nx, ny, 0, color, id);
+  let last = base + 1;
+  if (hb >= 1e-4) { last = mesh.vertex(b[0], b[1], topB, nx, ny, 0, color, id); mesh.room(3); mesh.idx[mesh.ni++] = base; mesh.idx[mesh.ni++] = base + 1; mesh.idx[mesh.ni++] = last; }
+  if (ha >= 1e-4) { const top = mesh.vertex(a[0], a[1], topA, nx, ny, 0, color, id); mesh.room(3); mesh.idx[mesh.ni++] = base; mesh.idx[mesh.ni++] = last; mesh.idx[mesh.ni++] = top; }
 }
 
 /**
@@ -265,7 +279,9 @@ function baseFace(mesh, rings, bottom, color, id) {
 
 /** A flat-roofed block: walls from `bottom` to `top`, a cap, and a base when it does not stand on the ground. */
 export function flatBlock(mesh, rings, bottom, top, hasBase, colors, id) {
-  mesh.face(rings.flat().map((p) => [p[0], p[1], top]), triangulate(rings), [0, 0, 1], colors.roof, id);
+  const cap = mesh.vertexCount;
+  for (const ring of rings) for (const p of ring) mesh.vertex(p[0], p[1], top, 0, 0, 1, colors.roof, id);
+  mesh.triangles(cap, triangulate(rings));
   if (hasBase) baseFace(mesh, rings, bottom, colors.facade, id);
   for (const ring of rings) for (let i = 0, n = ring.length; i < n; i++) {
     const a = ring[i], b = ring[(i + 1) % n];
@@ -307,9 +323,11 @@ function groundOf(feature, extent, groundAt) {
  *   the tile, its terrain patch, metres to add to every ground height (`&dz=`), whether roofs other than flat are
  *   built, whether the source's `facade_color` and `roof_color` are used, the colour of a wall that has none
  *   (`rrggbb`), and for a coarse parent tile: the smallest footprint kept (m²) and how far a simplified outline
- *   may stray from the footprint (m). `heights`: set for a source that is not Overture's, see sourceHeights
+ *   may stray from the footprint (m). `heights`: set for a source that is not Overture's, see sourceHeights.
+ *   `landmarks`: models that stand in for footprints (landmarks.js landmarksFor)
+ * @returns the arrays, the table, and `landmarks`: the models written, as { id, license }
  */
-export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade: wallColor = '', minArea = 0.5, tolerance = 0.02, heights = null }) {
+export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz = 0, roofs = true, colors = true, facade: wallColor = '', minArea = 0.5, tolerance = 0.02, heights = null, landmarks = null }) {
   const frame = tileFrame(z, x, y);
   const groundAt = groundSampler(patch, extent);
   const mesh = new MeshWriter(frame.R);
@@ -318,8 +336,11 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
   let minH = Infinity, maxH = -Infinity;
   const plainFacade = /^#?[0-9a-f]{6}$/i.test(wallColor) ? [1, 3, 5].map((i) => parseInt(wallColor.replace('#', '').slice(i - 1, i + 1), 16)) : FACADE;
 
+  const models = landmarks?.length ? replacedBy(landmarks, z, x, y, extent) : null;
+
   for (const feature of features) {
     const { props } = feature;
+    if (models?.replaced(feature)) continue;
     const { height, base, source, floors } = heights ? sourceHeights(props, heights) : heightsOf(props);
     if (!(height > base)) continue;
     const ground = groundOf(feature, extent, groundAt) + dz;
@@ -352,6 +373,26 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
     table.height_source.push(source);
     table.is_part.push(feature.part ? 1 : 0);
   }
-  return { ...mesh.arrays(), table, count: table.id.length, roofs: built, transform: frame.transform,
+  const written = [];
+  for (let k = 0; k < (landmarks?.length ?? 0); k++) {
+    const m = landmarks[k];
+    if (!m.glb) continue;   // another tile's: only its footprints are left out here
+    const [tx, ty] = tileXY(m.anchor[0], m.anchor[1], z), px = (tx - x) * extent, py = (ty - y) * extent;
+    // the lowest ground under what it replaces, as for a building
+    let ground = Infinity;
+    for (const p of models.outlines[k] || [[px, py]]) ground = Math.min(ground, groundAt(p[0], p[1]));
+    ground += dz;
+    const [e, n] = frame.toEN(px, py, extent), id = table.id.length, before = mesh.vertexCount;
+    let top;
+    try { top = addModel(mesh, m.glb, e, n, ground, id); } catch { top = -1; }
+    if (top < 0 || mesh.vertexCount === before) continue;
+    built.model = (built.model || 0) + 1;
+    if (ground < minH) minH = ground;
+    if (ground + top > maxH) maxH = ground + top;
+    table.id.push(`open-landmarks:${m.id}`); table.name.push(m.name); table.class.push('landmark'); table.subtype.push(''); table.roof_shape.push('');
+    table.roof.push('model'); table.height.push(top); table.min_height.push(0); table.num_floors.push(0); table.height_source.push('model'); table.is_part.push(0);
+    written.push({ id: m.id, license: m.license });
+  }
+  return { ...mesh.arrays(), table, count: table.id.length, roofs: built, transform: frame.transform, landmarks: written,
     heights: table.id.length ? [minH, maxH] : [0, 0] };
 }

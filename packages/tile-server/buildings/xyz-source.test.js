@@ -3,14 +3,10 @@
 // the mark on the pieces of a tileset, and the named sources. No network: `fetch` is a stub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { parseSource, resolveSource, tileMeetsBbox, fetchPublic, outboundUrl, NAMED_SOURCES, MAX_FEATURES } from './xyz-source.js';
-import { ownership, sourceFootprints, joinPoints, ringArea } from './footprints.js';
+import { parseSource, resolveSource, tileMeetsBbox, fetchPublic, outboundUrl, MAX_FEATURES } from './xyz-source.js';
+import { ownership, sourceFootprints, ringArea } from './footprints.js';
 import { sourceHeights, MAX_SOURCE_HEIGHT } from './mesh.js';
 import { buildingsTileTask } from './tile-task.js';
-import { slimRecords, heightPoints, forgetHeightRecords } from './timeatlas-heights.js';
 import { tileAt } from './grid.js';
 import { handleBuildings, stampPart, carryName } from '../buildings-live.js';
 import { encodeTile, TILE, parseGlb } from './test-helpers.js';
@@ -95,21 +91,8 @@ test('source: what is refused, with a 400', () => {
   assert.equal(outboundUrl('https://h/{z}/{x}/{y}').hostname, 'h');
 });
 
-test('source: named sources fill template, zooms, box, height and credit; a parameter of the request wins', () => {
-  const s = parseSource(sp('source=timeatlas:venice-2024'));
-  assert.match(s.template, /^https:\/\/api\.timeatlas\.eu\/v1\/mvt\/geometries\/[0-9a-f-]{36}\/\{z\}\/\{x\}\/\{y\}$/);
-  assert.deepEqual([s.minzoom, s.maxzoom, s.buffer, s.height, s.heightAttr, s.join], [11, 21, 256, 12, 'mean_height', 'timeatlas-heights']);
-  assert.deepEqual(s.layers, ['geometries']);
-  assert.ok(tileMeetsBbox(14, ...tileAt(12.335, 45.4375, 14), s.bbox), 'Venice is inside');
-  assert.match(s.attribution, /^© Time Atlas \/ EPFL — .+, CC BY-SA 4\.0$/);
-  assert.equal(s.query, 'source=timeatlas%3Avenice-2024');
-  const p = parseSource(sp('source=TimeAtlas:Venice-1808&height=7&height_attr=h'));
-  assert.deepEqual([p.id, p.height, p.heightAttr, p.join], ['timeatlas:venice-1808', 7, 'h', undefined]);
-  assert.equal(NAMED_SOURCES['timeatlas:venice-1808'].height, 4, 'parcels: a low block');
-  assert.equal(p.query, 'source=timeatlas%3Avenice-1808&height=7&height_attr=h');
-  for (const entry of Object.values(NAMED_SOURCES)) assert.match(entry.attribution, /Time Atlas \/ EPFL.*CC BY-SA 4\.0/);
-  is400(() => parseSource(sp('source=timeatlas:venice-1808-streets')), /lines/);
-  is400(() => parseSource(sp('source=timeatlas:nowhere')), /Named sources: timeatlas:venice-2024, timeatlas:venice-1808/);
+test('source: a short name is not a source', () => {
+  is400(() => parseSource(sp('source=timeatlas:venice-2024')), /absolute http\(s\) URL/);
 });
 
 test('source: a TileJSON gives the template, the box, the zooms and the credit', async (t) => {
@@ -299,15 +282,6 @@ test('heights: a tile from a source, with a fixed height and an attribute, credi
   assert.ok(Math.abs(pos.max[1] - 17.5) < 0.2 && pos.min[1] > -0.2, `${pos.min[1]} to ${pos.max[1]}`);
 });
 
-test('heights: joined by place, a point to the footprint it lies in, or to the one around it', () => {
-  const ring = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
-  const item = (rings) => { const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]); return { rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], props: {} }; };
-  const items = [item([ring(0, 0, 10)]), item([ring(20, 0, 30), ring(30, 10, 10).reverse()]), item([ring(100, 100, 10)])];
-  const joined = joinPoints(items, [{ x: 5, y: 5, props: { h: 1 } }, { x: 35, y: 15, props: { h: 2 } }, { x: 500, y: 500, props: { h: 3 } }]);
-  assert.equal(joined, 2);
-  assert.deepEqual(items.map((i) => i.props.h), [1, 2, undefined], 'the point in the courtyard goes to the building around it');
-});
-
 // ── caching ───────────────────────────────────────────────────────────────────────────────────────
 test('cache: nothing of another source is immutable, even when a release is named beside it', async (t) => {
   stubFetch(t, () => encodeTile({ b: [{ props: { id: 'a', height: 10 }, rings: [sq(1000, 1000, 60)] }] }));
@@ -362,90 +336,3 @@ test('part: the mark keeps the other extras, and Overture\'s pieces get it too',
   assert.equal(ts.root.children[1].content.uri, '../../12/1/1.glb?release=2026-11-18.0', 'tiles need no name');
 });
 
-// ── Time Atlas ────────────────────────────────────────────────────────────────────────────────────
-test('time atlas: records and points of interest become heights', () => {
-  const byPoi = slimRecords([
-    { has_points_of_interest: ['p1'], metadata: { max_height: '14.76', mean_height: '7.8', aulic_name: 'Unknown edifice name' } },
-    { has_points_of_interest: ['p2'], metadata: { max_height: '97.45', mean_height: '72.9', aulic_name: 'Campanile' } },
-    { has_points_of_interest: ['p3'], metadata: {} },
-  ]);
-  assert.deepEqual(byPoi, { p1: [14.76, 7.8, ''], p2: [97.45, 72.9, 'Campanile'] });
-  const tile = encodeTile({ hits: [{ props: { _id: 'p2' }, point: [2048, 1024] }, { props: { _id: 'unknown' }, point: [1, 1] }], aggs: [{ props: { _key: 'k' }, point: [9, 9] }] });
-  assert.deepEqual(heightPoints(tile, byPoi), [{ x: 0.5, y: 0.25, props: { max_height: 97.45, mean_height: 72.9, '@name': 'Campanile' } }]);
-});
-
-test('time atlas: a named source reads footprints, points and records, joins them, and credits EPFL', async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'buildings-ta-'));
-  process.env.BUILDINGS_CACHE_DIR = dir;
-  forgetHeightRecords();
-  t.after(async () => { delete process.env.BUILDINGS_CACHE_DIR; forgetHeightRecords(); await rm(dir, { recursive: true, force: true }); });
-  const [x, y] = tileAt(12.335, 45.4375, 14);
-  const calls = stubFetch(t, (url) => {
-    if (url.includes('/mvt/geometries/')) return encodeTile({ geometries: [{ props: { id: 'g1' }, rings: [sq(1000, 1000, 60)] }, { props: { id: 'g2' }, rings: [sq(2000, 2000, 60)] }] });
-    if (url.includes('/mvt/poi/')) return encodeTile({ hits: [{ props: { _id: 'p1' }, point: [1030, 1030] }] });
-    if (url.includes('/historical-records')) return JSON.stringify({ total: 1, items: [{ has_points_of_interest: ['p1'], metadata: { max_height: '20', mean_height: '15.5', aulic_name: 'Ca\' Test' } }] });
-    return null;
-  });
-  const q = 'source=timeatlas:venice-2024&terrain=none';
-  const root = await get(`/buildings/tileset.json?${q}`);
-  assert.equal(root.status, 200);
-  const ts = root.json();
-  assert.equal(ts.asset.extras.name, 'Venice 2024 buildings (Time Atlas)');
-  assert.equal(ts.metadata.properties.name, 'Venice 2024 buildings (Time Atlas)');
-  assert.match(ts.asset.copyright, /^© Time Atlas \/ EPFL — Footprints of contemporary buildings from 2024, CC BY-SA 4\.0$/);
-  assert.equal(ts.asset.extras.license, 'CC-BY-SA-4.0');
-  assert.equal(ts.asset.extras.about, 'https://doi.org/10.5075/epfl-thesis-11172');
-  assert.equal(calls.length, 0, 'the tree asks Time Atlas nothing');
-  assert.equal(root.headers['Cache-Control'], 'public, max-age=3600');
-
-  const r = await get(`/buildings/14/${x}/${y}.glb?${q}`);
-  assert.equal(r.status, 200);
-  const { json, bin } = parseGlb(new Uint8Array(r.body));
-  assert.deepEqual(column(json, bin, 'id'), ['g1', 'g2']);
-  assert.deepEqual(floats(json, bin, 'height'), [15.5, 12], 'the mean height of the record, else the default');
-  assert.deepEqual(column(json, bin, 'height_source'), ['height', 'default']);
-  assert.deepEqual(column(json, bin, 'name'), ['Ca\' Test', '']);
-  assert.match(json.asset.copyright, /Time Atlas \/ EPFL/);
-  assert.equal(json.asset.extras.heights_joined, 1);
-  assert.deepEqual(calls.map((u) => new URL(u).pathname).sort(), ['/v1/historical-records', `/v1/mvt/geometries/980e7390-9c4e-5e56-a6ce-ab141a7fff5a/14/${x}/${y}`, `/v1/mvt/poi/14/${x}/${y}`]);
-  assert.deepEqual(await readdir(dir), ['timeatlas-venice-contemporary-cloudpoints.json'], 'the records are kept on disk');
-
-  // the top of each building instead of its mean; the records come from disk, not from Time Atlas
-  forgetHeightRecords();
-  const top = parseGlb(new Uint8Array((await get(`/buildings/14/${x}/${y}.glb?${q}&height_attr=max_height`)).body));
-  assert.deepEqual(floats(top.json, top.bin, 'height'), [20, 12]);
-  assert.equal(calls.filter((u) => u.includes('/historical-records')).length, 1);
-
-  // the parcels of 1808: a fixed 4 m, no join
-  const before = calls.length;
-  const parcels = parseGlb(new Uint8Array((await get(`/buildings/14/${x}/${y}.glb?source=timeatlas:venice-1808&terrain=none`)).body));
-  assert.deepEqual(floats(parcels.json, parcels.bin, 'height'), [4, 4]);
-  assert.match(parcels.json.asset.copyright, /Parcels of 1808, CC BY-SA 4\.0/);
-  assert.equal(calls.length - before, 1, 'one request: the footprints');
-  assert.equal((await get('/buildings/tileset.json?source=timeatlas:venice-1808-streets')).status, 400);
-});
-
-test('time atlas: when the heights cannot be read, the tile is built with the default height', async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'buildings-ta-'));
-  process.env.BUILDINGS_CACHE_DIR = dir;
-  forgetHeightRecords();
-  t.after(async () => { delete process.env.BUILDINGS_CACHE_DIR; forgetHeightRecords(); await rm(dir, { recursive: true, force: true }); });
-  const warn = console.warn; console.warn = () => {}; t.after(() => { console.warn = warn; });
-  stubFetch(t, (url) => (url.includes('/mvt/geometries/') ? encodeTile({ geometries: [{ props: { id: 'g1' }, rings: [sq(1000, 1000, 60)] }] }) : new Response('down', { status: 503 })));
-  const [x, y] = tileAt(12.335, 45.4375, 14);
-  const r = await get(`/buildings/14/${x + 1}/${y}.glb?source=timeatlas:venice-2024&terrain=none`);
-  assert.equal(r.status, 200);
-  const { json, bin } = parseGlb(new Uint8Array(r.body));
-  assert.deepEqual(floats(json, bin, 'height'), [12]);
-  assert.equal(r.headers['Cache-Control'], 'public, max-age=60', 'and is asked for again soon');
-  // not kept: once Time Atlas answers, the tile has its heights
-  stubFetch(t, (url) => {
-    if (url.includes('/mvt/geometries/')) return encodeTile({ geometries: [{ props: { id: 'g1' }, rings: [sq(1000, 1000, 60)] }] });
-    if (url.includes('/mvt/poi/')) return encodeTile({ hits: [{ props: { _id: 'p1' }, point: [1030, 1030] }] });
-    return JSON.stringify({ total: 1, items: [{ has_points_of_interest: ['p1'], metadata: { max_height: '20', mean_height: '15.5' } }] });
-  });
-  const again = await get(`/buildings/14/${x + 1}/${y}.glb?source=timeatlas:venice-2024&terrain=none`);
-  const g = parseGlb(new Uint8Array(again.body));
-  assert.deepEqual(floats(g.json, g.bin, 'height'), [15.5]);
-  assert.equal(again.headers['Cache-Control'], 'public, max-age=3600');
-});
