@@ -5,7 +5,7 @@
 import { ChevronDownIcon, MapPinIcon, MoreHorizontalIcon, StarIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AppModel, Renderer } from './App';
 import { Card } from './components/Card';
@@ -182,7 +182,7 @@ export function DatasetCard({ app }: { app: AppModel }) {
         {aggregate
           ? <div className="min-w-0 flex-1"><SetField id="src" value={form.src} onChange={typed} placeholder="A set name (listed as you type), or a manifest path or URL" /></div>
           : <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)} autoComplete="off"
-              readOnly={globe} title={globe ? 'A whole-globe source: nothing to give. Paste or pick a dataset to leave it' : undefined}
+              disabled={globe} title={globe ? 'A whole-globe source: nothing to give. Paste or pick a dataset to leave it' : undefined}
               placeholder={'Dataset URL or path: https://…/cloud.js, C:\\data\\scan.copc.laz'} className="flex-1" />}
         <Tip text="Replace the field with the dataset URL or path in the clipboard. Ctrl+Z in the field gives back what it held"><Button id="paste-src" onClick={paste}>Paste</Button></Tip>
         {/* Outside the Electrobun host (the bundle rendered in a plain browser) the native dialog cannot exist. */}
@@ -203,12 +203,17 @@ export function DatasetCard({ app }: { app: AppModel }) {
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent className="min-w-48">
-            {/* "auto" stands for the empty format: a menu item needs a value */}
-            <DropdownMenuRadioGroup value={form.format || 'auto'} onValueChange={(v) => chooseFormat(v === 'auto' ? '' : String(v))}>
-              {FORMATS.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
-              <DropdownMenuSeparator />
-              {others.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value} data-format={f.value} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
-            </DropdownMenuRadioGroup>
+            {/* two groups, each its own radio group on the same value (a group label needs a group). "auto" stands for
+                the empty format: a menu item needs a value */}
+            {[{ id: 'single', label: 'Single dataset', list: FORMATS }, { id: 'sets', label: 'Sets and whole-globe sources', list: others }].map((g, i) => (
+              <DropdownMenuGroup key={g.id}>
+                {i > 0 && <DropdownMenuSeparator className="my-1.5 h-0.5" />}
+                <DropdownMenuLabel className="text-[11px] font-semibold tracking-wide uppercase">{g.label}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={form.format || 'auto'} onValueChange={(v) => chooseFormat(v === 'auto' ? '' : String(v))}>
+                  {g.list.map((f) => <DropdownMenuRadioItem key={f.value} value={f.value || 'auto'} data-format={f.value || 'auto'} closeOnClick>{f.label}</DropdownMenuRadioItem>)}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
 

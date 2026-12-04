@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import type { TerrainServiceStatus } from '../shared/rpc-schema';
 import type { AppModel } from './App';
 import { Card, CardHead, CardHeadActions } from './components/Card';
-import { Chip, Choice, CopyButton, FoldCard, Hint, Info, StepTitle, TextInput, Tip, UrlBar } from './components/bits';
+import { Chip, Choice, CopyButton, FoldCard, Hint, Info, StepProgress, StepTitle, TextInput, Tip, UrlBar } from './components/bits';
 import { openExternal, pickerAvailable, pickerRpc } from './host';
 import { newId } from './library';
 import { HEALTH_LOOK, type Health } from './StreamsList';
@@ -314,7 +314,7 @@ function useService(active: boolean, say: AppModel['say']) {
     const t = setInterval(() => void ask(), st?.state === 'starting' ? 700 : 5000);
     return () => clearInterval(t);
   }, [active, ask, st?.state]);
-  const [install, setInstall] = useState<{ id: string; line: string } | null>(null);
+  const [install, setInstall] = useState<Install | null>(null);
 
   /**
    * Download the service (then start it), from the card or from a toast's button. `update`: install its latest release
@@ -323,25 +323,53 @@ function useService(active: boolean, say: AppModel['say']) {
   async function download(update = false) {
     if (!host) return;
     try {
+      setInstall({ id: '', line: update ? 'Stopping the service…' : 'Looking up the latest release…', step: 1 });
       if (update && st?.owned && (st.state === 'running' || st.state === 'starting')) await ask('stop');
       const { id } = await pickerRpc!.request.runCli({ args: [TILER_CLI, 'install', 'terrain-service', ...(update ? ['--force'] : [])] });
-      setInstall({ id, line: 'Downloading…' });
+      setInstall({ id, line: 'Looking up the latest release…', step: 1 });
       for (;;) {
         await new Promise((r) => setTimeout(r, 500));
         const job = await pickerRpc!.request.cliStatus({ id }).catch(() => null);
         if (!job) { setInstall(null); return say('The download job is gone.', 'err'); }
-        const last = job.tail.filter((l) => l.trim() && !l.startsWith('[desktop]') && !l.startsWith('$ ')).pop()?.trim() ?? '';
-        if (job.state === 'running') { setInstall({ id, line: last }); continue; }
+        const lines = job.tail.filter((l) => l.trim() && !l.startsWith('[desktop]') && !l.startsWith('$ '));
+        const last = lines[lines.length - 1]?.trim() ?? '';
+        if (job.state === 'running') { setInstall({ id, line: last, ...installStep(lines) }); continue; }
+        if (job.state === 'done') {
+          setInstall({ id, line: 'Starting the service…', step: 4 });
+          await ask('refresh');
+          say(update ? `Terrain service updated to ${releaseDate(st?.update) ?? 'its latest release'}.` : 'Terrain service downloaded and checked.', 'ok');
+          await ask('start').catch(() => null);
+          setInstall(null);
+          return;
+        }
         setInstall(null);
         await ask('refresh');
-        if (job.state === 'done') { say(update ? `Terrain service updated to ${releaseDate(st?.update) ?? 'its latest release'}.` : 'Terrain service downloaded and checked.', 'ok'); void ask('start'); }
-        else if (job.state === 'cancelled') say('Download cancelled.');
+        if (job.state === 'cancelled') say('Download cancelled.');
         else say(`Download failed: ${last.replace(/^error: /, '')}`, 'err');
         return;
       }
     } catch (e) { setInstall(null); say(`Could not download: ${e instanceof Error ? e.message : e}`, 'err'); }
   }
   return { st, ask, host, install, download };
+}
+
+/** A download or an update of the service, in four steps: the bar under the card, one block a step. */
+export const INSTALL_STEPS = ['Preparing', 'Downloading', 'Installing', 'Starting'] as const;
+export interface Install { id: string; line: string; step: number; done?: number | null; total?: number | null }
+/**
+ * Where an install is, from the lines the tilers CLI printed (packages/tilers, fetchAsset): before "Downloading …" it
+ * stops the service and looks up the latest release (1); then the download, with its "  42 %" lines (2); after
+ * "SHA-256 … matches" it unpacks (3). Starting (4) is the app's, once the CLI is done.
+ */
+export function installStep(lines: readonly string[]): Pick<Install, 'step' | 'done' | 'total'> {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i]!;
+    if (/SHA-256 .* matches/.test(l) || /^s*installed in /.test(l)) return { step: 3 };
+    const pct = /^s*(d{1,3}) %s*$/.exec(l);
+    if (pct) return { step: 2, done: Number(pct[1]), total: 100 };
+    if (/^Downloading /.test(l)) return { step: 2, done: 0, total: 100 };
+  }
+  return { step: 1 };
 }
 
 /** `tile-service-2026-11-30` → `2026-11-30`. */
@@ -351,12 +379,12 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
   const { st, ask, host, install, download } = svc;
   const [portDraft, setPortDraft] = useState<string | null>(null);
 
-  const state = install ? 'installing' : !st ? 'checking' : st.state === 'stopped' && !st.installed ? 'missing' : st.state;
+  const state = install ? (install.step === 4 ? 'starting' : 'installing') : !st ? 'checking' : st.state === 'stopped' && !st.installed ? 'missing' : st.state;
   const pill: Record<string, { label: string; cls: string }> = {
     running: { label: 'Running', cls: HEALTH_LOOK.ok.cls },
     error: { label: 'Error', cls: HEALTH_LOOK.err.cls },
     starting: { label: 'Starting', cls: 'border-amber-500 text-foreground dark:border-amber-400/70' },
-    installing: { label: 'Downloading', cls: '' },
+    installing: { label: install ? INSTALL_STEPS[install.step - 1]! : 'Downloading', cls: '' },
     stopped: { label: 'Stopped', cls: 'border-amber-500 text-foreground dark:border-amber-400/70' },
     missing: { label: 'Not installed', cls: '' },
     checking: { label: '…', cls: '' },
@@ -395,7 +423,7 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
             </Tip>
           )}
           {install ? (
-            <Button id="terrain-cancel" variant="ghost" onClick={() => void pickerRpc?.request.cancelCli({ id: install.id })}>Cancel</Button>
+            <Button id="terrain-cancel" variant="ghost" disabled={!install.id || install.step === 4} onClick={() => void pickerRpc?.request.cancelCli({ id: install.id })}>Cancel</Button>
           ) : state === 'missing' ? (
             <Tip text={st?.downloadable ? st.hint ?? undefined : st?.hint || 'No bundle is published for this platform.'}>
               <Button id="terrain-download" disabled={!host || !st?.downloadable} onClick={() => void download()}>{st?.downloadable ? `Download${mb ? `, ${mb}` : ''}` : 'Not available here'}</Button>
@@ -430,7 +458,13 @@ function ServiceCard({ svc, say }: { svc: ReturnType<typeof useService>; say: Ap
           <Hint>Tried first, then the next three. Terrain Viewer&apos;s desktop app uses 3400.</Hint>
         </form>
       )}
-      {install && <Hint id="terrain-install-line" className="truncate font-mono">{install.line}</Hint>}
+      {install && <>
+        <StepProgress id="terrain-install-progress" steps={{ step: install.step, steps: INSTALL_STEPS.length, done: install.done, total: install.total }} />
+        <div className="mt-1 flex gap-1 text-[11px] text-muted-foreground">
+          {INSTALL_STEPS.map((l, i) => <span key={l} className={cn('flex-1', i + 1 === install.step && 'font-medium text-foreground')}>{l}{i + 1 === install.step && install.total ? ` ${Math.round((100 * (install.done ?? 0)) / install.total)} %` : ''}</span>)}
+        </div>
+        <Hint id="terrain-install-line" className="truncate font-mono">{install.line}</Hint>
+      </>}
       {!install && st?.url && <Hint id="terrain-url" className="font-mono">{st.url}</Hint>}
       {!install && st?.state === 'error' && st.message && <Hint className="text-destructive">{st.message}</Hint>}
     </Card>

@@ -28,6 +28,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { queryRemoteSqlite } from './sqlite-http.js';
+import { outputQuery, shapeTile } from './tile-output.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
@@ -220,13 +221,13 @@ async function read3dtiles(urlParam, key) {
 
 // ── URI rewriter ───────────────────────────────────────────────────────────────────────────────
 
-function rewriteSelfContainedUris(node, encUrl) {
-  if (Array.isArray(node)) { for (const v of node) rewriteSelfContainedUris(v, encUrl); return; }
+function rewriteSelfContainedUris(node, encUrl, out = '') {
+  if (Array.isArray(node)) { for (const v of node) rewriteSelfContainedUris(v, encUrl, out); return; }
   if (!node || typeof node !== 'object') return;
   for (const [k, v] of Object.entries(node)) {
     if (k === 'uri' && typeof v === 'string' && !/^([a-z]+:)?\/\//i.test(v) && !v.startsWith('/'))
-      node[k] = `/3dtiles-self-contained/${v}?url=${encUrl}`;
-    else rewriteSelfContainedUris(v, encUrl);
+      node[k] = `/3dtiles-self-contained/${v}?url=${encUrl}${out}`;   // out: the output options, carried on (tile-output.js)
+    else rewriteSelfContainedUris(v, encUrl, out);
   }
 }
 
@@ -286,7 +287,7 @@ export async function handleSelfContained(req, res, u) {
     try {
       const ts = JSON.parse(buf.toString('utf8'));
       const enc = encodeURIComponent(urlParam);
-      rewriteSelfContainedUris(ts, enc);
+      rewriteSelfContainedUris(ts, enc, outputQuery(u.searchParams));
       // the package's root tileset is named: `&name=`, else the name it gives itself, else the package's file stem
       if (key === 'tileset.json' && ts.asset && ts.root) stampName(ts, firstName(nameParam(u.searchParams), tilesetOwnName(ts), sourceName(urlParam), formatName()));
       const out = Buffer.from(JSON.stringify(ts));
@@ -296,6 +297,8 @@ export async function handleSelfContained(req, res, u) {
     } catch { /* not parseable JSON — fall through to raw serve */ }
   }
 
+  // a GLB tile as the query asks for it: lean=1, transform= (a b3dm or pnts goes as it is)
+  if (keyExt === '.glb' && outputQuery(u.searchParams)) buf = Buffer.from(await shapeTile(buf, u.searchParams));
   const mime = MIME[keyExt] || 'application/octet-stream';
   res.writeHead(200, { 'Content-Type': mime, 'Content-Length': String(buf.length), ...CORS });
   res.end(buf);

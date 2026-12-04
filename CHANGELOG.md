@@ -5,6 +5,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-04 (night)
+- **More national and regional 3D Tiles in the `cities` open set** (and so in *Open data*): North Rhine-Westphalia's
+  LoD2 buildings (whole state), Luxembourg's LoD2 buildings and 2020 photomesh (whole country, CC0), Brandenburg's
+  photomeshes of 25 towns, Hamburg's LoD2 buildings and 2022 photomesh, Bremen's LoD1 buildings, Lyon's 2023
+  photomesh. 28 tilesets in the set.
+- **`lean=1` for every mesh stream** (I3S, 3MX, OSGB, Nexus, packages, and Convert once): no normals, and no texture
+  coordinates where there is no texture; faces that meet then share their corners. NYC buildings (I3S): 14.5 MB of
+  tiles become 2.1 MB, and 0.37 MB on the wire with meshopt against 1.15 MB. The desktop app has it as
+  *Attributes › Lean*, under *Output tiles*.
+- **Desktop app: the terrain service's download and update show a four-step bar**: preparing, downloading (with
+  its percentage, every 5 %), installing, starting.
+- **Desktop app: the format menu has named groups**, *Single dataset* and *Sets and whole-globe sources*, with a
+  heavier rule between them.
+
+### Fixed — 2026-12-04 (night)
+- **Convert once (`cache=full`) now takes `transform=`** (and `lean=1`): each tile is encoded on its first request
+  and kept next to it in the cache. It used to send the tiles as built.
+- **Compression reached only part of some meshes:** OSGB and 3MX fragments, and 3D Tiles packages, dropped
+  `transform=` past the root. It now rides on every URI.
+- **Desktop app:** the dataset field of a whole-globe source (buildings, Bing) is disabled, not only read-only; and
+  splats no longer offer *Compression* (their Gaussian tiles are compressed already).
+
 ### Added — 2026-12-04 (evening)
 - **Spain's PNOA true-orthophoto 3D** in the `cities` open set (and so in *Open data*): 31 urban cores of the 2025
   PNOA flights (Granada, Málaga, Sevilla, Murcia, Cádiz, Córdoba…), published by IGN España as 3D Tiles, CC BY 4.0.

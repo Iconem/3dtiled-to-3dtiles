@@ -218,15 +218,20 @@ The window shows controls, not explanations. Since 2026-11-18:
   - **Output tiles**, what the server sends, the same menus for every dataset: compression, hierarchy implicit or
     explicit (COPC, Potree), tile error from the box or the density (I3S, LCC, LCC2, GeoSplats), prefetch, and the
     buildings' attributes. A value chosen stays in the form, so the next dataset that takes it gets it too.
-  - **Compression** is offered for every format the server streams. Meshes (I3S, 3MX, OSGB, Nexus, packages): meshopt,
-    Draco or decompress. Point clouds (COPC, Potree, a VPC) and splats drawn as points: meshopt, about a third of the
-    bytes. Gaussian splat tiles are already compressed and go as they are. It costs some 20 ms more per tile on the
-    server: worth it over a network, not on this computer. *Convert once* writes the tiles as built.
+  - **Compression** for meshes (I3S, 3MX, OSGB, Nexus, packages: meshopt, Draco or decompress) and point clouds
+    (COPC, Potree, a VPC: meshopt, about a third of the bytes). It costs some 20 ms more per tile on the server: worth
+    it over a network, not on this computer. *Convert once* encodes each tile once and keeps it. Splats have none:
+    their Gaussian tiles are compressed already.
+  - **Attributes › Lean** for meshes: no normals, and no texture coordinates where there is no texture, so faces share
+    their corners. NYC buildings (I3S): 14.5 MB of tiles become 2.1 MB, 0.37 MB on the wire with meshopt. For a client
+    that shades faces itself; CesiumJS draws such a tile unlit.
   - Buildings default to meshopt and lean tiles, the lightest, for Blender.
 
   Only the options of the dataset's format are sent; the fold's title lists those changed.
+- **The format menu** has two named groups: *Single dataset* (the formats), and *Sets and whole-globe sources*
+  (an aggregate set, *Buildings and landmarks*, Bing).
 - **Whole-globe sources** (*Buildings and landmarks*, *Bing Maps 3D*) take no dataset: the field shows the source's
-  name and cannot be typed in, and *Place on globe* is hidden. Paste or *File…* leaves them for a dataset.
+  name and is disabled, and *Place on globe* is hidden. Paste or *File…* leaves them for a dataset.
 - **3D Tiles packages:** a `.3tz` (ZIP with its index) or a `.3dtiles` (SQLite) file, on disk or at a URL, streams
   as it is, read by byte ranges, as `3d-tiles-tools serve` does: the format *3D Tiles package*, detected from the
   extension.

@@ -41,13 +41,14 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Gaussians' }, { value: '1', label: 'Points' }] },
   { key: 'ge', label: 'Tile error', formats: ['i3s', 'lcc', 'lcc2', 'geosplats'], output: true, title: 'Box: from the size of each box (the default, density for GeoSplats). Density: from what the tile draws, never above the box rule; tiles refine later, so less is loaded',
     choices: [{ value: '', label: 'Default' }, { value: 'box', label: 'Box' }, { value: 'density', label: 'Density' }] },
-  // compression is done by /stream, for every format it reads (Stream and Index first; Convert once writes tiles as built)
-  { key: 'transform', label: 'Compression', formats: MESHES, output: true, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders). About 20 ms more per tile on the server: worth it over a network, not on this computer. Stream and Index first only',
+  // compression: every mesh and point format (/stream, and /convert once per tile); not splats, whose Gaussian tiles
+  // are compressed already (KHR_gaussian_splatting with SPZ)
+  { key: 'transform', label: 'Compression', formats: MESHES, output: true, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders). About 20 ms more per tile on the server: worth it over a network, not on this computer.',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }, { value: 'draco', label: 'Draco' }, { value: 'decompress', label: 'Decompress' }] },
-  { key: 'transform', label: 'Compression', formats: POINT_STREAMS, output: true, title: 'Meshopt: each point tile quantized and compressed, about a third of the bytes (Autzen: 1.7 MB to 0.6 MB a tile), for about 20 ms more per tile on the server. Worth it over a network, not on this computer. Stream and Index first only',
+  { key: 'transform', label: 'Compression', formats: POINT_STREAMS, output: true, title: 'Meshopt: each point tile quantized and compressed, about a third of the bytes (Autzen: 1.7 MB to 0.6 MB a tile), for about 20 ms more per tile on the server. Worth it over a network, not on this computer.',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }] },
-  { key: 'transform', label: 'Compression', formats: SPLATS, output: true, title: 'Meshopt: for splats drawn as points (Splats as: Points), about a third of the bytes. Gaussian splat tiles are already compressed (SPZ) and are sent as they are. Stream and Index first only',
-    choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }] },
+  { key: 'lean', label: 'Attributes', formats: MESHES, output: true, title: 'Lean: no normals, and no texture coordinates where there is no texture; faces that meet share their corners. NYC buildings (I3S): 14.5 MB to 2.1 MB of tiles, 0.37 MB on the wire with Meshopt against 1.15 MB. For a client that shades faces itself (Blender, 3DTilesRendererJS); CesiumJS draws such a tile unlit',
+    choices: [{ value: '', label: 'All' }, { value: '1', label: 'Lean (no normals)' }] },
   // the demo viewer's other pills that change the URL: prefetch (lazy streams), and the aggregate's group bounds,
   // ground snap and newest-version filter
   { key: 'prefetch', label: 'Prefetch', formats: [...POINTS, 'vpc', ...SPLATS, ...MESHES, 'aggregate'], output: true, title: 'Stream mode only: hierarchy levels the server reads ahead in the background when the tileset opens (1 by default). 0 reads nothing ahead; more makes the first refinements quicker',

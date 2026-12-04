@@ -395,7 +395,8 @@ async function fetchAsset({ name, version, dl, dir, log, fetch: fetch_ = fetch }
   try {
     for await (const chunk of r.body) {
       hash.update(chunk); await out.write(chunk); got += chunk.length;
-      if (dl.bytes > 40e6 && got - said >= dl.bytes / 10) { said = got; log(`  ${Math.min(99, Math.round(100 * got / dl.bytes))} %`); }
+      // every 5 %: the desktop app moves its progress bar on these lines (TerrainTab installStep)
+      if (dl.bytes > 5e6 && got - said >= dl.bytes / 20) { said = got; log(`  ${Math.min(99, Math.round(100 * got / dl.bytes))} %`); }
     }
   } finally { await out.close(); }
   try {

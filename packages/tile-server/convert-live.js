@@ -9,6 +9,10 @@
  *   GET /convert/tileset.json?url=<SRC>[&format=<fmt>][&centroids=1]  → tileset (URIs rewritten absolute)
  *   GET /convert/<key>/<path>                                        → static tile / subtree / sub-tileset
  *
+ * &transform=meshopt|draco|ktx|ktx-uastc|decompress and &lean=1 shape each GLB tile as /stream does (tile-output.js): once
+ * per tile, on its first request, kept next to it in the cache (`<tile>.glb.meshopt.glb`, `<tile>.glb.meshopt-lean.glb`…). The
+ * query rides on every URI.
+ *
  * &centroids=1 makes splat formats (rad/sog/lcc/lcc2) emit a POINTS tileset of splat centroids, so
  * renderers without KHR_gaussian_splatting can still display the scene.
  *
@@ -25,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { convert, detectFormat } from '../convert/index.js';
 import { isRemote, mirrorRemote } from '../convert/fetch-source.js';
 import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference } from '../core/index.js';
+import { outputQuery, shapeTile } from './tile-output.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
 const CACHE = path.join(os.tmpdir(), '3dtiles-live-cache');
@@ -84,6 +89,33 @@ function rewriteUris(node, prefix) {
   }
 }
 
+/** `?transform=…&lean=1` on every relative URI (and on the ones rewriteUris prefixed), so tiles and nested tilesets ask for it. */
+function addQuery(node, query) {
+  if (Array.isArray(node)) { for (const v of node) addQuery(v, query); return; }
+  if (!node || typeof node !== 'object') return;
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'uri' && typeof v === 'string' && !/^([a-z]+:)?\/\//i.test(v)) node[k] = v + (v.includes('?') ? '&' : '?') + query;
+    else addQuery(v, query);
+  }
+}
+/** The output options asked for, as a query to carry on ('' for none) and as the name of the kept variant of a tile. */
+const outputOf = (u) => { const q = outputQuery(u.searchParams).slice(1); return q ? { q, name: q.replace('lean=1', 'lean').replace(/(transform|tex)=/g, '').replace(/[^a-z0-9]+/gi, '-') } : null; };
+/** The tile re-encoded once, kept next to it; a failed encode gives the tile as built, and is not kept. */
+const encoding = new Map();
+async function shaped(file, output, sp) {
+  const out = `${file}.${output.name}.glb`;
+  if (await exists(out)) return fs.readFile(out);
+  if (!encoding.has(out)) {
+    encoding.set(out, (async () => {
+      const glb = await fs.readFile(file);
+      const done = await shapeTile(glb, sp);
+      if (done !== glb) await fs.writeFile(out, done).catch(() => {});
+      return done;
+    })().finally(() => encoding.delete(out)));
+  }
+  return encoding.get(out);
+}
+
 /** Try to handle a /convert/* request. Returns true iff it owned the response. */
 export async function handleConvert(req, res, u) {
   const p = u.pathname;
@@ -104,6 +136,8 @@ export async function handleConvert(req, res, u) {
     const outDir = await ensureConverted(src, fmt, key, { centroidsOnly: centroids, tiling, ...(sh ? { sh } : {}) });
     const tileset = JSON.parse(await fs.readFile(path.join(outDir, 'tileset.json'), 'utf8'));
     rewriteUris(tileset.root, `/convert/${key}/`);
+    const output = outputOf(u);
+    if (output) addQuery(tileset.root, output.q);
     // Same user-directed globe placement as /stream (&lon=&lat=[&alt=][&heading=][&scale=]) — applied
     // to the served JSON only, never baked into the on-disk cache (so one cached convert can be
     // placed differently per request).
@@ -123,6 +157,20 @@ export async function handleConvert(req, res, u) {
     const file = path.join(root, decodeURIComponent(m[2]));
     if (!path.resolve(file).startsWith(path.resolve(root) + path.sep)) { res.writeHead(403, CORS); res.end('forbidden'); return true; }
     if (!await exists(file)) { res.writeHead(404, CORS); res.end('not found'); return true; }
+    const output = outputOf(u), ext = path.extname(file).toLowerCase();
+    if (output && ext === '.glb') {
+      const body = await shaped(file, output, u.searchParams);
+      res.writeHead(200, { 'Content-Type': MIME['.glb'], 'Content-Length': body.length, ...CORS });
+      res.end(body);
+      return true;
+    }
+    if (output && ext === '.json') {   // a nested tileset: its URIs carry the options on too
+      const json = JSON.parse(await fs.readFile(file, 'utf8'));
+      addQuery(json.root ?? json, output.q);
+      res.writeHead(200, { 'Content-Type': MIME['.json'], ...CORS });
+      res.end(JSON.stringify(json));
+      return true;
+    }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', ...CORS });
     createReadStream(file).pipe(res);
     return true;

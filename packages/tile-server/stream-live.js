@@ -55,7 +55,8 @@ import { osgbTileset, osgbTile, osgbTileRe, osgbNode } from './osgb-live.js';
 import { geosplatsTileset, geosplatsTile, geosplatsTileRe } from './geosplats-live.js';
 import { nexusTileset, nexusTile, nexusTileRe } from './nexus-live.js';
 import { handleSelfContained } from './3dtiles-self-contained.js';
-import { detectFormatByName, compressTile, decompressTile, applyPlacement, applyVerticalOffset, stampGeoreference, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
+import { outputQuery, shapeTile } from './tile-output.js';
+import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT, fillNameSlot, withoutNameParam } from './tileset-name.js';
 import { gzip } from 'node:zlib';
@@ -116,28 +117,6 @@ async function sendTilesetJson(req, res, entry, cacheable, asked = null) {
   res.end(fillNameSlot(entry.text, name));
 }
 
-// Per-tile glTF-Transform op applied to every streamed tile GLB, the streaming counterpart of the
-// /gltf proxy (which only reaches *explicit* tilesets). Because /stream builds each tile GLB itself,
-// this also covers the implicit COPC/Potree octrees that /gltf cannot URL-rewrite.
-//   transform=meshopt    → EXT_meshopt_compression (works on POINTS — shrinks point tiles to ~37%)
-//   transform=draco      → KHR_draco_mesh_compression (mesh tiles only; no-op on point clouds)
-//   transform=ktx        → KHR_texture_basisu (KTX2 ETC1S) textures, in-process WASM (mesh tiles w/ textures)
-//   transform=ktx-uastc  → KTX2 UASTC (higher quality / larger)
-//   transform=decompress → decode draco+meshopt+KTX2 (for consumers like blosm that can't read them)
-// &tex=jpg|webp|png|ktx2 chooses the KTX2 decode output (decompress only; ktx2 keeps the textures and decodes the
-// geometry alone). A tile with nothing to decode passes through; with TILED_WORKERS transforms run on a tile worker.
-const TEX = new Set(['jpg', 'png', 'webp', 'ktx2']);
-async function applyTransform(glb, transform, tex) {
-  if (!glb || !transform) return glb;
-  try {
-    if (transform === 'decompress') return await decompressTile(glb, { texFormat: TEX.has(tex) ? tex : 'jpg' });
-    if (transform === 'meshopt' || transform === 'draco') return await compressTile(glb, { [transform]: true });
-    if (transform === 'ktx') return await compressTile(glb, { ktx: true });
-    if (transform === 'ktx-uastc') return await compressTile(glb, { ktx: true, uastc: true });
-  } catch (e) { console.warn(`[stream] transform=${transform} failed:`, e.message); }
-  return glb;
-}
-const TRANSFORMS = new Set(['meshopt', 'draco', 'ktx', 'ktx-uastc', 'decompress']);
 
 // Package formats are already 3D Tiles inside a single file — they don't "convert" geometry, they
 // stream a tileset out of a .3tz/.3dtiles container. /stream delegates them to the self-contained
@@ -189,8 +168,10 @@ const attributesParam = (v) => attributesSpec(v);
 // hand back a tree it keeps (the curved COPC tree is shared by every client), so it is never written to. Tagging
 // it in place appended the suffix once more at each request, and the first client's &colors= won for the next.
 // Handles both the explicit nested-tree uris and the implicit `{level}-{x}-{y}-{z}` templates.
-const taggedJson = (ts, suffix) => JSON.stringify(ts, (k, v) =>
-  (k === 'uri' && typeof v === 'string' && (v.startsWith('tile/') || v.startsWith('subtrees/')) ? v + suffix : v));
+// An adapter that writes absolute /stream/… URIs itself (3MX, OSGB: their fragments are served at other paths) gets only
+// the output options (outputQuery): it writes its own &format=.
+const taggedJson = (ts, suffix, out = '') => JSON.stringify(ts, (k, v) =>
+  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
 
 // 3MX is an arbitrary DAG with no persisted spatial index (unlike RAD/I3S, which dropped this same kind
 // of route once eager-scanning turned out to be cheap) — discovering its tree at all means fetching
@@ -207,9 +188,9 @@ async function handleThreemxNode(u, res) {
   const frag = await threemxNode(url, pathOfKey(n[1]), { ge, bb });
   if (!frag) { res.writeHead(404, CORS); res.end('no such node'); return true; }
   // threemx-live.js bakes absolute /stream/tile/…&format=threemx URIs itself (a relative "tile/…" here
-  // would resolve against THIS fragment's own path, not /stream/) — no tagContentUris needed.
+  // would resolve against THIS fragment's own path, not /stream/): only the output options are carried on.
   res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-  res.end(JSON.stringify(frag));
+  res.end(taggedJson(frag, '', outputQuery(u.searchParams)));
   return true;
 }
 
@@ -226,7 +207,7 @@ async function handleOsgbNode(u, res) {
   const frag = await osgbNode(url, pathOfKey(n[1]), { ge, bs, from: u.searchParams.get('from') || undefined });
   if (!frag) { res.writeHead(404, CORS); res.end('no such node'); return true; }
   res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-  res.end(JSON.stringify(frag));
+  res.end(taggedJson(frag, '', outputQuery(u.searchParams)));
   return true;
 }
 
@@ -331,9 +312,6 @@ export async function handleStream(req, res, u) {
     // gaussians — a cheap preview. Affects the tileset (drops the KHR_gaussian_splatting requirement)
     // and each tile, so it must ride along on the child tile URIs too.
     const centroids = u.searchParams.get('centroids') === '1' || u.searchParams.get('centroids') === 'true';
-    // transform: per-tile glTF-Transform op; rides along on child tile URIs so /stream/tile carries it.
-    const transform = TRANSFORMS.has(u.searchParams.get('transform')) ? u.searchParams.get('transform') : null;
-    const tex = TEX.has(u.searchParams.get('tex')) ? u.searchParams.get('tex') : 'jpg';
     // sh: spherical-harmonic degree to keep in splat tiles (1..3; RAD, streamed SOG, LCC2), 0 or absent = base colour only
     const sh = Math.max(0, Math.min(3, Math.floor(Number(u.searchParams.get('sh'))) || 0));
     // geosplats-only tuning knobs (ignored by every other adapter, same pattern as tiling/centroids above).
@@ -376,13 +354,13 @@ export async function handleStream(req, res, u) {
     const colorsQ = /^(u16|u8|f32)$/.test(u.searchParams.get('colors') || '') ? `&colors=${u.searchParams.get('colors')}` : '';
     // attributes: the scalar attributes point tiles carry besides COLOR_0 (PDAL names: `Intensity,Classification`, …, or `all`); none by default
     const attrsQ = attributesParam(u.searchParams.get('attributes'));
-    const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '')
-      + (transform ? `&transform=${transform}` + (transform === 'decompress' && tex !== 'jpg' ? `&tex=${tex}` : '') : '');
+    const out = outputQuery(u.searchParams);
+    const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '') + out;
     // The tileset's name (tileset-name.js): the source's own (a Potree `name`), else its file stem or folder, else its
     // format. `&name=` wins, at send time: the text is kept with a stand-in for it.
     const ownName = firstName(tilesetOwnName(kept), sourceName(url), formatName(fmt));
     stampName(ts, NAME_SLOT);
-    const text = taggedJson(ts, suffix);
+    const text = taggedJson(ts, suffix, out);
     await sendTilesetJson(req, res, keep ? keepTilesetJson(jsonKey, text, ownName) : { text, name: ownName, gz: new Map() }, keep, askedName);
     return true;
   }
@@ -398,8 +376,7 @@ export async function handleStream(req, res, u) {
     let glb = await adapter.tile(url, m[1], { centroids, sh: u.searchParams.get('sh') || undefined, crs: u.searchParams.get('crs') || undefined, curved: curvedParam(u.searchParams.get('curved')),
       colors: u.searchParams.get('colors') || undefined, attributes: attributesParam(u.searchParams.get('attributes')) || undefined, strays: u.searchParams.get('strays') || undefined });
     if (!glb) { res.writeHead(404, CORS); res.end('no such node'); return true; }
-    const transform = TRANSFORMS.has(u.searchParams.get('transform')) ? u.searchParams.get('transform') : null;
-    if (transform) glb = await applyTransform(glb, transform, u.searchParams.get('tex'));
+    glb = await shapeTile(glb, u.searchParams);   // lean=1, transform= (tile-output.js)
     res.writeHead(200, { 'Content-Type': 'model/gltf-binary', ...CORS, ...CACHED });
     res.end(glb);
     return true;

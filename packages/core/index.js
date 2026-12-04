@@ -16,6 +16,7 @@ export { CORS, sendJson, sendGlb, sendBin, sendErr } from './http.js';
 export { buildImplicitTileset } from './octree.js';
 export { decompressGlb, glbNeedsDecode } from './gltf-decompress.js';
 export { decompressTile, compressTile } from './gltf-tiles.js';
+export { leanGlb } from './gltf-lean.js';
 export { compressGlb } from './gltf-compress.js';
 export { progressStart, progressTick, progressDone, progressGet } from './progress.js';
 export { LasWriter, writeLasBuffer, lasHeaderBuffer, lasRecordBuffer, LAS_RECORD_LEN } from './las-writer.js';

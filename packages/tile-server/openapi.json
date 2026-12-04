@@ -118,6 +118,32 @@
             "description": "Octree formats only — 3D Tiles 1.1 implicit tiling vs. a fully-materialized explicit tree."
           },
           {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt",
+                "draco",
+                "ktx",
+                "ktx-uastc",
+                "decompress"
+              ]
+            },
+            "description": "Re-encode each GLB tile with glTF-Transform. \"meshopt\": EXT_meshopt_compression with quantization (meshes and point clouds, about a third of the bytes). \"draco\": KHR_draco_mesh_compression (triangles only). \"ktx\" / \"ktx-uastc\": KTX2 textures. \"decompress\": decode Draco, meshopt and KTX2, for clients without those decoders. Gaussian splat tiles pass unchanged. With cache=full (/convert) each tile is encoded once, on its first request, and kept in the cache."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Mesh tiles without normals or tangents, and without texture coordinates where the material has no texture; faces that meet then share their corners (welded). Feature ids and metadata stay. NYC buildings (I3S): 14.5 MB of tiles become 2.1 MB, and 0.37 MB on the wire with transform=meshopt against 1.15 MB. For a client that shades faces itself; CesiumJS draws such a tile unlit. Points, splats and compressed tiles pass unchanged."
+          },
+          {
             "name": "lon",
             "in": "query",
             "required": false,
@@ -273,6 +299,32 @@
             "description": "COPC/Potree only."
           },
           {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt",
+                "draco",
+                "ktx",
+                "ktx-uastc",
+                "decompress"
+              ]
+            },
+            "description": "Re-encode each GLB tile with glTF-Transform. \"meshopt\": EXT_meshopt_compression with quantization (meshes and point clouds, about a third of the bytes). \"draco\": KHR_draco_mesh_compression (triangles only). \"ktx\" / \"ktx-uastc\": KTX2 textures. \"decompress\": decode Draco, meshopt and KTX2, for clients without those decoders. Gaussian splat tiles pass unchanged. With cache=full (/convert) each tile is encoded once, on its first request, and kept in the cache."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Mesh tiles without normals or tangents, and without texture coordinates where the material has no texture; faces that meet then share their corners (welded). Feature ids and metadata stay. NYC buildings (I3S): 14.5 MB of tiles become 2.1 MB, and 0.37 MB on the wire with transform=meshopt against 1.15 MB. For a client that shades faces itself; CesiumJS draws such a tile unlit. Points, splats and compressed tiles pass unchanged."
+          },
+          {
             "name": "lon",
             "in": "query",
             "required": false,
@@ -385,7 +437,12 @@
             "in": "query",
             "schema": {
               "type": "integer",
-              "enum": [0, 1, 2, 3],
+              "enum": [
+                0,
+                1,
+                2,
+                3
+              ],
               "default": 0
             },
             "description": "Splat formats — keep spherical harmonics (view-dependent colour) up to this degree, capped by what the source holds. RAD, streamed SOG and LCC2. 0 sends the base colour only; each degree makes tiles larger."
@@ -403,19 +460,37 @@
           {
             "name": "up",
             "in": "query",
-            "schema": { "type": "string", "enum": ["z", "y", "-y"], "default": "z" },
+            "schema": {
+              "type": "string",
+              "enum": [
+                "z",
+                "y",
+                "-y"
+              ],
+              "default": "z"
+            },
             "description": "Streamed SOG only. The scene's native axis that is up."
           },
           {
             "name": "center",
             "in": "query",
-            "schema": { "type": "string", "enum": ["1"] },
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
             "description": "Streamed SOG only. Moves the median of the scene's splats to the origin and its ground to height 0, so that lon/lat/alt place the scene rather than its file's origin."
           },
           {
             "name": "strays",
             "in": "query",
-            "schema": { "type": "string", "enum": ["0"] },
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0"
+              ]
+            },
             "description": "Streamed SOG only. 0 leaves the stray leaves (floaters, a sky box: leaves over 4 times the median leaf size) out of the tiles. Tile boxes ignore them either way."
           },
           {
@@ -437,6 +512,32 @@
                 "explicit"
               ]
             }
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt",
+                "draco",
+                "ktx",
+                "ktx-uastc",
+                "decompress"
+              ]
+            },
+            "description": "Re-encode each GLB tile with glTF-Transform. \"meshopt\": EXT_meshopt_compression with quantization (meshes and point clouds, about a third of the bytes). \"draco\": KHR_draco_mesh_compression (triangles only). \"ktx\" / \"ktx-uastc\": KTX2 textures. \"decompress\": decode Draco, meshopt and KTX2, for clients without those decoders. Gaussian splat tiles pass unchanged. With cache=full (/convert) each tile is encoded once, on its first request, and kept in the cache."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Mesh tiles without normals or tangents, and without texture coordinates where the material has no texture; faces that meet then share their corners (welded). Feature ids and metadata stay. NYC buildings (I3S): 14.5 MB of tiles become 2.1 MB, and 0.37 MB on the wire with transform=meshopt against 1.15 MB. For a client that shades faces itself; CesiumJS draws such a tile unlit. Points, splats and compressed tiles pass unchanged."
           },
           {
             "name": "lon",
@@ -1672,7 +1773,10 @@
           {
             "name": "heading",
             "in": "query",
-            "schema": { "type": "number", "default": 0 },
+            "schema": {
+              "type": "number",
+              "default": 0
+            },
             "description": "Turns the box about its centre, degrees clockwise from north (an oriented box). bbox stays the box before it is turned: its centre, and its size east-west and north-south."
           },
           {
