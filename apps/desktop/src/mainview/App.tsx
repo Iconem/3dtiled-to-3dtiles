@@ -359,7 +359,7 @@ export function App() {
           {terrainPill && (
             <Tip text={terrainPill.title} side="bottom">
               <button type="button" id="terrain-status" className={cn(pillCls, terrainPill.cls)} onClick={() => setTab('terrain')}>
-                <span className={cn('size-2 rounded-full', terrainPill.dot)} /><span className={cn('font-medium', !terrainPill.cls && 'text-foreground')}>Terrain</span>{terrainPill.text}
+                <span className={cn('size-2 rounded-full', terrainPill.dot)} /><span className="font-medium text-foreground">Terrain</span>{terrainPill.text}
               </button>
             </Tip>
           )}

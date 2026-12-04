@@ -8,6 +8,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-04 (evening)
+- **Spain's PNOA true-orthophoto 3D** in the `cities` open set (and so in *Open data*): 31 urban cores of the 2025
+  PNOA flights (Granada, Málaga, Sevilla, Murcia, Cádiz, Córdoba…), published by IGN España as 3D Tiles, CC BY 4.0.
+- **Desktop app: compression for every streamed format.** Splats get *Compression › Meshopt* too (for splats drawn
+  as points; Gaussian splat tiles go as they are).
+- **Docs:** [COPCTilesetProvider](https://github.com/kunyoungparkk/COPCTilesetProvider), a COPC reader for CesiumJS
+  in the browser, among the plugins outside upstream.
+
+### Changed — 2026-12-04 (evening)
+- **Desktop app: Advanced has two groups**, *Input* (how the dataset is read) and *Output tiles* (compression,
+  hierarchy, tile error, prefetch, the buildings' attributes: what the server sends, the same for every dataset).
+- **Desktop app: *Buildings and landmarks (Overture etc)*** is the new name in the format menu. Whole-globe sources
+  (buildings, Bing) show their name in the dataset field, which cannot be typed in: a URL left there from another
+  dataset no longer follows them. *Place on globe* is hidden for them.
+- **Landmark counts in the menus:** *Reviewed [24]*, *Reviewed and in review [88]* (desktop app and viewer).
+- **Desktop app header:** the Terrain pill's name is white and bold while it starts, like the Tile server pill.
+
 ### Added — 2026-12-04 (afternoon)
 - **Lean building tiles share their corners.** Without normals a corner is only a place and a colour, so faces
   that meet share it: almost half the vertices go. Central Paris with `lean=1`: 3.40 MB to 2.28 MB once loaded;

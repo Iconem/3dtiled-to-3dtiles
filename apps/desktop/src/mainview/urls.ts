@@ -17,14 +17,19 @@ export const EMPTY_FORM: Required<DatasetOptions> = { src: '', format: '', cache
  * dataset does not follow. `send` maps a choice to what is sent when that differs from the choice (null: nothing):
  * how a format gets another default than the server's (the buildings' meshopt and lean, made for Blender).
  */
-export interface StreamOption { key: string; label: string; formats: readonly string[]; choices: readonly { value: string; label: string }[]; title: string; send?: Readonly<Record<string, string | null>> }
+export interface StreamOption { key: string; label: string; formats: readonly string[]; choices: readonly { value: string; label: string }[]; title: string; send?: Readonly<Record<string, string | null>>; output?: boolean }
+/**
+ * `output`: the option shapes the tiles the server sends (compression, hierarchy, read-ahead), whatever the dataset is
+ * read from. The card lists those apart, under Output, and a value kept in the form follows to the next dataset that
+ * takes it (one chosen Meshopt stays Meshopt).
+ */
 const POINTS = ['copc', 'potree'] as const;
 const SPLATS = ['sog', 'lcc', 'lcc2', 'rad', 'geosplats'] as const;
 const MESHES = ['i3s', 'threemx', 'osgb', 'nexus', 'package'] as const;
 /** Point clouds read through /stream: their tiles take meshopt too (Draco is for triangles). */
 const POINT_STREAMS = ['copc', 'potree', 'vpc'] as const;
 export const STREAM_OPTIONS: readonly StreamOption[] = [
-  { key: 'tiling', label: 'Hierarchy', formats: POINTS, title: 'Implicit: subtrees of availability, read level by level (the default). Explicit: every tile written out in the tileset JSON, for clients without implicit tiling (needed by the extractor)',
+  { key: 'tiling', label: 'Hierarchy', formats: POINTS, output: true, title: 'Implicit: subtrees of availability, read level by level (the default). Explicit: every tile written out in the tileset JSON, for clients without implicit tiling (needed by the extractor)',
     choices: [{ value: '', label: 'Implicit' }, { value: 'explicit', label: 'Explicit' }] },
   { key: 'attributes', label: 'Point attributes', formats: POINTS, title: 'LAS dimensions the tiles carry besides colour, to colour by them in a client (_INTENSITY, _CLASSIFICATION)',
     choices: [{ value: '', label: 'Colour only' }, { value: 'intensity', label: 'Intensity' }, { value: 'classification', label: 'Classification' }, { value: 'intensity,classification', label: 'Both' }] },
@@ -34,15 +39,18 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Off' }, { value: '1', label: 'Degree 1' }, { value: '2', label: 'Degree 2' }, { value: '3', label: 'Degree 3' }] },
   { key: 'centroids', label: 'Splats as', formats: SPLATS, title: 'Points: each splat\'s centre as a glTF point, for clients that draw no Gaussian splats',
     choices: [{ value: '', label: 'Gaussians' }, { value: '1', label: 'Points' }] },
-  { key: 'ge', label: 'Tile error', formats: ['i3s', 'lcc', 'lcc2', 'geosplats'], title: 'Box: from the size of each box (the default, density for GeoSplats). Density: from what the tile draws, never above the box rule; tiles refine later, so less is loaded',
+  { key: 'ge', label: 'Tile error', formats: ['i3s', 'lcc', 'lcc2', 'geosplats'], output: true, title: 'Box: from the size of each box (the default, density for GeoSplats). Density: from what the tile draws, never above the box rule; tiles refine later, so less is loaded',
     choices: [{ value: '', label: 'Default' }, { value: 'box', label: 'Box' }, { value: 'density', label: 'Density' }] },
-  { key: 'transform', label: 'Compression', formats: MESHES, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders)',
+  // compression is done by /stream, for every format it reads (Stream and Index first; Convert once writes tiles as built)
+  { key: 'transform', label: 'Compression', formats: MESHES, output: true, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders). About 20 ms more per tile on the server: worth it over a network, not on this computer. Stream and Index first only',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }, { value: 'draco', label: 'Draco' }, { value: 'decompress', label: 'Decompress' }] },
-  { key: 'transform', label: 'Compression', formats: POINT_STREAMS, title: 'Meshopt: each point tile quantized and compressed, about a third of the bytes (Autzen: 1.7 MB to 0.6 MB a tile), for about 20 ms more per tile on the server. Worth it over a network, not on this computer',
+  { key: 'transform', label: 'Compression', formats: POINT_STREAMS, output: true, title: 'Meshopt: each point tile quantized and compressed, about a third of the bytes (Autzen: 1.7 MB to 0.6 MB a tile), for about 20 ms more per tile on the server. Worth it over a network, not on this computer. Stream and Index first only',
+    choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }] },
+  { key: 'transform', label: 'Compression', formats: SPLATS, output: true, title: 'Meshopt: for splats drawn as points (Splats as: Points), about a third of the bytes. Gaussian splat tiles are already compressed (SPZ) and are sent as they are. Stream and Index first only',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }] },
   // the demo viewer's other pills that change the URL: prefetch (lazy streams), and the aggregate's group bounds,
   // ground snap and newest-version filter
-  { key: 'prefetch', label: 'Prefetch', formats: [...POINTS, 'vpc', ...SPLATS, ...MESHES, 'aggregate'], title: 'Stream mode only: hierarchy levels the server reads ahead in the background when the tileset opens (1 by default). 0 reads nothing ahead; more makes the first refinements quicker',
+  { key: 'prefetch', label: 'Prefetch', formats: [...POINTS, 'vpc', ...SPLATS, ...MESHES, 'aggregate'], output: true, title: 'Stream mode only: hierarchy levels the server reads ahead in the background when the tileset opens (1 by default). 0 reads nothing ahead; more makes the first refinements quicker',
     choices: [{ value: '', label: 'Default (1)' }, { value: '0', label: 'None' }, { value: '2', label: '2 levels' }, { value: '3', label: '3 levels' }] },
   { key: 'bv', label: 'Group bounds', formats: ['aggregate'], title: 'How the mosaic’s group tiles are bounded: the quadtree cell itself (the default), or a sphere, region or box fitted to the datasets inside',
     choices: [{ value: '', label: 'Cell' }, { value: 'sphere', label: 'Sphere' }, { value: 'region', label: 'Region' }, { value: 'box', label: 'Box' }] },
@@ -61,12 +69,12 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'All coarse' }, { value: 'thin', label: 'Large buildings' }, { value: 'none', label: 'Nothing' }] },
   // the defaults here are meshopt and lean, the lightest tiles, which Blender reads (cesium-native decodes meshopt);
   // the server's own defaults stay plain and whole, for CesiumJS, which draws a tile without normals unlit
-  { key: 'transform', label: 'Compression', formats: ['buildings'], title: 'Meshopt (the default): quantized, compressed tiles, gzipped too, 40 % of the bytes of a plain tile. None: plain glTF, gzipped, for a client without a meshopt decoder',
+  { key: 'transform', label: 'Compression', formats: ['buildings'], output: true, title: 'Meshopt (the default): quantized, compressed tiles, gzipped too, 40 % of the bytes of a plain tile. None: plain glTF, gzipped, for a client without a meshopt decoder',
     choices: [{ value: '', label: 'Meshopt' }, { value: 'none', label: 'None (gzip)' }], send: { '': 'meshopt', none: null } },
-  { key: 'lean', label: 'Attributes', formats: ['buildings'], title: 'Lean (the default): no normals, feature ids or attribute table, and faces share their corners: a third of the bytes. For a client that shades faces itself and picks no building, such as Blender. All: what CesiumJS needs to light the walls and name a building',
+  { key: 'lean', label: 'Attributes', formats: ['buildings'], output: true, title: 'Lean (the default): no normals, feature ids or attribute table, and faces share their corners: a third of the bytes. For a client that shades faces itself and picks no building, such as Blender. All: what CesiumJS needs to light the walls and name a building',
     choices: [{ value: '', label: 'Lean (no normals, no ids)' }, { value: 'all', label: 'All (normals, ids, table)' }], send: { '': '1', all: null } },
   { key: 'landmarks', label: 'Landmarks', formats: ['buildings'], title: 'Models of landmark buildings from Open Landmarks (Paris, San Francisco, London) in place of the extruded footprints, in the full-detail tiles. Reviewed: those whose rights were checked (24, all in Paris). With those in review: 88, rights not checked yet',
-    choices: [{ value: '', label: 'None' }, { value: '1', label: 'Reviewed' }, { value: 'all', label: 'Reviewed and in review' }] },
+    choices: [{ value: '', label: 'None' }, { value: '1', label: 'Reviewed [24]' }, { value: 'all', label: 'Reviewed and in review [88]' }] },
   { key: 'latest', label: 'Versions', formats: ['aggregate'], title: 'Every version of a dataset, or only the newest of each',
     choices: [{ value: '', label: 'All' }, { value: '1', label: 'Newest only' }] },
 ];

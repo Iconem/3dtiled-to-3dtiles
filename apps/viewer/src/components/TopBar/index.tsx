@@ -622,8 +622,8 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="0">landmarks: none</SelectItem>
-              <SelectItem value="1">landmarks: reviewed</SelectItem>
-              <SelectItem value="all">landmarks: with in review</SelectItem>
+              <SelectItem value="1">landmarks: reviewed [24]</SelectItem>
+              <SelectItem value="all">landmarks: reviewed and in review [88]</SelectItem>
             </SelectContent>
           </Select>
         </PillGroup>

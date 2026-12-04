@@ -211,12 +211,22 @@ The window shows controls, not explanations. Since 2026-11-18:
   for you alone (`TILED_ALLOW_EXPORT=1`); a public tile-server refuses a local path with a message, unless it is
   started with `TILED_LOCAL_SOURCES=1`.
 - **Advanced** (folded under the dataset bar, shown when the format has stream options): the options the demo
-  viewer offers per format. Hierarchy implicit or explicit and point attributes (COPC, Potree), curvature (COPC, a
-  VPC, an aggregate set), harmonics degree (RAD, SOG, LCC2), splats as Gaussians or points, tile error from the box
-  or the density (I3S, LCC, LCC2, GeoSplats), and tile compression (I3S, 3MX, OSGB, Nexus, packages; meshopt for COPC, Potree and a VPC too, about a third
-  of the bytes for some 20 ms more per tile on the server: worth it over a network, not on this computer). Buildings
-  have their own menus, and default to meshopt and lean tiles, the lightest, for Blender. Only the
-  options of the dataset's format are sent; the fold's title lists those changed.
+  viewer offers, in two groups.
+  - **Input**, how the dataset is read: point attributes (COPC, Potree), curvature (COPC, a VPC, an aggregate set),
+    harmonics degree (RAD, SOG, LCC2), splats as Gaussians or points, and the buildings' roofs, ground, colours and
+    landmarks.
+  - **Output tiles**, what the server sends, the same menus for every dataset: compression, hierarchy implicit or
+    explicit (COPC, Potree), tile error from the box or the density (I3S, LCC, LCC2, GeoSplats), prefetch, and the
+    buildings' attributes. A value chosen stays in the form, so the next dataset that takes it gets it too.
+  - **Compression** is offered for every format the server streams. Meshes (I3S, 3MX, OSGB, Nexus, packages): meshopt,
+    Draco or decompress. Point clouds (COPC, Potree, a VPC) and splats drawn as points: meshopt, about a third of the
+    bytes. Gaussian splat tiles are already compressed and go as they are. It costs some 20 ms more per tile on the
+    server: worth it over a network, not on this computer. *Convert once* writes the tiles as built.
+  - Buildings default to meshopt and lean tiles, the lightest, for Blender.
+
+  Only the options of the dataset's format are sent; the fold's title lists those changed.
+- **Whole-globe sources** (*Buildings and landmarks*, *Bing Maps 3D*) take no dataset: the field shows the source's
+  name and cannot be typed in, and *Place on globe* is hidden. Paste or *File…* leaves them for a dataset.
 - **3D Tiles packages:** a `.3tz` (ZIP with its index) or a `.3dtiles` (SQLite) file, on disk or at a URL, streams
   as it is, read by byte ranges, as `3d-tiles-tools serve` does: the format *3D Tiles package*, detected from the
   extension.

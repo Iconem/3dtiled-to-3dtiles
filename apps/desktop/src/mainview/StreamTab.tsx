@@ -39,9 +39,9 @@ const AGGREGATE = { value: 'aggregate', label: 'Aggregate set (manifest)' };
 /** Behind a setting (App.tsx, "Advanced sources"): a whole-globe source, no dataset to give. */
 const BING = { value: 'bing', label: 'Bing Maps 3D' };
 /** Overture Maps buildings, made on request: the whole globe too, with its own options under Advanced. */
-const BUILDINGS = { value: 'buildings', label: 'Buildings (Overture Maps)' };
+const BUILDINGS = { value: 'buildings', label: 'Buildings and landmarks (Overture etc)' };
 /** What the dataset field holds for a whole-globe source: only the name of its row. */
-const GLOBE_NAMES: Record<string, string> = { bing: 'Bing Maps 3D', buildings: 'Overture buildings' };
+const GLOBE_NAMES: Record<string, string> = { bing: 'Bing Maps 3D', buildings: 'Buildings and landmarks' };
 /** The thread count as the dataset bar shows it. */
 const workersShort = (v: string) => (v === 'auto' ? 'auto' : v === '' ? '1' : v);
 /** The format as the dataset bar shows it: its name without the gloss the menu gives. */
@@ -84,6 +84,8 @@ export function DatasetCard({ app }: { app: AppModel }) {
   const heightOnly = !placed && dzNow !== '' && Number(dzNow) !== 0;
   // an aggregate set: a set name of the app's folder, or a manifest's path or URL (read in place, or Add to sets below)
   const aggregate = form.format === 'aggregate';
+  // Bing and the buildings are the whole globe: no dataset to give, the field only names the row
+  const globe = !!GLOBE_NAMES[form.format];
   const saved = app.lib.bookmarks.find((b) => b.src === form.src.trim());
   const others = app.showBing || form.format === 'bing' ? [AGGREGATE, BING, BUILDINGS] : [AGGREGATE, BUILDINGS];
   /** The Advanced options of the format the form goes by; '' removes one (the server's default). */
@@ -98,8 +100,8 @@ export function DatasetCard({ app }: { app: AppModel }) {
   function chooseFormat(v: string) {
     // Bing and the buildings are the whole globe: the field only names the row
     const name = GLOBE_NAMES[v];
-    if (!name) return patchForm(Object.values(GLOBE_NAMES).includes(form.src.trim()) ? { format: v, src: '' } : { format: v });
-    patchForm({ format: v, src: !form.src.trim() || Object.values(GLOBE_NAMES).includes(form.src.trim()) ? name : form.src });
+    if (!name) return patchForm(globe || Object.values(GLOBE_NAMES).includes(form.src.trim()) ? { format: v, src: '' } : { format: v });
+    patchForm({ format: v, src: name, lon: '', lat: '', alt: '', heading: '', scale: '' });
   }
 
   /**
@@ -180,15 +182,16 @@ export function DatasetCard({ app }: { app: AppModel }) {
         {aggregate
           ? <div className="min-w-0 flex-1"><SetField id="src" value={form.src} onChange={typed} placeholder="A set name (listed as you type), or a manifest path or URL" /></div>
           : <TextInput id="src" aria-label="Dataset: a URL or a path on this machine" value={form.src} onChange={(e) => typed(e.target.value)} autoComplete="off"
+              readOnly={globe} title={globe ? 'A whole-globe source: nothing to give. Paste or pick a dataset to leave it' : undefined}
               placeholder={'Dataset URL or path: https://…/cloud.js, C:\\data\\scan.copc.laz'} className="flex-1" />}
         <Tip text="Replace the field with the dataset URL or path in the clipboard. Ctrl+Z in the field gives back what it held"><Button id="paste-src" onClick={paste}>Paste</Button></Tip>
         {/* Outside the Electrobun host (the bundle rendered in a plain browser) the native dialog cannot exist. */}
         {pickerAvailable() && <Tip text="Pick a dataset file: .copc.laz, .rad, .lcc, .3tz, .slpk, .nxs…, or the entry file of a dataset that is a folder (cloud.js, metadata.json, lod-meta.json, tileset.json, metadata.xml)"><Button id="browse-file" onClick={browse}>File…</Button></Tip>}
-        <Tip text={saved ? 'In the Library. Click to take it out' : 'Bookmark this dataset in the Library'}>
+        {!globe && <Tip text={saved ? 'In the Library. Click to take it out' : 'Bookmark this dataset in the Library'}>
           <Button id="save" size="icon" className={cn('size-9', saved && 'text-foreground')} data-saved={saved ? 'true' : 'false'} aria-pressed={!!saved} aria-label="Bookmark this dataset" disabled={!form.src.trim()} onClick={bookmark}><StarIcon className={cn('size-4', saved && 'fill-current')} /></Button>
-        </Tip>
+        </Tip>}
       </UrlBar>
-      {!aggregate && <IconemHeightHint src={form.src} params={form.params} onParams={(params) => patchForm({ params })} />}
+      {!aggregate && !globe && <IconemHeightHint src={form.src} params={form.params} onParams={(params) => patchForm({ params })} />}
 
       <div className="mt-3 flex flex-wrap items-center gap-1">
         <DropdownMenu>
@@ -229,7 +232,7 @@ export function DatasetCard({ app }: { app: AppModel }) {
         <span className="flex-1" />
         <Segmented id="cache" value={form.cache} onChange={(v) => patchForm({ cache: v })} options={aggregate ? MODES.slice(0, 2) : MODES} className="h-8" />
 
-        {!aggregate && <Popover>
+        {!aggregate && !globe && <Popover>
           <Tip text="Where the dataset goes on the globe, for one that carries no georeference">
             <PopoverTrigger render={<Button id="place" variant="ghost" className="gap-1.5 px-2" />}>
               <MapPinIcon className="size-3.5" />
@@ -258,14 +261,21 @@ export function DatasetCard({ app }: { app: AppModel }) {
       {options.length > 0 && (
         <Advanced id="dataset-advanced" summary="Advanced" className="mt-3 pt-2"
           hint={changed.length ? changed.map((o) => `${o.label}: ${o.choices.find((c) => c.value === given.get(o.key))?.label}`).join(' · ') : undefined}>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {options.map((o) => (
-              <Field key={o.key} label={o.label} info={<p className="m-0">{o.title}</p>}>
-                <Choice id={`opt-${o.key}`} value={given.get(o.key) ?? ''} onChange={(v) => setOption(o.key, v)} options={[...o.choices]}
-                  disabled={o.key === 'sh' && given.get('centroids') === '1'} />
-              </Field>
-            ))}
-          </div>
+          {/* what the dataset is read as, then what the tiles sent are like (the same menus for every dataset) */}
+          {[{ id: 'input', label: `Input: ${formatLabel(form.format || guessed)}`, list: options.filter((o) => !o.output) },
+            { id: 'output', label: 'Output tiles', list: options.filter((o) => o.output) }].filter((g) => g.list.length).map((g) => (
+            <div key={g.id} id={`advanced-${g.id}`} className="mt-3">
+              <p className="m-0 mb-2 text-xs font-medium text-muted-foreground">{g.label}</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {g.list.map((o) => (
+                  <Field key={o.key} label={o.label} info={<p className="m-0">{o.title}</p>}>
+                    <Choice id={`opt-${o.key}`} value={given.get(o.key) ?? ''} onChange={(v) => setOption(o.key, v)} options={[...o.choices]}
+                      disabled={o.key === 'sh' && given.get('centroids') === '1'} />
+                  </Field>
+                ))}
+              </div>
+            </div>
+          ))}
         </Advanced>
       )}
     </Card>
