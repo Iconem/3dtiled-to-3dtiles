@@ -227,9 +227,10 @@ export async function handleBuildings(req, res, u) {
     const t = await tile(z, x, y, o);
     if (!t) { sendErr(res, 404, none ?? 'no buildings in this tile'); return true; }
     const head = { 'Content-Type': 'model/gltf-binary', ...CORS, ...(t.partial ? A_MINUTE : lasting), Vary: 'Accept-Encoding' };
-    // an uncompressed tile is mostly floats that gzip to a quarter; a meshopt one is left as it is
-    if (!o.meshopt && t.glb.length > 4096 && acceptsGzip(req)) {
-      // level 1: level 5 took longer than building the tile (98 ms against 37 for central Paris) for 3 % fewer bytes
+    // an uncompressed tile is mostly floats that gzip to a quarter; a meshopt one still halves (its streams are
+    // filtered to compress well, as the format intends)
+    if (t.glb.length > 4096 && acceptsGzip(req)) {
+      // level 1: level 5 took as long as building the tile, for 3 % fewer bytes
       const gz = await (t.gz ??= gzipAsync(t.glb, { level: 1 }));
       res.writeHead(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': gz.length });
       res.end(gz); return true;

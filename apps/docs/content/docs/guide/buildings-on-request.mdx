@@ -358,12 +358,20 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
 - **Plain tiles** are float glTF that every client reads, Blender included. The server gzips them when the
   client accepts it, which brings them to about a quarter.
 - **`transform=meshopt`** stores positions as 16-bit integers (`KHR_mesh_quantization`, 3 cm steps at z14),
-  normals as bytes, and packs every stream with `EXT_meshopt_compression`. About the same size on the wire, but
-  a quarter of the memory once loaded. CesiumJS, cesium-native and three.js read it. The attribute table and the
-  feature ids are kept as they are. **In Blender**, the
-  [3D Tiles add-on](https://github.com/jo-chemla/blender_ogc3dtiles) lists Draco, meshopt and KTX2 among what it
-  reads, but only plain tiles take its fast reader, and these tiles were not tried there compressed: use plain
-  tiles in Blender. They are gzipped on the wire all the same.
+  normals as bytes, and packs every stream with `EXT_meshopt_compression`. A quarter of the memory once loaded.
+  CesiumJS, cesium-native and three.js read it. The attribute table and the feature ids are kept as they are.
+- **A meshopt tile is gzipped too** (since 2026-12-04). Its streams are filtered so that a general compressor
+  does well on them, and gzip halves it again: the Paris tile of the table below is 1.72 MB plain and gzipped,
+  1.43 MB with meshopt alone, 0.70 MB with both. Before that date a meshopt tile was sent as it was, so it
+  saved a tenth on the wire; it now saves 60 %.
+- **Which compression, and why not Draco.** Meshopt is the one offered. Both CesiumJS and 3DTilesRendererJS read
+  both. Draco packs triangles a little smaller, but its encoder would take longer than building the tile, its
+  decoder is several times slower in the client, and it needs a WebAssembly module of its own on each side.
+  Meshopt's encoder adds about 20 ms to a tile here and its decoder is close to a memory copy.
+- **In Blender**, the [3D Tiles add-on](https://github.com/jo-chemla/blender_ogc3dtiles) with cesium-native (its
+  default) has cesium-native decode Draco and meshopt first, so such tiles take the same fast reader as plain
+  ones, by the add-on's own notes. `transform=meshopt&lean=1` is then the lightest form to ask for: 0.48 MB for
+  the Paris tile, against 1.72 MB. Not tried here in Blender. Blender's own glTF importer does not read meshopt.
 - The GLB is written by hand: glTF-Transform drops the two metadata extensions unless they are registered, and
   reading a tile back to compress it would cost more than building it.
 
@@ -373,13 +381,24 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
 is then 16 bytes (position and colour) instead of 32. It is meant for a client that shades faces itself and
 picks no building: less to download, to parse and to hold, in the loading thread and in the bindings behind it.
 
-| Tile | Plain | `lean=1` | Plain, gzip | `lean=1`, gzip | meshopt | meshopt, `lean=1` |
-|---|---|---|---|---|---|---|
-| Paris, 14/8297/5635 | 6.1 MB | 3.4 MB | 1.6 MB | 1.2 MB | 1.4 MB | 1.0 MB |
-| Manhattan, 14/4824/6158 | 8.3 MB | 4.5 MB | 2.3 MB | 1.7 MB | 2.2 MB | 1.3 MB |
-| Paris, coarse 13/4148/2817 | 17.1 MB | 9.8 MB | 4.3 MB | 3.4 MB | 3.9 MB | 2.8 MB |
+Once loaded (no terrain, `terrain=none`):
 
-So about 44 % less once loaded, a quarter less on the wire, and a third less with meshopt.
+| Tile | Plain | `lean=1` | meshopt | meshopt, `lean=1` |
+|---|---|---|---|---|
+| Paris, 14/8297/5635 | 6.06 MB | 3.40 MB | 1.43 MB | 0.96 MB |
+| Manhattan, 14/4824/6158 | 8.34 MB | 4.54 MB | 2.21 MB | 1.34 MB |
+| Paris, coarse 13/4148/2817 | 17.12 MB | 9.77 MB | 3.90 MB | 2.86 MB |
+
+On the wire, gzipped by the server (level 1), measured on 2026-12-04:
+
+| Tile | Plain | `lean=1` | meshopt | meshopt, `lean=1` |
+|---|---|---|---|---|
+| Paris, 14/8297/5635 | 1.72 MB | 1.30 MB | 0.70 MB | 0.48 MB |
+| Manhattan, 14/4824/6158 | 2.38 MB | 1.74 MB | 1.04 MB | 0.67 MB |
+| Paris, coarse 13/4148/2817 | 4.70 MB | 3.73 MB | 1.76 MB | 1.37 MB |
+
+So `lean=1` is about 44 % less once loaded and a quarter less on the wire. With meshopt as well it is 70 % less
+on the wire than a plain tile.
 
 - **Who shades without normals.** Blender computes face normals itself, and three.js (3DTilesRendererJS) shades
   each face flat: checked over Freiburg. **CesiumJS draws such a tile unlit**: walls and roofs keep their
@@ -433,8 +452,9 @@ for Freiburg, where cutting roofs is most of the work. (The table above was meas
 
 The whole of one tile (decode, mesh, GLB), best of 12 runs before and after: central Paris 54 → 37 ms, Manhattan
 74 → 52 ms, Paris at zoom 13 130 → 85 ms; with meshopt 70 → 55, 102 → 75 and 169 → 125 ms. The machine was busy,
-so read these as ratios: about a third less. Gzip is not in those figures. On the Paris tile it took 98 ms at
-level 5, more than building the tile, and takes 54 ms at level 1, for 3 % more bytes.
+so read these as ratios: about a third less. Gzip is not in those figures. On the Paris tile, level 5 took as
+long as building the tile or longer (58 ms on a quiet machine, 98 ms on a busy one) and level 1 two thirds of
+that, for 3 % more bytes (1.72 MB against 1.67 MB).
 
 What is left, in order: garbage from the vector tile decoder (a point object per vertex), the trigonometry
 that takes each footprint point to metres (6 %), and the meshopt encoder itself. None is a small change.

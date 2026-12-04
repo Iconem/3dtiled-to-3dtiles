@@ -38,8 +38,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Building tiles, a second pass:** about a third less time for a whole tile (central Paris 54 → 37 ms), same
   bytes out. Footprint cleaning without `Math.hypot`, walls and caps written straight into the mesh, no copy of
   the arrays, one text encode per table column.
-- **Building tiles are gzipped at level 1, not 5.** Level 5 took longer than building the tile (98 ms against
-  37) for 3 % fewer bytes.
+- **Building tiles are gzipped at level 1, not 5.** Level 5 took as long as building the tile, for 3 % fewer
+  bytes.
+- **A meshopt building tile is gzipped too.** It was sent as it was. Gzip halves it again: central Paris is
+  1.72 MB plain, 1.43 MB with meshopt before, 0.70 MB now, and 0.48 MB with `lean=1` as well.
 - **Docs: [Upstream threads](/docs/guide/planning/upstream-threads)** now has what is drafted but not posted,
   first on the page, folds each group, and puts an issue and its pull request in one row. Four threads added.
 - **Docs: the title of a folded section shows a pointer on hover.**
