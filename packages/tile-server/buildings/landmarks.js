@@ -3,7 +3,8 @@
  *
  * Open Landmarks (https://open-landmarks.benmaps.fr) publishes hand-made models of landmark buildings: a GLB in
  * metres (X east, Y up, Z south, its base at Y = 0), an anchor in degrees, and the outline of what it replaces.
- * A release never changes; the pointer to the latest one does. Read on 2026-12-04: 24 approved models, all in Paris.
+ * A release never changes; the pointer to the latest one does. Read on 2026-12-04: 24 approved models, all in Paris;
+ * 88 with those still in review (Paris, San Francisco, London), whose rights are not checked yet.
  *
  *   - the server's thread asks which models meet a tile (landmarksFor): the release pointer and the catalogue are
  *     kept an hour, an index cell (zoom 12) and a model for as long as they fit;
@@ -15,7 +16,7 @@
  * extruded block, seen from afar.
  *
  * Licence: each model states its own (CC BY 4.0 for most, CC BY-SA 3.0 for a few); the outlines are OpenStreetMap's
- * (ODbL). Only approved models are read: those passed a rights review.
+ * (ODbL). `channel`: `latest` reads the approved models (passed a rights review), `preview` those in review too.
  */
 import { sizedLru } from '../../core/index.js';
 import { fetchPublic } from './xyz-source.js';
@@ -30,17 +31,19 @@ const json = async (url, limit = 4 * 1024 * 1024) => {
   return b ? JSON.parse(new TextDecoder().decode(b)) : null;
 };
 
-let catalogue = null;   // { at, promise }
-/** The latest approved release: where its index is, and which cells hold a model. Kept an hour. */
-function latestCatalogue() {
+const catalogues = new Map();   // channel → { at, promise }
+/** The newest release of a channel (`latest`: approved; `preview`: in review too): where its index is, and which cells hold a model. Kept an hour. */
+function latestCatalogue(channel = 'latest') {
+  let catalogue = catalogues.get(channel);
   if (!catalogue || Date.now() - catalogue.at > HOUR_MS) {
     const mine = catalogue = { at: Date.now(), promise: (async () => {
-      const latest = await json(`${OPEN_LANDMARKS}/api/v1/latest.json`);
+      const latest = await json(`${OPEN_LANDMARKS}/api/v1/${channel}.json`);
       const cat = latest?.catalogue ? await json(new URL(latest.catalogue, OPEN_LANDMARKS).href) : null;
       if (!cat?.index?.template || !Array.isArray(cat.index.occupied)) throw new Error('Open Landmarks: no catalogue');
       return { release: String(cat.release), zoom: cat.index.zoom, template: cat.index.template, occupied: new Set(cat.index.occupied) };
     })() };
-    mine.promise.catch(() => { if (catalogue === mine) catalogue = null; });
+    mine.promise.catch(() => { if (catalogues.get(channel) === mine) catalogues.delete(channel); });
+    catalogues.set(channel, mine);
   }
   return catalogue.promise;
 }
@@ -58,7 +61,7 @@ function slim(a) {
   const lods = {};
   for (const k of ['low', 'detail']) if (typeof a.lods[k]?.url === 'string') lods[k] = a.lods[k].url;
   return { id: String(a.id), name: String(a.name ?? a.id), anchor: [Number(a.anchor[0]), Number(a.anchor[1])], outline, box, lods,
-    license: String(a.artisticLicense ?? ''), osm: a.osm?.type && a.osm?.id ? `${a.osm.type}/${a.osm.id}` : '' };
+    license: String(a.artisticLicense ?? ''), reviewed: a.approved === true || a.rightsStatus === 'approved', osm: a.osm?.type && a.osm?.id ? `${a.osm.type}/${a.osm.id}` : '' };
 }
 
 /** Fractional tile coordinates of a point at zoom `z`. */
@@ -66,12 +69,12 @@ export const tileXY = (lon, lat, z) => [((lon + 180) / 360) * 2 ** z, ((1 - Math
 
 /**
  * The landmarks that meet tile z/x/y: `[]` when there is none.
- * @param {'low'|'detail'} lod
- * @returns {Promise<{id:string, name:string, anchor:number[], outline:number[][]|null, license:string, osm:string, glb:Uint8Array|null}[]>}
+ * @param {{lod?:'low'|'detail', channel?:'latest'|'preview'}} [o]
+ * @returns {Promise<{id:string, name:string, anchor:number[], outline:number[][]|null, license:string, reviewed:boolean, osm:string, glb:Uint8Array|null}[]>}
  *   `outline`: [lon, lat] points of what the model replaces; `glb`: set on the tile that holds the anchor
  */
-export async function landmarksFor(z, x, y, lod = 'detail') {
-  const cat = await latestCatalogue();
+export async function landmarksFor(z, x, y, { lod = 'detail', channel = 'latest' } = {}) {
+  const cat = await latestCatalogue(channel);
   if (z < cat.zoom) return [];
   const k = 2 ** (z - cat.zoom), cx = Math.floor(x / k), cy = Math.floor(y / k);
   if (!cat.occupied.has(`${cx}/${cy}`)) return [];
@@ -88,13 +91,13 @@ export async function landmarksFor(z, x, y, lod = 'detail') {
       const at = new URL(file, OPEN_LANDMARKS).href;
       glb = await models(at, () => fetchPublic(at, { limit: MAX_MODEL_BYTES, accept: 'model/gltf-binary, */*' }), (v) => v?.byteLength ?? 0);
     }
-    out.push({ id: m.id, name: m.name, anchor: m.anchor, outline: m.outline, license: m.license, osm: m.osm, glb });
+    out.push({ id: m.id, name: m.name, anchor: m.anchor, outline: m.outline, license: m.license, reviewed: m.reviewed, osm: m.osm, glb });
   }
   return out;
 }
 
 /** For tests: forget the catalogue, the cells and the models. */
-export function forgetLandmarks() { catalogue = null; cells = sizedLru(16 * 1024 * 1024); models = sizedLru(96 * 1024 * 1024); }
+export function forgetLandmarks() { catalogues.clear(); cells = sizedLru(16 * 1024 * 1024); models = sizedLru(96 * 1024 * 1024); }
 
 /** The credit of the models written into a tile. */
 export const landmarksCredit = (licenses) => `landmark models © Open Landmarks contributors (${[...new Set(licenses.filter(Boolean))].sort().join(', ') || 'CC-BY-4.0'})`;

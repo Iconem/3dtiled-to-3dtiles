@@ -5,6 +5,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-04 (afternoon)
+- **Lean building tiles share their corners.** Without normals a corner is only a place and a colour, so faces
+  that meet share it: almost half the vertices go. Central Paris with `lean=1`: 3.40 MB to 2.28 MB once loaded;
+  with meshopt as well, 0.38 MB on the wire against 1.72 MB for a plain tile.
+- **Landmarks in review.** `landmarks=all` adds the 64 Open Landmarks models still in review (Paris, San
+  Francisco, London) to the 24 reviewed ones; `landmarks=1` stays the reviewed ones. A model in review has
+  `subtype` `in review` in the table. The light version is now `landmarks_lod=low` (`landmarks=low` is gone).
+  The viewer and the desktop app have a three-way select: none, reviewed, with in review.
+- **Desktop app: meshopt for point clouds too.** COPC, Potree and VPC streams get the *Compression* menu, with
+  *Meshopt*: about a third of the bytes (an Autzen tile, 1.7 MB to 0.6 MB) for some 20 ms more per tile.
+
+### Changed — 2026-12-04 (afternoon)
+- **Desktop app: buildings default to meshopt and lean tiles**, the lightest, for Blender. *Compression › None*
+  and *Attributes › All* give plain, whole tiles, which CesiumJS needs to light the walls and name a building. The
+  server's own defaults do not change.
+
 ### Added — 2026-12-04 (landmark models)
 - **`/buildings?landmarks=1`: models from [Open Landmarks](https://open-landmarks.benmaps.fr) in place of
   extruded footprints.** Where it has a model (24 approved, all in Paris: Sacré-Cœur, the Eiffel Tower, the Arc

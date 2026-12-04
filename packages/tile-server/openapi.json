@@ -1024,12 +1024,24 @@
               "enum": [
                 "0",
                 "1",
-                "detail",
-                "low"
+                "all"
               ],
               "default": "0"
             },
-            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr) in place of the footprints they replace, in the zoom 14 tiles. \"1\": the reviewed models (rights checked; 24 in Paris on 2026-12-04). \"all\": those in review too (88, Paris, San Francisco, London); their subtype in the table is \"in review\". A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+          },
+          {
+            "name": "landmarks_lod",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "detail",
+                "low"
+              ],
+              "default": "detail"
+            },
+            "description": "With landmarks: \"low\" takes each model's light version (about 6,000 triangles against 30,000 to 40,000)."
           },
           {
             "name": "name",
@@ -1292,12 +1304,24 @@
               "enum": [
                 "0",
                 "1",
-                "detail",
-                "low"
+                "all"
               ],
               "default": "0"
             },
-            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr) in place of the footprints they replace, in the zoom 14 tiles. \"1\": the reviewed models (rights checked; 24 in Paris on 2026-12-04). \"all\": those in review too (88, Paris, San Francisco, London); their subtype in the table is \"in review\". A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+          },
+          {
+            "name": "landmarks_lod",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "detail",
+                "low"
+              ],
+              "default": "detail"
+            },
+            "description": "With landmarks: \"low\" takes each model's light version (about 6,000 triangles against 30,000 to 40,000)."
           },
           {
             "name": "name",
@@ -1563,12 +1587,24 @@
               "enum": [
                 "0",
                 "1",
-                "detail",
-                "low"
+                "all"
               ],
               "default": "0"
             },
-            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr; Paris so far) in place of the footprints they replace, in the zoom 14 tiles. \"1\" or \"detail\": the detailed model. \"low\": the light one. A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+            "description": "Models of landmark buildings from Open Landmarks (open-landmarks.benmaps.fr) in place of the footprints they replace, in the zoom 14 tiles. \"1\": the reviewed models (rights checked; 24 in Paris on 2026-12-04). \"all\": those in review too (88, Paris, San Francisco, London); their subtype in the table is \"in review\". A model is one feature, with id \"open-landmarks:<name>\" and class \"landmark\"; its credit and licence (CC BY 4.0 for most) are added to the tile's asset.copyright. The list of models may change: no answer is then immutable, all are cached for an hour."
+          },
+          {
+            "name": "landmarks_lod",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "detail",
+                "low"
+              ],
+              "default": "detail"
+            },
+            "description": "With landmarks: \"low\" takes each model's light version (about 6,000 triangles against 30,000 to 40,000)."
           },
           {
             "name": "name",

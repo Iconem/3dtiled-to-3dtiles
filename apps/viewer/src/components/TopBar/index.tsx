@@ -209,7 +209,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     densityError: densityErrorOn(url.format, url.ge),
     // colour by intensity / classification (side panel, `pcolor`): the tiles must carry that attribute
     pointAttributes: pointAttributesFor(url.format, url.pcolor),
-    buildings: { roofs: url.roofs, ground: url.ground, colors: url.colors, facade: url.facade, parents: url.parents, lean: url.lean === '1', landmarks: url.landmarks === '1' },
+    buildings: { roofs: url.roofs, ground: url.ground, colors: url.colors, facade: url.facade, parents: url.parents, lean: url.lean === '1', landmarks: url.landmarks },
   };
   const isBuildings = url.format === 'buildings' && url.mode !== 'tools';
   const facade = facadeHex(url.facade);
@@ -614,9 +614,18 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
           <Pill tint="emerald" active={url.transform === 'meshopt'} onClick={() => setUrl({ transform: url.transform === 'meshopt' ? '' : 'meshopt' })}
             title="Compression. Off: plain GLB, gzipped on the wire. On: Meshopt, quantized and compressed tiles, gzipped too: 40 % of the download and a quarter of the memory once loaded.">⇩ meshopt</Pill>
           <Pill tint="emerald" active={url.lean === '1'} onClick={() => setUrl({ lean: url.lean === '1' ? '0' : '1' })}
-            title="Lean tiles: no normals, no feature ids, no attribute table. Half the vertex bytes, for a client that shades faces itself and picks no building (Blender, Unreal). Here: 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building.">◇ lean</Pill>
-          <Pill tint="emerald" active={url.landmarks === '1'} onClick={() => setUrl({ landmarks: url.landmarks === '1' ? '0' : '1' })}
-            title="Landmark models: where Open Landmarks has a model of a building (Paris so far: Sacré-Cœur, the Eiffel Tower, the Arc de Triomphe…), it is drawn in place of the extruded footprint, once the full-detail tile is loaded.">🏛 landmarks</Pill>
+            title="Lean tiles: no normals, no feature ids, no attribute table, and faces share their corners. A third of the vertex bytes, for a client that shades faces itself and picks no building (Blender, Unreal). Here: 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building.">◇ lean</Pill>
+          <Select value={url.landmarks} onValueChange={(v) => setUrl({ landmarks: v as typeof url.landmarks })}>
+            <SelectTrigger size="sm" className="h-7 text-xs" data-testid="buildings-landmarks"
+              title="Landmark models from Open Landmarks in place of the extruded block of a famous building, once the full-detail tile is loaded. Reviewed: 24 models whose rights were checked, all in Paris (Sacré-Cœur, the Eiffel Tower…). With those in review: 88, in Paris, San Francisco and London, rights not checked yet.">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">landmarks: none</SelectItem>
+              <SelectItem value="1">landmarks: reviewed</SelectItem>
+              <SelectItem value="all">landmarks: with in review</SelectItem>
+            </SelectContent>
+          </Select>
         </PillGroup>
       )}
       </div>

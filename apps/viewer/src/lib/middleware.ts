@@ -43,10 +43,10 @@ export interface BuildingsOptions {
   parents: 'thin' | 'full' | 'none';
   /** tiles without normals, feature ids and attribute table (the server's `lean=1`): half the vertex bytes */
   lean: boolean;
-  /** landmark models from Open Landmarks in place of the footprints they replace (the server's `landmarks=1`) */
-  landmarks: boolean;
+  /** landmark models from Open Landmarks in place of the footprints they replace: none, the reviewed ones (`landmarks=1`), or those in review too (`all`) */
+  landmarks: '0' | '1' | 'all';
 }
-export const BUILDINGS_DEFAULTS: BuildingsOptions = { roofs: 'shaped', ground: 'mapterhorn-ellipsoid', colors: 'source', facade: '', parents: 'full', lean: false, landmarks: false };
+export const BUILDINGS_DEFAULTS: BuildingsOptions = { roofs: 'shaped', ground: 'mapterhorn-ellipsoid', colors: 'source', facade: '', parents: 'full', lean: false, landmarks: '0' };
 /** A wall colour as the server reads it (rrggbb, lower case), '' when it is not one. */
 export const facadeHex = (v: string) => { const h = v.replace(/^#/, '').toLowerCase(); return /^[0-9a-f]{6}$/.test(h) ? h : ''; };
 
@@ -64,7 +64,7 @@ export function buildingsQuery(o: BuildingsOptions = BUILDINGS_DEFAULTS, transfo
   q.set('parents', o.parents);
   if (transform === 'meshopt') q.set('transform', 'meshopt');
   if (o.lean) q.set('lean', '1');
-  if (o.landmarks) q.set('landmarks', '1');
+  if (o.landmarks !== '0') q.set('landmarks', o.landmarks);
   return q.toString();
 }
 

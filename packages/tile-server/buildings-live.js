@@ -3,7 +3,7 @@
  * is asked for, so any 3D Tiles client gets city-wide buildings without a preprocessing step.
  *
  *   GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
- *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1|normals|ids][&landmarks=1|low]
+ *                              [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1|normals|ids][&landmarks=1|all][&landmarks_lod=low]
  *                              [&source=<template with {z}/{x}/{y} | TileJSON URL>&bbox=<w,s,e,n>
  *                               [&layer=][&minzoom=][&maxzoom=][&buffer=][&height=][&height_attr=][&min_height_attr=][&attribution=]]
  *   GET /buildings/<z>/<x>/<y>.json   the external tileset under a cut tile (zooms 2, 5, 8, 11)
@@ -24,7 +24,7 @@
  * Blender does; CesiumJS draws a tile without normals unlit.
  *
  * `&landmarks=1` puts the models of Open Landmarks in place of the footprints they replace (buildings/landmarks.js),
- * in the full-detail tiles; `low` takes their lighter version. Their list may change, so nothing is then `immutable`.
+ * in the full-detail tiles: the reviewed ones; `all` those in review too. `&landmarks_lod=low` takes their lighter version. Their list may change, so nothing is then `immutable`.
  *
  * A release of Overture never changes. A tileset asked for without `release` resolves the latest one and names it
  * in every URI it hands out, so fragments and tiles are cached for good (`immutable`), by the client and here.
@@ -97,12 +97,13 @@ async function options(u) {
   const facade = (u.searchParams.get('facade') || '').replace(/^#/, '').toLowerCase();
   if (facade && !/^[0-9a-f]{6}$/.test(facade)) throw bad('facade is a colour as rrggbb');
   const lean = one(u, 'lean', ['0', '1', 'normals', 'ids']);
-  const asLandmarks = one(u, 'landmarks', ['0', '1', 'detail', 'low']), landmarks = asLandmarks === '0' ? null : asLandmarks === 'low' ? 'low' : 'detail';
+  const asLandmarks = one(u, 'landmarks', ['0', '1', 'all']), lod = one(u, 'landmarks_lod', ['detail', 'low']);
+  const landmarks = asLandmarks === '0' ? null : { channel: asLandmarks === 'all' ? 'preview' : 'latest', lod };
   // a source's coarse tiles are read only when asked for
   const parents = source ? one(u, 'parents', ['none', 'full', 'thin']) : one(u, 'parents', ['full', 'thin', 'none']);
   // every URI below the root names the release, so what it points to never changes
   const query = (source ? `?${source.query}` : `?release=${release}`) + (terrain !== DEFAULT_TERRAIN ? `&terrain=${terrain}` : '') + (dz ? `&dz=${dz}` : '') + (roofs ? '' : '&roofs=flat')
-    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '') + (lean !== '0' ? `&lean=${lean}` : '') + (landmarks ? `&landmarks=${landmarks === 'low' ? 'low' : '1'}` : '');
+    + (colors ? '' : '&colors=plain') + (facade ? `&facade=${facade}` : '') + ((source ? u.searchParams.has('parents') : parents !== 'full') ? `&parents=${parents}` : '') + (transform ? `&transform=${transform}` : '') + (lean !== '0' ? `&lean=${lean}` : '') + (landmarks ? `&landmarks=${asLandmarks}` + (lod !== 'detail' ? `&landmarks_lod=${lod}` : '') : '');
   return { release, named, terrain, dz, roofs, colors, facade, parents, meshopt: transform === 'meshopt', normals: lean !== '1' && lean !== 'normals', ids: lean !== '1' && lean !== 'ids', landmarks, query, source,
     rootName: source ? source.name : BUILDINGS_NAME };
 }

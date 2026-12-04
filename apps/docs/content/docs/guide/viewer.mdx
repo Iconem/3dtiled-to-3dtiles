@@ -322,7 +322,7 @@ reloads the tileset and keeps the camera.
 | **from afar** | `parents=thin`, `parents=none` | `parents=`, always sent: all buildings of the coarse tiles (`full`), the large ones only (`thin`), or nothing before full detail (`none`) |
 | **meshopt** | `transform=meshopt` | `transform=meshopt`; off, plain GLB gzipped on the wire |
 | **lean** | `lean=1` | `lean=1`: tiles without normals, feature ids and attribute table, half the vertex bytes. 3DTRjs shades the faces itself, Cesium draws them unlit, and a click names no building |
-| **landmarks** | `landmarks=1` | `landmarks=1`: a model from [Open Landmarks](/docs/guide/buildings-on-request#landmark-models) in place of a famous building's block (Paris so far). The **Montmartre** pill flies to one |
+| **landmarks** | `landmarks=1`, `landmarks=all` | a select: none, the reviewed models of [Open Landmarks](/docs/guide/buildings-on-request#landmark-models) (24, Paris), or those in review too (88, Paris, San Francisco, London), in place of a famous building's block. The **Montmartre** pill flies to one |
 
 ### Aggregate 🧩
 

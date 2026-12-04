@@ -389,7 +389,7 @@ export function buildTileMesh({ features, extent }, { z, x, y, patch = null, dz 
     built.model = (built.model || 0) + 1;
     if (ground < minH) minH = ground;
     if (ground + top > maxH) maxH = ground + top;
-    table.id.push(`open-landmarks:${m.id}`); table.name.push(m.name); table.class.push('landmark'); table.subtype.push(''); table.roof_shape.push('');
+    table.id.push(`open-landmarks:${m.id}`); table.name.push(m.name); table.class.push('landmark'); table.subtype.push(m.reviewed === false ? 'in review' : 'reviewed'); table.roof_shape.push('');
     table.roof.push('model'); table.height.push(top); table.min_height.push(0); table.num_floors.push(0); table.height_source.push('model'); table.is_part.push(0);
     written.push({ id: m.id, license: m.license });
   }

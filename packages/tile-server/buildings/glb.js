@@ -11,7 +11,8 @@
  *
  * `normals: false` and `ids: false` leave attributes out (`&lean=` on the route), for a client that does not use
  * them: a vertex is then 16 bytes instead of 32 (position and colour). Without ids there is no property table
- * either, since nothing would point into it. A client must then shade faces itself: Blender and three.js do,
+ * either, since nothing would point into it. Without normals, faces that meet share their corners (weld): a
+ * corner then needs nothing but its place and its colour, so the walls of a building share theirs. A client must then shade faces itself: Blender and three.js do,
  * CesiumJS draws such a tile unlit.
  */
 import { MeshoptEncoder } from 'meshoptimizer';
@@ -88,6 +89,43 @@ function bounds(a, stride = 3) {
 }
 
 /**
+ * Merge vertices that are the same in every attribute written: place, colour, and the feature id when `ids`. Only
+ * for a mesh written without normals, where a corner shared by two faces is one vertex. Exact equality of the
+ * bits, which is what two faces built from the same footprint point give (mesh.js computes a vertex from its
+ * inputs alone). Returns the mesh unchanged when nothing merges.
+ */
+export function weld(mesh, ids = true) {
+  const n = mesh.featureIds.length;
+  if (!n) return mesh;
+  const u32 = (a, count) => (a.byteOffset % 4 === 0 ? new Uint32Array(a.buffer, a.byteOffset, count) : new Uint32Array(a.slice().buffer, 0, count));
+  const P = u32(mesh.positions, n * 3), C = u32(mesh.colors, n), F = ids ? u32(mesh.featureIds, n) : null;
+  let size = 1; while (size < n * 2) size <<= 1;
+  const mask = size - 1, table = new Int32Array(size).fill(-1), remap = new Uint32Array(n), keep = new Uint32Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const a = P[i * 3], b = P[i * 3 + 1], c = P[i * 3 + 2], d = C[i], e = F ? F[i] : 0;
+    let h = Math.imul(a ^ Math.imul(b, 0x9e3779b1) ^ Math.imul(c, 0x85ebca77) ^ Math.imul(d, 0xc2b2ae3d) ^ Math.imul(e, 0x27d4eb2f), 0x165667b1);
+    h = (h ^ (h >>> 15)) & mask;
+    for (;;) {
+      const j = table[h];
+      if (j < 0) { table[h] = i; keep[m] = i; remap[i] = m++; break; }
+      if (P[j * 3] === a && P[j * 3 + 1] === b && P[j * 3 + 2] === c && C[j] === d && (!F || F[j] === e)) { remap[i] = remap[j]; break; }
+      h = (h + 1) & mask;
+    }
+  }
+  if (m === n) return mesh;
+  const positions = new Float32Array(m * 3), colors = new Uint8Array(m * 4), featureIds = new Float32Array(m), indices = new Uint32Array(mesh.indices.length);
+  for (let k = 0; k < m; k++) {
+    const i = keep[k];
+    positions[k * 3] = mesh.positions[i * 3]; positions[k * 3 + 1] = mesh.positions[i * 3 + 1]; positions[k * 3 + 2] = mesh.positions[i * 3 + 2];
+    colors[k * 4] = mesh.colors[i * 4]; colors[k * 4 + 1] = mesh.colors[i * 4 + 1]; colors[k * 4 + 2] = mesh.colors[i * 4 + 2]; colors[k * 4 + 3] = mesh.colors[i * 4 + 3];
+    featureIds[k] = mesh.featureIds[i];
+  }
+  for (let t = 0; t < indices.length; t++) indices[t] = remap[mesh.indices[t]];
+  return { ...mesh, positions, colors, featureIds, indices, normals: null };
+}
+
+/**
  * @param {{positions:Float32Array, normals:Float32Array, colors:Uint8Array, featureIds:Float32Array,
  *          indices:Uint32Array, table:Record<string, any[]>, count:number}} mesh from buildTileMesh
  * @param {{meshopt?:boolean, normals?:boolean, ids?:boolean, extras?:object, copyright?:string}} [o] `extras` goes
@@ -97,6 +135,7 @@ function bounds(a, stride = 3) {
  */
 export async function writeBuildingsGlb(mesh, { meshopt = false, normals = true, ids = true, extras, copyright } = {}) {
   const asset = { version: '2.0', generator: '3dtiled buildings', copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) };
+  if (!normals) mesh = weld(mesh, ids);
   const vertices = mesh.featureIds.length;
   if (!vertices || !mesh.indices.length) return glbOf({ asset, scene: 0, scenes: [{ nodes: [] }] }, new Bin());
 

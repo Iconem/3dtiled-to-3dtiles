@@ -50,8 +50,8 @@ const urlStateParsers = {
   parents: parseAsStringEnum<'thin' | 'full' | 'none'>(['thin', 'full', 'none']).withDefault('full'),
   // tiles without normals, feature ids and attribute table: `lean=1`
   lean: parseAsStringEnum<'0' | '1'>(['0', '1']).withDefault('0'),
-  // landmark models (Open Landmarks) in place of the footprints they replace: `landmarks=1`
-  landmarks: parseAsStringEnum<'0' | '1'>(['0', '1']).withDefault('0'),
+  // landmark models (Open Landmarks) in place of the footprints they replace: `landmarks=1` reviewed, `all` with those in review
+  landmarks: parseAsStringEnum<'0' | '1' | 'all'>(['0', '1', 'all']).withDefault('0'),
   // The camera: `lon,lat,height,heading,pitch,roll` (lib/cameraPose.ts), kept up to date as it moves, so a link opens
   // on the same view and a switch between two globes (Bing 3D, Google 3D) lands on the same place.
   view: parseAsString.withDefault(''),

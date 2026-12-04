@@ -31,7 +31,7 @@ Code: `packages/tile-server/buildings-live.js` and `packages/tile-server/buildin
 
 ```
 GET /buildings/tileset.json[?release=<YYYY-MM-DD.N>][&terrain=<id>|none][&dz=<m>][&roofs=flat]
-                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1][&landmarks=1]
+                           [&colors=plain][&facade=<rrggbb>][&parents=thin|none][&transform=meshopt][&lean=1][&landmarks=1|all]
                            [&source=<template | TileJSON>&bbox=<w,s,e,n>[&layer=][&height=]…]
 ```
 
@@ -45,6 +45,11 @@ drawn from afar, compression, attributes, landmarks). *Place on globe*
 holds the height move (`dz`). Copy the URL into Blender,
 Unreal or any other client.
 
+The desktop app's defaults are not the server's: it asks for **meshopt and lean tiles**
+(`transform=meshopt&lean=1`), the lightest, which is what Blender wants. Its *Compression* menu has *None* and
+its *Attributes* menu *All* for a client that needs them. CesiumJS does: without normals it draws the walls unlit,
+and without ids a click names no building. A URL typed by hand still gets the server's defaults, plain and whole.
+
 | Parameter | Default | Meaning |
 |---|---|---|
 | `release` | the latest | An Overture release, such as `2026-11-18.0`. Without it the server asks Overture's STAC catalog for the latest one, every 6 hours. |
@@ -55,8 +60,9 @@ Unreal or any other client.
 | `facade` | off-white | The colour of a wall that states none, as `rrggbb`. |
 | `parents` | `full` | The coarse tiles at zooms 12 and 13. `full` keeps Overture's coarse tiles as they are. `thin` drops their smallest buildings (lighter: a coarse tile of a dense city is 9 to 13 MB plain when full). `none` has no coarse tiles: nothing is drawn until zoom 14 loads. |
 | `transform` | none | `meshopt` writes smaller tiles (see [Tile size](#tile-size)). |
-| `lean` | `0` | `1` leaves the normals, the feature ids and the attribute table out of every tile: half the vertex bytes (see [Lean tiles](#lean-tiles)). `normals` or `ids` leaves out only that one. |
-| `landmarks` | `0` | `1` puts the models of [Open Landmarks](#landmark-models) in place of the footprints they replace. `low` takes their light version. |
+| `lean` | `0` | `1` leaves the normals, the feature ids and the attribute table out of every tile, and lets faces share their corners: a third of the vertex bytes (see [Lean tiles](#lean-tiles)). `normals` or `ids` leaves out only that one. |
+| `landmarks` | `0` | `1` puts the reviewed models of [Open Landmarks](#landmark-models) in place of the footprints they replace; `all` those in review too. |
+| `landmarks_lod` | `detail` | `low` takes the models' light version. |
 | `source` | Overture | Another vector tile source: see [Other vector tile sources](#other-vector-tile-sources) for it and for `bbox`, `layer`, `minzoom`, `maxzoom`, `buffer`, `height`, `height_attr`, `min_height_attr` and `attribution`. |
 | `name` | by source | What the tileset is called (`asset.extras.name` and the root metadata). |
 
@@ -191,8 +197,15 @@ were taken out, as they belong with the terrain viewer. What was learnt of that 
 ## Landmark models
 
 `&landmarks=1` draws a hand-made model where [Open Landmarks](https://open-landmarks.benmaps.fr) has one, in
-place of the extruded footprint. Read on 2026-12-04: 24 approved models, all in Paris (Sacré-Cœur, the Eiffel
-Tower, the Arc de Triomphe, Notre-Dame and others).
+place of the extruded footprint. Read on 2026-12-04:
+
+| `landmarks=` | Models | Where |
+|---|---|---|
+| `1` | 24, reviewed: their rights were checked | Paris (Sacré-Cœur, the Eiffel Tower, the Arc de Triomphe, Notre-Dame and others) |
+| `all` | 88: the 24, and 64 in review, whose rights are not checked yet | Paris, San Francisco, London |
+
+A model in review says so in the table: `subtype` is `in review`, else `reviewed`. Open Landmarks reads the
+reviewed list from `latest.json` and the other from `preview.json`; both change when a model is added.
 
 <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/buildings-landmarks-paris-cesium.jpg" alt="Paris in stock CesiumJS with landmarks=1: the Eiffel Tower and the Palais de Chaillot as Open Landmarks models among the extruded Overture buildings" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
 
@@ -207,7 +220,7 @@ Tower, the Arc de Triomphe, Notre-Dame and others).
 - **In the table.** One feature: `id` is `open-landmarks:<name>`, `class` is `landmark`, `roof` and
   `height_source` are `model`. Its colours are the model's four or five flat materials (stone, trim, window,
   metal). There are no textures.
-- **`landmarks=low`** takes the light version: about 6,000 triangles and 200 kB, against 30,000 to 40,000 and
+- **`landmarks_lod=low`** takes the light version: about 6,000 triangles and 200 kB, against 30,000 to 40,000 and
   1.3 MB. The Sacré-Cœur tile is 11.5 MB plain without, 11.7 MB with the light model, 13.3 MB with the detailed
   one.
 - **Caching.** The list of models may change, so with `landmarks` no answer is `immutable`: an hour, as for
@@ -370,43 +383,47 @@ Measured on the three z14 tiles of the proof of concept (uncompressed, as sent w
   Meshopt's encoder adds about 20 ms to a tile here and its decoder is close to a memory copy.
 - **In Blender**, the [3D Tiles add-on](https://github.com/jo-chemla/blender_ogc3dtiles) with cesium-native (its
   default) has cesium-native decode Draco and meshopt first, so such tiles take the same fast reader as plain
-  ones, by the add-on's own notes. `transform=meshopt&lean=1` is then the lightest form to ask for: 0.48 MB for
-  the Paris tile, against 1.72 MB. Not tried here in Blender. Blender's own glTF importer does not read meshopt.
+  ones, by the add-on's own notes. `transform=meshopt&lean=1` is then the lightest form to ask for: 0.38 MB for
+  the Paris tile, against 1.72 MB. The desktop app asks for it by default. Not tried here in Blender. Blender's own glTF importer does not read meshopt.
 - The GLB is written by hand: glTF-Transform drops the two metadata extensions unless they are registered, and
   reading a tile back to compress it would cost more than building it.
 
 ### Lean tiles
 
 `&lean=1` leaves out what some clients never use: the normals, the feature ids and the attribute table. A vertex
-is then 16 bytes (position and colour) instead of 32. It is meant for a client that shades faces itself and
+is then 16 bytes (position and colour) instead of 32. And without normals a corner is nothing but its place and
+its colour, so faces that meet share it: the walls of a building share their corners with each other, and
+almost half the vertices go (Paris: 149,000 to 79,000). It is meant for a client that shades faces itself and
 picks no building: less to download, to parse and to hold, in the loading thread and in the bindings behind it.
 
 Once loaded (no terrain, `terrain=none`):
 
 | Tile | Plain | `lean=1` | meshopt | meshopt, `lean=1` |
 |---|---|---|---|---|
-| Paris, 14/8297/5635 | 6.06 MB | 3.40 MB | 1.43 MB | 0.96 MB |
-| Manhattan, 14/4824/6158 | 8.34 MB | 4.54 MB | 2.21 MB | 1.34 MB |
-| Paris, coarse 13/4148/2817 | 17.12 MB | 9.77 MB | 3.90 MB | 2.86 MB |
+| Paris, 14/8297/5635 | 6.06 MB | 2.28 MB | 1.43 MB | 0.69 MB |
+| Manhattan, 14/4824/6158 | 8.34 MB | 3.06 MB | 2.21 MB | 0.95 MB |
+| Paris, coarse 13/4148/2817 | 17.12 MB | 6.32 MB | 3.90 MB | 1.97 MB |
 
 On the wire, gzipped by the server (level 1), measured on 2026-12-04:
 
 | Tile | Plain | `lean=1` | meshopt | meshopt, `lean=1` |
 |---|---|---|---|---|
-| Paris, 14/8297/5635 | 1.72 MB | 1.30 MB | 0.70 MB | 0.48 MB |
-| Manhattan, 14/4824/6158 | 2.38 MB | 1.74 MB | 1.04 MB | 0.67 MB |
-| Paris, coarse 13/4148/2817 | 4.70 MB | 3.73 MB | 1.76 MB | 1.37 MB |
+| Paris, 14/8297/5635 | 1.72 MB | 1.01 MB | 0.70 MB | 0.38 MB |
+| Manhattan, 14/4824/6158 | 2.38 MB | 1.35 MB | 1.04 MB | 0.56 MB |
+| Paris, coarse 13/4148/2817 | 4.70 MB | 2.83 MB | 1.76 MB | 1.06 MB |
 
-So `lean=1` is about 44 % less once loaded and a quarter less on the wire. With meshopt as well it is 70 % less
-on the wire than a plain tile.
+So `lean=1` is about 63 % less once loaded and 40 % less on the wire. With meshopt as well it is 78 % less on
+the wire than a plain tile.
 
 - **Who shades without normals.** Blender computes face normals itself, and three.js (3DTilesRendererJS) shades
-  each face flat: checked over Freiburg. **CesiumJS draws such a tile unlit**: walls and roofs keep their
+  each face flat, shared corners or not: checked over Freiburg, and over Montmartre with shared corners. **CesiumJS draws such a tile unlit**: walls and roofs keep their
   colours but every wall has the same brightness, checked too. Cesium for Unreal was not tried.
 - **What is lost.** A click names no building, and there is no table of ids and heights. `lean=ids` keeps the
   normals and drops only the ids and the table; `lean=normals` does the opposite.
-- Vertices are still one set per face. Sharing them between faces would halve their count once more, and is
-  only possible without normals; it is not done.
+- **Shared corners and normals.** A client that makes its own normals from shared corners would round every
+  edge (a vertex has one normal). three.js shades faces from screen-space derivatives, so it does not. Whether
+  cesium-native makes flat normals, which keep edges sharp, was not checked in Blender. `lean=ids` keeps the
+  normals, so it shares no corners.
 
 ## Timings
 

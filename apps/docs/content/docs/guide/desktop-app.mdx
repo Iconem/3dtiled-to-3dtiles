@@ -213,7 +213,9 @@ The window shows controls, not explanations. Since 2026-11-18:
 - **Advanced** (folded under the dataset bar, shown when the format has stream options): the options the demo
   viewer offers per format. Hierarchy implicit or explicit and point attributes (COPC, Potree), curvature (COPC, a
   VPC, an aggregate set), harmonics degree (RAD, SOG, LCC2), splats as Gaussians or points, tile error from the box
-  or the density (I3S, LCC, LCC2, GeoSplats), and tile compression (I3S, 3MX, OSGB, Nexus, packages). Only the
+  or the density (I3S, LCC, LCC2, GeoSplats), and tile compression (I3S, 3MX, OSGB, Nexus, packages; meshopt for COPC, Potree and a VPC too, about a third
+  of the bytes for some 20 ms more per tile on the server: worth it over a network, not on this computer). Buildings
+  have their own menus, and default to meshopt and lean tiles, the lightest, for Blender. Only the
   options of the dataset's format are sent; the fold's title lists those changed.
 - **3D Tiles packages:** a `.3tz` (ZIP with its index) or a `.3dtiles` (SQLite) file, on disk or at a URL, streams
   as it is, read by byte ranges, as `3d-tiles-tools serve` does: the format *3D Tiles package*, detected from the

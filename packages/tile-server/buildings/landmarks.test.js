@@ -81,6 +81,8 @@ test('landmarks: the model stands at its anchor, east to east and up to up, as o
 
 /** Open Landmarks, stubbed: one model whose anchor is in Z/X/Y. Returns the URLs asked for. */
 function stubOpenLandmarks(t, { down = false } = {}) {
+  const review = { id: 'shed', name: 'The Shed', anchor: lonLat(3050, 3050), approved: false, artisticLicense: 'CC-BY-4.0', lods: { detail: { url: '/models/shed/cc/detail.glb' } },
+    replacementFootprint: { type: 'Polygon', coordinates: [sq(3000, 3000, 100).map(([px, py]) => lonLat(px, py))] } };
   const real = globalThis.fetch, calls = [];
   const [cx, cy] = [X >> 2, Y >> 2];
   const entry = { id: 'tower', name: 'The Tower', anchor: lonLat(1200, 1200), artisticLicense: 'CC-BY-SA-3.0', osm: { type: 'way', id: 7 },
@@ -91,8 +93,10 @@ function stubOpenLandmarks(t, { down = false } = {}) {
     if (u.startsWith('https://tiles.example.org/')) return new Response(encodeTile({ building: [{ props: { id: 'under' }, rings: [sq(1100, 1100, 100)] }, { props: { id: 'kept' }, rings: [sq(3000, 3000, 100)] }] }));
     if (down) return new Response('down', { status: 503 });
     if (u === `${OPEN_LANDMARKS}/api/v1/latest.json`) return new Response(JSON.stringify({ release: 'r1', catalogue: '/api/v1/releases/r1/catalogue.json' }));
-    if (u.endsWith('/catalogue.json')) return new Response(JSON.stringify({ release: 'r1', index: { zoom: 12, template: '/api/v1/releases/r1/index/12/{x}/{y}.json', occupied: [`${cx}/${cy}`] } }));
-    if (u.endsWith(`/index/12/${cx}/${cy}.json`)) return new Response(JSON.stringify({ assets: [entry] }));
+    if (u === `${OPEN_LANDMARKS}/api/v1/preview.json`) return new Response(JSON.stringify({ release: 'p1', catalogue: '/api/v1/releases/p1/catalogue.json' }));
+    const rel = /releases\/(r1|p1)\//.exec(u)?.[1];
+    if (u.endsWith('/catalogue.json')) return new Response(JSON.stringify({ release: rel, index: { zoom: 12, template: `/api/v1/releases/${rel}/index/12/{x}/{y}.json`, occupied: [`${cx}/${cy}`] } }));
+    if (u.endsWith(`/index/12/${cx}/${cy}.json`)) return new Response(JSON.stringify({ assets: rel === 'p1' ? [{ ...entry, approved: true }, review] : [{ ...entry, approved: true }] }));
     if (u.endsWith('.glb')) return new Response(modelGlb());
     return new Response('', { status: 404 });
   };
@@ -110,13 +114,13 @@ async function get(pathAndQuery) {
 
 test('landmarks: only the tile that holds the anchor reads the model; a cell without models asks for nothing more', async (t) => {
   const calls = stubOpenLandmarks(t);
-  const own = await landmarksFor(Z, X, Y, 'low');
+  const own = await landmarksFor(Z, X, Y, { lod: 'low' });
   assert.equal(own.length, 1);
   assert.deepEqual([own[0].id, own[0].osm, own[0].license, own[0].glb.byteLength > 100], ['tower', 'way/7', 'CC-BY-SA-3.0', true]);
   assert.ok(calls.some((u) => u.endsWith('/models/tower/aa/low.glb')), 'the light model was asked for');
-  assert.deepEqual(await landmarksFor(Z, X + 2, Y, 'low'), [], 'same cell, but the outline does not reach that tile');
+  assert.deepEqual(await landmarksFor(Z, X + 2, Y, { lod: 'low' }), [], 'same cell, but the outline does not reach that tile');
   const before = calls.length;
-  assert.deepEqual(await landmarksFor(Z, X + 40, Y, 'detail'), []);
+  assert.deepEqual(await landmarksFor(Z, X + 40, Y), []);
   assert.equal(calls.length, before, 'a cell that is not occupied costs no request');
   const [ax, ay] = tileXY(...own[0].anchor, Z);
   assert.deepEqual([Math.floor(ax), Math.floor(ay)], [X, Y]);
@@ -134,9 +138,14 @@ test('landmarks: the route draws the model, credits it, and keeps nothing for go
   assert.deepEqual(json.asset.extras.landmarks, ['tower']);
   assert.match(json.asset.copyright, /landmark models © Open Landmarks contributors \(CC-BY-SA-3\.0\)$/);
   assert.equal(json.extensions.EXT_structural_metadata.propertyTables[0].count, 2, 'the building kept, and the model');
-  const root = JSON.parse((await get(`/buildings/tileset.json?${q}&landmarks=low`)).body.toString());
-  assert.ok(JSON.stringify(root).includes('&landmarks=low'), 'every URI below carries it');
+  const root = JSON.parse((await get(`/buildings/tileset.json?${q}&landmarks=1&landmarks_lod=low`)).body.toString());
+  assert.ok(JSON.stringify(root).includes('&landmarks=1&landmarks_lod=low'), 'every URI below carries it');
   assert.equal((await get(`/buildings/tileset.json?${q}&landmarks=yes`)).status, 400);
+  assert.equal((await get(`/buildings/tileset.json?${q}&landmarks=low`)).status, 400, 'the light version is landmarks_lod now');
+  // with those in review: the second model replaces the building kept above
+  const all = parseGlb(new Uint8Array((await get(`/buildings/${Z}/${X}/${Y}.glb?${q}&landmarks=all`)).body));
+  assert.deepEqual(all.json.asset.extras.landmarks, ['tower', 'shed']);
+  assert.equal(all.json.extensions.EXT_structural_metadata.propertyTables[0].count, 2, 'two models, no building left');
 });
 
 test('landmarks: when Open Landmarks does not answer, the tile is built without and asked for again soon', async (t) => {

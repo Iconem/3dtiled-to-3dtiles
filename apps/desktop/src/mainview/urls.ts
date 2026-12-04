@@ -14,12 +14,15 @@ export const EMPTY_FORM: Required<DatasetOptions> = { src: '', format: '', cache
  * The stream options of each format, as the demo viewer offers them (its pills and menus): the dataset card's Advanced
  * section shows those of the dataset's format, '' being the server's default. Kept as one query string in the form
  * (`params`); a key the current format does not read is not sent (advancedParams), so a value chosen for another
- * dataset does not follow.
+ * dataset does not follow. `send` maps a choice to what is sent when that differs from the choice (null: nothing):
+ * how a format gets another default than the server's (the buildings' meshopt and lean, made for Blender).
  */
-export interface StreamOption { key: string; label: string; formats: readonly string[]; choices: readonly { value: string; label: string }[]; title: string }
+export interface StreamOption { key: string; label: string; formats: readonly string[]; choices: readonly { value: string; label: string }[]; title: string; send?: Readonly<Record<string, string | null>> }
 const POINTS = ['copc', 'potree'] as const;
 const SPLATS = ['sog', 'lcc', 'lcc2', 'rad', 'geosplats'] as const;
 const MESHES = ['i3s', 'threemx', 'osgb', 'nexus', 'package'] as const;
+/** Point clouds read through /stream: their tiles take meshopt too (Draco is for triangles). */
+const POINT_STREAMS = ['copc', 'potree', 'vpc'] as const;
 export const STREAM_OPTIONS: readonly StreamOption[] = [
   { key: 'tiling', label: 'Hierarchy', formats: POINTS, title: 'Implicit: subtrees of availability, read level by level (the default). Explicit: every tile written out in the tileset JSON, for clients without implicit tiling (needed by the extractor)',
     choices: [{ value: '', label: 'Implicit' }, { value: 'explicit', label: 'Explicit' }] },
@@ -35,6 +38,8 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Default' }, { value: 'box', label: 'Box' }, { value: 'density', label: 'Density' }] },
   { key: 'transform', label: 'Compression', formats: MESHES, title: 'Re-encode each tile: Meshopt or Draco (smaller), or decompress (for clients without those decoders)',
     choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }, { value: 'draco', label: 'Draco' }, { value: 'decompress', label: 'Decompress' }] },
+  { key: 'transform', label: 'Compression', formats: POINT_STREAMS, title: 'Meshopt: each point tile quantized and compressed, about a third of the bytes (Autzen: 1.7 MB to 0.6 MB a tile), for about 20 ms more per tile on the server. Worth it over a network, not on this computer',
+    choices: [{ value: '', label: 'As built' }, { value: 'meshopt', label: 'Meshopt' }] },
   // the demo viewer's other pills that change the URL: prefetch (lazy streams), and the aggregate's group bounds,
   // ground snap and newest-version filter
   { key: 'prefetch', label: 'Prefetch', formats: [...POINTS, 'vpc', ...SPLATS, ...MESHES, 'aggregate'], title: 'Stream mode only: hierarchy levels the server reads ahead in the background when the tileset opens (1 by default). 0 reads nothing ahead; more makes the first refinements quicker',
@@ -54,12 +59,14 @@ export const STREAM_OPTIONS: readonly StreamOption[] = [
     choices: [{ value: '', label: 'Off-white' }, { value: 'ffffff', label: 'White' }, { value: 'c8c8c8', label: 'Grey' }, { value: 'd9c7a3', label: 'Sand' }, { value: 'b5654a', label: 'Brick' }] },
   { key: 'parents', label: 'From afar', formats: ['buildings'], title: 'What is drawn before the full detail (zoom 14) loads. All coarse: Overture’s coarse tiles as they are. Large buildings: those tiles thinned (lighter). Nothing: full detail only, from about 5 km',
     choices: [{ value: '', label: 'All coarse' }, { value: 'thin', label: 'Large buildings' }, { value: 'none', label: 'Nothing' }] },
-  { key: 'transform', label: 'Compression', formats: ['buildings'], title: 'Meshopt: quantized, compressed tiles, a quarter of the memory once loaded. Use None for Blender',
-    choices: [{ value: '', label: 'None (gzip)' }, { value: 'meshopt', label: 'Meshopt' }] },
-  { key: 'lean', label: 'Attributes', formats: ['buildings'], title: 'Lean: tiles without normals, feature ids and attribute table, half the vertex bytes. For a client that shades faces itself and picks no building, such as Blender. CesiumJS draws lean tiles unlit',
-    choices: [{ value: '', label: 'All' }, { value: '1', label: 'Lean (no normals, no ids)' }] },
-  { key: 'landmarks', label: 'Landmarks', formats: ['buildings'], title: 'Models of landmark buildings from Open Landmarks (CC BY, Paris so far) in place of the extruded footprints, in the full-detail tiles. Light: their low-detail version',
-    choices: [{ value: '', label: 'Extruded' }, { value: '1', label: 'Models (Open Landmarks)' }, { value: 'low', label: 'Models, light' }] },
+  // the defaults here are meshopt and lean, the lightest tiles, which Blender reads (cesium-native decodes meshopt);
+  // the server's own defaults stay plain and whole, for CesiumJS, which draws a tile without normals unlit
+  { key: 'transform', label: 'Compression', formats: ['buildings'], title: 'Meshopt (the default): quantized, compressed tiles, gzipped too, 40 % of the bytes of a plain tile. None: plain glTF, gzipped, for a client without a meshopt decoder',
+    choices: [{ value: '', label: 'Meshopt' }, { value: 'none', label: 'None (gzip)' }], send: { '': 'meshopt', none: null } },
+  { key: 'lean', label: 'Attributes', formats: ['buildings'], title: 'Lean (the default): no normals, feature ids or attribute table, and faces share their corners: a third of the bytes. For a client that shades faces itself and picks no building, such as Blender. All: what CesiumJS needs to light the walls and name a building',
+    choices: [{ value: '', label: 'Lean (no normals, no ids)' }, { value: 'all', label: 'All (normals, ids, table)' }], send: { '': '1', all: null } },
+  { key: 'landmarks', label: 'Landmarks', formats: ['buildings'], title: 'Models of landmark buildings from Open Landmarks (Paris, San Francisco, London) in place of the extruded footprints, in the full-detail tiles. Reviewed: those whose rights were checked (24, all in Paris). With those in review: 88, rights not checked yet',
+    choices: [{ value: '', label: 'None' }, { value: '1', label: 'Reviewed' }, { value: 'all', label: 'Reviewed and in review' }] },
   { key: 'latest', label: 'Versions', formats: ['aggregate'], title: 'Every version of a dataset, or only the newest of each',
     choices: [{ value: '', label: 'All' }, { value: '1', label: 'Newest only' }] },
 ];
@@ -71,8 +78,10 @@ export function advancedParams(o: DatasetOptions): string {
   const given = new URLSearchParams(o.params ?? '');
   const q = new URLSearchParams();
   for (const opt of optionsFor(fmt)) {
-    const v = given.get(opt.key);
-    if (v && opt.choices.some((c) => c.value === v)) q.set(opt.key, v);
+    let v = given.get(opt.key) ?? '';
+    if (!opt.choices.some((c) => c.value === v)) v = '';
+    const sent = opt.send && v in opt.send ? opt.send[v] : v;
+    if (sent) q.set(opt.key, sent);
   }
   if (q.has('centroids')) q.delete('sh');           // a point has no harmonics
   // dz: a vertical move in metres along local up, for a dataset already on the globe (the Iconem height hint sets it)

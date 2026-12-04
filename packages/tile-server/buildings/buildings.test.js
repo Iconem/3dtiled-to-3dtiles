@@ -389,7 +389,7 @@ test('glb: lean leaves normals, feature ids and the table out, and a standard re
     assert.equal(json.meshes[0].primitives[0].extensions, undefined);
     assert.ok(!(json.extensionsUsed || []).some((e) => /mesh_features|structural_metadata/.test(e)));
     const prim = (await io.readBinary(glb)).getRoot().listMeshes()[0].listPrimitives()[0];
-    assert.equal(prim.getAttribute('POSITION').getCount(), mesh.featureIds.length);
+    assert.ok(prim.getAttribute('POSITION').getCount() <= mesh.featureIds.length * 0.6, 'corners shared');
     assert.equal(prim.getAttribute('NORMAL'), null);
     assert.deepEqual([...prim.getIndices().getArray()].length, mesh.indices.length);
   }
@@ -397,7 +397,7 @@ test('glb: lean leaves normals, feature ids and the table out, and a standard re
   const lean = parseGlb(await writeBuildingsGlb(mesh, { normals: false, ids: false }));
   const vertexBytes = (g) => Object.values(g.json.meshes[0].primitives[0].attributes).reduce((n, a) => n + g.json.bufferViews[g.json.accessors[a].bufferView].byteLength, 0);
   assert.equal(vertexBytes(full) / mesh.featureIds.length, 32);
-  assert.equal(vertexBytes(lean) / mesh.featureIds.length, 16);
+  assert.equal(vertexBytes(lean) / lean.json.accessors[0].count, 16);
   // one of the two only
   const noIds = parseGlb(await writeBuildingsGlb(mesh, { ids: false })).json, noNormals = parseGlb(await writeBuildingsGlb(mesh, { normals: false })).json;
   assert.deepEqual(Object.keys(noIds.meshes[0].primitives[0].attributes), ['POSITION', 'NORMAL', 'COLOR_0']);
@@ -489,4 +489,26 @@ test('colours: the source\'s own, or plain ones (&colors=plain), and a wall colo
   const painted = seen(buildTileMesh(tile, { ...TILE, facade: '00ff00' }));
   assert.ok(painted.has('0,255,0') && painted.has('255,0,0'), 'the chosen colour, where the source has none');
   assert.ok(seen(buildTileMesh(tile, { ...TILE, colors: false, facade: '#00ff00' })).has('0,255,0'));
+});
+
+test('glb: without normals, faces that meet share their corners, and the tile draws the same triangles', async () => {
+  const { weld } = await import('./glb.js');
+  const { buildTileMesh } = await import('./mesh.js');
+  const fp = { extent: 4096, features: [feature([[rect(1000, 1000, 20, 12)]], { id: 'a', height: 12 }), feature([[rect(1300, 1000, 20, 12, 17)]], { id: 'b', height: 9 })] };
+  const mesh = buildTileMesh(fp, { ...TILE });
+  for (const ids of [true, false]) {
+    const w = weld(mesh, ids);
+    assert.ok(w.featureIds.length <= mesh.featureIds.length * 0.6, `${w.featureIds.length} of ${mesh.featureIds.length} vertices`);
+    assert.equal(w.indices.length, mesh.indices.length);
+    // every triangle has the same corners, colours and building as before
+    for (let t = 0; t < mesh.indices.length; t++) {
+      const i = mesh.indices[t], j = w.indices[t];
+      for (let k = 0; k < 3; k++) assert.equal(w.positions[j * 3 + k], mesh.positions[i * 3 + k]);
+      for (let k = 0; k < 4; k++) assert.equal(w.colors[j * 4 + k], mesh.colors[i * 4 + k]);
+      if (ids) assert.equal(w.featureIds[j], mesh.featureIds[i]);
+    }
+  }
+  const lean = parseGlb(await writeBuildingsGlb(mesh, { normals: false })), full = parseGlb(await writeBuildingsGlb(mesh));
+  assert.ok(lean.json.accessors[0].count <= full.json.accessors[0].count * 0.6);
+  assert.deepEqual(lean.json.accessors[0].max, full.json.accessors[0].max);
 });
