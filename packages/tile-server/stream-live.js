@@ -361,7 +361,10 @@ export async function handleStream(req, res, u) {
     const ownName = firstName(tilesetOwnName(kept), sourceName(url), formatName(fmt));
     stampName(ts, NAME_SLOT);
     const text = taggedJson(ts, suffix, out);
-    await sendTilesetJson(req, res, keep ? keepTilesetJson(jsonKey, text, ownName) : { text, name: ownName, gz: new Map() }, keep, askedName);
+    // a tree cut short (an I3S layer whose node pages are still loading: i3sTileset waits 3 s) is neither kept nor
+    // cached by the client: the next request gets the pages read since
+    const whole = keep && !ts.asset?.extras?.hierarchyIncomplete;
+    await sendTilesetJson(req, res, whole ? keepTilesetJson(jsonKey, text, ownName) : { text, name: ownName, gz: new Map() }, whole, askedName);
     return true;
   }
   const m = u.pathname.match(/^\/stream\/tile\/(.+)\.glb$/);

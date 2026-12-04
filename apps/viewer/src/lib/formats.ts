@@ -268,6 +268,15 @@ export const FORMATS: FormatMeta[] = [
     // a SEPARATE per-node `nodes/<res>/attributes/<key>` LEPCC ClusterRGB blob, not part of
     // DefaultGeometrySchema — see lepccDecode.js's decodeLepccRgb + its header comment for why the
     // resource URL (no trailing `/0`) took a second pass to get right.
+    // City photomeshes and buildings published by public bodies as I3S in WGS84 (2026-12-04; also in the cities and
+    // buildings-3d mosaics). Projected (UTM, Web Mercator, national grids) and very large layers do not stream yet.
+    { id: 'i3s-nancy', label: 'Grand Nancy mesh 2024, Vandœuvre', src: 'https://tiles.arcgis.com/tiles/z85j1UzU5veCc9E9/arcgis/rest/services/MESH3D_Vandoeuvre_2024/SceneServer' },
+    { id: 'i3s-krakow', label: 'Kraków mesh 2023, WSL1', src: 'https://tiles-eu1.arcgis.com/svTzSt3AvH7sK6q9/arcgis/rest/services/Mesh2023_84_WSL1/SceneServer' },
+    { id: 'i3s-merribek', label: 'Merri-bek mesh 2025 (Victoria)', src: 'https://tiles.arcgis.com/tiles/8L5sOwfzTAvcvQur/arcgis/rest/services/Mesh_Model_2025___reprojected/SceneServer' },
+    { id: 'i3s-vilnius', label: 'Vilnius buildings', src: 'https://opencity.idvilnius.lt/server/rest/services/Hosted/Pastatai_3D/SceneServer' },
+    { id: 'i3s-dresden', label: 'Dresden LoD2 buildings', src: 'https://tiles.arcgis.com/tiles/ORpvigFPJUhb8RDF/arcgis/rest/services/Gebaeude_LOD2/SceneServer' },
+    { id: 'i3s-antwerpen', label: 'Antwerpen buildings', src: 'https://tiles.arcgis.com/tiles/1KSVSmnHT2Lw9ea6/arcgis/rest/services/Antwerpen_in_3D_gebouw/SceneServer' },
+    { id: 'i3s-ottawa', label: 'Ottawa schematic LoD2, East', src: 'https://tiles.arcgis.com/tiles/G6F8XLCl5KtAlZ2G/arcgis/rest/services/DT_Schematic_3D_LivingCity_East_V04_WGS84_Public/SceneServer' },
     { id: 'arcgis-pts-slpk', label: 'ArcGIS Moro Bay LiDAR (.slpk)', type: 'pointcloud', src: 'https://www.arcgis.com/sharing/rest/content/items/496552d059644b4892c51ad06bdba8e2/data' },
     { id: 'arcgis-pts-svc', label: 'ArcGIS Moro Bay LiDAR SceneServer', type: 'pointcloud', src: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Moro_Bay_LiDAR/SceneServer' },
     { id: 'arcgis-usgsnyc-svc', label: 'ArcGIS USGSNYC 2014 LiDAR SceneServer', type: 'pointcloud', src: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/USGSNYC_2014_LiDAR/SceneServer' },

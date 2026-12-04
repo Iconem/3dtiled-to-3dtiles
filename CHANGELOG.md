@@ -10,6 +10,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   holds the LoD1 and LoD2 buildings (34). Both are in `open` (*Open data*) and `world`, and in the desktop app's list.
 - **Added:** Taiwan's NLSC buildings (22 counties and cities), Hong Kong's buildings and infrastructure (in
   `buildings-3d`), and Hong Kong's 3D photomesh (in `cities`). They answer without a key.
+- **More photomeshes in `cities`** (35 now): Lille 2016 and 2020, Strasbourg 2022, Rotterdam (5 parts), Vienna 2020
+  (through `/proxy`), Düsseldorf 2025, Soest 2023, Aarhus, Køge, and as I3S Grand Nancy 2024, Kraków 2023 and
+  Merri-bek 2025. **More buildings in `buildings-3d`** (42): Denmark (whole country), Rotterdam and Düsseldorf LoD2
+  textured, Wiesbaden textured, and as I3S Vilnius, Dresden, Antwerpen and Ottawa. The viewer's I3S row has a pill for
+  each of those I3S layers.
+
+### Fixed — 2026-12-05
+- **A large I3S layer stayed cut short.** Its tree is answered after 3 s with the node pages read so far, and that
+  answer was kept for an hour: Melbourne CBD showed 6,208 of its 277,000 nodes. A tree cut short is no longer kept,
+  so the next request gets the pages read since.
 
 ### Added — 2026-12-04 (night)
 - **More national and regional 3D Tiles in the `cities` open set** (and so in *Open data*): North Rhine-Westphalia's
