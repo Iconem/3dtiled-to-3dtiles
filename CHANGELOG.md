@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-05
+- **Open sets: photomeshes and buildings apart.** `cities` keeps the photomeshes (19), and a new `buildings-3d` set
+  holds the LoD1 and LoD2 buildings (34). Both are in `open` (*Open data*) and `world`, and in the desktop app's list.
+- **Added:** Taiwan's NLSC buildings (22 counties and cities), Hong Kong's buildings and infrastructure (in
+  `buildings-3d`), and Hong Kong's 3D photomesh (in `cities`). They answer without a key.
+
 ### Added — 2026-12-04 (night)
 - **More national and regional 3D Tiles in the `cities` open set** (and so in *Open data*): North Rhine-Westphalia's
   LoD2 buildings (whole state), Luxembourg's LoD2 buildings and 2020 photomesh (whole country, CC0), Brandenburg's
