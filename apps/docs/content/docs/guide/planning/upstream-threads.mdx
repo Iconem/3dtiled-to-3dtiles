@@ -16,15 +16,104 @@ When a thread closes, move its row to [Closed or merged](#closed-or-merged) and 
 
 ## Drafted, not posted
 
-Three texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
+Five texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
 
 | Draft | Where it would go | Kind | Written | State |
 | --- | --- | --- | --- | --- |
+| Replies to Garrett's review of #1792 | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#pullrequestreview-6196603614) | Review replies | 2026-12-05 | The fixes are committed on the local branch `adaptive-point-size-implicit-octree` (`a5fbc15c`), not pushed. Jonathan pushes, posts and resolves. |
+| `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Committed on the local branch `potree-uint16-colors` (`1e235b4d`, from upstream `master`), not pushed. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `octree-points-base`. Not opened. It overlaps #1792, so it would follow it. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 
-Neither fork branch was checked against the current upstream `master`.
+Neither fork branch was checked against the current upstream `master`. The two branches of 2026-12-05 merge into it cleanly.
+
+<details>
+<summary>#1792: replies to the review (one top-level comment, eleven inline replies)</summary>
+
+````md
+Top-level comment:
+
+TL;DR: thanks for the review. Everything is addressed in a5fbc15c. The boolean stays, the docs note on 3D Tiles spacing is in, and the lion is in the Potree example with an "adaptive size" toggle.
+
+- `ActiveNodesTexture` extends `DataTexture` and grows in place.
+- `getAdaptiveSizeRoot( tile )` and `getAdaptiveSizeOctant( tile )` are public and overridable. A root of `null` means the tile is not sized adaptively. `PotreePlugin` overrides both and no longer sets up any material state itself.
+- Each octree's texture is released with its last loaded tile.
+- Tiles loaded before the plugin is added are processed in `init`, with the tiles group transform accounted for.
+- `PotreePlugin` defaults `adaptivePointSize` to `true` and respects it.
+
+<details><summary>How it was checked</summary>
+
+- Lint, types and the unit tests pass. The encoder tests now check that the texture grows in place.
+- The Potree example renders the Potree lion as before. The implicit lion shows octant-aligned depth regions with `debugColorMode: 'depth'`, and turning adaptive size off returns to one size.
+- With the plugin registered 5 s after the tiles had loaded, and the tiles group rotated and moved, the result matches registering it first.
+
+</details>
+
+*Drafted with Claude Opus 5.5.*
+
+Inline replies, one per comment:
+
+1. ActiveNodesTexture.js:61 (extend DataTexture)
+Done. It extends `DataTexture`. When it needs more texels it replaces `image` and calls `dispose()`, so the renderer allocates new storage on the next upload. Materials keep the same reference, so the pass that swapped textures on materials is gone.
+
+2. PointCloudEffectsPlugin.js:243 (clearer name)
+Yes, that's what it is. Renamed to `_activeNodesTextures`: octree root → `{ texture, tiles }`, where `tiles` are the loaded tiles using the texture (see the leak comment).
+
+3 and 4. PointCloudEffectsPlugin.js:443 (`_getActiveNodes` naming)
+Now `_getActiveNodesTextureInfo( root )`. It returns the texture and the loaded tiles that use it.
+
+5. PointCloudEffectsPlugin.js:313 (scene parented, plugin added late)
+Done. `init` runs `processTileModel` over `forEachLoadedModel`, as `ImageOverlayPlugin` does. When `scene.parent !== null`, the node transform is multiplied by `tiles.group.matrixWorldInverse`. Checked by registering the plugin 5 s after load, with the group rotated and moved: same result as registering it first.
+
+6. PointCloudEffectsPlugin.js:447 (memory leak)
+Fixed. Each texture keeps the set of loaded tiles that use it. `disposeTile` removes the tile, and the last one disposes the texture and removes the root from the map, so neither the root tile nor the texture is kept.
+
+7. PointCloudEffectsPlugin.js:347 (material life cycle)
+Right, with the generic path no octree node could have `activeNodes` set there: only the Potree loader set it. Reworked as you suggest. `getAdaptiveSizeRoot( tile )` is the check: the base sets up every tile whose root is not `null`, whatever loaded it. `PotreePlugin` overrides it and no longer touches the material's hierarchy.
+
+8. PointCloudEffectsPlugin.js:439 (no new objects)
+Done. `_getOctreeNode` is replaced by `getAdaptiveSizeRoot( tile )` and `getAdaptiveSizeOctant( tile )`. Each returns a value, and `null` means the tile is not part of an octree. Both are in the d.ts.
+
+9. PointCloudEffectsPlugin.js:547 (`octree` is not an octree)
+Renamed. The map is `_adaptiveMaterials`, and each entry is `{ root, originalSize, originalSizeAttenuation }`.
+
+10. PointCloudEffectsPlugin.js:514 (simplify by traversing from the roots)
+Done. `_updateActiveNodes` walks each octree from its root and stops at the first inactive tile. It encodes only active tiles with content. Tiles without content are walked through but not encoded, so the points around them keep their parent's size. With the texture growing in place there is nothing to swap afterwards.
+
+11. PotreePlugin.js:166 (adaptive flag ignored)
+Done. `PotreePlugin` passes `adaptivePointSize: true` by default and respects it. With it off, each node's points take that node's own spacing (`geometricError × 1.7 × pointScale`). It no longer sets the texture or calls private superclass methods: it only overrides the two `getAdaptiveSize*` methods.
+````
+
+</details>
+
+<details>
+<summary>#912: PotreeLoader colors as normalized uint16 (PR text, and a one-line comment on #912)</summary>
+
+````md
+Title: PotreeLoader: store point colors as normalized uint16
+
+Branch: jo-chemla:potree-uint16-colors → master
+
+TL;DR: point colors take 6 bytes instead of 12. They are stored as normalized `Uint16Array` in the working color space.
+
+As discussed in #912: colors were decoded into a `Float32Array`, which takes more memory than the positions. Three.js needs colors in the working color space, so 8-bit storage would band in the darks. The color is still converted from sRGB to the working space as before. It is then written as uint16 into a normalized `BufferAttribute`. That is lossless for 8-bit sources (Potree 1.x) and near lossless for 16-bit ones (2.0). Positions plus colors go from 24 to 18 bytes per point.
+
+<details><summary>How it was checked</summary>
+
+- Lint and the test suite pass.
+- The Potree example renders the lion the same as before: 2 pixels out of 210,000 differ in a screenshot comparison.
+
+</details>
+
+*Drafted with Claude Opus 5.5.*
+
+Comment on #912:
+
+Thanks, opened #<PR> for the uint16 colors.
+````
+
+</details>
 
 <details>
 <summary>PotreePlugin: accept a loader and a root transform (PR text)</summary>
@@ -190,7 +279,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
-| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-11-16 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. The PR has no review yet. A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
+| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-11-16 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Reviewed by Garrett on 2026-12-04: fixes committed locally, replies drafted (see the top of this page). A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
 | [cesium-native#1486](https://github.com/CesiumGS/cesium-native/issues/1486) | Issue | 2026-11-25 | Geometry clipping by box or polygon. The native counterpart of the viewer's crop tools. |
 | [cesium-native#1501](https://github.com/CesiumGS/cesium-native/issues/1501) | Issue | 2026-11-14 | A `ViewState` for panoramic and other projections, so tile selection works for views that are not a plain perspective camera. |
 | [cesium-unreal#1914](https://github.com/CesiumGS/cesium-unreal/issues/1914) | Issue | 2026-11-16 | Adaptive point size for additively refined point clouds in Unreal. Same need as #1783, for the tilesets this server streams from COPC and Potree. [Our note](https://github.com/CesiumGS/cesium-unreal/issues/1914#issuecomment-6917500391) points to #1792. |
