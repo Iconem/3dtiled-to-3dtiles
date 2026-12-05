@@ -244,13 +244,14 @@ export function decodeDefaultGeometry(buf, schema) {
   let o = 0;
   const vertexCount  = dv.readUInt32LE(o); o += 4;
   const featureCount = dv.readUInt32LE(o); o += 4;
-  const order = (schema?.ordering) || ['position', 'normal', 'uv0', 'color'];
+  let order = (schema?.ordering) || ['position', 'normal', 'uv0', 'color'];
   const attr = schema?.vertexAttributes || {
     position: { valueType: 'Float32', valuesPerElement: 3 },
     normal:   { valueType: 'Float32', valuesPerElement: 3 },
     uv0:      { valueType: 'Float32', valuesPerElement: 2 },
     color:    { valueType: 'UInt8',   valuesPerElement: 4 },
   };
+  order = fittingOrder(order, attr, vertexCount, featureCount, dv.length);
   const out = { vertexCount, featureCount };
   for (const key of order) {
     const a = attr[key]; if (!a) continue;
@@ -264,10 +265,57 @@ export function decodeDefaultGeometry(buf, schema) {
       out[key] = arr;
     } else if (a.valueType === 'UInt8') {
       out[key] = Uint8Array.prototype.slice.call(dv, o, o + n); o += n;
+    } else if (a.valueType === 'UInt16') {
+      const arr = new Uint16Array(n);
+      for (let i = 0; i < n; i++) arr[i] = dv.readUInt16LE(o + i * 2);
+      o += n * 2;
+      out[key] = arr;
     } else {
       throw new Error(`Unsupported vertexAttribute valueType: ${a.valueType} (${key})`);
     }
   }
+  if (out.region && out.uv0) applyUvRegions(out);
   // feature arrays (id u64, faceRange u32×2) are skipped — not needed for geometry-only output.
   return out;
+}
+
+const VALUE_BYTES = { Float32: 4, UInt8: 1, UInt16: 2, UInt32: 4 };
+/**
+ * The attributes a buffer really holds. A layer can declare one its buffers lack: North Rhine-Westphalia's LoD2 lists
+ * normals in the uncompressed buffer of a definition whose buffers have none (32 bytes a vertex, not 44). When the
+ * declared layout does not fit the byte length, the optional attributes are dropped, alone then together, until one
+ * fits, with or without the per-feature arrays (id u64, faceRange u32 × 2) after the vertices.
+ */
+function fittingOrder(order, attr, vertexCount, featureCount, length) {
+  const size = (o) => 8 + o.reduce((s, k) => s + (attr[k] ? vertexCount * attr[k].valuesPerElement * (VALUE_BYTES[attr[k].valueType] ?? 0) : 0), 0);
+  const fits = (o) => { const s = size(o); return s === length || s + featureCount * 16 === length; };
+  if (fits(order)) return order;
+  const optional = ['normal', 'region', 'color'].filter((k) => order.includes(k));
+  for (let mask = 1; mask < 1 << optional.length; mask++) {
+    const drop = optional.filter((_, i) => mask & (1 << i));
+    const o = order.filter((k) => !drop.includes(k));
+    if (fits(o)) return o;
+  }
+  return order;
+}
+
+/**
+ * `region` (UInt16 × 4 per vertex, normalized): the rectangle [u0, v0, u1, v1] of a texture atlas that the vertex's
+ * texture repeats in. A renderer would wrap uv0 in it per pixel (fract(uv) × size + corner). Here it is applied per
+ * triangle, which PerAttributeArray geometry allows (an unindexed triangle list): the triangle is moved into the
+ * repeat cell it starts in, then that cell is mapped into the region. Exact for a triangle within one repeat; one that
+ * spans several is clamped to the last.
+ */
+function applyUvRegions(g) {
+  const uv = g.uv0, r = g.region, n = g.vertexCount;
+  for (let t = 0; t + 2 < n; t += 3) {
+    const cu = Math.floor(Math.min(uv[t*2], uv[t*2+2], uv[t*2+4])), cv = Math.floor(Math.min(uv[t*2+1], uv[t*2+3], uv[t*2+5]));
+    for (let v = t; v < t + 3; v++) {
+      const u0 = r[v*4] / 65535, v0 = r[v*4+1] / 65535, u1 = r[v*4+2] / 65535, v1 = r[v*4+3] / 65535;
+      const fu = Math.min(1, uv[v*2] - cu), fv = Math.min(1, uv[v*2+1] - cv);
+      uv[v*2] = u0 + fu * (u1 - u0);
+      uv[v*2+1] = v0 + fv * (v1 - v0);
+    }
+  }
+  delete g.region;
 }

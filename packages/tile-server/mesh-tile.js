@@ -10,12 +10,22 @@ import { buildGlb } from '../i3s-to-3dtiles/src/glbBuild.js';
 import { decodeCTM } from '../threemx-to-3dtiles/src/ctm-decode.js';
 import { parseOsgb, osgbUnits } from '../osgb-to-3dtiles/src/osgb-reader.js';
 import { osgbTexture } from '../osgb-to-3dtiles/src/osgb-image.js';
+import { curvedLocalizer, curvedTileLocalizer } from '../core/geo.js';
+
+// A projected layer's exact placement, per layer frame (its CRS and root origin): built once per process or worker.
+const localizers = new Map();
+function projectedLocalizer({ crs, origin, transform }) {
+  const key = `${crs}|${origin.join(',')}`;
+  if (!localizers.has(key)) localizers.set(key, curvedLocalizer(origin, crs, transform, 'i3s'));
+  return localizers.get(key);
+}
 
 /**
  * One I3S node's geometry buffer → GLB bytes, or null when it holds no vertices.
  * @param buf the node's uncompressed geometry (DefaultGeometrySchema, or LEPCC for point clouds)
  * @param spec plain data from the layer's context: { schema, isGeographic, center (the node's OBB centre),
- *             originEcef, EAST, NORTH, UP (the shared ENU frame), isPoint, wantsRgb }
+ *             originEcef, EAST, NORTH, UP (the shared ENU frame), isPoint, wantsRgb }, and for a layer in a projected
+ *             CRS `projected`: { crs, origin, transform (the layer's root frame), sc (the node's box in the CRS) }
  * @param getTexture async () => { bytes, mimeType } | undefined — asked once the geometry is known to be there
  * @param getRgb async () => the node's LEPCC RGB attribute bytes, or null — asked only when the geometry has no colour
  */
@@ -39,6 +49,27 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
       normals = new Float32Array(g.vertexCount * 3);
       for (let i = 0; i < g.vertexCount; i++) {
         normals[i*3] = g.normal[i*3]; normals[i*3+1] = g.normal[i*3+2]; normals[i*3+2] = -g.normal[i*3+1];
+      }
+    }
+  } else if (spec.projected) {
+    // A projected layer: each vertex (the node centre plus its offset, in the CRS) goes through proj4 to the layer's root
+    // frame, curved exactly as COPC's points are, on a grid over the node's box (core/geo.js). Then the glTF axes.
+    const toLocal = projectedLocalizer(spec.projected);
+    if (toLocal) {
+      const at = spec.projected.sc ? curvedTileLocalizer(toLocal, spec.projected.sc) : toLocal;
+      const c = g.absolutePosition || !spec.center ? [0, 0, 0] : spec.center;
+      const src = g.position, p = new Float64Array(3);
+      positions = new Float32Array(g.vertexCount * 3);
+      for (let k = 0; k < g.vertexCount * 3; k += 3) {
+        at(c[0] + src[k], c[1] + src[k + 1], c[2] + src[k + 2], p);
+        positions[k] = p[0]; positions[k + 1] = p[2]; positions[k + 2] = -p[1];
+      }
+      // the CRS axes are east and north up to the grid convergence, a few degrees at most: the normals only change axes
+      if (g.normal) {
+        normals = new Float32Array(g.vertexCount * 3);
+        for (let i = 0; i < g.vertexCount; i++) {
+          normals[i*3] = g.normal[i*3]; normals[i*3+1] = g.normal[i*3+2]; normals[i*3+2] = -g.normal[i*3+1];
+        }
       }
     }
   }

@@ -49,7 +49,7 @@ import { sogTileset, sogTile, sogTileRe } from './sog-live.js';
 import { lccTileset, lccTile, lccTileRe } from './lcc-live.js';
 import { lcc2Tileset, lcc2Tile, lcc2TileRe } from './lcc2-live.js';
 import { radTileset, radTile, radTileRe, radSubtree } from './rad-live.js';
-import { i3sTileset, i3sTile, i3sTileRe } from './i3s-live.js';
+import { i3sTileset, i3sTile, i3sTileRe, i3sFragment } from './i3s-live.js';
 import { threemxTileset, threemxTile, threemxTileRe, threemxNode } from './threemx-live.js';
 import { osgbTileset, osgbTile, osgbTileRe, osgbNode } from './osgb-live.js';
 import { geosplatsTileset, geosplatsTile, geosplatsTileRe } from './geosplats-live.js';
@@ -171,7 +171,7 @@ const attributesParam = (v) => attributesSpec(v);
 // An adapter that writes absolute /stream/… URIs itself (3MX, OSGB: their fragments are served at other paths) gets only
 // the output options (outputQuery): it writes its own &format=.
 const taggedJson = (ts, suffix, out = '') => JSON.stringify(ts, (k, v) =>
-  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
+  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') || v.startsWith('i3s/node/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
 
 // 3MX is an arbitrary DAG with no persisted spatial index (unlike RAD/I3S, which dropped this same kind
 // of route once eager-scanning turned out to be cheap) — discovering its tree at all means fetching
@@ -208,6 +208,23 @@ async function handleOsgbNode(u, res) {
   if (!frag) { res.writeHead(404, CORS); res.end('no such node'); return true; }
   res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
   res.end(taggedJson(frag, '', outputQuery(u.searchParams)));
+  return true;
+}
+
+// I3S's continuation: the next levels under one node of a layer too large for one tree (i3s-live.js). &pe is the error the
+// node has in the tileset above, which the fragment's root repeats. Its URIs are relative to this path (../../tile/…,
+// <key>.json for the next fragments) and get &format=i3s and the output options here, as the root's do in taggedJson.
+async function handleI3sNode(u, res) {
+  const n = u.pathname.match(/^\/stream\/i3s\/node\/([\w-]+)\.json$/);
+  if (!n) return false;
+  const url = u.searchParams.get('url');
+  if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
+  const pe = u.searchParams.has('pe') ? Number(u.searchParams.get('pe')) : undefined;
+  const frag = await i3sFragment(url, n[1], { geRule: geRuleParam(u.searchParams.get('ge')), parentError: pe });
+  if (!frag) { res.writeHead(404, CORS); res.end('no such node'); return true; }
+  const suffix = '&format=i3s' + outputQuery(u.searchParams);
+  res.writeHead(200, { 'Content-Type': 'application/json', ...CORS, ...CACHED });
+  res.end(JSON.stringify(frag, (k, v) => (k === 'uri' && typeof v === 'string' ? v + suffix : v)));
   return true;
 }
 
@@ -254,6 +271,7 @@ export async function handleStream(req, res, u) {
   if (await handleThreemxNode(u, res)) return true;
   if (await handleOsgbNode(u, res)) return true;
   if (await handleRadSubtree(u, res)) return true;
+  if (await handleI3sNode(u, res)) return true;
   const url = u.searchParams.get('url');
   if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
   const name = url.split('?')[0].split('/').pop() || '';
@@ -361,8 +379,7 @@ export async function handleStream(req, res, u) {
     const ownName = firstName(tilesetOwnName(kept), sourceName(url), formatName(fmt));
     stampName(ts, NAME_SLOT);
     const text = taggedJson(ts, suffix, out);
-    // a tree cut short (an I3S layer whose node pages are still loading: i3sTileset waits 3 s) is neither kept nor
-    // cached by the client: the next request gets the pages read since
+    // a tree that says it was cut short is neither kept nor cached by the client: the next request reads it again
     const whole = keep && !ts.asset?.extras?.hierarchyIncomplete;
     await sendTilesetJson(req, res, whole ? keepTilesetJson(jsonKey, text, ownName) : { text, name: ownName, gz: new Map() }, whole, askedName);
     return true;

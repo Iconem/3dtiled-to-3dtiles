@@ -5,11 +5,23 @@
  * scene-layer/nodepage parsing), reusing this repo's proven I3S geometry decoder + ENU placement.
  *
  * Like the other streaming adapters, the tree is built from metadata only:
- *   tileset.json  → read 3dSceneLayer.json + all nodepages (node OBBs + children + mesh refs).
- *                   Each node's bounding box comes from its OBB (no geometry decode). Content URIs
- *                   route back to our /tile endpoint. One shared ENU→ECEF root transform.
+ *   tileset.json  → read 3dSceneLayer.json, then the nodes level by level from the root, reading only the node pages
+ *                   those levels are on, up to a budget of nodes (BUDGET.root). A layer that fits is one whole tree. In a
+ *                   larger one the nodes of the last level read point to a fragment, /stream/i3s/node/<key>.json, which
+ *                   reads the next few levels under it when a client opens that branch (BUDGET.fragmentLevels), and so on.
+ *                   Each node's bounding box comes from its OBB (no geometry decode). One shared root transform.
  *   tile/<i>.glb  → fetch ONE node's uncompressed DefaultGeometrySchema buffer, decode it, place
- *                   vertices in the shared ENU frame, and build a glTF (TRIANGLES / POINTS) on demand.
+ *                   vertices in the shared root frame, and build a glTF (TRIANGLES / POINTS) on demand.
+ *
+ * Placement: a WGS84 layer is placed in an ENU frame at its root. A layer in a projected CRS (a "local" scene: UTM, Web
+ * Mercator, a national grid) is placed exactly: every vertex and every box corner goes through proj4 to the root frame
+ * (georefFromCrs at the root's centre), curved as COPC's points are (core/geo.js), so a layer 100 km wide stays on the
+ * ellipsoid. Heights are taken as ellipsoidal, as everywhere here: a layer in gravity-related heights sits off by the
+ * geoid undulation (about 45 m in Germany). A layer with no CRS proj4 can read stays at its raw coordinates.
+ *
+ * Layers without node pages (I3S 1.6 and older): every node is its own 3dNodeIndexDocument, which names its children.
+ * They are read the same way, level by level, one document per node, and each node's box is its bounding sphere's cube
+ * (or its OBB when it has one).
  *
  * Three source modes (auto-detected from the URL):
  *   • Live ArcGIS SceneServer  — url = …/SceneServer[/layers/<id>]; resources come from the REST API
@@ -32,13 +44,25 @@
  * philosophy as Draco.
  *
  *   GET /stream/tileset.json?format=i3s&url=<3dSceneLayer.json | .slpk | SceneServer URL>[&ge=density]
- *   GET /stream/tile/<nodeIndex>.glb?format=i3s&url=<same URL>
+ *   GET /stream/i3s/node/<key>.json?format=i3s&url=<same URL>[&ge=density]&pe=<error>   (the levels under one node)
+ *   GET /stream/tile/<key>.glb?format=i3s&url=<same URL>
+ * A node's key is its index in the node pages, or its id in a layer without them.
  */
 import zlib from 'node:zlib';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
-import { geodeticToEcef, childIndices, obbToFrameBox, i3sBoxError, i3sNodeLod } from '../i3s-to-3dtiles/src/i3sParse.js';
+import { geodeticToEcef, childIndices, obbToBox, obbToFrameBox, i3sBoxError, i3sNodeLod } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { i3sNodeGlb } from './mesh-tile.js';
-import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer } from '../core/index.js';
+import { proj4ForCode } from '../core/epsg.js';
+
+// How many nodes a tileset.json reads before it cuts the tree into fragments, and how many levels (and nodes at most)
+// each fragment reads under its node. A tree that ends within the budget is served whole. One that does not is cut at
+// the end of its deepest level of at most BUDGET.maxFrontier nodes, so each fragment holds a few hundred nodes rather than a
+// leaf or two (levels grow about 3.5 times each). A layer without node pages reads one document per node, so it reads
+// fewer before it cuts.
+const BUDGET = { root: 4000, fragmentLevels: 4, fragment: 4000, legacy: 300, maxFrontier: 256 };
+/** For the tests: smaller budgets, to cut a small tree. */
+export const __test = { budget: (b) => Object.assign(BUDGET, b) };
 
 const MESH_TYPES  = new Set(['IntegratedMesh', '3DObject']);
 const POINT_TYPES = new Set(['PointCloud']);
@@ -55,7 +79,9 @@ function arcgisSceneServerReader(url) {
   const base = m[1], layerId = m[2] || '0';
   return async (rel) => {
     const isJson = rel.endsWith('.json');
-    const restPath = rel === '3dSceneLayer.json' ? `layers/${layerId}` : `layers/${layerId}/${rel.replace(/\.(json|bin)$/, '')}`;
+    // a node's own document (layers without node pages) is the node's REST resource itself
+    const path = rel.replace(/\/3dNodeIndexDocument\.json$/, '').replace(/\.(json|bin)$/, '');
+    const restPath = rel === '3dSceneLayer.json' ? `layers/${layerId}` : `layers/${layerId}/${path}`;
     return fetchBuf(`${base}/${restPath}${isJson ? '?f=json' : ''}`);
   };
 }
@@ -194,8 +220,29 @@ const getCtx = memoizeAsync(async (url) => {
 
   const nodesPerPage = sl.nodePages?.nodesPerPage ?? sl.store?.index?.nodesPerPage ?? 64;
   const schema = sl.store?.defaultGeometrySchema || null;
+  // A mesh node's geometry is laid out as the uncompressed buffer of ITS geometry definition says (position, normal,
+  // uv0, color, uvRegion, in that order, the ones present), which need not match defaultGeometrySchema: Tallinn's LoD2
+  // lists a region there that its buffers do not have. Per definition: that layout and the buffer's index.
+  const GEOMETRY_ORDER = ['position', 'normal', 'uv0', 'color', 'uvRegion'];
+  const geometries = new Map();
+  const geometryOf = (node) => {
+    const d = node.mesh?.geometry?.definition ?? 0;
+    if (!geometries.has(d)) {
+      const bufs = defs[d]?.geometryBuffers || [];
+      const i = bufs.findIndex((b) => !b.compressedAttributes);
+      const b = bufs[i];
+      const own = b && !schema?.encoding && GEOMETRY_ORDER.some((k) => b[k]) ? {
+        ...schema,
+        ordering: GEOMETRY_ORDER.filter((k) => b[k]).map((k) => (k === 'uvRegion' ? 'region' : k)),
+        vertexAttributes: Object.fromEntries(GEOMETRY_ORDER.filter((k) => b[k]).map((k) => [k === 'uvRegion' ? 'region' : k, { valueType: b[k].type, valuesPerElement: b[k].component }])),
+      } : null;
+      geometries.set(d, { schema: own ?? schema, bufIdx: i >= 0 ? i : uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0 });
+    }
+    return geometries.get(d);
+  };
   const sr = sl.spatialReference || sl.store?.spatialReference;
-  const isGeographic = (sr?.latestWkid === 4326 || sr?.wkid === 4326);
+  const wkid = sr?.latestWkid ?? sr?.wkid;
+  const isGeographic = wkid === 4326;
 
   // PointCloud RGB (when present) is NOT part of DefaultGeometrySchema — it's a separate per-node
   // resource, `nodes/<res>/attributes/<key>` (see lepccDecode.js's header comment for the URL
@@ -203,74 +250,131 @@ const getCtx = memoizeAsync(async (url) => {
   const rgbAttrInfo = (sl.attributeStorageInfo || []).find(a => /rgb/i.test(a.encoding || a.name || ''));
   const rgbAttrKey = rgbAttrInfo ? rgbAttrInfo.key : null;
 
-  // Load node pages: page 0 synchronously (fast cold start), then remaining pages in parallel background.
-  const nodes = [];
-  const addNodes = (pg) => { for (const n of pg.nodes) { if (Number.isInteger(n.index)) nodes[n.index] = n; else nodes.push(n); } };
-
-  const pg0 = JSON.parse((await getFile('nodepages/0.json')).toString('utf8'));
-  addNodes(pg0);
-  if (!nodes.length) throw new Error('No node pages (nodepages/0.json). Legacy 3dNodeIndexDocument not supported.');
-  let _allPagesLoaded = pg0.nodes.length < nodesPerPage;   // true if single page
-
-  // Pull remaining pages in parallel batches in the background so the full explicit tree is ready —
-  // always (2026-07-02: dropped the lazy on-demand-page mode; I3S has no persisted spatial index to make
-  // a partial read meaningful, and node pages are cheap JSON metadata, not geometry, so eager cold start
-  // is already fast). `i3sTileset` waits up to 3s for this before falling back to whatever's loaded.
-  // A page that could not be read is not the end of the pages: it stops the load with an error, and the next call resumes
-  // from that page. Taking it for the end lost every node after it, for the life of the process.
-  let nextPage = 1, pagesLoad = null;
-  const loadPages = () => {
-    if (_allPagesLoaded) return Promise.resolve();
-    return pagesLoad ??= (async () => {
-      const BATCH = 8;
-      while (!_allPagesLoaded) {
-        const batch = Array.from({ length: BATCH }, (_, i) => nextPage + i);
-        const results = await Promise.allSettled(batch.map(p => getFile(`nodepages/${p}.json`).then(b => JSON.parse(b.toString('utf8')))));
-        for (const r of results) {
-          if (r.status === 'rejected' && r.reason?.transient) throw r.reason;
-          // Some SceneServers answer a missing page with HTTP 200 + an ArcGIS error envelope
-          // (`{error:{code:404,...}}`) instead of a real 404 — `getFile` sees that as success, so this
-          // isn't caught by `.status !== 'fulfilled'`. Treat a page with no `.nodes` array the same as
-          // end-of-pagination (verified against USGSNYC_2014_LiDAR, whose page 0 has exactly
-          // nodesPerPage nodes, forcing this exact boundary case).
-          if (r.status !== 'fulfilled' || !Array.isArray(r.value.nodes)) { _allPagesLoaded = true; break; }
-          addNodes(r.value);
-          nextPage++;
-          if (r.value.nodes.length < nodesPerPage) { _allPagesLoaded = true; break; }
-        }
+  // The nodes, read when a tree or a tile asks for them. With node pages, node i is on page floor(i / nodesPerPage),
+  // and a page is read once. Without them (I3S 1.6 and older), each node is its own document, read once.
+  const legacy = !sl.nodePages && !sl.store?.index && !!sl.store?.rootNode;
+  const nodes = legacy ? new Map() : [];
+  const parse = (b) => JSON.parse(b.toString('utf8'));
+  let rootKey = 0, getNode, loadAllPages = async () => {};
+  if (!legacy) {
+    const addNodes = (pg) => { pg.nodes.forEach((n, i) => { n.key = Number.isInteger(n.index) ? n.index : pg.first + i; nodes[n.key] = n; }); };
+    const pages = new Map();
+    // A page that could not be read is forgotten, so the next request asks for it again. Some SceneServers answer a
+    // missing page with HTTP 200 and an ArcGIS error envelope (`{error:{code:404}}`): a page with no `nodes` is empty.
+    const page = (p) => {
+      if (!pages.has(p)) {
+        const read = getFile(`nodepages/${p}.json`).then(parse).then((pg) => {
+          const list = Array.isArray(pg.nodes) ? pg.nodes : [];
+          addNodes({ nodes: list, first: p * nodesPerPage });
+          return list.length;
+        });
+        read.catch(() => pages.delete(p));
+        pages.set(p, read);
       }
-    })().finally(() => { pagesLoad = null; });
-  };
-  loadPages().catch(e => console.warn(`[i3s-live] node pages stopped at ${nextPage}, the next tileset request resumes: ${e.message}`));
+      return pages.get(p);
+    };
+    getNode = async (key) => {
+      const i = Number(key);
+      if (!Number.isInteger(i) || i < 0) return null;
+      if (!nodes[i]) await page(Math.floor(i / nodesPerPage));
+      return nodes[i] ?? null;
+    };
+    // every page, for an export (cache=hierarchy): in batches, until a short or empty page
+    loadAllPages = async () => {
+      for (let p = 0; ; p += 8) {
+        const counts = await Promise.all(Array.from({ length: 8 }, (_, i) => page(p + i).catch((e) => { if (e.transient) throw e; return 0; })));
+        if (counts.some((c) => c < nodesPerPage)) return;
+      }
+    };
+    if (!(await page(0))) throw new Error('No node pages (nodepages/0.json).');
+  } else {
+    // A 3dNodeIndexDocument as a node of the node pages: its id is its key, its children are ids, its geometry and
+    // texture are its own resources, and a node without an OBB gets its bounding sphere's cube.
+    const fromDocument = (d) => {
+      const [x, y, z, r] = d.mbs || [0, 0, 0, 0];
+      const tex = d.textureData?.[0]?.href;
+      return {
+        key: String(d.id), index: String(d.id),
+        obb: d.obb ?? { center: [x, y, z], halfSize: [r, r, r], quaternion: [0, 0, 0, 1] },
+        children: (d.children || []).map((c) => String(c.id)),
+        lodSelection: d.lodSelection,
+        mesh: d.geometryData?.length ? { geometry: { resource: String(d.id) }, material: tex ? { resource: String(d.id), legacyTexture: tex.split('/').pop() } : undefined } : undefined,
+      };
+    };
+    rootKey = String(sl.store.rootNode).split('/').pop();
+    getNode = (key) => {
+      const id = String(key);
+      if (!/^[\w-]+$/.test(id)) return Promise.resolve(null);
+      if (!nodes.has(id)) {
+        const read = getFile(`nodes/${id}/3dNodeIndexDocument.json`).then(parse).then((d) => (d?.id != null ? fromDocument(d) : null));
+        read.catch(() => nodes.delete(id));
+        nodes.set(id, read);
+      }
+      return nodes.get(id);
+    };
+    if (!(await getNode(rootKey))) throw new Error(`No root node document (${sl.store.rootNode}).`);
+  }
+  const root = await getNode(rootKey);
 
-  // Shared ENU frame at the root OBB centre (geometry + boxes stored in ENU metres; only the root
-  // tile carries the ENU→ECEF transform — descendants inherit it, mirroring the offline converter).
-  const originGeo  = isGeographic ? nodes[0].obb.center : [0, 0, 0];
+  // The root frame. WGS84: the ENU frame at the root OBB centre (geometry and boxes in ENU metres; only the root tile
+  // carries the ENU→ECEF transform, descendants inherit it, as in the offline converter). A projected CRS: the frame
+  // georefFromCrs gives at the root centre, and every point placed into it exactly (curvedLocalizer).
+  const originGeo  = isGeographic ? root.obb.center : [0, 0, 0];
   const originEcef = geodeticToEcef(originGeo);
   const { EAST, NORTH, UP } = enuFrame(originGeo[0], originGeo[1]);
   const toEnu = (e) => { const dx=e[0]-originEcef[0], dy=e[1]-originEcef[1], dz=e[2]-originEcef[2];
     return [dx*EAST[0]+dy*EAST[1]+dz*EAST[2], dx*NORTH[0]+dy*NORTH[1]+dz*NORTH[2], dx*UP[0]+dy*UP[1]+dz*UP[2]]; };
+  let projected = null;
+  if (!isGeographic && wkid) {
+    const crs = proj4ForCode(wkid === 102100 || wkid === 102113 ? 3857 : wkid) ?? sr?.wkt ?? null;
+    const origin = root.obb.center.slice(0, 3);
+    const transform = crs && georefFromCrs(origin, crs, 'i3s');
+    const toLocal = transform && curvedLocalizer(origin, crs, transform, 'i3s');
+    if (toLocal) projected = { crs, origin, transform, toLocal };
+    else console.warn(`[i3s-live] ${url}: EPSG:${wkid} is not a CRS this server reads, the layer stays at its raw coordinates`);
+  }
 
-  console.log(`[i3s-live] ${url} → ${layerType} v${sl.store?.version}, ${nodes.length} nodes from page 0 (${isGeographic ? 'WGS84' : 'local'})`
-    + `${_allPagesLoaded ? '' : ' — loading remaining pages in background'}`);
+  console.log(`[i3s-live] ${url} → ${layerType} v${sl.store?.version}, ${legacy ? 'node documents' : `node pages of ${nodesPerPage}`}, `
+    + `${isGeographic ? 'WGS84' : projected ? `EPSG:${wkid}` : 'local'}`);
   return {
-    getFile, nodes, schema, isGeographic, layerType, textureFormatFor, rgbAttrKey,
+    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, projected, layerType, textureFormatFor, rgbAttrKey,
+    textureEncoding: sl.store?.textureEncoding || [],
     isPoint: POINT_TYPES.has(layerType),
     // how a node's lodThreshold reads (mesh layers: nodePages; point clouds: store.index), for &ge=density
     lodMetric: sl.nodePages?.lodSelectionMetricType ?? sl.store?.index?.lodSelectionMetricType ?? null,
     bufIdx: uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0,
     originEcef, EAST, NORTH, UP, toEnu,
-    loadPages, get _allPagesLoaded() { return _allPagesLoaded; },
     names: { textureExt: false, flatGeometry: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
   };
 });
 
 // ── Bounding box from OBB (cheap pass — no geometry) ──────────────────────────────────────────
-// Convert the node OBB to an axis-aligned box in the shared ENU frame by enclosing its 8 corners.
+// Convert the node OBB to an axis-aligned box in the shared root frame by enclosing its 8 corners.
 // (Enclosing AABB always contains whatever the OBB contains, so the box ⊇ mesh regardless of the
 //  OBB orientation — avoids the offline draft's "rotated box doesn't contain mesh" pitfall.)
 // Shared with the offline converter (i3sParse.js), which derives its geometric errors from the same box.
-const obbToEnuBox = (ctx, obb) => obbToFrameBox(obb, ctx.isGeographic, ctx.toEnu);
+// A projected layer's corners go through proj4 to the root frame; between corners the surface bends by up to d²/8R
+// (0.7 m over 6 km), which the box is padded by.
+const EARTH_R = 6378137;
+function obbToEnuBox(ctx, obb) {
+  if (!ctx.projected) return obbToFrameBox(obb, ctx.isGeographic, ctx.toEnu);
+  const { toLocal } = ctx.projected;
+  const e = obbToBox(obb, false), p = new Float64Array(3);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    toLocal(e[0]+sx*e[3]+sy*e[6]+sz*e[9], e[1]+sx*e[4]+sy*e[7]+sz*e[10], e[2]+sx*e[5]+sy*e[8]+sz*e[11], p);
+    for (let k = 0; k < 3; k++) { if (p[k] < min[k]) min[k] = p[k]; if (p[k] > max[k]) max[k] = p[k]; }
+  }
+  const d = Math.hypot(max[0] - min[0], max[1] - min[1]), pad = d * d / (8 * EARTH_R);
+  const c = [0, 1, 2].map((k) => (min[k] + max[k]) / 2), h = [0, 1, 2].map((k) => Math.max((max[k] - min[k]) / 2 + pad, 0.5));
+  return [c[0], c[1], c[2], h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]];
+}
+
+/** A node's OBB as an axis-aligned box in its CRS, [x0,y0,z0, x1,y1,z1]: the grid its vertices are placed on (mesh-tile.js). */
+function obbSourceBox(obb) {
+  const e = obbToBox(obb, false), ex = [0, 1, 2].map((k) => Math.abs(e[3+k]) + Math.abs(e[6+k]) + Math.abs(e[9+k]));
+  return [e[0] - ex[0], e[1] - ex[1], e[2] - ex[2], e[0] + ex[0], e[1] + ex[1], e[2] + ex[2]];
+}
 
 /**
  * `&ge=density`: the error of every node with children, from the top down (core/geometric-error.js).
@@ -284,7 +388,7 @@ const obbToEnuBox = (ctx, obb) => obbToFrameBox(obb, ctx.isGeographic, ctx.toEnu
  * Leaves stay at 0. `vertexCount` is in the node pages (`mesh.geometry.vertexCount`; top-level for a point cloud).
  */
 function applyDensityRule(ctx, tile, nodeOf, parentError) {
-  if (!tile.children?.length) return;
+  if (!tile.children?.length && tile.frontier == null) return;
   const node = nodeOf.get(tile), half = node.obb?.halfSize;
   const count = node.mesh?.geometry?.vertexCount ?? node.vertexCount;
   const lod = i3sNodeLod(node, ctx.lodMetric);
@@ -292,44 +396,124 @@ function applyDensityRule(ctx, tile, nodeOf, parentError) {
   const boxError = tile.geometricError;
   if (own != null) tile.geometricError = Math.min(own, /density/i.test(lod.metricType) ? boxError : Infinity, parentError);
   else tile.geometricError = densityError({ sides: half?.map((h) => 2 * h), count, k: ctx.isPoint ? DENSITY_K.points : DENSITY_K.mesh, boxError, parentError });
-  for (const c of tile.children) applyDensityRule(ctx, c, nodeOf, tile.geometricError);
+  for (const c of tile.children ?? []) applyDensityRule(ctx, c, nodeOf, tile.geometricError);
 }
 
 const nodeHasGeometry = (n) => !!(n.mesh?.geometry) || Number.isInteger(n.resourceId);
 
-function buildTileset(ctx, urlParam, geRule) {
-  const enc = encodeURIComponent(urlParam);
-  const nodeOf = new Map();                               // tile → its node, for the density pass
+/** The texture of a layer without node pages: its name from the node's document, its format the layer's first raster one. */
+function legacyTextureFormat(ctx, name) {
+  const png = ctx.textureEncoding.find((e) => /png/i.test(e)) && !ctx.textureEncoding.some((e) => /jpe?g/i.test(e));
+  return png ? { name, ext: 'png', mimeType: 'image/png' } : { name, ext: 'jpg', mimeType: 'image/jpeg' };
+}
 
-  const buildTile = (idx, seen) => {
-    const node = ctx.nodes[idx];
-    if (!node || seen.has(idx)) return null;
-    seen.add(idx);
-    const box = obbToEnuBox(ctx, node.obb);
-    const tile = { boundingVolume: { box }, geometricError: 0, refine: 'REPLACE' };
-    if (nodeHasGeometry(node)) tile.content = { uri: `tile/${idx}.glb?url=${enc}` };
-    const kids = [];
-    for (const ci of childIndices(node)) { const c = buildTile(ci, seen); if (c) kids.push(c); }
-    if (kids.length) tile.children = kids;
-    // GE shrinks with depth: half the box diagonal for interior nodes, 0 at leaves (the offline converter's rule too).
-    tile.geometricError = i3sBoxError(box, kids.length > 0);
-    nodeOf.set(tile, node);
-    return tile;
+/**
+ * The nodes under `startKeys`, read level by level: a level is read whole, then the next one if there is room for it
+ * within `budget` nodes and `maxLevels` levels. When the budget stops it before the tree ends, the levels below the
+ * deepest one of at most BUDGET.maxFrontier nodes are dropped again (their pages stay read, for the fragments). Returns the
+ * nodes kept, by key.
+ */
+async function readLevels(ctx, startKeys, maxLevels, budget) {
+  if (ctx.legacy) budget = Math.min(budget, BUDGET.legacy);
+  const byKey = new Map(), levels = [];
+  let keys = startKeys, cut = false;
+  while (keys.length) {
+    const read = (await Promise.all(keys.map((k) => ctx.getNode(k).catch((e) => { if (e.transient) throw e; return null; }))))
+      .filter((n) => n && !byKey.has(n.key));
+    for (const n of read) byKey.set(n.key, n);
+    levels.push(read);
+    const next = read.flatMap((n) => childIndices(n)).filter((k) => !byKey.has(k));
+    if (!next.length || levels.length >= maxLevels) break;
+    if (byKey.size + next.length > budget) { cut = true; break; }
+    keys = next;
+  }
+  if (cut) while (levels.length > 1 && levels[levels.length - 1].length > BUDGET.maxFrontier) for (const n of levels.pop()) byKey.delete(n.key);
+  return byKey;
+}
+
+/**
+ * The tiles of the nodes read (readLevels), from `node` down. A node whose children were not read is a frontier: after
+ * the error pass it gets one child, with its box and its error, whose content is the fragment of the levels under it.
+ * `uris.tile(key)` and `uris.fragment(key, error)` spell the URIs, which differ between a tileset.json and a fragment.
+ */
+function nodeTiles(ctx, node, byKey, nodeOf, uris, seen = new Set()) {
+  seen.add(node.key);
+  const box = obbToEnuBox(ctx, node.obb);
+  const tile = { boundingVolume: { box }, geometricError: 0, refine: 'REPLACE' };
+  if (nodeHasGeometry(node)) tile.content = { uri: uris.tile(node.key) };
+  const childKeys = childIndices(node), kids = [];
+  for (const k of childKeys) { const c = byKey.get(k); if (c && !seen.has(k)) kids.push(nodeTiles(ctx, c, byKey, nodeOf, uris, seen)); }
+  if (kids.length) tile.children = kids;
+  else if (childKeys.some((k) => !byKey.has(k))) tile.frontier = node.key;
+  // GE shrinks with depth: half the box diagonal for interior nodes, 0 at leaves (the offline converter's rule too).
+  tile.geometricError = i3sBoxError(box, childKeys.length > 0);
+  nodeOf.set(tile, node);
+  return tile;
+}
+
+/** Each frontier tile points to its fragment, with the error it was given (after the density pass, which may lower it). */
+function linkFragments(tile, uris) {
+  if (tile.frontier != null) {
+    // the error as the URI spells it, so the fragment's root repeats exactly the pointer's
+    const error = +tile.geometricError.toPrecision(9);
+    tile.children = [{ boundingVolume: tile.boundingVolume, geometricError: error, refine: 'REPLACE',
+      content: { uri: uris.fragment(tile.frontier, error) } }];
+    delete tile.frontier;
+    return;
+  }
+  for (const c of tile.children ?? []) linkFragments(c, uris);
+}
+
+const uriSet = (url, geRule, tilePrefix, fragmentPrefix) => {
+  const enc = encodeURIComponent(url), ge = geRule === 'density' ? '&ge=density' : '';
+  return {
+    tile: (key) => `${tilePrefix}${key}.glb?url=${enc}`,
+    fragment: (key, error) => `${fragmentPrefix}${key}.json?url=${enc}${ge}&pe=${error}`,
   };
+};
 
-  const root = buildTile(0, new Set());
-  if (!root) throw new Error('I3S root node (index 0) missing');
+async function buildTileset(ctx, urlParam, { geRule, hierarchy, depth } = {}) {
+  // cache=hierarchy (an export) reads the whole tree; depth=0 the root alone (what /aggregate needs to place a child)
+  const whole = hierarchy === 'eager';
+  if (whole) await ctx.loadAllPages();
+  const byKey = await readLevels(ctx, [ctx.rootKey], depth === 0 ? 1 : Infinity, whole ? Infinity : BUDGET.root);
+  const rootNode = byKey.get(ctx.rootKey);
+  if (!rootNode) throw new Error(`I3S root node (${ctx.rootKey}) missing`);
+  const nodeOf = new Map();                               // tile → its node, for the density pass
+  const uris = uriSet(urlParam, geRule, 'tile/', 'i3s/node/');
+  const root = nodeTiles(ctx, rootNode, byKey, nodeOf, uris);
   if (geRule === 'density') applyDensityRule(ctx, root, nodeOf, Infinity);
+  if (depth === 0) { delete root.children; delete root.frontier; } else linkFragments(root, uris);
   if (ctx.isGeographic) {
     const { EAST:E, NORTH:N, UP:U, originEcef:o } = ctx;
     root.transform = [ E[0],E[1],E[2],0, N[0],N[1],N[2],0, U[0],U[1],U[2],0, o[0],o[1],o[2],1 ];
-  }
+  } else if (ctx.projected) root.transform = ctx.projected.transform.slice();
   return {
     asset: { version: '1.1' },
     geometricError: root.geometricError || 1e6,
     root,
     extensionsUsed: ['3DTILES_content_gltf'],
   };
+}
+
+/**
+ * The fragment under one node: a tile with the node's box and the error it had in the tileset above (`parentError`),
+ * whose children are the next BUDGET.fragmentLevels levels of nodes, cut again at their own frontier. It inherits the root
+ * transform from the tileset that points to it, so it has none. Its URIs are relative to /stream/i3s/node/.
+ */
+async function buildFragment(ctx, urlParam, key, { geRule, parentError } = {}) {
+  const node = await ctx.getNode(key);
+  if (!node) return null;
+  const byKey = await readLevels(ctx, childIndices(node), BUDGET.fragmentLevels, BUDGET.fragment);
+  const nodeOf = new Map(), uris = uriSet(urlParam, geRule, '../../tile/', '');
+  const box = obbToEnuBox(ctx, node.obb);
+  const error = Number.isFinite(parentError) ? parentError : i3sBoxError(box, true);
+  const seen = new Set([node.key]);
+  const children = childIndices(node).map((k) => byKey.get(k)).filter(Boolean).map((c) => nodeTiles(ctx, c, byKey, nodeOf, uris, seen));
+  if (geRule === 'density') for (const c of children) applyDensityRule(ctx, c, nodeOf, error);
+  const root = { boundingVolume: { box }, geometricError: error, refine: 'REPLACE', children };
+  linkFragments(root, uris);
+  return { asset: { version: '1.1' }, geometricError: error, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // Minimal valid glTF 2.0 GLB with an empty scene — served when a node advertises content but its
@@ -347,13 +531,15 @@ const EMPTY_GLB = (() => {
 
 const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
-async function serveTileGlb(ctx, idx) {
-  const node = ctx.nodes[idx];
+async function serveTileGlb(ctx, key) {
+  const node = await ctx.getNode(key);
   if (!node || !nodeHasGeometry(node)) return EMPTY_GLB;
   const res = node.mesh?.geometry ? node.mesh.geometry.resource : node.resourceId;
 
-  const spec = { schema: ctx.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
-    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null };
+  const layout = ctx.geometryOf(node);
+  const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
+    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null,
+    projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, sc: obbSourceBox(node.obb) } : null };
   const getTexture = async () => {
     // Texture: node.mesh.material.{definition,resource} — resource is the SAME per-node resource
     // bucket geometry uses, definition indexes materialDefinitions[] for the format lookup. Unlike
@@ -366,8 +552,9 @@ async function serveTileGlb(ctx, idx) {
     // spelling that gave a picture last is tried first for the next node (ctx.names).
     let texture;
     const mat = node.mesh?.material;
-    if (mat && mat.resource >= 0) {
-      const fmt = ctx.textureFormatFor(mat.definition ?? 0);
+    if (mat && (mat.legacyTexture || mat.resource >= 0)) {
+      // a layer without node pages names its texture in the node's document, in the layer's first raster encoding
+      const fmt = mat.legacyTexture ? legacyTextureFormat(ctx, mat.legacyTexture) : ctx.textureFormatFor(mat.definition ?? 0);
       if (fmt) {
         // Some ArcGIS SceneServer CDN responses come back HTTP 200 with a JSON error BODY instead of a
         // real 404 (observed intermittently against the live Rancho Mesh service) — validate the magic
@@ -397,7 +584,7 @@ async function serveTileGlb(ctx, idx) {
   let buf;
   // The empty tile is for a node whose geometry is not there. One that could not be read is an error, so it gets asked again.
   // A layer keeps its geometry under one of two paths: the one that answered last is asked first (ctx.names).
-  const paths = [`nodes/${res}/geometries/${ctx.bufIdx}.bin`, `geometries/${res}.bin`];
+  const paths = [`nodes/${res}/geometries/${layout.bufIdx}.bin`, `geometries/${res}.bin`];
   try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 1 : 0]); }
   catch (e) {
     if (e.transient) throw e;
@@ -419,23 +606,16 @@ async function serveTileGlb(ctx, idx) {
 }
 
 // Pure builders for the /stream dispatcher.
-export const i3sTileRe = /^\d+$/;
+export const i3sTileRe = /^[\w-]+$/;
 export async function i3sTileset(url, opts = {}) {
-  const ctx = await getCtx(url);
-  // Wait up to 3 s for all node pages so the explicit tree is complete; page 0 is always ready, so a
-  // huge layer still degrades to "root + whatever loaded so far" instead of failing outright. Such a
-  // tree says so: an export asks again with cache=hierarchy, which waits for every page.
-  const pages = ctx.loadPages();
-  pages.catch(() => {});
-  await (opts.hierarchy === 'eager' ? pages : Promise.race([pages, new Promise(r => setTimeout(r, 3000))]));
-  const ts = buildTileset(ctx, url, opts.geRule);
-  if (!ctx._allPagesLoaded) ts.asset.extras = { hierarchyIncomplete: true };
-  return ts;
+  return buildTileset(await getCtx(url), url, opts);
 }
-export async function i3sTile(url, key) { return serveTileGlb(await getCtx(url), Number(key)); }
+/** The fragment under node `key` (see buildFragment), or null when there is no such node. */
+export async function i3sFragment(url, key, opts = {}) {
+  return buildFragment(await getCtx(url), url, key, opts);
+}
+export async function i3sTile(url, key) { return serveTileGlb(await getCtx(url), key); }
 
-// Direct /i3s/* HTTP routes were removed 2026-07-02 — /stream/tileset.json?format=i3s&url=<…> already
-// covers tileset serving. The lazy fragment continuation (/stream/i3s/node/<n>.json) and lazy tile mode
-// (&lazy=1) were removed the same day: I3S has no persisted spatial index to make a partial read
-// meaningful, and node pages are cheap JSON metadata (not geometry), so eager cold start is already
-// fast — always explicit, matching the Potree 1.x `tiling=explicit` simplification. See CHANGELOG.
+// Direct /i3s/* HTTP routes were removed 2026-07-02 — /stream/tileset.json?format=i3s&url=<…> covers tileset serving.
+// The lazy fragment continuation (/stream/i3s/node/<key>.json) came back on 2026-12-05, cut by a node budget: reading
+// every node page first made a 300,000-node layer a 108 MB tileset JSON, and a 3 s answer with whatever was read by then.

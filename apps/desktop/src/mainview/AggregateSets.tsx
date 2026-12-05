@@ -34,7 +34,7 @@ export async function importManifest(src: string, say: AppModel['say']): Promise
 }
 
 /** The server's built-in sets the picker and the card list, in this order; the others still answer when their name is typed. */
-const BUILTIN_SHOWN = ['open', 'openheritage3d', 'world', 'cities', 'buildings-3d', 'flai'];
+const BUILTIN_SHOWN = ['open', 'openheritage3d', 'world', 'cities', 'buildings-3d', 'heritage-meshes', 'flai'];
 type SetRow = { name: string; label: string; count: number | null; where: 'built-in' | 'local' | 'shared' };
 
 /**

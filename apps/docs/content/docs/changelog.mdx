@@ -8,6 +8,32 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-05 (afternoon)
+- **I3S: layers in a projected CRS are placed on the globe.** UTM, Web Mercator and national grids (Lambert-93,
+  EPSG:3301, NZTM, MGA …) used to come back at their raw coordinates. Every vertex and box corner now goes through
+  proj4 to the layer's root frame, curved as COPC's points are, so a layer 100 km wide stays on the ellipsoid.
+- **I3S: large layers are read in parts.** A tileset.json reads the nodes level by level and only the node pages
+  those levels are on, up to 4,000 nodes. Below that, each branch is an external tileset, `/stream/i3s/node/<key>.json`,
+  read when a viewer opens it. Karlsruhe 2024 (300,000 nodes): a 105 KB tileset in 2 s, instead of 108 MB.
+- **I3S: layers without node pages** (I3S 1.5 and 1.6) are read from their node documents, one per node.
+- **I3S: texture atlas regions** (`uvRegion`) are decoded, applied per triangle. Dresden's LOD3 landmarks and
+  Tallinn's LoD2 buildings render with their textures.
+- **27 more I3S layers in the open sets.** In `cities` (58 now): North Rhine-Westphalia, Nice, Prague, València,
+  Dijon, Tallinn Nõmme, Vilnius 2022, Riga, Cergy-Pontoise, Cham, Passau, Cottbus, the Sunshine Coast, Auckland,
+  Horizons, Brest, Karlsruhe, Melbourne CBD, Köln, Vaasa, Geneva 2019, Melbourne 2018 and Wellington. In
+  `buildings-3d` (46): Tallinn LoD2 and LoD3, Dresden LOD3 and Esri's New York buildings v18.
+- **A new `heritage-meshes` set** (30 I3S layers of heritage sites: Segovia, Kyoto 1946 to 2020, Pompeii, Rapa Nui,
+  Giza, Trakai, Hohensalzburg …), in `open` and `world` and in the desktop app's list.
+- **Viewer: 17 more I3S pills**, among them NRW, Nice, Prague, Tallinn, Karlsruhe, Geneva 2019, Dresden LOD3, Segovia
+  and Giza.
+- **EPSG:2193 (NZTM), 3346 (LKS94) and 3006 (SWEREF99 TM)** are read without a network.
+
+### Fixed — 2026-12-05 (afternoon)
+- **I3S: a layer whose geometry definition names an attribute its buffers lack** (North Rhine-Westphalia's LoD2
+  declares normals it does not store) no longer fails: the decoder drops what the byte length cannot hold.
+- **I3S: each node is decoded with its own geometry definition**, not the layer's default schema. Tallinn's LoD2 lists
+  a region attribute in the default schema that its buffers do not have.
+
 ### Changed — 2026-12-05
 - **Open sets: photomeshes and buildings apart.** `cities` keeps the photomeshes (19), and a new `buildings-3d` set
   holds the LoD1 and LoD2 buildings (34). Both are in `open` (*Open data*) and `world`, and in the desktop app's list.

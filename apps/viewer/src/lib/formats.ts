@@ -277,6 +277,27 @@ export const FORMATS: FormatMeta[] = [
     { id: 'i3s-dresden', label: 'Dresden LoD2 buildings', src: 'https://tiles.arcgis.com/tiles/ORpvigFPJUhb8RDF/arcgis/rest/services/Gebaeude_LOD2/SceneServer' },
     { id: 'i3s-antwerpen', label: 'Antwerpen buildings', src: 'https://tiles.arcgis.com/tiles/1KSVSmnHT2Lw9ea6/arcgis/rest/services/Antwerpen_in_3D_gebouw/SceneServer' },
     { id: 'i3s-ottawa', label: 'Ottawa schematic LoD2, East', src: 'https://tiles.arcgis.com/tiles/G6F8XLCl5KtAlZ2G/arcgis/rest/services/DT_Schematic_3D_LivingCity_East_V04_WGS84_Public/SceneServer' },
+    // Projected layers (UTM, Web Mercator, national grids), placed exactly since 2026-12-05
+    { id: 'i3s-nrw', label: 'North Rhine-Westphalia mesh (UTM 32)', src: 'https://www.gis.nrw.de/geobasis/3D_mesh/SceneServer' },
+    { id: 'i3s-nice', label: 'Nice Côte d’Azur mesh (Web Mercator)', src: 'https://tiles-eu1.arcgis.com/6dW3edlLy3tP2hF1/arcgis/rest/services/Mesh_Nice_ESRI/SceneServer' },
+    { id: 'i3s-prague', label: 'Prague mesh 2023 (Web Mercator)', src: 'https://tiles.arcgis.com/tiles/SBTXIEUGWbqzUecw/arcgis/rest/services/praha2023_merged_WM/SceneServer' },
+    { id: 'i3s-tallinn-nomme', label: 'Tallinn Nõmme mesh (EPSG:3301)', src: 'https://tiles.arcgis.com/tiles/ZYGCYltwz5ExeoGm/arcgis/rest/services/Mesh_Project2_Clip/SceneServer' },
+    { id: 'i3s-tallinn-lod2', label: 'Tallinn LoD2 buildings, textured (EPSG:3301)', src: 'https://tiles.arcgis.com/tiles/ZYGCYltwz5ExeoGm/arcgis/rest/services/hooned_lod2_tallinn_slpk/SceneServer' },
+    { id: 'i3s-brest', label: 'Brest mesh (Lambert-93)', src: 'https://tiles.arcgis.com/tiles/brKyKc2BbdKy3TvZ/arcgis/rest/services/PM3D_Brest_60_Project/SceneServer' },
+    { id: 'i3s-auckland', label: 'Auckland CBD to Airport mesh 1A (NZTM)', src: 'https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/Akl_CBD_to_Airport_3D_Mesh_Zone1A/SceneServer' },
+    // Very large layers, read in fragments (300,000 nodes for Karlsruhe)
+    { id: 'i3s-karlsruhe', label: 'Karlsruhe mesh 2024 (300,000 nodes)', src: 'https://tiles-eu1.arcgis.com/Qh6EKAzjTeJbcl2C/arcgis/rest/services/Karlsruhe_2024/SceneServer' },
+    { id: 'i3s-melbourne', label: 'Melbourne CBD mesh 2020', src: 'https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/CBD_WGS84/SceneServer' },
+    // I3S 1.5, without node pages (one document per node)
+    { id: 'i3s-geneva', label: 'Geneva mesh 2019 (I3S 1.5)', src: 'https://tiles.arcgis.com/tiles/Yw7hmHuxwtA1GVg6/arcgis/rest/services/Mesh3D_GENEVE_2019/SceneServer' },
+    { id: 'i3s-melbourne-2018', label: 'Melbourne mesh 2018 (I3S 1.5, MGA 55)', src: 'https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/City_of_Melbourne_3D_Textured_Mesh_June_2018/SceneServer' },
+    // Texture atlas regions (uvRegion)
+    { id: 'i3s-dresden-lod3', label: 'Dresden landmarks, LOD3 mesh', src: 'https://tiles.arcgis.com/tiles/ORpvigFPJUhb8RDF/arcgis/rest/services/Gebaeude_LOD3_Mesh/SceneServer' },
+    { id: 'i3s-nyc-v18', label: 'NYC buildings v18 (Esri 3D Cities)', src: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Buildings_NewYork_v18/SceneServer' },
+    // Heritage sites
+    { id: 'i3s-segovia', label: 'Segovia old town, 2.5 cm mesh', src: 'https://tiles.arcgis.com/tiles/nCKYwcSONQTkPA4K/arcgis/rest/services/Segovia3D_WGS84WM/SceneServer' },
+    { id: 'i3s-giza', label: 'Giza Plateau HD mesh', src: 'https://tiles.arcgis.com/tiles/hjlmj6DTJ3YhmS5m/arcgis/rest/services/Giza_Plateau_HD3D/SceneServer' },
+    { id: 'i3s-kyoto-1946', label: 'Kyoto 1946 (GSI air photos, T. Kirimura)', src: 'https://tiles.arcgis.com/tiles/iy1jPW2jf66NGcGX/arcgis/rest/services/kyoto1946_tiledmodel/SceneServer' },
     { id: 'arcgis-pts-slpk', label: 'ArcGIS Moro Bay LiDAR (.slpk)', type: 'pointcloud', src: 'https://www.arcgis.com/sharing/rest/content/items/496552d059644b4892c51ad06bdba8e2/data' },
     { id: 'arcgis-pts-svc', label: 'ArcGIS Moro Bay LiDAR SceneServer', type: 'pointcloud', src: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Moro_Bay_LiDAR/SceneServer' },
     { id: 'arcgis-usgsnyc-svc', label: 'ArcGIS USGSNYC 2014 LiDAR SceneServer', type: 'pointcloud', src: 'https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/USGSNYC_2014_LiDAR/SceneServer' },

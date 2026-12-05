@@ -10,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchSource, fetchSourceRange, httpStatusOf, hostLimit, memoizeAsync, buildSubtreeBuffer } from '../core/index.js';
 import { handleStream, literalPlus } from './stream-live.js';
+import { __test as i3sTest } from './i3s-live.js';
+import { decodeDefaultGeometry } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { exportTileset } from './export-live.js';
 import { encodeOsgb, quad } from '../osgb-to-3dtiles/test/osgb-fixture.js';
 
@@ -245,6 +247,108 @@ test('i3s: a node the source really lacks is an empty tile, not an error', async
   const r = await get(`${s}/stream/tile/0.glb?format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`);
   assert.equal(r.status, 200);
   assert.equal(r.body.toString('latin1', 0, 4), 'glTF');
+});
+
+/** An uncompressed I3S geometry buffer: header, then the attributes in order, each a flat array of `type`. */
+const i3sGeometry = (vertexCount, attrs) => Buffer.concat([
+  Buffer.from(new Uint32Array([vertexCount, 0]).buffer),
+  ...attrs.map(([Type, values]) => Buffer.from(new Type(values).buffer)),
+]);
+
+test('i3s: a tree past the budget is cut into fragments, read from only the node pages they need', async (t) => {
+  quiet(t);
+  i3sTest.budget({ root: 5 });
+  t.after(() => i3sTest.budget({ root: 4000 }));
+  // 0 → 1..4, each of those → 4 children (5..20), each of those → 1 child (21..36); two nodes a page
+  const nodes = [i3sNode(0, [1, 2, 3, 4])];
+  for (let i = 1; i <= 4; i++) nodes.push(i3sNode(i, [1, 2, 3, 4].map((j) => 4 * i + j)));
+  for (let i = 5; i <= 20; i++) nodes.push(i3sNode(i, [i + 16]));
+  for (let i = 21; i <= 36; i++) nodes.push(i3sNode(i));
+  const files = { '/3dSceneLayer.json': i3sLayer };
+  for (let p = 0; p * 2 < nodes.length; p++) files[`/nodepages/${p}.json`] = { nodes: nodes.slice(p * 2, p * 2 + 2) };
+  const h = await host(t, files);
+  const s = await streamServer(t);
+  const q = `format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`;
+  const ts = JSON.parse((await get(`${s}/stream/tileset.json?${q}`)).body);
+  assert.equal(ts.root.children.length, 4, 'the root and its children fit');
+  const pointer = ts.root.children[0].children;
+  assert.equal(pointer.length, 1, 'node 1 points to the fragment under it');
+  assert.match(pointer[0].content.uri, /^i3s\/node\/1\.json\?url=.*&pe=[\d.]+&format=i3s$/);
+  assert.ok(Math.abs(pointer[0].geometricError - ts.root.children[0].geometricError) < 1e-6, 'with the error of node 1');
+  assert.equal(h.hits['/nodepages/3.json'], undefined, 'the pages under the cut are not read');
+  const frag = await get(`${s}/stream/${pointer[0].content.uri}`);
+  assert.equal(frag.status, 200);
+  const f = JSON.parse(frag.body);
+  assert.equal(f.root.content, undefined, 'its root is node 1 again, without its content');
+  assert.equal(f.root.geometricError, pointer[0].geometricError);
+  assert.equal(f.root.transform, undefined, 'it inherits the root transform');
+  assert.deepEqual(f.root.children.map((c) => c.content.uri.split('?')[0]), ['../../tile/5.glb', '../../tile/6.glb', '../../tile/7.glb', '../../tile/8.glb']);
+  assert.match(f.root.children[0].content.uri, /&format=i3s$/);
+  assert.equal(f.root.children[0].children[0].content.uri.split('?')[0], '../../tile/21.glb', 'and the levels below');
+  assert.equal((await get(`${s}/stream/i3s/node/99.json?${q}`)).status, 404, 'a node that is not there');
+});
+
+test('i3s: a layer without node pages is read from its node documents', async (t) => {
+  quiet(t);
+  const doc = (id, children = [], geometry = true) => ({ id, mbs: [7, 51, 100, 50], lodSelection: [{ metricType: 'maxScreenThreshold', maxError: 100 }],
+    children: children.map((c) => ({ id: c, href: `../${c}` })), ...(geometry ? { geometryData: [{ href: './geometries/0' }], textureData: [{ href: './textures/0_0' }] } : {}) });
+  const layer = { layerType: 'IntegratedMesh', spatialReference: { wkid: 4326 }, store: { version: '1.5', rootNode: './nodes/root', textureEncoding: ['image/jpeg'],
+    defaultGeometrySchema: { ordering: ['position'], vertexAttributes: { position: { valueType: 'Float32', valuesPerElement: 3 } } } } };
+  const h = await host(t, {
+    '/3dSceneLayer.json': layer,
+    '/nodes/root/3dNodeIndexDocument.json': doc('root', ['0'], false),
+    '/nodes/0/3dNodeIndexDocument.json': doc('0', ['0-1']),
+    '/nodes/0-1/3dNodeIndexDocument.json': doc('0-1'),
+    '/nodes/0-1/geometries/0.bin': i3sGeometry(3, [[Float32Array, [0, 0, 0, 0.0001, 0, 0, 0, 0.0001, 0]]]),
+  });
+  const s = await streamServer(t);
+  const q = `format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`;
+  const ts = JSON.parse((await get(`${s}/stream/tileset.json?${q}`)).body);
+  assert.ok(ts.root.transform, 'placed on the globe');
+  assert.equal(ts.root.content, undefined, 'the root has no geometry');
+  const leaf = ts.root.children[0].children[0];
+  assert.equal(leaf.content.uri.split('?')[0], 'tile/0-1.glb');
+  assert.ok(leaf.boundingVolume.box[3] >= 50, 'its box holds its bounding sphere');
+  const tile = await get(`${s}/stream/${leaf.content.uri}`);
+  assert.equal(tile.status, 200);
+  assert.ok(tile.body.length > 200, 'with its triangle');
+});
+
+test('i3s: a layer in a projected CRS is placed exactly, through its own root frame', async (t) => {
+  quiet(t);
+  // UTM 32N (EPSG:25832): one node 1 km wide near Essen, its triangle 100 m from the node centre
+  const center = [362000, 5700000, 100];
+  const layer = { layerType: 'IntegratedMesh', spatialReference: { wkid: 25832, latestWkid: 25832 }, nodePages: { nodesPerPage: 64 }, store: { version: '1.10' },
+    geometryDefinitions: [{ geometryBuffers: [{ offset: 8, position: { type: 'Float32', component: 3 } }] }] };
+  const node = { index: 0, obb: { center, halfSize: [500, 500, 50], quaternion: [0, 0, 0, 1] }, mesh: { geometry: { definition: 0, resource: 0 } } };
+  const h = await host(t, { '/3dSceneLayer.json': layer, '/nodepages/0.json': { nodes: [node] },
+    '/nodes/0/geometries/0.bin': i3sGeometry(3, [[Float32Array, [100, 0, 0, 100, 10, 0, 110, 0, 0]]]) });
+  const s = await streamServer(t);
+  const q = `format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`;
+  const ts = JSON.parse((await get(`${s}/stream/tileset.json?${q}`)).body);
+  const T = ts.root.transform;
+  // geodetic latitude from ECEF (WGS84), close enough at 100 m: atan(z / (p (1 - e²)))
+  const lon = Math.atan2(T[13], T[12]) * 180 / Math.PI, lat = Math.atan(T[14] / (Math.hypot(T[12], T[13]) * (1 - 6.69438e-3))) * 180 / Math.PI;
+  assert.ok(Math.abs(lon - 7.01) < 0.02 && Math.abs(lat - 51.43) < 0.02, `root at ${lon}, ${lat}`);
+  const box = ts.root.boundingVolume.box;
+  assert.ok(Math.abs(box[3] - 500) < 2 && Math.abs(box[7] - 500) < 2, 'the box keeps its size in metres');
+  const glb = (await get(`${s}/stream/tile/0.glb?${q}`)).body;
+  const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  const pos = json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
+  assert.ok(Math.abs(pos.min[0] - 100) < 0.5 && Math.abs(pos.max[0] - 110) < 0.5, `x from ${pos.min[0]} to ${pos.max[0]}`);
+});
+
+test('i3s geometry: a declared attribute the buffer lacks is dropped, and atlas regions are applied per triangle', () => {
+  const schema = { ordering: ['position', 'normal', 'uv0', 'region'], vertexAttributes: {
+    position: { valueType: 'Float32', valuesPerElement: 3 }, normal: { valueType: 'Float32', valuesPerElement: 3 },
+    uv0: { valueType: 'Float32', valuesPerElement: 2 }, region: { valueType: 'UInt16', valuesPerElement: 4 } } };
+  // no normals in the bytes; one triangle repeating its texture twice over (u from 1 to 1.5), in the right half of the atlas
+  const half = [32768, 0, 65535, 65535];
+  const g = decodeDefaultGeometry(i3sGeometry(3, [[Float32Array, [0, 0, 0, 1, 0, 0, 0, 1, 0]], [Float32Array, [1, 0, 1.5, 0, 1, 1]], [Uint16Array, [...half, ...half, ...half]]]), schema);
+  assert.equal(g.normal, undefined);
+  assert.equal(g.region, undefined, 'applied, then dropped');
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} ≈ ${b}`);
+  near(g.uv0[0], 0.5); near(g.uv0[2], 0.75); near(g.uv0[4], 0.5); near(g.uv0[5], 1);
 });
 
 // ── the export over any of them ──────────────────────────────────────────────────────────────────
