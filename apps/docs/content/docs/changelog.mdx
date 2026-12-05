@@ -28,6 +28,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   and Giza.
 - **EPSG:2193 (NZTM), 3346 (LKS94) and 3006 (SWEREF99 TM)** are read without a network.
 
+- **A new `photomeshes-world` set: 688 city photomeshes from 50 countries**, in `open` and `world` and in the desktop
+  app's list. Found by scanning every public ArcGIS Online integrated mesh and Esri-hosted 3D Tiles service, plus
+  national and city portals searched in their languages; each one was opened through this server before going in.
+  Most state no licence, and 67 vendor demos are marked as such.
+- **More grids read without a network:** Israel (2039, 6991), Krovak (5514), the Japan plane zones II and VI (6670,
+  6674), RDN2008 UTM 32 and 33 (7791, 7792), MGI Austria GK Central (31255), Texas North Central (32137), NAD83 UTM
+  zones (2958, 6344) and CC48 (3948). I3S layers in CGCS2000, ETRS89, GDA, NAD83 or JGD2011 geographic coordinates
+  are placed as WGS84 ones.
+
 ### Fixed — 2026-12-05 (afternoon)
 - **I3S: a layer whose geometry definition names an attribute its buffers lack** (North Rhine-Westphalia's LoD2
   declares normals it does not store) no longer fails: the decoder drops what the byte length cannot hold.

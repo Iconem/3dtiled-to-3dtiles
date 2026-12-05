@@ -242,7 +242,8 @@ const getCtx = memoizeAsync(async (url) => {
   };
   const sr = sl.spatialReference || sl.store?.spatialReference;
   const wkid = sr?.latestWkid ?? sr?.wkid;
-  const isGeographic = wkid === 4326;
+  // WGS84 and the geographic datums within a metre or so of it (CGCS2000, ETRS89, GDA94/2020, NAD83, JGD2011, …)
+  const isGeographic = [4326, 4490, 4258, 4283, 7844, 4269, 6668, 4612].includes(wkid);
 
   // PointCloud RGB (when present) is NOT part of DefaultGeometrySchema — it's a separate per-node
   // resource, `nodes/<res>/attributes/<key>` (see lepccDecode.js's header comment for the URL
