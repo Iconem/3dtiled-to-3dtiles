@@ -177,6 +177,41 @@ function infoKey(url) {
   return url.replace(/&(cache|prefetch|name)=[^&]*/g, '').replace(/\?(cache|prefetch|name)=[^&]*&?/, '?');
 }
 
+/**
+ * The ground footprint of a root bounding volume, as a convex polygon of [lon, lat] degrees (closed ring), or null for a
+ * sphere: a box's 8 corners through the root transform to ECEF, then to geodetic, then their convex hull; a region is its
+ * rectangle. Far tighter than the bounding sphere for a flat city mesh: what a coverage map should draw.
+ */
+/** An entry without its baked ground outline: what lists of sets send (the outline is for coverage maps, read from the manifest). */
+const withoutFootprint = (e) => (e?.bounds?.footprint ? { ...e, bounds: (({ footprint, ...b }) => b)(e.bounds) } : e);
+
+export function footprintOfVolume(bv, transform) {
+  let pts = null;
+  if (bv?.box?.length === 12) {
+    const b = bv.box, T = Array.isArray(transform) && transform.length === 16 ? transform : null;
+    pts = [];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      let p = [0, 1, 2].map((k) => b[k] + sx * b[3 + k] + sy * b[6 + k] + sz * b[9 + k]);
+      if (T) p = [0, 1, 2].map((k) => T[k] * p[0] + T[4 + k] * p[1] + T[8 + k] * p[2] + T[12 + k]);
+      if (Math.hypot(...p) < 1e6) return null;           // a local frame: not on the globe
+      const [lon, lat] = ecefToLlh(p[0], p[1], p[2]);
+      pts.push([lon, lat]);
+    }
+  } else if (bv?.region?.length >= 4) {
+    const [w, s, e, n] = bv.region.map((v) => v * 180 / Math.PI);
+    pts = [[w, s], [e, s], [e, n], [w, n]];
+  }
+  if (!pts || !pts.every((p) => p.every(Number.isFinite))) return null;
+  // monotone-chain convex hull
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+  const hull = [...half(pts), ...half(pts.slice().reverse())];
+  if (hull.length < 3) return null;
+  const ring = hull.map(([lon, lat]) => [+lon.toFixed(6), +lat.toFixed(6)]);
+  return [...ring, ring[0]];
+}
+
 // One child's meta entry: fetch its tileset.json (cached per URL, persisted to disk), derive sphere + GE.
 const childInfo = ttlCache(async (url) => {
   // Only the root is read here, so ask our own /stream for just that (`depth=0`): a curved COPC
@@ -197,7 +232,7 @@ const childInfo = ttlCache(async (url) => {
   // degenerate ones to their bounding radius; ≥ the child root's GE keeps refinement monotonic.
   const declared = [ts.geometricError, root.geometricError].filter(Number.isFinite);
   const geometricError = Math.max(sphere[3] || 0, ...declared, declared.length ? 0 : 1e6);
-  return { sphere, geometricError, native: nativeSource(url, root) };
+  return { sphere, geometricError, native: nativeSource(url, root), footprint: footprintOfVolume(root.boundingVolume, root.transform) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
 // ── &native=1: leaves a renderer may load in their SOURCE format ─────────────────────────────────
@@ -950,6 +985,15 @@ const OPEN_DATA = [
 // same shape as the iconem.json that scripts/iconem-share-links.mjs writes, and appear only where
 // those files exist. Everything committed below is open or evaluation data from outside Iconem.
 
+/**
+ * The committed sets, in two groups. `open` holds every open dataset: open licences, and public data whose source states
+ * no restriction (photomeshes-world, splats-world and the rest say per entry what their source says, vendor demos
+ * included). `world` is `open` plus the sets that are not open data: vendor demos, data whose terms restrict use, and
+ * sales previews. So `world` always extends `open`, and a set is listed once.
+ */
+const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'flai', 'splats-world', 'japan-pointclouds'];
+const NON_OPEN_SETS = ['vendor-meshes', 'restricted-meshes', 'aerometrex', 'vexcel'];
+
 export const DEMO_SETS = {
   opendata: {
     label: '3D Tiles RESOURCES.md open data — 10 datasets, 4 continents',
@@ -958,18 +1002,18 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + Open Heritage 3D + funes.world + vendor demo meshes + Aerometrex + flai + Vexcel',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, Japan colour point clouds, 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world, flai',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
-    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'vendor-meshes', 'aerometrex', 'flai', 'vexcel'],
+    include: OPEN_SETS,
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'Open data + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + funes.world + vendor demo meshes + Aerometrex + Vexcel — every committed dataset',
+    label: 'World — every committed dataset: Open data + vendor demo meshes + restricted meshes + Aerometrex + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
-    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'funes', 'vendor-meshes', 'aerometrex', 'vexcel'],
+    include: [...OPEN_SETS, ...NON_OPEN_SETS],
   },
 };
 
@@ -1417,7 +1461,7 @@ export async function handleAggregate(req, res, u) {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => [k, v.local
       ? { label: v.label, count: v.entries.length, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
-      : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), entries: v.entries, ...(v.include ? { include: v.include } : {}) }]))));
+      : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}) }]))));
     return true;
   }
   const isTileset = u.pathname === '/aggregate/tileset.json';

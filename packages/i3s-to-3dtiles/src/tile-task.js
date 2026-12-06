@@ -52,7 +52,19 @@ export async function i3sNodeToFile({ inDir, res, bufIdx, schema, isGeographic, 
     try { texture = { bytes: await readMaybeGzip(inDir, `nodes/${tex.resource}/textures/${tex.name}.${tex.ext}`), mimeType: tex.mimeType }; }
     catch { /* texture resource missing — fall back to untextured */ }
   }
-  const glb = await buildGlb({ mode: isPoint ? 'POINTS' : 'TRIANGLES', positions, normals: g.normal, colors: g.color, uvs: g.uv0, texture });
+  // Normals: a geographic layer stores them in Earth-centred axes (ECEF): into the ENU frame, then the same glTF axes as
+  // the positions. A local or projected layer's stay as they are, like its positions.
+  let normals = g.normal;
+  if (g.normal && isGeographic) {
+    normals = new Float32Array(g.vertexCount * 3);
+    for (let k = 0; k < g.vertexCount * 3; k += 3) {
+      const x = g.normal[k], y = g.normal[k + 1], z = g.normal[k + 2];
+      normals[k] = x*EAST[0] + y*EAST[1] + z*EAST[2];
+      normals[k + 1] = x*UP[0] + y*UP[1] + z*UP[2];
+      normals[k + 2] = -(x*NORTH[0] + y*NORTH[1] + z*NORTH[2]);
+    }
+  }
+  const glb = await buildGlb({ mode: isPoint ? 'POINTS' : 'TRIANGLES', positions, normals, colors: g.color, uvs: g.uv0, texture });
   await fs.writeFile(outPath, glb);
   return { found: true, written: true, textureSkipped: hasMaterial && !tex, aabb };
 }

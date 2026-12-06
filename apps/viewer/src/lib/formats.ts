@@ -338,6 +338,16 @@ export const DIRECT: DirectAsset[] = [
   // SvirnasAlyt. Caught by /stats?sample= returning HTTP 404 for every sampled tile.
   { id: 'wl-splat1', icon: '◈', label: '3DT · Elevator (WL)', type: 'splat', url: 'https://raw.githubusercontent.com/WilliamLiu-1997/3DTilesRendererJS-3DGS-Plugin/main/data/Elevator-3dtiles/tileset.json' },
   { id: 'wl-splat2', icon: '◈', label: '3DT · Svirnas Alyt (WL)', type: 'splat', url: 'https://raw.githubusercontent.com/WilliamLiu-1997/3DTilesRendererJS-3DGS-Plugin/main/data/SvirnasAlyt-3dtiles/tileset.json' },
+  // City-scale Gaussian splats as 3D Tiles 1.1 (KHR_gaussian_splatting + SPZ), ArcGIS Reality Studio builds on ArcGIS
+  // Online (the splats-world set has 115 of them). Not declared open data: Esri and partner demos.
+  { id: 'gs-stuttgart', icon: '◈', label: '3DT splats · Stuttgart (Esri, 52 GB)', type: 'splat', url: 'https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Combined_Gaussians_Stuttgart/3DTilesServer/tileset.json' },
+  { id: 'gs-phoenix-igi', icon: '◈', label: '3DT splats · Phoenix, IGI/Fugro (23 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/uujCiiEZAflDbdxE/arcgis/rest/services/Phoenix_IGI_Fugro_3DGaussianSplat_3500ft/3DTilesServer/tileset.json' },
+  { id: 'gs-phoenix', icon: '◈', label: '3DT splats · Phoenix (Esri, 21 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/u2Q4oAfciDZpDAD8/arcgis/rest/services/Phoenix_Gaussian_Splat/3DTilesServer/tileset.json' },
+  { id: 'gs-stuttgart-twin', icon: '◈', label: '3DT splats · Stuttgart Reality Twin (19 GB)', type: 'splat', url: 'https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Stuttgart_Reality_Twin/3DTilesServer/tileset.json' },
+  { id: 'gs-aruba', icon: '◈', label: '3DT splats · Aruba (10 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/zu8dBGfmKCvrZHh2/arcgis/rest/services/PLACE_ARUBA_GS__3d_tiles/3DTilesServer/tileset.json' },
+  { id: 'gs-milano', icon: '◈', label: '3DT splats · Milano (Leica CityMapper-2, 9 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Milano_Gaussian_Large/3DTilesServer/tileset.json' },
+  { id: 'gs-zurich', icon: '◈', label: '3DT splats · Zürich (Wingtra drone, 3 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/uujCiiEZAflDbdxE/arcgis/rest/services/Zurich_Drone_3D_Gaussian_Splat/3DTilesServer/tileset.json' },
+  { id: 'gs-nova-lima', icon: '◈', label: '3DT splats · Nova Lima (Topocart, 1.6 GB)', type: 'splat', url: 'https://tiles.arcgis.com/tiles/QBDNF8kTFup5bLhf/arcgis/rest/services/Gaussian_splat/3DTilesServer/tileset.json' },
   { id: 'strasbourg', icon: '🏙', label: '3DT · Strasbourg', type: 'mesh', url: 'https://s3.eu-west-2.wasabisys.com/ems-sgct-photomaillage/ODACIT/EMS_PM2022/tileset.json' },
   { id: 'clermont', icon: '🏙', label: '3DT · Clermont', type: 'mesh', url: 'https://3d.craig.fr/datasets/Clermont/3dtiles/tileset.json' },
   { id: 'lille', icon: '🏙', label: '3DT · Lille', type: 'mesh', url: 'https://webimaging.lillemetropole.fr/externe/maillage/2016_mel_10cm/3dtiles/tileset.json' },

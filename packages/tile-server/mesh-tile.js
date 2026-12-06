@@ -43,14 +43,16 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
     // LEPCC (g.absolutePosition) decodes straight to absolute (lon, lat, height) — see
     // decodeDefaultGeometry's doc comment in i3sParse.js.
     positions = geodeticToEnuYUp(g.position, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP, spec.geoid ? geoidHeight : undefined);   // glTF (E, U, −N)
-    // Positions get the full geodetic→ECEF→ENU→glTF-axis remap above; normals are pure directions
-    // already expressed in the SAME local (East, North, Up) tangent frame I3S stores position offsets
-    // in (per-node, no earth-curvature correction needed at building/node scale) — they only need the
-    // SAME final glTF-axis relabel, not the geographic reprojection.
+    // A geographic layer's normals are in Earth-centred axes (ECEF), as the I3S spec puts them for global scenes:
+    // checked on Dresden's LOD3 layer, where read as east-north-up they shaded flat roofs as if tilted by 90° minus
+    // the latitude (39°), and rotated into the frame they match the geometry on all but a handful of triangles.
+    // So: ECEF → the root's east-north-up frame (the same basis the positions are put in), then the glTF axes.
     if (g.normal) {
       normals = new Float32Array(g.vertexCount * 3);
-      for (let i = 0; i < g.vertexCount; i++) {
-        normals[i*3] = g.normal[i*3]; normals[i*3+1] = g.normal[i*3+2]; normals[i*3+2] = -g.normal[i*3+1];
+      const [e0, e1, e2] = EAST, [n0, n1, n2] = NORTH, [u0, u1, u2] = UP;
+      for (let i = 0, k = 0; i < g.vertexCount; i++, k += 3) {
+        const x = g.normal[k], y = g.normal[k + 1], z = g.normal[k + 2];
+        normals[k] = x*e0 + y*e1 + z*e2; normals[k + 1] = x*u0 + y*u1 + z*u2; normals[k + 2] = -(x*n0 + y*n1 + z*n2);
       }
     }
   } else if (spec.projected) {

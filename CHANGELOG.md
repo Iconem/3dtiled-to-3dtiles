@@ -5,6 +5,30 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-06 (evening)
+- **`open` and `world` are regrouped.** `open` holds every open dataset (open licences, and public data whose source
+  states no restriction): now with `splats-world`, `japan-pointclouds`, `flai` and Open Heritage 3D. `world` is `open`
+  plus the sets that are not open data: `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel. Both come from
+  the same two lists, so `world` always extends `open`. `open` about 1,770 datasets, `world` about 2,090.
+- **The 66 vendor demos of `photomeshes-world` moved to `vendor-meshes`** (255 now), among them the Vantor satellite
+  meshes of Lisbon, Athens, Cape Town and Cusco: they are Esri staff demos, not open data. `photomeshes-world`: 835.
+- **Viewer: every mosaic can hold splats.** The splat plugin and renderer now run for any `/aggregate` URL (the plugin
+  passes tiles without Gaussian primitives on). New presets: *World*, and eight city splat sets in the 3D Tiles format
+  (Stuttgart 52 GB, Phoenix twice, Stuttgart Reality Twin, Aruba, Milano, Zürich, Nova Lima).
+
+### Added — 2026-12-06 (evening)
+- **Digital Twin Victoria's 30 meshes** (Geelong, Ballarat, Bendigo, Melbourne councils …) in `restricted-meshes`
+  (46 now): their bucket answers only with the referer of its own map, which `/proxy` adds; their licence (viewing on
+  that platform only) is on every entry.
+- **Ground footprints in the baked bounds.** `bounds.footprint` is the outline of a dataset's root bounding volume on
+  the ground, a closed [lon, lat] ring (box corners through the root transform, or the region's rectangle): two to
+  three times tighter than the bounding sphere's circle, for coverage maps. Every set is re-baked with it.
+
+### Fixed — 2026-12-06 (evening)
+- **I3S: normals of geographic layers.** They are stored in Earth-centred axes and were read as east-north-up, so
+  Dresden's LOD3 roofs were shaded as if tilted by 90° minus the latitude (39°). Rotated into the tile's frame, they
+  now match the geometry; fixed in `/stream` and in the offline converter.
+
 ### Added — 2026-12-06
 - **Heights above sea level are placed right.** Most ArcGIS integrated meshes store heights above sea level (vertical
   datum EPSG:5773, EGM96), as do national layers in DHHN2016, NAP or NGF-IGN69. They used to sit too low by the geoid

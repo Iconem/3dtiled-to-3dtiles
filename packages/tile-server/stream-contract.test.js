@@ -338,6 +338,26 @@ test('i3s: a layer in a projected CRS is placed exactly, through its own root fr
   assert.ok(Math.abs(pos.min[0] - 100) < 0.5 && Math.abs(pos.max[0] - 110) < 0.5, `x from ${pos.min[0]} to ${pos.max[0]}`);
 });
 
+test("i3s: a geographic layer's normals are Earth-centred, and come out in the tile's own up", async (t) => {
+  quiet(t);
+  // Dresden (lat 51°): one flat triangle whose stored normal is the ellipsoid normal there, in ECEF axes
+  const lon = 13.74, lat = 51.05, r = Math.PI / 180;
+  const up = [Math.cos(lat * r) * Math.cos(lon * r), Math.cos(lat * r) * Math.sin(lon * r), Math.sin(lat * r)];
+  const layer = { layerType: '3DObject', spatialReference: { wkid: 4326 }, nodePages: { nodesPerPage: 64 }, store: { version: '1.10' },
+    geometryDefinitions: [{ geometryBuffers: [{ offset: 8, position: { type: 'Float32', component: 3 }, normal: { type: 'Float32', component: 3 } }] }] };
+  const node = { index: 0, obb: { center: [lon, lat, 100], halfSize: [50, 50, 10], quaternion: [0, 0, 0, 1] }, mesh: { geometry: { definition: 0, resource: 0 } } };
+  const h = await host(t, { '/3dSceneLayer.json': layer, '/nodepages/0.json': { nodes: [node] },
+    '/nodes/0/geometries/0.bin': i3sGeometry(3, [[Float32Array, [0, 0, 0, 0.0005, 0, 0, 0, 0.0005, 0]], [Float32Array, [...up, ...up, ...up]]]) });
+  const s = await streamServer(t);
+  const q = `format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`;
+  const glb = (await get(`${s}/stream/tile/0.glb?${q}`)).body;
+  const jl = glb.readUInt32LE(12), json = JSON.parse(glb.toString('utf8', 20, 20 + jl));
+  const a = json.accessors[json.meshes[0].primitives[0].attributes.NORMAL], v = json.bufferViews[a.bufferView];
+  const o = 20 + jl + 8 + (v.byteOffset || 0) + (a.byteOffset || 0);
+  const n = [glb.readFloatLE(o), glb.readFloatLE(o + 4), glb.readFloatLE(o + 8)];
+  assert.ok(n[1] > 0.999 && Math.abs(n[0]) < 0.01 && Math.abs(n[2]) < 0.01, `glTF normal ${n}: straight up (+Y), not tilted by 90° − latitude`);
+});
+
 test('geoid: EGM96 heights where the model is known', async () => {
   const { geoidHeight, i3sHeightsAreGravity, wktHeightsAreGravity } = await import('../core/geoid.js');
   for (const [lon, lat, n] of [[0, 0, 17.16], [2.35, 48.85, 44.6], [13.4, 52.52, 39.5], [10, 90, 13.61], [78, 5, -104.7]])

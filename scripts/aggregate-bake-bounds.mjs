@@ -12,7 +12,8 @@
  *
  * Each entry gains `bounds: { sphere: [x, y, z, r], geometricError, native? }` — exactly what the
  * server would derive from the child's root (ECEF sphere in the mosaic frame, the reference tile's GE,
- * the &native=1 source descriptor). A request with &ttl=0 or &curved= ignores baked bounds and probes.
+ * the &native=1 source descriptor), plus `footprint`, the root volume's ground outline as a closed [lon, lat] ring (absent
+ * for a sphere), for coverage maps. A request with &ttl=0 or &curved= ignores baked bounds and probes.
  * Re-run after re-georeferencing or re-tiling a dataset; entries that fail to probe keep no bounds and
  * are probed by the server as before.
  *
@@ -66,7 +67,7 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       const info = await probeEntryBounds(e, server, { fresh });
       const [x, y, z, r] = info.sphere;
       e.bounds = { sphere: [round(x, 3), round(y, 3), round(z, 3), round(r, 3)], geometricError: round(info.geometricError, 3),
-        ...(info.native ? { native: info.native } : {}) };
+        ...(info.native ? { native: info.native } : {}), ...(info.footprint ? { footprint: info.footprint } : {}) };
       if (Math.hypot(x, y, z) < 1e6) unplaced++;
       baked++;
     } catch (err) {

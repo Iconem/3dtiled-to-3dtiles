@@ -1503,6 +1503,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   }, [gl, camera, invalidate, scene, setControlsPivot]);
 
   const isSplat = loadArgs?.type === 'splat';
+  // A mosaic may mix splat tilesets with meshes and points (the open and world sets hold splats-world): the splat plugin
+  // passes any glTF without Gaussian primitives on to the usual loader, so it runs for every /aggregate URL too.
+  const withSplats = isSplat || isAggregateUrl(loadArgs?.url ?? '');
   const isPoints = loadArgs?.type === 'pointcloud';
   const defaultSSE = defaultSseFor(loadArgs?.type, loadArgs?.url);   // see CesiumViewer: 2 px for points
   const errorTarget = loadArgs?.sseOverride ?? maxSSE ?? defaultSSE;
@@ -1634,14 +1637,14 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // Without it the tiles load and nothing is drawn. `onDirty` asks for a frame, since the canvas renders on demand
   // (a sort finishing in its worker changes the image without any React state changing).
   useEffect(() => {
-    if (!isSplat) return;
+    if (!withSplats) return;
     // blurAmount 0.3 with no pre-blur is the antialiased look the Spark-based plugin drew with (and the legacy page
     // sets the same); Gaussian Splat Lite's own defaults are the other way round.
     const splats = new GaussianSplatRenderer({ renderer: gl as any, onDirty: () => invalidate(), maxStdDev: Math.sqrt(8), blurAmount: 0.3, preBlurAmount: 0, focalAdjustment: 2 });
     scene.add(splats);
     invalidate();
     return () => { scene.remove(splats); splats.dispose(); invalidate(); };
-  }, [isSplat, gl, scene, invalidate]);
+  }, [withSplats, gl, scene, invalidate]);
 
   // Point size was only ever (re)applied by the rAF-throttled effect below, which fires on slider drag
   // or on the INITIAL loadArgs change — but tiles for a large point cloud keep streaming in well after
@@ -2415,7 +2418,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           <TilesPlugin plugin={FootprintGatePlugin as any} args={gateArgs as any} />
           <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
           <TilesPlugin plugin={NativeLeavesPlugin as any} args={nativeArgs as any} />
-          {isSplat && <TilesPlugin plugin={GaussianSplatPlugin as any} />}
+          {withSplats && <TilesPlugin plugin={GaussianSplatPlugin as any} />}
           {debugMode === 'tiles' && <TilesPlugin plugin={DebugTilesPlugin as any} displayBoxBounds colorMode={7} />}
           {(debugMode === 'cells' || debugMode === 'cells-only') && <MosaicOutlines url={loadArgs.url} tilesRef={tilesRef} cellsOnly={debugMode === 'cells-only'} />}
           {/* enableDoubleTapZoom off: the controls' own double-click zoom raced our animated one

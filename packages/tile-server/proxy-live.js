@@ -57,7 +57,10 @@ function withoutKey(url) {
  * Digital Twin viewer, and send open CORS once it passes. No login, cookie or token is involved.
  */
 const TOKYO_VIEWER = 'https://3dview.tokyo-digitaltwin.metro.tokyo.lg.jp/';
+// Digital Twin Victoria's public catalogue: an S3 bucket policy on the referer of its own map. Its meshes are licensed for
+// viewing on that platform only: they sit in restricted-meshes, with that licence on every entry.
 const HOST_HEADERS = {
+  'dtv-catalogue-assets-open.s3.ap-southeast-2.amazonaws.com': { Referer: 'https://map.digitaltwin.vic.gov.au/' },
   'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
   'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
 };

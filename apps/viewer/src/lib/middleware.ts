@@ -184,7 +184,8 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Iconem's demo set (Angkor + Geghard) is also a machine-local manifest: shown only where the
       // server has it and the full manifest is absent.
       { id: 'agg-iconem-open', label: '🧩 Iconem — demo (Angkor + Geghard)', type: 'mesh', url: agg('set=iconem-open&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-open' },
-      { id: 'agg-open', label: '🧩 Open data — RESOURCES.md + Aerometrex + flai + Vexcel', type: 'mesh', url: agg('set=open&nest=geodetic') },
+      { id: 'agg-world', label: '🧩 World — every committed dataset (open + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
+      { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
       { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (103: Tokyo, Shizuoka, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
       { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide (115, ArcGIS Online)', type: 'splat', url: agg('set=splats-world&nest=geodetic') },

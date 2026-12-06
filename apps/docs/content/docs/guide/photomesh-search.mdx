@@ -9,14 +9,15 @@ without a login. Each one was opened through this server before it went into a s
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 901 | City and regional photomeshes from 54 countries: 746 I3S, 148 3D Tiles (62 through `/proxy`), 7 colour point clouds. Japan 125, Germany 124, Australia 105, the USA 85, France 54, Brazil 37, New Zealand 32, Israel 30, Taiwan 29, Switzerland 28. 66 are vendor demos, marked so. |
-| `vendor-meshes` | 189 | Vendor demos in 3D Tiles from 35 countries, mostly Skyline demo servers: Los Angeles (Geomni), Perth (Spookfish), Sydney (Vexcel/AAM), Washington DC (Sanborn), Tel Aviv, London (Getmapping/IGI), Hong Kong (NV5) … Not declared open data. |
+| `photomeshes-world` | 835 | City and regional photomeshes by public bodies and cities, from 47 countries: 690 I3S, 138 3D Tiles, 7 colour point clouds. |
+| `vendor-meshes` | 255 | Vendor demos from 44 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
 | `splats-world` | 115 | Gaussian-splat tilesets of 1 GB or more (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ), out of 444 found. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
-| `restricted-meshes` | 16 | Public to stream, but their terms restrict use (Queensland SISP, Mesa, Nottingham, Fullerton). |
+| `restricted-meshes` | 46 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
 
-`photomeshes-world` and `vendor-meshes` are part of *Open data* and `world`; the other four are listed on their own.
+`open` holds the open sets (`photomeshes-world`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the
+older ones); `world` is `open` plus `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel.
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
 
 <details>
@@ -43,7 +44,9 @@ published:
 
 - **I3S lives mostly on ArcGIS Online**, which has one global search API (`/sharing/rest/search`), item types
   (`Scene Service`, `IntegratedMesh`) and fixed URL patterns. A script can list every public integrated mesh in the
-  world by splitting the globe into boxes until each holds under 10,000 results.
+  world by splitting the globe into boxes until each holds under 10,000 results. An anonymous search lists public items
+  only: items shared with an organisation or a group, and ArcGIS Enterprise portals that are not federated with ArcGIS
+  Online, stay out of sight.
 - **3D Tiles is only a file format.** A `tileset.json` sits on whatever static host, bucket or CDN its publisher
   chose, at any path. There is no registry, no search API, and most hosts list no directories. The address usually
   appears only inside a viewer's JavaScript or config, so the viewer has to be found first. VC Map instances use a
@@ -59,7 +62,8 @@ vendor demos. Public-body photomeshes in 3D Tiles stay rarer than I3S ones.
 The meshes of cities with no open data (Lisbon, Athens, Cape Town, Cusco, Santiago, Algiers, Paris, Denver …) are
 **satellite reality meshes**: multi-view stereo photogrammetry from very-high-resolution satellite images (about 30 cm
 pixels, many passes at different angles over each city), made by **Vantor**, the former Maxar Intelligence, whose
-Precision3D line grew out of Vricon (a Saab–DigitalGlobe venture). An Esri staff account publishes them as demos; three
+Precision3D line grew out of Vricon (a Saab–DigitalGlobe venture). They are **not open data**: an Esri staff account publishes them as demos, and each entry says "vendor demo, not declared
+open data" (they are in `vendor-meshes`, part of `world`, not `open`). Three
 older ones (`vricon_i3s`, `bangkokvricon_i3s`, `santiago_vricon_i3s`) come from a DigitalGlobe account. A Pléiades
 mesh of Sydney (Airbus) is in the same family. They are coarser than aerial meshes (façades are smeared, a building is
 a few metres sharp), but they cover cities no agency publishes.
@@ -99,7 +103,7 @@ Their content paths contain `..`: a client must normalise the path, as browsers 
 | Signed cookie per service | NSW Spatial Services | the source reader fetches and renews the cookies (`COOKIE_HOSTS` in `core/source-fetch.js`) |
 | Key | Vexcel | `/proxy` adds the key from the server's environment |
 | Token or login | Salvador, Prague, the Danish twin | left out |
-| Viewing on its own platform only | Digital Twin Victoria | left out, although technically reachable |
+| Referer, and viewing on its own platform only | Digital Twin Victoria | `/proxy` adds the referer; in `restricted-meshes` with that licence on every entry |
 | Download only | Melbourne, Strasbourg OBJ, Hong Kong zips | left out (or the streamed copy is used) |
 
 Heights: most ArcGIS meshes store heights above sea level (EPSG:5773); `/stream` adds the EGM96 geoid height (see
@@ -187,8 +191,6 @@ Singapore, Spain, Portugal, Italy outside a few cities, Finland outside Helsinki
 
 ## Still out
 
-- **Digital Twin Victoria** (30 public meshes, Woolpert and Aerometrex): reachable with a referer, but licensed for
-  viewing on its own platform only.
 - **Salvador, Prague, the Danish twin, Korea's V-World**: a login or token.
 - **The EPT clouds** of Lille, Lyon and USGS 3DEP (22 billion points for Lille): the server reads COPC, Potree and LAS,
   not EPT yet.
