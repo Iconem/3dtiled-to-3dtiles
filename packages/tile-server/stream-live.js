@@ -12,6 +12,7 @@
  *   GET /stream/threemx/node/<path>.json?url=<SRC>          → 3MX lazy-fragment continuation (one .3mxb)
  *   GET /stream/osgb/node/<path>.json?url=<SRC>             → OSGB lazy-fragment continuation (one .osgb)
  *   GET /stream/rad/subtree/<chunkIndex>.json?url=<SRC>     → RAD cache=none depth-cut continuation
+ *   GET /stream/potree/node/<name>.json?url=<SRC>           → one hierarchy chunk of a curved Potree tree
  *   GET /stream/tileset.json?format=nexus&url=<….nxs|nxz>   → Nexus: the whole tree from the file's tables (nexus-live.js)
  *
  * I3S has no persisted spatial index to make a lazy/partial hierarchy read meaningful (see its
@@ -44,7 +45,7 @@
  */
 import { pathOfKey } from './path-key.js';
 import { copcTileset, copcTile, copcSubtree, copcTileRe, copcDrain } from './copc-live.js';
-import { potreeTileset, potreeTile, potreeSubtree, potreeTileRe, potreeDrain } from './potree-live.js';
+import { potreeTileset, potreeTile, potreeSubtree, potreeTileRe, potreeDrain, potreeFragment } from './potree-live.js';
 import { sogTileset, sogTile, sogTileRe } from './sog-live.js';
 import { lccTileset, lccTile, lccTileRe } from './lcc-live.js';
 import { lcc2Tileset, lcc2Tile, lcc2TileRe } from './lcc2-live.js';
@@ -56,7 +57,7 @@ import { geosplatsTileset, geosplatsTile, geosplatsTileRe } from './geosplats-li
 import { nexusTileset, nexusTile, nexusTileRe } from './nexus-live.js';
 import { handleSelfContained } from './3dtiles-self-contained.js';
 import { outputQuery, shapeTile } from './tile-output.js';
-import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference, curvedParam, attributesSpec, geRuleParam } from '../core/index.js';
+import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference, placementParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT, fillNameSlot, withoutNameParam } from './tileset-name.js';
 import { gzip } from 'node:zlib';
@@ -171,7 +172,7 @@ const attributesParam = (v) => attributesSpec(v);
 // An adapter that writes absolute /stream/… URIs itself (3MX, OSGB: their fragments are served at other paths) gets only
 // the output options (outputQuery): it writes its own &format=.
 const taggedJson = (ts, suffix, out = '') => JSON.stringify(ts, (k, v) =>
-  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') || v.startsWith('i3s/node/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
+  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') || v.startsWith('i3s/node/') || v.startsWith('potree/node/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
 
 // 3MX is an arbitrary DAG with no persisted spatial index (unlike RAD/I3S, which dropped this same kind
 // of route once eager-scanning turned out to be cheap) — discovering its tree at all means fetching
@@ -247,6 +248,22 @@ async function handleRadSubtree(u, res) {
   return true;
 }
 
+// Potree's curved tree, one hierarchy chunk at a time (potree-live.js's potreeFragment). Its URIs are relative to this
+// path (../../tile/…, <name>.json for the chunks below) and carry this request's own query on: &format=potree, &crs=,
+// &placement=, &colors=, &attributes= and the output options, as the root tileset's tagged URIs did.
+async function handlePotreeNode(u, res) {
+  const n = u.pathname.match(/^\/stream\/potree\/node\/(r[0-7]+)\.json$/);
+  if (!n) return false;
+  const url = u.searchParams.get('url');
+  if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
+  const frag = await potreeFragment(url, n[1], { crs: u.searchParams.get('crs') || undefined, placement: placementParam(u.searchParams.get('placement'), u.searchParams.get('curved')) });
+  if (!frag) { res.writeHead(404, CORS); res.end('no such chunk (or the placement is not curved)'); return true; }
+  const suffix = [...u.searchParams].filter(([k]) => k !== 'url').map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+  res.writeHead(200, { 'Content-Type': 'application/json', ...CORS, ...CACHED });
+  res.end(JSON.stringify(frag, (k, v) => (k === 'uri' && typeof v === 'string' ? v + suffix : v)));
+  return true;
+}
+
 /** Try to handle a /stream/* request. Returns true iff it owned the response. */
 /**
  * A `+` in a request's query is a literal plus: file names carry them (PlanD's `Tile_+005_+006_OSGB.zip`, which
@@ -254,6 +271,12 @@ async function handleRadSubtree(u, res) {
  * `Tile_ 005_ 006`. A space arrives as %20. Applied to req.url before any route parses it (server.js).
  */
 export const literalPlus = (reqUrl) => (reqUrl.includes('+') ? reqUrl.replace(/\+/g, '%2B') : reqUrl);
+
+/** &placement= (or &curved=) as the adapters take it: { placement: 'none'|'frame'|'curved'|undefined, curved: 'on'|'off'|null }. */
+function placementOpts(sp) {
+  const placement = placementParam(sp.get('placement'), sp.get('curved')) ?? undefined;
+  return { placement, curved: placement === 'curved' ? 'on' : placement ? 'off' : null };
+}
 
 const LOCAL_BY_RANGES = new Set(['copc', 'potree', 'sog', 'lcc', 'lcc2', 'rad', 'geosplats']);
 
@@ -272,6 +295,7 @@ export async function handleStream(req, res, u) {
   if (await handleOsgbNode(u, res)) return true;
   if (await handleRadSubtree(u, res)) return true;
   if (await handleI3sNode(u, res)) return true;
+  if (await handlePotreeNode(u, res)) return true;
   const url = u.searchParams.get('url');
   if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
   const name = url.split('?')[0].split('/').pop() || '';
@@ -346,8 +370,9 @@ export async function handleStream(req, res, u) {
     const nexusOpts = fmt === 'nexus' ? { dag: u.searchParams.get('dag') || undefined, geScale: u.searchParams.has('ge') ? Number(u.searchParams.get('ge')) : undefined } : null;
     // crs: EPSG:<n> for point clouds whose file declares no CRS (copc/potree; ignored elsewhere).
     const crs = u.searchParams.get('crs') || undefined;
-    // curved: on|off overrides copc-live's extent rule for placing points on the ellipsoid (default auto).
-    const curved = curvedParam(u.searchParams.get('curved'));
+    // placement: none|frame|curved (or the older curved=on|off) overrides the extent rule of copc and potree for placing
+    // points on the ellipsoid (default auto: curved past 20 km). Both forms go to the adapters; tile URLs carry &placement=.
+    const { placement, curved } = placementOpts(u.searchParams);
     // depth=0: the root tile only (no children, no hierarchy drain) — what /aggregate needs to place a
     // child; honoured by copc-live's curved explicit tree, ignored where the root is already cheap.
     const depth = u.searchParams.has('depth') ? Math.max(0, Math.trunc(Number(u.searchParams.get('depth')))) : undefined;
@@ -355,7 +380,7 @@ export async function handleStream(req, res, u) {
     // GeoSplats takes it by default (&ge=box for its box rule): its box errors are about 80 × the density ones, so the box
     // rule asks for every leaf of the scene and stalls once the tile cache is full (measured 2026-11-23).
     const geRule = fmt === 'geosplats' && !u.searchParams.has('ge') ? 'density' : geRuleParam(u.searchParams.get('ge'));
-    const kept = await adapter.tileset(url, { tiling: u.searchParams.get('tiling'), lazy, hierarchy, prefetch, centroids, sh, crs, curved, depth, geRule, ...geosplatsOpts, ...nexusOpts, splatBudget: u.searchParams.get('splatBudget'), up: u.searchParams.get('up') || undefined, center: u.searchParams.get('center') === '1', strays: u.searchParams.get('strays') || undefined });
+    const kept = await adapter.tileset(url, { tiling: u.searchParams.get('tiling'), lazy, hierarchy, prefetch, centroids, sh, crs, placement, curved, depth, geRule, ...geosplatsOpts, ...nexusOpts, splatBudget: u.searchParams.get('splatBudget'), up: u.searchParams.get('up') || undefined, center: u.searchParams.get('center') === '1', strays: u.searchParams.get('strays') || undefined });
     const ts = { ...kept, root: { ...kept.root } };   // placement writes root.transform: on a copy, not on a kept tree
     // User-directed globe placement (&lon=&lat=[&alt=][&heading=][&scale=]): attach a LOCAL dataset to
     // a real location so ANY 3D Tiles client (Cesium for Unreal/Unity, QGIS, native CesiumJS) streams
@@ -373,7 +398,7 @@ export async function handleStream(req, res, u) {
     // attributes: the scalar attributes point tiles carry besides COLOR_0 (PDAL names: `Intensity,Classification`, …, or `all`); none by default
     const attrsQ = attributesParam(u.searchParams.get('attributes'));
     const out = outputQuery(u.searchParams);
-    const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (curved ? `&curved=${curved}` : '') + out;
+    const suffix = `&format=${fmt}` + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (centroids ? '&centroids=1' : '') + (sh ? `&sh=${sh}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (placement ? `&placement=${placement}` : '') + out;
     // The tileset's name (tileset-name.js): the source's own (a Potree `name`), else its file stem or folder, else its
     // format. `&name=` wins, at send time: the text is kept with a stand-in for it.
     const ownName = firstName(tilesetOwnName(kept), sourceName(url), formatName(fmt));
@@ -393,7 +418,7 @@ export async function handleStream(req, res, u) {
       drain(url).catch((e) => { drainOnRefine.delete(`done:${url}`); console.warn(`[stream] cache=refine drain failed for ${url.split('?')[0].slice(-80)}: ${e.message}`); });
     }
     const centroids = u.searchParams.get('centroids') === '1' || u.searchParams.get('centroids') === 'true';
-    let glb = await adapter.tile(url, m[1], { centroids, sh: u.searchParams.get('sh') || undefined, crs: u.searchParams.get('crs') || undefined, curved: curvedParam(u.searchParams.get('curved')),
+    let glb = await adapter.tile(url, m[1], { centroids, sh: u.searchParams.get('sh') || undefined, crs: u.searchParams.get('crs') || undefined, ...placementOpts(u.searchParams),
       colors: u.searchParams.get('colors') || undefined, attributes: attributesParam(u.searchParams.get('attributes')) || undefined, strays: u.searchParams.get('strays') || undefined });
     if (!glb) { res.writeHead(404, CORS); res.end('no such node'); return true; }
     glb = await shapeTile(glb, u.searchParams);   // lean=1, transform= (tile-output.js)

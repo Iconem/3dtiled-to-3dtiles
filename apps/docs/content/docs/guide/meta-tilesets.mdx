@@ -991,15 +991,17 @@ for site-sized data.
 **Country-scale sources are placed point by point.** The tangent plane leaves the ellipsoid as
 d²/2R: 8 m at 10 km, 20 km at 500 km. The flai overviews span whole countries, so Corsica, 680 km from
 the centre of the France cube, floated 30 km above the ground, and Catalonia and the Canaries sat
-likewise above or below the Spanish cubes. Past a 20 km extent, `/stream` for COPC (`curvedFor` in
+likewise above or below the Spanish cubes. Past a 20 km extent, `/stream` for COPC and Potree (`curvedFor` in
 `copc-live.js`, `curvedLocalizer` in `core/geo.js`) keeps the same single root transform but writes
 the points through proj4 → ECEF → the root frame, so a point 680 km away lands on the curved surface,
 and the projection's scale distortion is gone too. Not one proj4 call per point: the placement is
 sampled on a grid over each tile (`curvedTileLocalizer`, a step of at most 505 m, which bounds the
 bilinear error by h²/4R = 1 cm) and interpolated, so a leaf tile costs 8 projections and a 32 km tile
 8 450, against ~1 µs a point for the exact path, which only the few sparse tiles wider than that keep.
-`&curved=on|off` on a `/stream` or `/aggregate` URL (the viewer's *curved:* select, next to
-*transform:*) overrides the 20 km rule; a mosaic forwards it to every COPC child. Two consequences:
+`&placement=none|frame|curved` on a `/stream` or `/aggregate` URL overrides the 20 km rule: `none` leaves the
+points in source coordinates with no root transform, `frame` keeps the tangent plane, `curved` places every
+point. The older `&curved=on|off` (the viewer's *curved:* select, next to *transform:*) is an alias for
+`curved` and `frame`. A mosaic forwards the choice to every COPC and Potree child. Two consequences:
 - the tree is **explicit** for such a source, whatever `&tiling=` says: implicit tiling subdivides the
   root box, which curved content no longer fits, so each tile gets a box fitted to its placed corners
   (its 8 corners, plus the sag between them; tiles wider than 20 km sample a 5 × 5 grid of the top
@@ -1007,7 +1009,10 @@ bilinear error by h²/4R = 1 cm) and interpolated, so a leaf tile costs 8 projec
 - the whole COPC hierarchy is read first (one coalesced range request for the pages, see
   [range reads](/docs/guide/architecture-caching#parallel-hierarchy-build)) and the finished tree is
   kept per source and CRS, so it is built once per process (the France overview: 29 000 tiles,
-  ~0.3 s locally). `/aggregate` never asks for it: it reads a child's root with `&depth=0`.
+  ~0.3 s locally). `/aggregate` never asks for it: it reads a child's root with `&depth=0`. A Potree
+  cloud is read one hierarchy chunk at a time instead: the root tileset is the first chunk, and each
+  chunk below is an external tileset at `/stream/potree/node/<name>.json` (Lille's 22.7 billion points:
+  root tileset 0.45–0.6 s cold, its far corner 64 m lower than on the tangent plane).
 
 `scripts/check-curved.mjs <stream url>` reads the farthest tile of a tileset and prints the heights of
 its points: 0–5 m for the Corsica tile of the IGN overview, where the plane gave 30 000.

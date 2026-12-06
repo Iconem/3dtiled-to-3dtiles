@@ -287,6 +287,21 @@ export function curvedParam(v) {
   return ['0', 'off', 'false', 'no'].includes(String(v).toLowerCase()) ? 'off' : 'on';
 }
 
+/**
+ * How a projected point cloud is put on the globe, from a /stream request's `&placement=` (or the older `&curved=`):
+ *   'none'   no reprojection: points stay in source coordinates, local to the origin, and no root transform;
+ *   'frame'  one root transform from the CRS (georefFromCrs), points in a flat local frame;
+ *   'curved' every point placed on the ellipsoid through proj4 (curvedLocalizer);
+ *   null     auto: curved past 20 km of extent, frame below.
+ * `&placement=` wins over `&curved=`; `&curved=on` is 'curved', `&curved=off` is 'frame'.
+ */
+export function placementParam(placement, curved = null) {
+  const p = String(placement ?? '').toLowerCase();
+  if (p === 'none' || p === 'frame' || p === 'curved') return p;
+  const c = curvedParam(curved);
+  return c === 'on' ? 'curved' : c === 'off' ? 'frame' : null;
+}
+
 /** Central meridian (lon_0) for the CGCS2000 3°-Gauss-Krüger EPSG codes XGRIDS LCC uses, or null. */
 export function cgcs2000Lon0(epsg) {
   if (epsg >= 4513 && epsg <= 4533) return 75 + 3 * (epsg - 4513);

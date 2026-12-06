@@ -99,6 +99,26 @@ then stops refining where points are two pixels apart, and the viewers' adaptive
 spacing straight from the error. (Until 2026-10-29 COPC tiles declared their cube *diagonal* / 2^level,
 100–200× too much, which refined every node to two pixels wide — see the changelog.)
 
+**Placement on the globe.** A COPC or Potree cloud in a projected CRS is placed in one of three ways, chosen per
+request with `&placement=` on `/stream`:
+
+| `&placement=` | What it does | Tree |
+|---|---|---|
+| `none` | No reprojection. Points stay in source coordinates, local to the origin, with no root transform. A `&lon=&lat=` placement still applies. | as `&tiling=` says |
+| `frame` | One root transform from the CRS: the tangent trihedron at the origin. Points sit in a flat local frame. Exact for a site, d²/2R above the ground away from the origin: 8 m at 10 km, 64 m at 28.6 km from the centre of Lille's 46 km cloud. | as `&tiling=` says |
+| `curved` | Every point placed on the ellipsoid through proj4, into the same root frame (sampled on a grid per tile, 1 cm). | explicit |
+| *(absent)* | Auto: `curved` past a 20 km extent, `frame` below. | |
+
+The older `&curved=on|off` still works: `on` is `curved`, `off` is `frame`. Tile URLs carry `&placement=`, so tiles
+and tileset agree. A curved tree is explicit, since implicit tiling subdivides the root box and curved content no
+longer fits it. COPC reads its whole hierarchy for it and keeps the tree. Potree reads it one hierarchy chunk at a
+time instead: the root tileset is the first chunk, and each further chunk is an external tileset at
+`/stream/potree/node/<name>.json`, read when a client refines into it. A national Potree cloud has millions of nodes
+(Lille's `hierarchy.bin` is 249 MB), too many for one tree. Measured on Lille's 22.7 billion points: the curved root
+tileset in 0.45–0.6 s cold (the first 4 KB hierarchy chunk, 72 nodes and 177 chunk pointers), a chunk in 30–40 ms.
+A Potree cloud's origin sits at the middle of the heights its points span, not at the centre of its cube: Potree
+cubes are as tall as they are wide, and a frame measured 22.6 km up stretched Lille's horizontal distances by 0.35 %.
+
 ### Generic tiled formats → 3D Tiles
 
 Formats that carry (or wrap) a general node/mesh hierarchy rather than a point- or splat-specific one.
@@ -335,9 +355,10 @@ the source says its heights are above sea level:
 
 - an I3S layer, from its `heightModelInfo` (`gravity_related_height`) or a vertical CRS (`vcsWkid`) that is not one of
   Esri's ellipsoidal codes (115700 to 115999);
-- a COPC file, from a compound WKT whose vertical part is not an ellipsoidal height (`COMPD_CS[…, VERT_CS["NAP height"…]]`).
+- a COPC file, from a compound WKT whose vertical part is not an ellipsoidal height (`COMPD_CS[…, VERT_CS["NAP height"…]]`);
+- a Potree cloud, from the same kind of WKT in its `metadata.json` (`projection`) or `cloud.js`, in every placement.
 
 The grid is NGA's EGM96 at 15′, public domain, stored as `packages/core/data/egm96-15.i16.gz` (700 KB) and read by
 `packages/core/geoid.js`. A national datum differs from EGM96 by up to a metre or two (under 1 m for DHHN2016 in
-Germany): far closer than no correction, but not a survey-grade transformation. Not covered yet: Potree, 3MX, OSGB and
+Germany): far closer than no correction, but not a survey-grade transformation. Not covered yet: 3MX, OSGB and
 Nexus sources, a `&crs=` override (it says nothing about heights), and the browser-only Potree lab.
