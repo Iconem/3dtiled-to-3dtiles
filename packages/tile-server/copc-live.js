@@ -176,24 +176,37 @@ const getCtx = memoizeAsync(async (url) => {
 // Past this extent each point is placed on the ellipsoid (core's curvedLocalizer: proj4 → ECEF →
 // root frame, sampled per tile on a grid and interpolated, curvedTileLocalizer), and the tree is
 // EXPLICIT: implicit tiling subdivides the root box, which the curved content no longer fits, so
-// each tile gets its own box measured on the placed corners instead. `&curved=on|off` overrides
-// the extent rule (a tile URL carries it too, so tiles and tileset agree).
+// each tile gets its own box measured on the placed corners instead. `&placement=none|frame|curved`
+// (or the older `&curved=on|off`) overrides the extent rule (a tile URL carries it too, so tiles and
+// tileset agree). potree-live.js uses the same placement (curvedFor, curvedBox).
 const CURVED_MIN_DIAG = 20000;                     // 20 km: the plane is 8 m off at the edge
 const EARTH_R = 6378137;
 
-/** The curved placement of a context for a CRS (the file's own, or the &crs= override), or null. */
-function curvedFor(ctx, crsOverride, mode = null) {
+/** A request's opts.placement ('none' | 'frame' | 'curved') or older opts.curved ('on' | 'off') → curvedFor's mode. */
+export const curvedMode = (opts = {}) => (opts.placement === 'curved' ? 'on' : opts.placement === 'frame' || opts.placement === 'none' ? 'off' : (opts.curved ?? null));
+
+/**
+ * The curved placement of a context for a CRS (the file's own, or the &crs= override), or null.
+ * `ctx` needs { crs, geoid, origin, rootDiag, transform, curvedCache }.
+ */
+export function curvedFor(ctx, crsOverride, mode = null, tag = 'copc-live') {
   const crs = ctx.crs ?? crsOverride ?? null;
   if (!crs || mode === 'off' || (mode !== 'on' && ctx.rootDiag < CURVED_MIN_DIAG)) return null;
   if (ctx.curvedCache.has(crs)) return ctx.curvedCache.get(crs);
   // the file's own CRS may say its heights are above sea level; an &crs= override says nothing about heights
   const undulation = ctx.geoid && crs === ctx.crs ? geoidHeight : undefined;
-  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, 'copc-live');
-  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, 'copc-live', { undulation });
+  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, tag);
+  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, tag, { undulation });
   const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation } } : null;   // spec: what a tile worker rebuilds toLocal from
   ctx.curvedCache.set(crs, curved);
-  if (curved) console.log(`[copc-live] curved placement on (${Math.round(ctx.rootDiag / 1000)} km extent)`);
+  if (curved) console.log(`[${tag}] curved placement on (${Math.round(ctx.rootDiag / 1000)} km extent)`);
   return curved;
+}
+
+/** placement=none: the tree in source coordinates, local to the origin, with no root transform (a &lon=&lat= placement still applies). */
+function unplaced(ts) {
+  delete ts.root.transform;
+  return ts;
 }
 
 /**
@@ -206,7 +219,7 @@ function curvedFor(ctx, crsOverride, mode = null) {
  * them back to back on the event loop.
  */
 const CURVED_FINE_GRID = 20000;
-function curvedBox(sc, toLocal) {
+export function curvedBox(sc, toLocal) {
   const p = new Float64Array(3);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   const N = Math.max(sc[3]-sc[0], sc[4]-sc[1]) > CURVED_FINE_GRID ? 4 : 1;
@@ -299,9 +312,9 @@ export async function copcTileset(url, opts = {}) {
   // already in ctx — no hierarchy drain, no background prefetch, no 15–25 k-tile tree. A curved root
   // box only needs the cube corners, so a 113-dataset mosaic costs 113 header reads, not 113 trees.
   if (opts.depth === 0) {
-    const curved = curvedFor(ctx, opts.crs, opts.curved);
+    const curved = curvedFor(ctx, opts.crs, curvedMode(opts));
     const ts = curved || opts.tiling === 'explicit' ? buildTilesetExplicit(ctx, url, curved, 0) : buildTilesetImplicit(ctx, url);
-    return withCrsOverride(ts, ctx, opts.crs, 'copc-live');
+    return opts.placement === 'none' ? unplaced(ts) : withCrsOverride(ts, ctx, opts.crs, 'copc-live');
   }
   if (opts.hierarchy === 'eager') {
     await ctx.drainAll();                                   // cache=hierarchy: full index resident now
@@ -313,7 +326,7 @@ export async function copcTileset(url, opts = {}) {
     if (pf === -1) ctx.drainAll().catch(bg);
     else if (pf > 0) (async () => { for (let L = 0; L < pf; L++) await ctx.ensureForSubtree(L, 0, 0, 0); })().catch(bg);
   }
-  const curved = curvedFor(ctx, opts.crs, opts.curved);
+  const curved = curvedFor(ctx, opts.crs, curvedMode(opts));
   if (curved) {
     // per-tile boxes need the whole index, and the build is the expensive part (see curvedBox), so
     // the finished tree is kept on the curved entry: the aggregate reads it once for the root
@@ -323,7 +336,7 @@ export async function copcTileset(url, opts = {}) {
     return curved.tileset;
   }
   const ts = opts.tiling === 'explicit' ? buildTilesetExplicit(ctx, url, curved) : buildTilesetImplicit(ctx, url);
-  return withCrsOverride(ts, ctx, opts.crs, 'copc-live');
+  return opts.placement === 'none' ? unplaced(ts) : withCrsOverride(ts, ctx, opts.crs, 'copc-live');
 }
 
 /**
@@ -339,7 +352,7 @@ export function withCrsOverride(ts, ctx, crs, tag) {
 }
 export async function copcTile(url, key, opts = {}) {
   const ctx = await getCtx(url);
-  return serveTileGlb(ctx, key, curvedFor(ctx, opts.crs, opts.curved), opts.colors, opts.attributes);   // &crs= / &curved= / &attributes= ride on the tile URL (stream-live tags them)
+  return serveTileGlb(ctx, key, curvedFor(ctx, opts.crs, curvedMode(opts)), opts.colors, opts.attributes);   // &crs= / &placement= / &attributes= ride on the tile URL (stream-live tags them)
 }
 // A subtree is built once per file (keptSubtree): when the hierarchy pages that reach into its block are in, its
 // availability is final. Each request used to go through every pending page again and rebuild the buffer.

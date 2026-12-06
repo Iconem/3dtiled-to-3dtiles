@@ -86,9 +86,17 @@ export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes 
 /**
  * A decoded Potree node ({ positions: world coords, colors, count, attributes }) → GLB bytes, or null when empty.
  * The dataset origin is taken off in float64 as the positions are written (world → tile-local, float32-safe).
+ * `toLocal` + `subCube` (the node's box) for a curved placement, as in copcViewGlb: each point is placed on the
+ * ellipsoid, in the root frame, through a grid sampled over the node (curvedTileLocalizer).
  */
-export async function potreeDataGlb(data, { origin, colors: colorsEnc, attributes: attrSpec = null }) {
+export async function potreeDataGlb(data, { origin, colors: colorsEnc, attributes: attrSpec = null, toLocal = null, subCube = null }) {
   if (!data || !data.count) return null;
   const { positions, colors, count, attributes } = data;
-  return buildPointsGlb(positions, colors, count, { origin, colors: colorsEnc, attributes: pickAttributes(attributes, attrSpec) });   // core applies the (E,U,−N) Y-up swizzle
+  const picked = pickAttributes(attributes, attrSpec);
+  if (toLocal) {
+    const pos = new Float32Array(count * 3), place = curvedTileLocalizer(toLocal, subCube);
+    for (let i = 0; i < count * 3; i += 3) place(positions[i], positions[i + 1], positions[i + 2], pos, i);
+    return buildPointsGlb(pos, colors, count, { colors: colorsEnc, attributes: picked });
+  }
+  return buildPointsGlb(positions, colors, count, { origin, colors: colorsEnc, attributes: picked });   // core applies the (E,U,−N) Y-up swizzle
 }

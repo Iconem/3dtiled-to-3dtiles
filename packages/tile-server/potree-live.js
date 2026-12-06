@@ -11,12 +11,23 @@
  *
  *   GET /potree/tileset.json?url=<metadata.json | cloud.js URL>
  *   GET /potree/tile/<name>.glb?url=<…>                       → that node's points as a POINTS GLB
+ *
+ * Placement (`&placement=` on /stream, or the older `&curved=on|off`), as for COPC:
+ *   • none   — no reprojection: points in source coordinates, local to the origin, no root transform;
+ *   • frame  — one root transform from the CRS (georefFromCrs), points in a flat local frame;
+ *   • curved — every point placed on the ellipsoid through proj4 (copc-live's curvedFor). The tree is
+ *     explicit, its boxes measured on the placed corners, and it is read one hierarchy chunk at a time:
+ *     the root tileset is the first chunk, each further chunk an external tileset served by
+ *     /stream/potree/node/<name>.json (potreeFragment). A national cloud has millions of nodes
+ *     (Lille's hierarchy.bin is 249 MB), so it cannot be drained into one tree as COPC's is.
+ *   Default: curved past 20 km of extent, frame below.
  */
 import { tilePoolFor, runTileTaskOr, ownBytes, coordsToKey, keyToCoords, buildSubtreeBuffer, keptSubtree, georefFromCrs, buildImplicitTileset, parallelMap, defaultConcurrency, progressStart, progressTick, progressDone, memoizeAsync, fetchSource, wantedAttributeNames } from '../core/index.js';
 import { readRange } from './range-getter.js';
 import { preparePotree2Schema, parsePotree2Hierarchy, parsePotree2Chunk, decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
 import { loadPotree1, decodePotree1Node } from '../potree-to-3dtiles/src/potree1.js';
-import { withCrsOverride } from './copc-live.js';
+import { withCrsOverride, curvedFor, curvedBox, curvedMode } from './copc-live.js';
+import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 import { potreeDataGlb } from './points-tile.js';
 
 const TILE_TASKS = new URL('./tile-tasks.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
@@ -31,7 +42,22 @@ function coordsOfBox(box, rootBox, depth) {
   return { level: depth, x: idx(0), y: idx(1), z: idx(2) };
 }
 
-const georef = (origin, crs) => georefFromCrs(origin, crs, 'potree-live');
+// The placement fields of a context: the CRS, whether its heights are above sea level (a WKT with a vertical part:
+// + EGM96 geoid height, as for COPC), the frame root transform, and the curved placements made from it (curvedFor).
+const placeCtx = (origin, crs) => {
+  crs = crs || null;
+  const geoid = wktHeightsAreGravity(crs);
+  const transform = crs ? georefFromCrs(origin, crs, 'potree-live', { undulation: geoid ? geoidHeight : undefined }) : null;
+  return { crs, geoid, transform, curvedCache: new Map() };
+};
+// The heights the points really span, from the metadata: Potree's octree is a cube, as tall as it is wide (46 km for
+// Lille, whose points span 1 km), and a curved tile box is fitted to the placed node box clipped to this range.
+const zRangeOf = (lo, hi) => (Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo ? [lo, hi] : null);
+// The point tile coordinates are relative to, and where the frame root transform is measured: the centre of the cube
+// in x and y, but the middle of the heights the points span. At the cube's own centre (22.6 km up for Lille) the
+// frame's x and y columns are measured 22.6 km above the ground, which stretched every horizontal distance by (R+h)/R:
+// 0.35 %, 1 m at 300 m from the centre, 100 m at the edge of Lille.
+const originOf = (rootBox, zRange) => [0, 1, 2].map((k) => (k === 2 && zRange ? (zRange[0] + zRange[1]) / 2 : (rootBox.min[k] + rootBox.max[k]) / 2));
 
 const fetchFull = fetchSource;
 // One contiguous range read of hierarchy.bin or octree.bin (the per-tile fetch — this is the streaming core), through the
@@ -40,8 +66,8 @@ const fetchFull = fetchSource;
 const rangeGet = readRange;
 // A Potree 1.x node's file and what decodes it, for a tile worker (see serveTileGlb).
 const raw1 = async (src, node) => { const raw = await src.readBytes(node); return raw ? { kind: '1', raw, node, spec: src.decodeSpec } : null; };
-const finishCtx = (nodes, rootBox, crs, spacingMeta, readTile) => {
-  const origin = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2);
+const finishCtx = (nodes, rootBox, crs, spacingMeta, readTile, zRange = null) => {
+  const origin = originOf(rootBox, zRange);
   const rootDiag = Math.hypot(rootBox.max[0]-rootBox.min[0], rootBox.max[1]-rootBox.min[1], rootBox.max[2]-rootBox.min[2]);
   // Spatial coord index for implicit tiling: coordKey "level-x-y-z" → node name; availability set.
   const byCoord = new Map(), avail = new Set();
@@ -53,7 +79,8 @@ const finishCtx = (nodes, rootBox, crs, spacingMeta, readTile) => {
     byCoord.set(key, name); avail.add(key);
     if (level > maxLevel) maxLevel = level;
   }
-  return { nodes, rootBox, origin, transform: georef(origin, crs), rootDiag, spacing: spacingMeta || rootDiag / 128, readTile, byCoord, avail, maxLevel };
+  return { nodes, rootBox, origin, zRange, ...placeCtx(origin, crs), rootDiag, spacing: spacingMeta || rootDiag / 128, readTile, byCoord, avail, maxLevel,
+           nodeOf: (name) => nodes.get(name), chunk: async (name) => (nodes.has(name) ? new Map() : null) };   // one chunk: the whole tree
 };
 
 // Azure-specific query inheritance: container/account SAS can authorize sibling blobs.
@@ -90,7 +117,8 @@ const getCtx = memoizeAsync(async (url) => {
       // with an implicitTiling block; each `.subtree` is generated on demand by loading ONLY the .hrc
       // chunk(s) covering that subtree's node block (no full-tree walk). `explicit` mode (opt-in) emits
       // external-tileset fragments per chunk instead. Geometry is per-node on demand either way.
-      const origin = [0,1,2].map(k => (src.rootBox.min[k] + src.rootBox.max[k]) / 2);
+      const tight = src.meta?.tightBoundingBox, zRange = zRangeOf(tight?.lz, tight?.uz);
+      const origin = originOf(src.rootBox, zRange);
       const rootDiag = Math.hypot(src.rootBox.max[0]-src.rootBox.min[0], src.rootBox.max[1]-src.rootBox.min[1], src.rootBox.max[2]-src.rootBox.min[2]);
       const availSet = new Set(), loadedChunks = new Set();
       const stepSize = src.stepSize;
@@ -164,7 +192,10 @@ const getCtx = memoizeAsync(async (url) => {
       // cache=hierarchy: load the WHOLE .hrc tree (every chunk) — full availability resident.
       const drainAll = async () => { await loadChunkRoots([chunkRootOf('r')], () => true); };
 
-      ctx = { lazy: true, src, origin, transform: georef(origin, src.crs), rootDiag,
+      ctx = { lazy: true, src, origin, ...placeCtx(origin, src.crs), rootDiag, zRange,
+              // curved placement reads the tree one .hrc chunk at a time: a chunk's nodes, and the roots of the chunks below it
+              nodeOf: (name) => src.nodes.get(name),
+              chunk: async (cr) => { const b = await loadOne(cr); return src.nodes.has(cr) ? new Map(b.map((x) => [x.name, x.box])) : null; },
               spacing: src.spacing || rootDiag / 128, rootBox: src.rootBox,
               maxLevel: 24,                       // generous cap; subtrees report 0 children at the real leaf level
               availSet, nameForCoord, ensureBlock, drainAll,
@@ -173,7 +204,8 @@ const getCtx = memoizeAsync(async (url) => {
       console.log(`[potree-live] (1.x lazy implicit) ${url} → .hrc chunked (stepSize=${stepSize}), georef=${!!ctx.transform}`);
     } else {
       // inline (1.4) layout → whole tiny hierarchy is in cloud.js already; build it eagerly.
-      ctx = { ...finishCtx(src.nodes, src.rootBox, src.crs, src.spacing, (name, only) => src.readNode(src.nodes.get(name), only)), src,
+      const tight = src.meta?.tightBoundingBox;
+      ctx = { ...finishCtx(src.nodes, src.rootBox, src.crs, src.spacing, (name, only) => src.readNode(src.nodes.get(name), only), zRangeOf(tight?.lz, tight?.uz)), src,
               rawTile: name => { const n = src.nodes.get(name); return n ? raw1(src, { name, box: n.box }) : null; } };
       console.log(`[potree-live] (1.4 inline) ${url} → ${src.nodes.size} nodes, georef=${!!ctx.transform}`);
     }
@@ -190,6 +222,8 @@ const getCtx = memoizeAsync(async (url) => {
     const firstBuf = await rangeGet(hierUrl, 0, firstChunkSize);
     const { nodes, proxies: pendingChunks2 } = parsePotree2Chunk(firstBuf, 'r', rootBox);
     const loadedChunks2 = new Set(['r']);
+    // chunk root → the roots of the chunks right below it, with their boxes (what a curved fragment ends on)
+    const chunkBounds2 = new Map([['r', new Map([...pendingChunks2].map(([k, p]) => [k, p.box]))]]);
 
     // Live coord→name index (maintained as chunks load).
     const byCoord2 = new Map();
@@ -218,6 +252,7 @@ const getCtx = memoizeAsync(async (url) => {
         const { nodes: nn, proxies: pp } = parsePotree2Chunk(buf, name, p.box);
         for (const [k, v] of nn) nodes.set(k, v);
         for (const [k, v] of pp) if (!loadedChunks2.has(k)) pendingChunks2.set(k, v);
+        chunkBounds2.set(name, new Map([...pp].map(([k, v]) => [k, v.box])));
         updateByCoord2(nn);
         loadedChunks2.add(name);
         pendingChunks2.delete(name);
@@ -261,6 +296,17 @@ const getCtx = memoizeAsync(async (url) => {
       }
     };
 
+    // The chunks on the way from the root to a node, loaded in turn until the node is in: a tile or fragment asked for
+    // by name before its chunk was read (a client that kept the tree across a server restart) is found all the same.
+    const ensurePath2 = async (name) => {
+      while (!nodes.has(name)) {
+        let best = null;
+        for (const k of pendingChunks2.keys()) if (name.startsWith(k) && (!best || k.length > best.length)) best = k;
+        if (!best) return;
+        await loadChunk2(best);
+      }
+    };
+
     // Availability of the loaded nodes: byCoord2 is kept up to date as chunks load, with the same keys and the
     // same numPoints > 0 rule, so a subtree request reads it rather than walking every loaded node again.
     const buildAvail2 = () => byCoord2;
@@ -271,10 +317,15 @@ const getCtx = memoizeAsync(async (url) => {
       return decodePotree2Node(meta, schema, n, await rangeGet(octreeUrl, n.byteOffset, n.byteSize), only);
     };
 
-    const origin2 = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2);
+    const posAttr = (meta.attributes || []).find((a) => a.name === 'position');
+    const zRange2 = zRangeOf(posAttr?.min?.[2], posAttr?.max?.[2]);
+    const origin2 = originOf(rootBox, zRange2);
     const rootDiag2 = Math.hypot(rootBox.max[0]-rootBox.min[0], rootBox.max[1]-rootBox.min[1], rootBox.max[2]-rootBox.min[2]);
-    ctx = { lazy2: true, nodes, pendingChunks2, ensureBlock2, drainAll2, buildAvail2, byCoord: byCoord2, schema, meta,
-            rootBox, origin: origin2, transform: georef(origin2, meta.projection || meta.crs || meta.wkt || null),
+    ctx = { lazy2: true, nodes, pendingChunks2, ensureBlock2, drainAll2, buildAvail2, ensurePath2, byCoord: byCoord2, schema, meta,
+            rootBox, origin: origin2, ...placeCtx(origin2, meta.projection || meta.crs || meta.wkt || null),
+            zRange: zRange2,
+            nodeOf: (name) => nodes.get(name),
+            chunk: async (name) => { await ensurePath2(name); return nodes.has(name) ? (chunkBounds2.get(name) ?? null) : null; },
             rootDiag: rootDiag2, spacing: meta.spacing || rootDiag2 / 128,
             maxLevel: 24,
             readTile,
@@ -315,25 +366,86 @@ function buildTilesetExplicit(ctx, urlParam) {
   return { asset: { version: '1.1' }, geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
-// Implicit octree: root box = full extent (centred at origin → 0); content/subtree templates use the
+// Implicit octree: root box = full extent (centred on the origin in x and y); content/subtree templates use the
 // "level-x-y-z" coord token; subtrees are built on the fly from the availability set.
 function buildTilesetImplicit(ctx, urlParam) {
   const { rootBox, origin, transform, rootDiag, spacing, maxLevel } = ctx;
   const h = [0,1,2].map(k => Math.max((rootBox.max[k] - rootBox.min[k]) / 2, 0.01));
-  const c = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2 - origin[k]);   // = 0
+  const c = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2 - origin[k]);   // 0 in x and y; z: the origin sits at the points' mid-height
   const box = [c[0],c[1],c[2], h[0],0,0, 0,h[1],0, 0,0,h[2]];
   return buildImplicitTileset({ box, rootGeometricError: rootDiag, contentGeometricError: spacing,
     maxLevel, subtreeLevels: SUBTREE_LEVELS, transform, urlParam });
 }
 
-async function serveTileGlb(ctx, name, colorsEnc, attrSpec = null) {
+// ── curved placement: an explicit tree, one hierarchy chunk per tileset ─────────────────────────────
+//
+// Each tile box is fitted to the node's PLACED box (copc-live's curvedBox: corners, or a 5×5 grid past 20 km, plus the
+// sag of the ellipsoid between samples), clipped to the heights the points span (ctx.zRange). A chunk's tree stops at
+// the roots of the chunks below it: each is a tile whose content is that chunk's own tileset (potreeFragment), with the
+// error of its parent, so a client refines into it whenever it would have shown the node. Tile transforms chain
+// through external tilesets, so a fragment has no transform of its own: its boxes are in the root frame too.
+
+/** A node box clipped to the heights the points span, as a sub-cube [x0,y0,z0, x1,y1,z1]. */
+function placedCube(ctx, b) {
+  let lo = b.min[2], hi = b.max[2];
+  if (ctx.zRange) { lo = Math.max(lo, ctx.zRange[0]); hi = Math.min(hi, ctx.zRange[1]); if (hi < lo) hi = lo; }
+  return [b.min[0], b.min[1], lo, b.max[0], b.max[1], hi];
+}
+
+/** The tree of one chunk, from its root `name`; `bounds` maps the roots of the chunks below to their boxes. */
+function curvedChunkTree(ctx, name, bounds, curved, urlParam, inFragment) {
+  const enc = encodeURIComponent(urlParam);
+  const ge = (depth) => ctx.spacing / 2 ** depth;
+  const box = (b) => curvedBox(placedCube(ctx, b), curved.toLocal);
+  // from the root tileset (/stream/tileset.json) or from a fragment (/stream/potree/node/<name>.json)
+  const tileUri = (n) => `${inFragment ? '../../' : ''}tile/${n}.glb?url=${enc}`;
+  const nodeUri = (n) => `${inFragment ? '' : 'potree/node/'}${n}.json?url=${enc}`;
+  const tileFor = (nm) => {
+    const node = ctx.nodeOf(nm);
+    const tile = { boundingVolume: { box: box(node.box) }, geometricError: ge(node.depth), refine: 'ADD' };
+    if (node.numPoints > 0) tile.content = { uri: tileUri(nm) };
+    const kids = [];
+    for (let c = 0; c < 8; c++) {
+      const cn = nm + c;
+      if (bounds.has(cn)) kids.push({ boundingVolume: { box: box(bounds.get(cn)) }, geometricError: ge(node.depth), refine: 'ADD', content: { uri: nodeUri(cn) } });
+      else if (ctx.nodeOf(cn)) kids.push(tileFor(cn));
+    }
+    if (kids.length) tile.children = kids;
+    return tile;
+  };
+  return tileFor(name);
+}
+
+async function curvedTileset(ctx, urlParam, curved) {
+  const bounds = await ctx.chunk('r');
+  const root = bounds && ctx.nodeOf('r') ? curvedChunkTree(ctx, 'r', bounds, curved, urlParam, false)
+    : { boundingVolume: { box: curvedBox(placedCube(ctx, ctx.rootBox), curved.toLocal) }, geometricError: ctx.spacing, refine: 'ADD' };
+  root.transform = curved.transform;
+  return { asset: { version: '1.1' }, geometricError: ctx.rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+}
+
+/**
+ * One hierarchy chunk of a curved tree, as an external tileset: its root is the chunk's root node `name`, its leaves the
+ * roots of the chunks below. Null when the placement asked for is not curved, or the chunk does not exist.
+ */
+export async function potreeFragment(url, name, opts = {}) {
+  if (!/^r[0-7]+$/.test(name)) return null;
+  const ctx = await getCtx(url);
+  const curved = curvedFor(ctx, opts.crs, curvedMode(opts), 'potree-live');
+  if (!curved) return null;
+  const bounds = await ctx.chunk(name);
+  if (!bounds || !ctx.nodeOf(name)) return null;
+  return { asset: { version: '1.1' }, geometricError: ctx.spacing / 2 ** (name.length - 2), root: curvedChunkTree(ctx, name, bounds, curved, url, true) };
+}
+
+async function serveTileGlb(ctx, name, colorsEnc, attrSpec = null, curved = null, sc = null) {
   // Eager ctx has a full node map to gate on; lazy ctx (1.x .hrc) has no map — rely on readTile
   // returning null for a missing/empty node.
   if (ctx.nodes) { const node = ctx.nodes.get(name); if (!node || !node.numPoints) return null; }
   const here = async () => {
     // 2.0: range read+decode; 1.x: per-node fetch+decode. Only the scalar attributes the tile will carry are decoded.
     const data = await ctx.readTile(name, wantedAttributeNames(attrSpec));
-    const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec });
+    const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec, toLocal: curved?.toLocal ?? null, subCube: sc });
     return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null;   // wrapped, not copied
   };
   const pool = tilePoolFor(TILE_TASKS);
@@ -348,11 +460,11 @@ async function serveTileGlb(ctx, name, colorsEnc, attrSpec = null) {
   if (t.raw.length < INLINE_BYTES && !(t.kind === '1' ? t.spec.isLaz : t.schema.isBrotli)) {
     const only = wantedAttributeNames(attrSpec);
     const data = t.kind === '2' ? decodePotree2Node(t.meta, t.schema, t.node, t.raw, only) : await decodePotree1Node(t.spec, t.node, t.raw, only);
-    const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec });
+    const glb = await potreeDataGlb(data, { origin: ctx.origin, colors: colorsEnc, attributes: attrSpec, toLocal: curved?.toLocal ?? null, subCube: sc });
     return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : null;
   }
   const raw = ownBytes(t.raw);
-  const glb = await runTileTaskOr(pool, TILE_TASKS, 'potreeTileTask', { ...t, raw, origin: ctx.origin, colors: colorsEnc, attributes: attrSpec }, [raw.buffer], here);
+  const glb = await runTileTaskOr(pool, TILE_TASKS, 'potreeTileTask', { ...t, raw, origin: ctx.origin, colors: colorsEnc, attributes: attrSpec, curved: curved?.spec ?? null, subCube: sc }, [raw.buffer], here);
   return !glb || Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
 }
 
@@ -417,12 +529,13 @@ export async function potreeTileset(url, opts = {}) {
 }
 async function potreeTilesetInner(url, opts) {
   const ctx = await getCtx(url);
+  const curved = curvedFor(ctx, opts.crs, curvedMode(opts), 'potree-live');
   const eager = opts.hierarchy === 'eager';
   if (eager) progressStart(url, 'Potree hierarchy drain (cache=hierarchy)');   // reported via /progress?key=url
   if (eager && ctx.drainAll2) await ctx.drainAll2();        // Potree 2.0 eager hierarchy (all chunks)
   if (eager && ctx.drainAll)  await ctx.drainAll();         // Potree 1.x eager hierarchy (all .hrc)
   if (eager) progressDone(url);
-  else if (!eager) {                                        // cache=none: background prefetch
+  else if (!curved) {                                       // cache=none: background prefetch (of implicit subtree blocks: not for a curved tree)
     const pf = opts.prefetch ?? 1;                          // 0 = none · N = N levels · -1 = all
     const drain = ctx.drainAll2 || ctx.drainAll;
     if (pf === -1 && drain) drain().catch(e => console.warn(`[potree-live] background drain failed: ${e.message}`));
@@ -433,9 +546,13 @@ async function potreeTilesetInner(url, opts) {
       else if (ctx.ensureBlock) Promise.resolve().then(() => ctx.ensureBlock('r', 0, SUBTREE_LEVELS * pf)).catch(bg);                      // 1.x
     }
   }
-  if (ctx.lazy)   // 1.x .hrc: implicit by default (lazy subtrees); explicit = full materialization (drains every chunk)
-    return withCrsOverride(opts.tiling === 'explicit' ? buildTilesetExplicit1x(ctx, url) : buildTilesetImplicit(ctx, url), ctx, opts.crs, 'potree-live');
-  return withCrsOverride(opts.tiling === 'explicit' ? buildTilesetExplicit(ctx, url) : buildTilesetImplicit(ctx, url), ctx, opts.crs, 'potree-live');
+  // curved: the explicit tree of the first hierarchy chunk (curvedTileset); its root transform already holds any &crs=
+  if (curved) return curvedTileset(ctx, url, curved);
+  // 1.x .hrc: implicit by default (lazy subtrees); explicit = full materialization (drains every chunk)
+  const ts = ctx.lazy ? (opts.tiling === 'explicit' ? await buildTilesetExplicit1x(ctx, url) : buildTilesetImplicit(ctx, url))
+    : (opts.tiling === 'explicit' ? buildTilesetExplicit(ctx, url) : buildTilesetImplicit(ctx, url));
+  if (opts.placement === 'none') { delete ts.root.transform; return ts; }   // source coordinates, local to the origin
+  return withCrsOverride(ts, ctx, opts.crs, 'potree-live');
 }
 // The whole hierarchy into the cached ctx, for /stream's cache=refine (started when a client first
 // refines below the root). Same drain as cache=hierarchy, without a request waiting on it.
@@ -450,9 +567,20 @@ export async function potreeTile(url, token, opts = {}) {
   const ctx = await getCtx(url);
   // token is a Potree name ("r012", explicit) or a "level-x-y-z" coord (implicit). Lazy ctx resolves
   // coords by box-containment (nameForCoord); lazy2/eager ctx uses the byCoord map (populated as chunks load).
-  const name = /^[r0-7]+$/.test(token) ? token
+  const byName = /^[r0-7]+$/.test(token);
+  const name = byName ? token
     : (ctx.lazy ? ctx.nameForCoord(...token.split('-').map(Number)) : ctx.byCoord?.get(token));
-  return name ? serveTileGlb(ctx, name, opts.colors, opts.attributes) : null;
+  if (!name) return null;
+  if (byName && ctx.ensurePath2) await ctx.ensurePath2(name);   // 2.0: a node whose chunk is not read yet
+  // curved: the node's box, for the grid its points are placed through (&crs= / &placement= ride on the tile URL)
+  const curved = curvedFor(ctx, opts.crs, curvedMode(opts), 'potree-live');
+  let sc = null;
+  if (curved) {
+    const box = ctx.lazy ? ctx.src.boxOf(name) : ctx.nodeOf(name)?.box;
+    if (!box) return null;
+    sc = placedCube(ctx, box);
+  }
+  return serveTileGlb(ctx, name, opts.colors, opts.attributes, curved, sc);
 }
 // A subtree is built once per dataset (keptSubtree): when its hierarchy chunks are in, its availability is final. Each
 // request used to walk the chunks of its block again and rebuild the buffer, 585 key lookups, on the server's thread.

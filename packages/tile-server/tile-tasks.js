@@ -38,12 +38,14 @@ export async function copcTileTask({ compressed, header, eb, pointCount, origin,
 
 /**
  * @param {{kind:'2'|'1', raw:Uint8Array, node:object, origin:number[], colors?:string, attributes?:string|null,
- *          meta?:{scale:number[],offset:number[]}, schema?:object, spec?:object}} a
+ *          meta?:{scale:number[],offset:number[]}, schema?:object, spec?:object,
+ *          curved?:{origin:number[],crs:string,transform:number[],geoid?:boolean}|null, subCube?:number[]}} a
  *   kind '2': Potree 2.0 (`meta`, `schema`, node { numPoints }); kind '1': Potree 1.x (`spec`, node { name, box }).
+ *   `curved` + `subCube` (the node's box) for a curved placement, as for COPC.
  */
-export async function potreeTileTask({ kind, raw, node, origin, colors, attributes, meta, schema, spec }) {
+export async function potreeTileTask({ kind, raw, node, origin, colors, attributes, meta, schema, spec, curved, subCube }) {
   const bytes = asBuffer(raw);
   const only = wantedAttributeNames(attributes);            // a tile that carries no scalar attribute decodes none
   const data = kind === '2' ? decodePotree2Node(meta, schema, node, bytes, only) : await decodePotree1Node(spec, node, bytes, only);
-  return potreeDataGlb(data, { origin, colors, attributes });
+  return potreeDataGlb(data, { origin, colors, attributes, toLocal: curved ? localizerFor(curved) : null, subCube });
 }

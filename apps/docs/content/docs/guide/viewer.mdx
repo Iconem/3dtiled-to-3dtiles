@@ -337,7 +337,8 @@ are the picker's job, and every one of them is a URL (`&only=`, `&format=`, `&la
 The checkbox beside **Terrain** draws the globe at all: untick it for datasets that sit under the
 terrain, or to look at a cloud from below. The globe goes in place, the loaded tileset and the terrain
 choice are untouched. The *curved:* select
-(COPC and Aggregate) overrides the server's ellipsoid placement rule, see the meta-tilesets guide.
+(COPC, Potree and Aggregate) overrides the server's ellipsoid placement rule, see the meta-tilesets guide.
+The server also takes `&placement=none` (source coordinates, no root transform), which the select does not offer.
 
 **📂 manifest…**, in the same row, loads your own set manifest from a local file, for example the
 Iconem share-link list on a deployment that does not have it, and adds it as a pill before *Open

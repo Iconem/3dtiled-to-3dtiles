@@ -31,6 +31,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **I3S: normals of geographic layers.** They are stored in Earth-centred axes and were read as east-north-up, so
   Dresden's LOD3 roofs were shaded as if tilted by 90° minus the latitude (39°). Rotated into the tile's frame, they
   now match the geometry; fixed in `/stream` and in the offline converter.
+### Added — 2026-12-06 (night)
+- **Potree clouds are placed three ways, as COPC is: `&placement=none|frame|curved`.** `none` leaves the points in
+  source coordinates with no root transform (a `&lon=&lat=` placement still applies). `frame` is the old behaviour:
+  one root transform from the CRS, points on the tangent plane. `curved` places every point on the ellipsoid through
+  proj4, as COPC has done past 20 km since October. Without the parameter, a cloud wider than 20 km is curved and a
+  smaller one framed; `&curved=on|off` still works as an alias. Tile URLs carry `&placement=`. COPC and `/aggregate`
+  take the same parameter (a mosaic forwards it to its COPC and Potree children).
+- **A curved Potree tree is read one hierarchy chunk at a time.** Its root tileset is the first chunk; each chunk below
+  is an external tileset at `/stream/potree/node/<name>.json`, read when a client refines into it. COPC drains its
+  hierarchy for a curved tree, but a national Potree cloud has millions of nodes (Lille's `hierarchy.bin` is 249 MB).
+  Boxes are fitted to each node's placed corners, clipped to the heights the points span. Works for Potree 2.0 and
+  for 1.x with an `.hrc` hierarchy, on the server's thread and on tile workers.
+- Measured on Lille's 22.7 billion points (EPSG:2154): the curved root tileset in 0.45–0.6 s cold, a chunk in
+  30–40 ms. A point 28.6 km from the centre sits 64.0 m lower in `curved` than in `frame` (d²/2R: 64.3 m); near the
+  centre the two agree to 1 cm. Strasbourg's 2022 IGN cloud (EPSG:3948): 101.5 m at 36 km.
+- **Potree heights above sea level get the EGM96 geoid**, as COPC's do, when the cloud's WKT has such a vertical part.
+- The viewer's *curved:* select shows for Potree too.
+
+### Fixed — 2026-12-06 (night)
+- **A framed Potree cloud was 0.35 % too wide.** Potree's octree is a cube, as tall as it is wide, and the tile
+  origin sat at its centre: 22.6 km above the ground for Lille. The frame's x and y columns were measured there, which
+  stretched every horizontal distance by (R+h)/R: 1 m at 300 m from the centre, 100 m at the edge of Lille. The origin
+  now sits at the middle of the heights the points span (`metadata.json`'s position range, `cloud.js`'s tight box).
+- A Potree 1.x `&tiling=explicit` tree with an `&crs=` override threw: the override was applied before the tree was
+  built.
+- No LCC change: the LCC and LCC2 samples are all site-scale (largest root box: Tunis, 325 × 183 m; Guan Temple,
+  161 × 279 m), well under the 20 km where the tangent plane starts to matter.
 
 ### Added — 2026-12-06
 - **Heights above sea level are placed right.** Most ArcGIS integrated meshes store heights above sea level (vertical

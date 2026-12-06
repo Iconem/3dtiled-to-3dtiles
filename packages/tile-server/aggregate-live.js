@@ -30,7 +30,7 @@ import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.js';
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
-import { llhToEcef, ecefToLlh, curvedParam, httpStatusOf, geRuleParam } from '../core/index.js';
+import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
@@ -1537,10 +1537,10 @@ export async function handleAggregate(req, res, u) {
     ({ ttlMs, items } = sel);
     // &latest=1 needs every dataset's footprint, so it runs after selection, on the cached child roots.
     if (sel.latest) items = await keepLatest(items, ttlMs);
-    // &curved=on|off: every /stream child of this server carries it (copc-live's ellipsoid placement
-    // rule); the child URLs change, so the mosaic cache key does too.
-    const curved = curvedParam(u.searchParams.get('curved'));
-    if (curved) items = items.map((it) => /\/stream\/tileset\.json\?/.test(it.url) ? { ...it, url: `${it.url}&curved=${curved}` } : it);
+    // &placement=none|frame|curved (or the older &curved=on|off): every /stream child of this server carries it
+    // (the ellipsoid placement rule of copc and potree); the child URLs change, so the mosaic cache key does too.
+    const pointPlacement = placementParam(u.searchParams.get('placement'), u.searchParams.get('curved'));
+    if (pointPlacement) items = items.map((it) => /\/stream\/tileset\.json\?/.test(it.url) ? { ...it, url: `${it.url}&placement=${pointPlacement}` } : it);
     const urls = items.map((it) => it.url);
     // `name` (NAME semantic) falls back to the scene, then to a readable piece of the URL: never a share-link token
     const labels = Object.fromEntries(items.map((it) => [it.url, {
@@ -1548,8 +1548,8 @@ export async function handleAggregate(req, res, u) {
       provider: it.provider, attribution: it.attribution, country: it.country ?? null,
     }]));
 
-    // Baked bounds are trusted unless the request forces a re-read (&ttl=0) or changes placement (&curved=).
-    const known = ttlMs > 0 && !curved ? Object.fromEntries(items.filter((it) => it.bounds).map((it) => [it.url, it.bounds])) : {};
+    // Baked bounds are trusted unless the request forces a re-read (&ttl=0) or changes placement (&placement=, &curved=).
+    const known = ttlMs > 0 && !pointPlacement ? Object.fromEntries(items.filter((it) => it.bounds).map((it) => [it.url, it.bounds])) : {};
     // Platform alignments carried by manifest entries (shift, Google / Cesium offsets): leaf transforms.
     const placements = Object.fromEntries(items.filter((it) => it.placement).map((it) => [it.url, it.placement]));
     key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title, placements });
