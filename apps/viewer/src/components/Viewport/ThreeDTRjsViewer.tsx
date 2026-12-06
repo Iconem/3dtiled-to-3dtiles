@@ -124,6 +124,15 @@ dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5
 const DECODE_WORKERS = Math.max(4, Math.min(8, Math.floor((navigator.hardwareConcurrency || 8) / 2)));
 dracoLoader.setWorkerLimit(DECODE_WORKERS);
 
+// Draco-compressed point tiles (.pnts with 3DTILES_draco_point_compression, Tokyo's open aerial clouds): 3DTRjs's
+// PNTSLoader asks its manager for a `.drc` handler, which no plugin registers. This one hands it the same DRACOLoader.
+const DRC = /\.drc$/i;   // one object: LoadingManager.removeHandler finds a handler by its regex's identity
+class DracoPntsPlugin {
+  tiles: any = null;
+  init(tiles: any) { this.tiles = tiles; tiles.manager?.addHandler(DRC, dracoLoader); }
+  dispose() { this.tiles?.manager?.removeHandler(DRC); }
+}
+
 // KTX2/BasisU-textured content (Bing 3D is the one that surfaced it: "THREE.GLTFLoader: setKTX2Loader
 // must be called before loading KTX2 textures") needs a KTX2Loader too — unlike dracoLoader, it can't be
 // a plain module-level singleton: `detectSupport(renderer)` needs the actual WebGLRenderer instance to
@@ -2394,6 +2403,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           <TilesPlugin plugin={Tiles3tzPlugin as any} />
           {isGoogleData && <TilesPlugin plugin={GoogleCloudAuthPlugin as any} args={{ apiToken: GOOGLE_MAPS_API_KEY, autoRefreshToken: true } as any} />}
           <TilesPlugin plugin={GLTFExtensionsPlugin as any} args={gltfArgs as any} />
+          <TilesPlugin plugin={DracoPntsPlugin as any} />
           {/* point sprites: shape, min/max size, EDL — the same plugin the potree lab and the native
               Potree leaves use, so one sidebar block drives all of them */}
           {!isSplat && <TilesPlugin plugin={PointCloudEffectsPlugin as any} args={effectsArgs as any} />}

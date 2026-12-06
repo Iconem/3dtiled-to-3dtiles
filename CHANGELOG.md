@@ -22,8 +22,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Palmyra 3D in `heritage-meshes`**: IIMK RAS's model of the whole site (20 GB) and four of its monuments, as 3D
   Tiles from Agisoft Cloud through `/proxy`.
 - **Slides:** one more page, on large I3S layers read on demand, any CRS and the geoid.
+- **NSW Spatial Services' 40 reality meshes stream** (Sydney, Newcastle, Bathurst, Orange …, CC BY 4.0). Their layers
+  answer only with three CloudFront cookies, which the service JSON hands to any visitor. The source reader now keeps
+  a jar per service and renews it before it expires or after a 403. In `photomeshes-world`, with Salzburg's city mesh
+  (its new address) and three towns of Caldas, Colombia: 722 entries.
+- **A new `japan-pointclouds` set: 103 colour aerial point clouds** of Tokyo, Shizuoka and the Noto peninsula
+  (CC BY 4.0). Their buckets answer only requests that name the Tokyo Digital Twin viewer as referring page:
+  `/proxy` adds that header for those two hosts. In the desktop app's list and as a viewer preset.
+- **Viewer: Draco-compressed point tiles** (`.pnts` with `3DTILES_draco_point_compression`) decode: 3DTRjs's point
+  loader asks for a `.drc` handler, which the viewer now registers.
 
 ### Fixed — 2026-12-06
+- Two aggregate tests read the set list through a child process with Node's default 1 MB output buffer, which the
+  list now exceeds.
 - Baked bounds of every I3S set redone: North Rhine-Westphalia's still had raw UTM coordinates from before projected
   layers were placed, and every sea-level layer moves up by its geoid height.
 

@@ -98,7 +98,7 @@ function request(env, url) {
     const res = { writeHead(s) { status = s; return res; }, setHeader() {}, write(c) { out += c; return true; }, end(c) { if (c) out += c; process.stdout.write(JSON.stringify({ status, body: out })); process.exit(0); } };
     await handleAggregate(req, res, new URL(${JSON.stringify(url)}, 'http://test'));`;
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, ...env }, timeout: 20000 }, (err, stdout) => {
+    execFile(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, ...env }, timeout: 20000, maxBuffer: 64 << 20 }, (err, stdout) => {
       if (err && !stdout) return reject(err);
       try { resolve(JSON.parse(stdout)); } catch { reject(new Error(`no answer: ${stdout}`)); }
     });

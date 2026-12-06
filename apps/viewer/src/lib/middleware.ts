@@ -186,6 +186,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-iconem-open', label: '🧩 Iconem — demo (Angkor + Geghard)', type: 'mesh', url: agg('set=iconem-open&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-open' },
       { id: 'agg-open', label: '🧩 Open data — RESOURCES.md + Aerometrex + flai + Vexcel', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
+      { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (103: Tokyo, Shizuoka, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
       { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide (115, ArcGIS Online)', type: 'splat', url: agg('set=splats-world&nest=geodetic') },
     ];
   }

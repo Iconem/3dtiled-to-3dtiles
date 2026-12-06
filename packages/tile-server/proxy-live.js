@@ -51,6 +51,18 @@ function withoutKey(url) {
   } catch { return url; }
 }
 
+/**
+ * Hosts that answer only requests carrying their own viewer as the referring page. Tokyo's open-data buckets (CC BY 4.0
+ * point clouds of Tokyo, Shizuoka and the Noto peninsula) are behind an S3 bucket policy on the Referer of the Tokyo
+ * Digital Twin viewer, and send open CORS once it passes. No login, cookie or token is involved.
+ */
+const TOKYO_VIEWER = 'https://3dview.tokyo-digitaltwin.metro.tokyo.lg.jp/';
+const HOST_HEADERS = {
+  'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
+  'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
+};
+const hostHeaders = (url) => { try { return HOST_HEADERS[new URL(url).hostname]; } catch { return undefined; } };
+
 const isAbsUri = (u) => /^https?:\/\//i.test(u);
 function resolveUri(uri, srcUrl) {
   if (isAbsUri(uri)) return uri;
@@ -82,7 +94,7 @@ export async function handleProxy(req, res, u) {
   if (!/^https?:\/\//i.test(url)) { sendErr(res, 400, 'url must be absolute http(s)'); return true; }
 
   try {
-    const upstream = await fetch(withKey(url));
+    const upstream = await fetch(withKey(url), { headers: hostHeaders(url) });
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
     const buf = Buffer.from(await upstream.arrayBuffer());
 

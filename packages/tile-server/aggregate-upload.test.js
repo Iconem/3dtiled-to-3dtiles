@@ -23,7 +23,7 @@ function request(env, method, url, body = null) {
     await handleAggregate(req, res, new URL(${JSON.stringify(url)}, 'http://test'));
     setTimeout(() => { process.stdout.write(JSON.stringify({ status, body: out })); process.exit(0); }, 3000).unref();`;
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, ...env }, timeout: 20000 }, (err, stdout) => {
+    execFile(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, ...env }, timeout: 20000, maxBuffer: 64 << 20 }, (err, stdout) => {
       if (err && !stdout) return reject(err);
       try { resolve(JSON.parse(stdout)); } catch { reject(new Error(`no answer: ${stdout}`)); }
     });

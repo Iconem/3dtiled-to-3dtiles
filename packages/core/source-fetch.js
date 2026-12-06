@@ -167,6 +167,27 @@ async function readLocalSource(url, headers) {
 }
 
 /**
+ * Hosts that hand any visitor a signed cookie, per service, from an anonymous read of the service's own JSON: NSW Spatial
+ * Services' scene layers answer 403 to any other read without the three CloudFront cookies (valid an hour, scoped to one
+ * service). The jar is kept per service and asked again before it expires or after a 403. No login is involved.
+ */
+const COOKIE_HOSTS = { 'portal.spatial.nsw.gov.au': /^(https:\/\/[^/]+\/i3s\/rest\/services\/.+?\/SceneServer)(?=$|[/?])/i };
+const cookieJars = new Map();               // service base → { cookie, expires }
+async function signedCookie(url, renew = false) {
+  const re = COOKIE_HOSTS[new URL(url).host];
+  const base = re && re.exec(url)?.[1];
+  if (!base) return null;
+  const kept = cookieJars.get(base);
+  if (kept && !renew && kept.expires > Date.now()) return kept.cookie;
+  const r = await fetch(`${base}?f=json`);
+  await r.arrayBuffer().catch(() => {});
+  const cookie = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
+  cookieJars.set(base, { cookie, expires: Date.now() + 50 * 60_000 });
+  return cookie || null;
+}
+export const __cookieHostTest = { signedCookie, cookieJars };
+
+/**
  * One GET with the cap, the status check and the retries → { status, headers, body: Buffer }. `ok(status)` says which answers
  * are data, default 2xx. `timeoutMs` covers the whole read, default none: a full download may rightly take long, and undici
  * already gives up on a socket that stays silent.
@@ -174,8 +195,13 @@ async function readLocalSource(url, headers) {
 export async function requestSource(url, { headers, signal, attempts = 3, timeoutMs = null, ok = (s) => s >= 200 && s < 300 } = {}) {
   if (/^file:/i.test(url)) { signal?.throwIfAborted(); return readLocalSource(url, headers); }
   const host = new URL(url).host;
+  let renewCookie = false;
   for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted();
+    if (COOKIE_HOSTS[host]) {
+      const cookie = await signedCookie(url, renewCookie);
+      if (cookie) headers = { ...headers, Cookie: cookie };
+    }
     const release = await acquire(host);
     let err;
     try {
@@ -210,6 +236,8 @@ export async function requestSource(url, { headers, signal, attempts = 3, timeou
     } catch (e) { err = e; }
     finally { release(); }
     if (signal?.aborted || err.rangeIgnored) throw err;
+    // an expired or missing signed cookie: ask for a new one once, then read again
+    if (err.status === 403 && COOKIE_HOSTS[host] && !renewCookie) { renewCookie = true; continue; }
     err.transient = isTransient(err);
     if (!isAbsent(err.status)) noteOutcome(host, err.transient);
     if (!err.transient || attempt >= attempts) throw err;
