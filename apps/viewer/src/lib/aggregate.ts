@@ -251,7 +251,7 @@ const describe = (set: string, text: string): UploadedSet => {
     const entries: any[] = Array.isArray(m) ? m : m?.entries ?? [];
     label = (!Array.isArray(m) && m?.label) || label;
     count = entries.length;
-    pointsOnly = count > 0 && entries.every((e) => e?.format === 'potree' || e?.format === 'copc');
+    pointsOnly = count > 0 && entries.every((e) => e?.format === 'potree' || e?.format === 'copc' || e?.format === 'ept');
   } catch { /* unreadable: still a pill, the server decides */ }
   return { set, label, count, url: uploadedSetUrl(set), pointsOnly };
 };
@@ -296,7 +296,7 @@ export async function uploadManifest(file: File): Promise<UploadedSet> {
   const res = await postManifest(text);
   try { localStorage.setItem(UPLOAD_KEY(res.set), text); }
   catch { /* over quota: the mosaic still works, it just won't survive a server restart */ }
-  const up = { ...res, url: uploadedSetUrl(res.set), pointsOnly: entries.length > 0 && entries.every((e) => e?.format === 'potree' || e?.format === 'copc') };
+  const up = { ...res, url: uploadedSetUrl(res.set), pointsOnly: entries.length > 0 && entries.every((e) => e?.format === 'potree' || e?.format === 'copc' || e?.format === 'ept') };
   transient.set(res.set, up);                 // listed even when localStorage refused it
   uploadsChanged();
   return up;

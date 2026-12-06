@@ -3,6 +3,8 @@
  * context, so that it runs the same on the server's thread (copc-live.js, potree-live.js) and on a tile worker
  * (tile-tasks.js, behind TILED_WORKERS).
  */
+import { zstdDecompressSync } from 'node:zlib';
+import { Las } from 'copc';
 import { buildPointsGlb, wantedAttributes, pickAttributes, POINT_ATTRIBUTES, curvedTileLocalizer, lasRecords, readLasField, LAS_RGB } from '../core/index.js';
 
 /**
@@ -41,8 +43,11 @@ export function lasScalarAttributes(view, keys = Object.keys(POINT_ATTRIBUTES), 
  *   `toLocal` + `subCube` (the node's cube) for a curved placement; otherwise points are relative to `origin`.
  *   `records`: the decompressed records the view was made of, with the file's header and extra-bytes list. Positions,
  *   colours and attributes are then read from them directly; the tile is the same, byte for byte.
+ *   `rgb8`: what 16-bit colours hold. true: 8-bit values (0–255), stored as bytes. 'auto': 8-bit when no value of the
+ *   tile passes 255, and no colour at all (white) when every value is 0. 'none': no colour. Absent: full 16-bit
+ *   values, as COPC writes them.
  */
-export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes = null, toLocal = null, subCube = null, records = null }) {
+export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes = null, toLocal = null, subCube = null, records = null, rgb8 = false }) {
   const n = view.pointCount, [ox, oy, oz] = origin;
   const rec = lasRecords(records, n);
   const direct = rec && !rec.own.has('X') && !rec.own.has('Y') && !rec.own.has('Z');
@@ -64,7 +69,7 @@ export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes 
   }
   // Colours stay the integers the file stores (RGB, 16 bits in every LAS format): buildPointsGlb takes them to COLOR_0.
   const d = view.dimensions; let colors = null;
-  if (d.Red && d.Green && d.Blue) {
+  if (d.Red && d.Green && d.Blue && rgb8 !== 'none') {
     colors = d.Red.size === 2 ? new Uint16Array(n * 3) : new Uint8Array(n * 3);
     const at = rec && !rec.own.has('Red') && !rec.own.has('Green') && !rec.own.has('Blue') ? LAS_RGB[rec.pdrf] : undefined;
     if (at !== undefined && d.Red.size === 2) {
@@ -73,6 +78,12 @@ export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes 
     } else {
       const gr = view.getter('Red'), gg = view.getter('Green'), gb = view.getter('Blue');
       for (let i = 0; i < n; i++) { colors[i*3]=gr(i); colors[i*3+1]=gg(i); colors[i*3+2]=gb(i); }
+    }
+    if (rgb8 && colors instanceof Uint16Array) {
+      let max = 0;
+      if (rgb8 === 'auto') for (let i = 0; i < colors.length; i++) if (colors[i] > max) max = colors[i];
+      if (rgb8 === 'auto' && max === 0) colors = null;            // an RGB field nobody filled: white, not black
+      else if (max <= 255) { const c8 = new Uint8Array(colors.length); for (let i = 0; i < colors.length; i++) c8[i] = colors[i] > 255 ? 255 : colors[i]; colors = c8; }
     }
   }
   // No RGB: white (colors = null), which reads well under eye-dome lighting. Intensity as grey used to
@@ -91,4 +102,55 @@ export async function potreeDataGlb(data, { origin, colors: colorsEnc, attribute
   if (!data || !data.count) return null;
   const { positions, colors, count, attributes } = data;
   return buildPointsGlb(positions, colors, count, { origin, colors: colorsEnc, attributes: pickAttributes(attributes, attrSpec) });   // core applies the (E,U,−N) Y-up swizzle
+}
+
+// ── EPT ──────────────────────────────────────────────────────────────────────────────────────────
+
+const BIN_READ = {
+  signed: { 1: 'getInt8', 2: 'getInt16', 4: 'getInt32', 8: 'getBigInt64' },
+  unsigned: { 1: 'getUint8', 2: 'getUint16', 4: 'getUint32', 8: 'getBigUint64' },
+  float: { 4: 'getFloat32', 8: 'getFloat64' },
+};
+
+/**
+ * A point view over the records of an EPT `binary` tile: the dimensions of `schema`, packed in its order, little
+ * endian, with `scale` and `offset` applied where the schema gives them. The same `dimensions` and `getter` a
+ * Las.View has, which is all copcViewGlb and lasScalarAttributes read without records.
+ */
+export function eptBinaryView(bytes, schema) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const stride = schema.reduce((a, d) => a + d.size, 0);
+  const pointCount = stride > 0 ? Math.floor(u8.byteLength / stride) : 0;
+  const dimensions = {};
+  let at = 0;
+  for (const d of schema) {
+    const read = BIN_READ[d.type]?.[d.size];
+    if (read) dimensions[d.name] = { name: d.name, type: d.type, size: d.size, at, read, scale: d.scale ?? 1, offset: d.offset ?? 0 };
+    at += d.size;
+  }
+  const getter = (name) => {
+    const d = dimensions[name];
+    if (!d) throw new Error(`no dimension ${name}`);
+    const { at, read, scale, offset } = d, big = d.size === 8 && d.type !== 'float';
+    return big ? (i) => Number(dv[read](i * stride + at, true)) * scale + offset : (i) => dv[read](i * stride + at, true) * scale + offset;
+  };
+  return { pointCount, dimensions, getter };
+}
+
+/**
+ * One EPT tile's file (`ept-data/<key>.laz`, `.bin` or `.zst`) → GLB bytes. A LAZ tile is a whole LAS file: its own
+ * header gives the record format and the scale; a binary one is read through the schema of ept.json.
+ * @param {Uint8Array} bytes
+ * @param {{dataType:'laszip'|'binary'|'zstandard', schema:object[], rgb8?:boolean|'auto', origin:number[], colors?:string,
+ *          attributes?:string|null, toLocal?:Function|null, subCube?:number[]|null}} o
+ */
+export async function eptTileGlb(bytes, { dataType, schema, ...o }) {
+  if (dataType === 'laszip') {
+    const header = Las.Header.parse(bytes);
+    const buffer = await Las.PointData.decompressFile(bytes);
+    return copcViewGlb(Las.View.create(buffer, header), { ...o, records: { buffer, header } });
+  }
+  const raw = dataType === 'zstandard' ? new Uint8Array(zstdDecompressSync(bytes)) : bytes;
+  return copcViewGlb(eptBinaryView(raw, schema), o);
 }

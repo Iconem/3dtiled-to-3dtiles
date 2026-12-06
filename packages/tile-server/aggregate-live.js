@@ -1037,7 +1037,7 @@ const aggregateCached = ttlCache(async (key) => {
 // that must never be committed — and because hundreds of them could not travel in a query string
 // anyway (that would blow straight past the HTTP header size limit).
 //
-// Manifest shape: { label, unlisted?, entries: [{ url, format: 'potree'|'copc'|'3dtiles', name?, project?, scene? }] }
+// Manifest shape: { label, unlisted?, entries: [{ url, format: 'potree'|'copc'|'ept'|'3dtiles', name?, project?, scene? }] }
 //
 // `unlisted: true` keeps a set out of demo.json and out of every "try one of …" message: only who knows
 // its file name can open it. That makes a durable private mosaic: put the manifest on the server under
@@ -1285,7 +1285,7 @@ async function handleDraft(req, res, u, origin) {
 const UPLOAD_MAX = 50;
 const UPLOAD_TTL_MS = 7 * 24 * 3600 * 1000;       // a week since the mosaic was last opened
 const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
-const UPLOAD_FORMATS = new Set(['potree', 'copc', '3dtiles']);
+const UPLOAD_FORMATS = new Set(['potree', 'copc', 'ept', '3dtiles']);
 const uploads = new Map();                         // name → { at, set }; Map order = LRU order
 const UPLOAD_NAME = /^upload-[0-9a-f]{32}$/;
 // Mirrored to disk, so a restart or a new image keeps every link alive. The file holds share links:
@@ -1807,7 +1807,7 @@ function selectChildren(req, u, sets) {
   //
   // Matching is a case-insensitive substring over the child URL, repeatable, `only` before `exclude`.
   // Substring rather than regex on purpose: these go in query strings that people edit by hand.
-  // &format=potree|copc|3dtiles (repeatable) — "only the 3D Tiles", "only the point clouds", … without
+  // &format=potree|copc|ept|3dtiles (repeatable) — "only the 3D Tiles", "only the point clouds", … without
   // maintaining a manifest per variant.
   const formats = u.searchParams.getAll('format').flatMap(s => s.split(',')).map(s => s.trim().toLowerCase()).filter(Boolean);
   if (formats.length) items = items.filter(it => formats.includes(it.fmt));

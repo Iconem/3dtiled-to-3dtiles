@@ -117,6 +117,15 @@ export const FORMATS: FormatMeta[] = [
     { id: 'eiffel', label: 'Eiffel', src: 'https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0648_6863_PTS_LAMB93_IGN69.copc.laz', out: 'output/copc/eiffel-3dtiles-from-copc' },
     { id: 'texas', label: 'Texas', src: 'https://data.opengeos.org/USGS_LPC_TX_CoastalRegion_2018_A18_stratmap18-50cm-2995201a1.copc.laz', out: 'output/copc/texas-3dtiles-from-copc' },
   ] },
+  // EPT (Entwine Point Tile): an ept.json beside its hierarchy pages and one LAZ file per octree node, read in place
+  // (ept-live.js). City-wide LiDAR published by public bodies, all three placed on the ellipsoid (wider than 20 km).
+  // Nothing to convert offline (STREAM_ONLY_FORMATS).
+  { fmt: 'ept', icon: '🌐', label: 'EPT', type: 'pointcloud', octree: true, stream: true, assets: [
+    { id: 'ept-sao-paulo', label: 'São Paulo, colour LiDAR (PMSP, 31.7G) ⬀', src: 'https://ept-m3dc-pmsp.s3.amazonaws.com/ept.json' },
+    { id: 'ept-lille', label: 'Lille Métropole 2018 LiDAR (MEL, 22.7G, no colour) ⬀', src: 'https://webimaging.lillemetropole.fr/externe/lidar/2018_scot/ept/ept.json' },
+    { id: 'ept-lyon', label: 'Grand Lyon 2018, colour LiDAR (Métropole de Lyon, 13.8G) ⬀', src: 'https://download.data.grandlyon.com/files/grandlyon/imagerie/mnt2018/lidar/ept/ept.json' },
+    { id: 'ept-usgs-wasatch', label: 'USGS 3DEP Wasatch 2013, Utah (15.2G) ⬀', src: 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_UT_Wasatch_L4_2013_LAS_2016/ept.json' },
+  ] },
   // A PDAL/QGIS virtual point cloud: one .vpc indexing many COPC files, served as a mosaic of their streams
   // (/stream?format=vpc hands it to /aggregate). Not an octree itself, and nothing to convert offline.
   { fmt: 'vpc', icon: '🗂', label: 'VPC', type: 'pointcloud', octree: false, stream: true, assets: [
@@ -380,12 +389,13 @@ export const PSEUDO_FORMATS: [string, string][] = [
 // vs. PSEUDO_FORMATS split (GeoSplats moves next to the other splat formats, I3S moves next to the
 // other tileset-native/mesh formats), which is why this can't just be "FORMATS then PSEUDO_FORMATS"
 // in array order. `group` drives the visual separators TopBar renders between clusters:
-//   0: point-cloud octrees (COPC, Potree)
+//   0: point-cloud octrees (COPC, EPT, Potree)
 //   1: splat formats (SOG, LCC, LCC2, GeoSplats, RAD)
 //   2: tileset-native / mesh formats (3D Tiles, Packages, I3S, 3MX, Bing, Google, Buildings)
 //   3: meta-tilesets — /aggregate mosaics that mix all of the above
 export const FORMAT_PILL_ORDER: { id: string; group: number }[] = [
   { id: 'copc', group: 0 },
+  { id: 'ept', group: 0 },
   { id: 'potree', group: 0 },
   { id: 'vpc', group: 0 },
   { id: 'sog', group: 1 },
@@ -415,7 +425,7 @@ export function pillMeta(id: string): { icon: string; label: string } | null {
 
 export const fmtMeta = (fmt: string) => FORMATS.find((f) => f.fmt === fmt);
 /** Formats with a live /stream adapter and no offline converter: cache=all (/convert) has nothing to offer them. */
-export const STREAM_ONLY_FORMATS = new Set(['osgb']);
+export const STREAM_ONLY_FORMATS = new Set(['osgb', 'ept']);
 export const canCentroids = (fmt: string) => SPLAT_FORMATS.has(fmt);
 /** Formats whose tiles can carry spherical harmonics (the server's `&sh=`): RAD, streamed SOG, LCC2. */
 export const canSh = (fmt: string) => fmt === 'rad' || fmt === 'sog' || fmt === 'lcc2';
@@ -423,8 +433,8 @@ export const canSh = (fmt: string) => fmt === 'rad' || fmt === 'sog' || fmt === 
  *  density of the content instead (`&ge=density`; for I3S, from its own `lodThreshold` first). */
 export const canDensityError = (fmt: string) => fmt === 'i3s' || fmt === 'lcc' || fmt === 'lcc2' || fmt === 'geosplats';
 /** Formats whose /stream point tiles can carry LAS attributes (the server's `&attributes=`, packages/core/points-glb.js):
- *  COPC and Potree. A VPC mosaic does not pass it on to its COPC children yet. */
-export const canPointAttributes = (fmt: string) => fmt === 'copc' || fmt === 'potree';
+ *  COPC, EPT and Potree. A VPC mosaic does not pass it on to its COPC children yet. */
+export const canPointAttributes = (fmt: string) => fmt === 'copc' || fmt === 'ept' || fmt === 'potree';
 
 export const SNIPPETS: Record<string, { title: string; code: string; note: string }> = {
   pointcloud: {

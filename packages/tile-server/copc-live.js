@@ -181,18 +181,23 @@ const getCtx = memoizeAsync(async (url) => {
 const CURVED_MIN_DIAG = 20000;                     // 20 km: the plane is 8 m off at the edge
 const EARTH_R = 6378137;
 
-/** The curved placement of a context for a CRS (the file's own, or the &crs= override), or null. */
-function curvedFor(ctx, crsOverride, mode = null) {
+/**
+ * The curved placement of a context for a CRS (the file's own, or the &crs= override), or null. Also used by
+ * ept-live.js: its context may give `extent`, the width of its data (an EPT cube is as tall as it is wide, so its
+ * diagonal says little), and `tag` for the log.
+ */
+export function curvedFor(ctx, crsOverride, mode = null) {
   const crs = ctx.crs ?? crsOverride ?? null;
-  if (!crs || mode === 'off' || (mode !== 'on' && ctx.rootDiag < CURVED_MIN_DIAG)) return null;
+  const tag = ctx.tag ?? 'copc-live';
+  if (!crs || mode === 'off' || (mode !== 'on' && (ctx.extent ?? ctx.rootDiag) < CURVED_MIN_DIAG)) return null;
   if (ctx.curvedCache.has(crs)) return ctx.curvedCache.get(crs);
   // the file's own CRS may say its heights are above sea level; an &crs= override says nothing about heights
   const undulation = ctx.geoid && crs === ctx.crs ? geoidHeight : undefined;
-  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, 'copc-live');
-  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, 'copc-live', { undulation });
+  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, tag);
+  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, tag, { undulation });
   const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation } } : null;   // spec: what a tile worker rebuilds toLocal from
   ctx.curvedCache.set(crs, curved);
-  if (curved) console.log(`[copc-live] curved placement on (${Math.round(ctx.rootDiag / 1000)} km extent)`);
+  if (curved) console.log(`[${tag}] curved placement on (${Math.round((ctx.extent ?? ctx.rootDiag) / 1000)} km extent)`);
   return curved;
 }
 
@@ -206,7 +211,7 @@ function curvedFor(ctx, crsOverride, mode = null) {
  * them back to back on the event loop.
  */
 const CURVED_FINE_GRID = 20000;
-function curvedBox(sc, toLocal) {
+export function curvedBox(sc, toLocal) {
   const p = new Float64Array(3);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   const N = Math.max(sc[3]-sc[0], sc[4]-sc[1]) > CURVED_FINE_GRID ? 4 : 1;
@@ -221,7 +226,7 @@ function curvedBox(sc, toLocal) {
   return [c[0],c[1],c[2], h[0],0,0, 0,h[1],0, 0,0,h[2]];
 }
 
-const subCube = (cube, level, x, y, z) => {
+export const subCube = (cube, level, x, y, z) => {
   const n = 2**level, dx = (cube[3]-cube[0])/n, dy = (cube[4]-cube[1])/n, dz = (cube[5]-cube[2])/n;
   return [cube[0]+x*dx, cube[1]+y*dy, cube[2]+z*dz, cube[0]+(x+1)*dx, cube[1]+(y+1)*dy, cube[2]+(z+1)*dz];
 };

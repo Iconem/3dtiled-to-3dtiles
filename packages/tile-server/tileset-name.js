@@ -61,7 +61,7 @@ export function readableNameFromUrl(x) {
 }
 
 // Path segments that say what kind of thing is there, not which one: the name is the segment before them.
-const GENERIC_SEGMENT = /^(tileset\.json|cloud\.js|metadata\.json|lod-meta\.json|meta\.json|metadata\.xml|3dscenelayer\.json|layers|\d+|sceneserver|3dtilesserver|3dtiles|3d-tiles|tiles|data)$/i;
+const GENERIC_SEGMENT = /^(tileset\.json|cloud\.js|ept\.json|ept|metadata\.json|lod-meta\.json|meta\.json|metadata\.xml|3dscenelayer\.json|layers|\d+|sceneserver|3dtilesserver|3dtiles|3d-tiles|tiles|data)$/i;
 // What a source file's name ends with, dropped to leave its stem.
 const SOURCE_EXT = /(\.copc\.laz|\.vpc\.gz|\.[a-z0-9]{1,8})$/i;
 
@@ -97,7 +97,7 @@ export function nameFromTilesetUrl(x) {
 
 /** What a format is called when its source says nothing better. */
 const FORMAT_NAMES = {
-  copc: 'COPC point cloud', potree: 'Potree point cloud', sog: 'Gaussian splats (SOG)', lcc: 'Gaussian splats (LCC)',
+  copc: 'COPC point cloud', ept: 'EPT point cloud', potree: 'Potree point cloud', sog: 'Gaussian splats (SOG)', lcc: 'Gaussian splats (LCC)',
   lcc2: 'Gaussian splats (LCC2)', rad: 'Gaussian splats (RAD)', geosplats: 'Gaussian splats', i3s: 'I3S scene layer',
   threemx: '3MX mesh', osgb: 'OSGB mesh', nexus: 'Nexus mesh', las: 'LAS point cloud', laz: 'LAZ point cloud',
 };

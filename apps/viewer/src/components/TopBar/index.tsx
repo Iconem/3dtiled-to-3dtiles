@@ -472,10 +472,10 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
                 </SelectContent>
               </Select>
             )}
-            {(url.format === 'copc' || url.format === 'aggregate') && (
+            {(url.format === 'copc' || url.format === 'ept' || url.format === 'aggregate') && (
               <Select value={url.curved} onValueChange={(v) => setUrl({ curved: v as any })}>
                 <SelectTrigger size="sm" className="h-7 text-xs"
-                  title="COPC placement. Tangent plane: a point's source XY/Z minus the origin, exact at the origin, d²/2R above the ground away from it (30 km for Corsica in a France-wide file). Curved: each tile's points placed on the ellipsoid (proj4 → ECEF, sampled on a ≤505 m grid and interpolated, 1 cm). auto = curved past a 20 km extent. Applies to every COPC child of a mosaic too.">
+                  title="COPC and EPT placement. Tangent plane: a point's source XY/Z minus the origin, exact at the origin, d²/2R above the ground away from it (30 km for Corsica in a France-wide file). Curved: each tile's points placed on the ellipsoid (proj4 → ECEF, sampled on a ≤505 m grid and interpolated, 1 cm). auto = curved past a 20 km extent. Applies to every COPC child of a mosaic too.">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
