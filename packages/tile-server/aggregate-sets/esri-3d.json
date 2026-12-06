@@ -131,10 +131,10 @@
       "attribution": "© Aerowest GmbH / Esri",
       "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Buildings_Frankfurt_2021/SceneServer",
       "bounds": {
-        "sphere": [4051686.478, 618358.916, 4870709.818, 2818.444],
-        "geometricError": 1000000
+        "sphere": [4051717.021, 618363.578, 4870746.783, 2818.444],
+        "geometricError": 2818.444
       }
     }
   ],
-  "boundsBakedAt": "2026-10-30T09:54:56.379Z"
+  "boundsBakedAt": "2026-12-06T19:30:09.428Z"
 }

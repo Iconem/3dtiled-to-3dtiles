@@ -338,6 +338,35 @@ test('i3s: a layer in a projected CRS is placed exactly, through its own root fr
   assert.ok(Math.abs(pos.min[0] - 100) < 0.5 && Math.abs(pos.max[0] - 110) < 0.5, `x from ${pos.min[0]} to ${pos.max[0]}`);
 });
 
+test('geoid: EGM96 heights where the model is known', async () => {
+  const { geoidHeight, i3sHeightsAreGravity, wktHeightsAreGravity } = await import('../core/geoid.js');
+  for (const [lon, lat, n] of [[0, 0, 17.16], [2.35, 48.85, 44.6], [13.4, 52.52, 39.5], [10, 90, 13.61], [78, 5, -104.7]])
+    assert.ok(Math.abs(geoidHeight(lon, lat) - n) < 0.15, `N(${lon}, ${lat}) = ${geoidHeight(lon, lat)}, expected ${n}`);
+  assert.ok(Math.abs(geoidHeight(179.99, 10) - geoidHeight(-179.99, 10)) < 0.05, 'continuous across the date line');
+  assert.equal(i3sHeightsAreGravity({ spatialReference: { wkid: 4326, vcsWkid: 5773 } }), true);
+  assert.equal(i3sHeightsAreGravity({ heightModelInfo: { heightModel: 'ellipsoidal' }, spatialReference: { wkid: 4326, vcsWkid: 5773 } }), false);
+  assert.equal(i3sHeightsAreGravity({ spatialReference: { wkid: 4326, vcsWkid: 115700 } }), false);
+  assert.equal(i3sHeightsAreGravity({ spatialReference: { wkid: 4326 } }), false);
+  assert.equal(wktHeightsAreGravity('COMPD_CS["RD New + NAP",PROJCS["Amersfoort / RD New"],VERT_CS["NAP height",VERT_DATUM["Normaal Amsterdams Peil",2005]]]'), true);
+  assert.equal(wktHeightsAreGravity('PROJCS["RGF93 / Lambert-93"]'), false);
+});
+
+test('i3s: a layer with heights above sea level is raised by the geoid height', async (t) => {
+  quiet(t);
+  const center = [362000, 5700000, 100];
+  const layer = { layerType: 'IntegratedMesh', heightModelInfo: { heightModel: 'gravity_related_height', heightUnit: 'meter' },
+    spatialReference: { wkid: 25832, latestWkid: 25832, vcsWkid: 7837 }, nodePages: { nodesPerPage: 64 }, store: { version: '1.10' },
+    geometryDefinitions: [{ geometryBuffers: [{ offset: 8, position: { type: 'Float32', component: 3 } }] }] };
+  const node = { index: 0, obb: { center, halfSize: [500, 500, 50], quaternion: [0, 0, 0, 1] }, mesh: { geometry: { definition: 0, resource: 0 } } };
+  const h = await host(t, { '/3dSceneLayer.json': layer, '/nodepages/0.json': { nodes: [node] } });
+  const s = await streamServer(t);
+  const q = `format=i3s&url=${encodeURIComponent(`${h.base}/3dSceneLayer.json`)}`;
+  const T = JSON.parse((await get(`${s}/stream/tileset.json?${q}`)).body).root.transform;
+  const { ecefToLlh } = await import('../core/ecef.js');
+  const height = ecefToLlh(T[12], T[13], T[14])[2];
+  assert.ok(Math.abs(height - (100 + 47.2)) < 1.5, `root origin ${height} m above the ellipsoid: 100 m above sea level + about 47 m of geoid`);
+});
+
 test('i3s geometry: a declared attribute the buffer lacks is dropped, and atlas regions are applied per triangle', () => {
   const schema = { ordering: ['position', 'normal', 'uv0', 'region'], vertexAttributes: {
     position: { valueType: 'Float32', valuesPerElement: 3 }, normal: { valueType: 'Float32', valuesPerElement: 3 },

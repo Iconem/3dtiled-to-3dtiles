@@ -136,14 +136,17 @@ export function stampGeoreference(ts, sp, placed) {
  * a "1 m trihedron" measured with proj4 by central differences over ±50 m — and z is the ellipsoid
  * normal (heights are heights). For a geographic source CRS (lon/lat degrees) the plain ENU frame is
  * kept, since its axes are not metric.
+ *
+ * `undulation(lon, lat)`, when given, is added to every height: the geoid height for a source whose heights are
+ * above sea level (core/geoid.js; Node only, so it comes in as an option and this module stays browser-safe).
  */
-export function georefFromCrs(origin, crs, tag = 'geo') {
+export function georefFromCrs(origin, crs, tag = 'geo', { undulation } = {}) {
   if (!crs) return null;
   crs = unwrapCompoundWkt(crsDefinition(crs));
   try {
     const P = proj4(crs, 'WGS84');
     const [lon, lat, h] = P.forward(origin);
-    const z = h ?? origin[2];
+    const z = (h ?? origin[2]) + (undulation ? undulation(lon, lat) : 0);
     const e = llhToEcef(lon, lat, z);
     const enu = enuMatrix(lon, lat, e[0], e[1], e[2]);
     if (Math.abs(origin[0]) <= 360 && Math.abs(origin[1]) <= 90) return enu;     // geographic source CRS
@@ -215,8 +218,9 @@ export function mat4Invert(m) {
  * function writing the exact local coordinates of a source point — projected → lon/lat → ECEF, then
  * into `transform`'s own frame, so the root transform and every nearby point stay as they were —
  * or null for a geographic/unknown CRS. The caller pays one proj4 inverse per point.
+ * `undulation(lon, lat)`, when given, is added to every height (as in georefFromCrs).
  */
-export function curvedLocalizer(origin, crs, transform, tag = 'geo') {
+export function curvedLocalizer(origin, crs, transform, tag = 'geo', { undulation } = {}) {
   if (!crs || !transform || Math.abs(origin[0]) <= 360 && Math.abs(origin[1]) <= 90) return null;
   const inv = mat4Invert(transform);
   if (!inv) return null;
@@ -227,7 +231,7 @@ export function curvedLocalizer(origin, crs, transform, tag = 'geo') {
     const [ox, oy, oz] = origin;
     return (x, y, z, out, o = 0) => {
       const [lon, lat] = P.forward([x, y]);
-      const [ex, ey, ez] = llhToEcef(lon, lat, z);
+      const [ex, ey, ez] = llhToEcef(lon, lat, undulation ? z + undulation(lon, lat) : z);
       const lx = inv[0]*ex + inv[4]*ey + inv[8]*ez  + inv[12];
       const ly = inv[1]*ex + inv[5]*ey + inv[9]*ez  + inv[13];
       const lz = inv[2]*ex + inv[6]*ey + inv[10]*ez + inv[14];

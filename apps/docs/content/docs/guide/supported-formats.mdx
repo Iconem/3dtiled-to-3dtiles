@@ -326,3 +326,18 @@ is complete or an error: subtrees wait for the chunks they cover, also those ano
 I3S layer is complete in parts: its tileset.json holds the levels that fit 4,000 nodes, and each branch below is an
 external tileset, `/stream/i3s/node/<key>.json`, read when a viewer opens it. An export asks for the whole tree, as does
 `cache=hierarchy`.
+
+**Heights above sea level.** 3D Tiles want heights above the WGS84 ellipsoid. Many sources store heights above sea level
+instead: most ArcGIS integrated meshes declare the vertical datum EPSG:5773 (EGM96), and national layers use DHHN2016,
+NAP, NGF-IGN69 and the like. Placed as ellipsoidal, such a layer sits too low by the geoid height: 45 m in Germany,
+41 m in Brisbane, 50 m in much of France. `/stream` now adds the EGM96 geoid height at every vertex and box corner when
+the source says its heights are above sea level:
+
+- an I3S layer, from its `heightModelInfo` (`gravity_related_height`) or a vertical CRS (`vcsWkid`) that is not one of
+  Esri's ellipsoidal codes (115700 to 115999);
+- a COPC file, from a compound WKT whose vertical part is not an ellipsoidal height (`COMPD_CS[…, VERT_CS["NAP height"…]]`).
+
+The grid is NGA's EGM96 at 15′, public domain, stored as `packages/core/data/egm96-15.i16.gz` (700 KB) and read by
+`packages/core/geoid.js`. A national datum differs from EGM96 by up to a metre or two (under 1 m for DHHN2016 in
+Germany): far closer than no correction, but not a survey-grade transformation. Not covered yet: Potree, 3MX, OSGB and
+Nexus sources, a `&crs=` override (it says nothing about heights), and the browser-only Potree lab.

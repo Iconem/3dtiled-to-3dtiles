@@ -479,4 +479,5 @@ manifest with baked bounds, to edit, to keep as a named set, or to `POST /aggreg
   one, or serve the VPC (`3dtiled serve <url>.vpc`).
 - **`&attributes=`, `&colors=`, `&transform=`, `&tiling=`** are not passed on to the COPC leaves.
 - **Tiled overviews, `pc:statistics`, `proj:geometry`**: read by nothing here.
-- **Vertical datums**: heights are placed as ellipsoidal, as everywhere in this toolbox.
+- **Vertical datums**: a COPC leaf whose WKT has a vertical part in heights above sea level gets the EGM96 geoid height
+  added (see *Heights above sea level* in the supported formats). The VPC's own `proj:wkt2` is not read for this.

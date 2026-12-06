@@ -131,13 +131,15 @@ export function geodeticToEcef([lonDeg, latDeg, h]) {
  * `originEcef`: geodeticToEcef, the frame's three dot products and the axis relabel, for every vertex in one loop
  * with no array made per vertex (the same operations in the same order, so the same float32 values).
  * @param {Float32Array|Float64Array} position (lon, lat, height) per vertex: offsets from `center`, or absolute when it is null
+ * @param {(lon:number, lat:number) => number} [undulation] added to each height: the geoid height, for heights above sea level
  */
-export function geodeticToEnuYUp(position, vertexCount, center, originEcef, EAST, NORTH, UP) {
+export function geodeticToEnuYUp(position, vertexCount, center, originEcef, EAST, NORTH, UP, undulation) {
   const out = new Float32Array(vertexCount * 3);
   const c0 = center ? center[0] : 0, c1 = center ? center[1] : 0, c2 = center ? center[2] : 0;
   const [ox, oy, oz] = originEcef, [e0, e1, e2] = EAST, [n0, n1, n2] = NORTH, [u0, u1, u2] = UP;
   for (let i = 0, k = 0; i < vertexCount; i++, k += 3) {
-    const lonDeg = center ? c0 + position[k] : position[k], latDeg = center ? c1 + position[k + 1] : position[k + 1], h = center ? c2 + position[k + 2] : position[k + 2];
+    const lonDeg = center ? c0 + position[k] : position[k], latDeg = center ? c1 + position[k + 1] : position[k + 1];
+    const h = (center ? c2 + position[k + 2] : position[k + 2]) + (undulation ? undulation(lonDeg, latDeg) : 0);
     const lon = lonDeg * Math.PI / 180, lat = latDeg * Math.PI / 180;
     const sLat = Math.sin(lat), cLat = Math.cos(lat);
     const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sLat * sLat);

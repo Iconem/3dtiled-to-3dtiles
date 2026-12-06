@@ -7,6 +7,7 @@
  */
 import { Las } from 'copc';
 import { curvedLocalizer, wantedAttributeNames } from '../core/index.js';
+import { geoidHeight } from '../core/geoid.js';
 import { decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
 import { decodePotree1Node } from '../potree-to-3dtiles/src/potree1.js';
 import { copcViewGlb, potreeDataGlb } from './points-tile.js';
@@ -18,9 +19,9 @@ const asBuffer = (u8) => Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength);
 // A curved placement is a proj4 closure, which cannot cross to a worker: it is rebuilt here from what made it,
 // once per dataset and CRS.
 const localizers = new Map();
-function localizerFor({ origin, crs, transform }) {
-  const k = `${origin.join(',')}|${crs}`;
-  if (!localizers.has(k)) { if (localizers.size > 64) localizers.clear(); localizers.set(k, curvedLocalizer(origin, crs, transform, 'copc-live')); }
+function localizerFor({ origin, crs, transform, geoid }) {
+  const k = `${origin.join(',')}|${crs}|${geoid ? 'geoid' : ''}`;
+  if (!localizers.has(k)) { if (localizers.size > 64) localizers.clear(); localizers.set(k, curvedLocalizer(origin, crs, transform, 'copc-live', { undulation: geoid ? geoidHeight : undefined })); }
   return localizers.get(k);
 }
 

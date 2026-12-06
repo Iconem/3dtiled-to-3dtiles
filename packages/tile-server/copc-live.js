@@ -11,6 +11,7 @@
  */
 import { Copc, Las } from 'copc';
 import { rangeGetter } from './range-getter.js';
+import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 import { copcViewGlb, lasScalarAttributes } from './points-tile.js';
 
 export { lasScalarAttributes };
@@ -101,10 +102,12 @@ const getCtx = memoizeAsync(async (url) => {
 
   const cube = copc.info.cube;
   const origin = [(cube[0]+cube[3])/2, (cube[1]+cube[4])/2, (cube[2]+cube[5])/2];
-  let transform = null, crs = null;
+  let transform = null, crs = null, geoid = false;
   try {
     const wkt = await readWkt(getter, copc);
-    if (wkt) { transform = georefFromCrs(origin, wkt, 'copc-live'); crs = wkt; }
+    // a compound WKT whose vertical part is a height above sea level (NAP, NGF-IGN69, DHHN2016, NAVD88…): + EGM96 geoid
+    geoid = wktHeightsAreGravity(wkt);
+    if (wkt) { transform = georefFromCrs(origin, wkt, 'copc-live', { undulation: geoid ? geoidHeight : undefined }); crs = wkt; }
     else console.warn(`[copc-live] no WKT CRS in ${url} — local-origin (not geo-referenced)`);
   } catch (e) {
     if (e.transient) throw e;                              // an unread CRS is not a missing one: the context is kept for good
@@ -160,7 +163,7 @@ const getCtx = memoizeAsync(async (url) => {
 
   let warmed = false;   // guard so background prefetch fires at most once per ctx
   console.log(`[copc-live] ${url} → root page loaded (${nodeMap.size} nodes), pending=${pendingPages.size} child pages, georef=${!!transform}`);
-  return { getter, copc, nodeMap, origin, transform, crs, rootDiag, spacing, cube, curvedCache, ensureForSubtree, drainAll,
+  return { getter, copc, nodeMap, origin, transform, crs, geoid, rootDiag, spacing, cube, curvedCache, ensureForSubtree, drainAll,
                 get warmed() { return warmed; }, set warmed(v) { warmed = v; } };
 }, { failureTtlMs: 60_000 });
 
@@ -183,9 +186,11 @@ function curvedFor(ctx, crsOverride, mode = null) {
   const crs = ctx.crs ?? crsOverride ?? null;
   if (!crs || mode === 'off' || (mode !== 'on' && ctx.rootDiag < CURVED_MIN_DIAG)) return null;
   if (ctx.curvedCache.has(crs)) return ctx.curvedCache.get(crs);
+  // the file's own CRS may say its heights are above sea level; an &crs= override says nothing about heights
+  const undulation = ctx.geoid && crs === ctx.crs ? geoidHeight : undefined;
   const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, 'copc-live');
-  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, 'copc-live');
-  const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform } } : null;   // spec: what a tile worker rebuilds toLocal from
+  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, 'copc-live', { undulation });
+  const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation } } : null;   // spec: what a tile worker rebuilds toLocal from
   ctx.curvedCache.set(crs, curved);
   if (curved) console.log(`[copc-live] curved placement on (${Math.round(ctx.rootDiag / 1000)} km extent)`);
   return curved;

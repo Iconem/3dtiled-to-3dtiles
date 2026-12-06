@@ -11,12 +11,13 @@ import { decodeCTM } from '../threemx-to-3dtiles/src/ctm-decode.js';
 import { parseOsgb, osgbUnits } from '../osgb-to-3dtiles/src/osgb-reader.js';
 import { osgbTexture } from '../osgb-to-3dtiles/src/osgb-image.js';
 import { curvedLocalizer, curvedTileLocalizer } from '../core/geo.js';
+import { geoidHeight } from '../core/geoid.js';
 
 // A projected layer's exact placement, per layer frame (its CRS and root origin): built once per process or worker.
 const localizers = new Map();
-function projectedLocalizer({ crs, origin, transform }) {
-  const key = `${crs}|${origin.join(',')}`;
-  if (!localizers.has(key)) localizers.set(key, curvedLocalizer(origin, crs, transform, 'i3s'));
+function projectedLocalizer({ crs, origin, transform, geoid }) {
+  const key = `${crs}|${origin.join(',')}|${geoid ? 'geoid' : ''}`;
+  if (!localizers.has(key)) localizers.set(key, curvedLocalizer(origin, crs, transform, 'i3s', { undulation: geoid ? geoidHeight : undefined }));
   return localizers.get(key);
 }
 
@@ -24,8 +25,9 @@ function projectedLocalizer({ crs, origin, transform }) {
  * One I3S node's geometry buffer → GLB bytes, or null when it holds no vertices.
  * @param buf the node's uncompressed geometry (DefaultGeometrySchema, or LEPCC for point clouds)
  * @param spec plain data from the layer's context: { schema, isGeographic, center (the node's OBB centre),
- *             originEcef, EAST, NORTH, UP (the shared ENU frame), isPoint, wantsRgb }, and for a layer in a projected
- *             CRS `projected`: { crs, origin, transform (the layer's root frame), sc (the node's box in the CRS) }
+ *             originEcef, EAST, NORTH, UP (the shared ENU frame), isPoint, wantsRgb, geoid (heights above sea level: add
+ *             the EGM96 geoid height) }, and for a layer in a projected CRS `projected`: { crs, origin, transform (the
+ *             layer's root frame), sc (the node's box in the CRS), geoid }
  * @param getTexture async () => { bytes, mimeType } | undefined — asked once the geometry is known to be there
  * @param getRgb async () => the node's LEPCC RGB attribute bytes, or null — asked only when the geometry has no colour
  */
@@ -40,7 +42,7 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
     // Uncompressed DefaultGeometrySchema stores per-vertex offsets relative to the node OBB centre;
     // LEPCC (g.absolutePosition) decodes straight to absolute (lon, lat, height) — see
     // decodeDefaultGeometry's doc comment in i3sParse.js.
-    positions = geodeticToEnuYUp(g.position, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP);   // glTF (E, U, −N)
+    positions = geodeticToEnuYUp(g.position, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP, spec.geoid ? geoidHeight : undefined);   // glTF (E, U, −N)
     // Positions get the full geodetic→ECEF→ENU→glTF-axis remap above; normals are pure directions
     // already expressed in the SAME local (East, North, Up) tangent frame I3S stores position offsets
     // in (per-node, no earth-curvature correction needed at building/node scale) — they only need the

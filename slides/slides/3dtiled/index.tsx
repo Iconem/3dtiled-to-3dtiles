@@ -594,6 +594,29 @@ const P8Hierarchy: Page = () => (
   </Frame>
 );
 
+const P8bI3s: Page = () => (
+  <Frame eyebrow="Hierarchy vs geometry" title="Large I3S layers, read on demand">
+    <div style={{ display: 'flex', gap: 24 }}>
+      <Card title="Node pages, lazily" accent={MESH}>
+        Node <C>i</C> is on page <C>i ÷ nodesPerPage</C>. The tileset reads levels breadth-first within a budget; tiles at
+        its edge point to a fragment of the next 2 to 5 levels, like implicit subtrees.
+      </Card>
+      <Card title="Any CRS" accent={MESH}>
+        UTM, Web Mercator, national grids: every vertex and box corner goes through proj4 to the root frame, curved
+        like COPC. Heights above sea level get the EGM96 geoid height.
+      </Card>
+      <Card title="Older layers" accent={MESH}>
+        I3S 1.6 and before have no node pages: one document per node, read the same way. Texture atlas regions applied
+        per triangle.
+      </Card>
+    </div>
+    <div style={{ display: 'flex', gap: 48, marginTop: 56 }}>
+      <Stat n="1 + 4 levels" label="what a fragment holds: its root again, then up to four levels, at most 256 tiles at its edge" />
+      <Stat n="+45 m" label="Germany's geoid height: what an EGM96 mesh was missing before" />
+    </div>
+  </Frame>
+);
+
 const Shape = ({ title, formats, children }: { title: string; formats: string; children: ReactNode }) => (
   <div style={{ width: 316, height: 264, background: ink.panel, borderRadius: 12, padding: '18px 22px', boxSizing: 'border-box' }}>
     <svg width={272} height={128} viewBox="0 0 268 128">
@@ -1104,6 +1127,7 @@ export default [
   P6Cache,
   P7Range,
   P8Hierarchy,
+  P8bI3s,
   P10Error,
   P12Aggregate,
   P13Sets,
@@ -1127,6 +1151,7 @@ export const notes: (string | undefined)[] = [
   'cache=none is the default; cache=full is /convert. Same code path either way.',
   'Every source read goes through core/source-fetch.js with these rules.',
   'Two jobs: the tree is read lazily, a node is decoded on request.',
+  'The NRW state mesh, Nice and the 567 I3S layers of photomeshes-world all stream through this path. Fragments are /stream/i3s/node/<key>.json.',
   'The docs page "Geometric error, format by format" has the line of code behind each rule.',
   'A mosaic reads only each child root; clients stream tiles from each source directly.',
   'Uploads are never listed; the set name is a hash of the entries.',

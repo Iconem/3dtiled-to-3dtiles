@@ -16,8 +16,10 @@
  * Placement: a WGS84 layer is placed in an ENU frame at its root. A layer in a projected CRS (a "local" scene: UTM, Web
  * Mercator, a national grid) is placed exactly: every vertex and every box corner goes through proj4 to the root frame
  * (georefFromCrs at the root's centre), curved as COPC's points are (core/geo.js), so a layer 100 km wide stays on the
- * ellipsoid. Heights are taken as ellipsoidal, as everywhere here: a layer in gravity-related heights sits off by the
- * geoid undulation (about 45 m in Germany). A layer with no CRS proj4 can read stays at its raw coordinates.
+ * ellipsoid. A layer whose heights are above sea level (its heightModelInfo, or a vertical CRS such as EPSG:5773, which
+ * most ArcGIS meshes declare) gets the EGM96 geoid height added at every vertex and box corner (core/geoid.js): without
+ * it such a layer sat 45 m too low in Germany, 41 m in Brisbane. A layer with no CRS proj4 can read stays at its raw
+ * coordinates.
  *
  * Layers without node pages (I3S 1.6 and older): every node is its own 3dNodeIndexDocument, which names its children.
  * They are read the same way, level by level, one document per node, and each node's box is its bounding sphere's cube
@@ -54,6 +56,7 @@ import { geodeticToEcef, childIndices, obbToBox, obbToFrameBox, i3sBoxError, i3s
 import { i3sNodeGlb } from './mesh-tile.js';
 import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer } from '../core/index.js';
 import { proj4ForCode } from '../core/epsg.js';
+import { geoidHeight, i3sHeightsAreGravity } from '../core/geoid.js';
 
 // How many nodes a tileset.json reads before it cuts the tree into fragments, and how many levels (and nodes at most)
 // each fragment reads under its node. A tree that ends within the budget is served whole. One that does not is cut at
@@ -244,6 +247,8 @@ const getCtx = memoizeAsync(async (url) => {
   const wkid = sr?.latestWkid ?? sr?.wkid;
   // WGS84 and the geographic datums within a metre or so of it (CGCS2000, ETRS89, GDA94/2020, NAD83, JGD2011, …)
   const isGeographic = [4326, 4490, 4258, 4283, 7844, 4269, 6668, 4612].includes(wkid);
+  // Heights above sea level (EGM96 for most ArcGIS meshes, DHHN2016, NAP, …) get the EGM96 geoid height added (core/geoid.js).
+  const geoid = i3sHeightsAreGravity(sl);
 
   // PointCloud RGB (when present) is NOT part of DefaultGeometrySchema — it's a separate per-node
   // resource, `nodes/<res>/attributes/<key>` (see lepccDecode.js's header comment for the URL
@@ -329,16 +334,17 @@ const getCtx = memoizeAsync(async (url) => {
   if (!isGeographic && wkid) {
     const crs = proj4ForCode(wkid === 102100 || wkid === 102113 ? 3857 : wkid) ?? sr?.wkt ?? null;
     const origin = root.obb.center.slice(0, 3);
-    const transform = crs && georefFromCrs(origin, crs, 'i3s');
-    const toLocal = transform && curvedLocalizer(origin, crs, transform, 'i3s');
+    const undulation = geoid ? geoidHeight : undefined;
+    const transform = crs && georefFromCrs(origin, crs, 'i3s', { undulation });
+    const toLocal = transform && curvedLocalizer(origin, crs, transform, 'i3s', { undulation });
     if (toLocal) projected = { crs, origin, transform, toLocal };
     else console.warn(`[i3s-live] ${url}: EPSG:${wkid} is not a CRS this server reads, the layer stays at its raw coordinates`);
   }
 
   console.log(`[i3s-live] ${url} → ${layerType} v${sl.store?.version}, ${legacy ? 'node documents' : `node pages of ${nodesPerPage}`}, `
-    + `${isGeographic ? 'WGS84' : projected ? `EPSG:${wkid}` : 'local'}`);
+    + `${isGeographic ? 'WGS84' : projected ? `EPSG:${wkid}` : 'local'}${geoid && (isGeographic || projected) ? ', heights above sea level (+ EGM96 geoid)' : ''}`);
   return {
-    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, projected, layerType, textureFormatFor, rgbAttrKey,
+    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, projected, geoid, layerType, textureFormatFor, rgbAttrKey,
     textureEncoding: sl.store?.textureEncoding || [],
     isPoint: POINT_TYPES.has(layerType),
     // how a node's lodThreshold reads (mesh layers: nodePages; point clouds: store.index), for &ge=density
@@ -358,7 +364,11 @@ const getCtx = memoizeAsync(async (url) => {
 // (0.7 m over 6 km), which the box is padded by.
 const EARTH_R = 6378137;
 function obbToEnuBox(ctx, obb) {
-  if (!ctx.projected) return obbToFrameBox(obb, ctx.isGeographic, ctx.toEnu);
+  if (!ctx.projected) {
+    // a geographic OBB centre is (lon, lat, height): heights above sea level move up by the geoid height there
+    if (ctx.geoid && ctx.isGeographic) { const [lon, lat, h] = obb.center; obb = { ...obb, center: [lon, lat, h + geoidHeight(lon, lat)] }; }
+    return obbToFrameBox(obb, ctx.isGeographic, ctx.toEnu);
+  }
   const { toLocal } = ctx.projected;
   const e = obbToBox(obb, false), p = new Float64Array(3);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
@@ -539,8 +549,8 @@ async function serveTileGlb(ctx, key) {
 
   const layout = ctx.geometryOf(node);
   const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
-    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null,
-    projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, sc: obbSourceBox(node.obb) } : null };
+    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, geoid: ctx.geoid,
+    projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, sc: obbSourceBox(node.obb), geoid: ctx.geoid } : null };
   const getTexture = async () => {
     // Texture: node.mesh.material.{definition,resource} — resource is the SAME per-node resource
     // bucket geometry uses, definition indexes materialDefinitions[] for the format lookup. Unlike
