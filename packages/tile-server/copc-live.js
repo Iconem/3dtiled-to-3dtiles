@@ -187,11 +187,14 @@ export const curvedMode = (opts = {}) => (opts.placement === 'curved' ? 'on' : o
 
 /**
  * The curved placement of a context for a CRS (the file's own, or the &crs= override), or null.
- * `ctx` needs { crs, geoid, origin, rootDiag, transform, curvedCache }.
+ * `ctx` needs { crs, geoid, origin, rootDiag, transform, curvedCache }. Also used by potree-live.js and ept-live.js:
+ * an EPT context may give `extent`, the width of its data (an EPT cube is as tall as it is wide, so its diagonal says
+ * little), and `tag` for the log (or pass `tagArg`).
  */
-export function curvedFor(ctx, crsOverride, mode = null, tag = 'copc-live') {
+export function curvedFor(ctx, crsOverride, mode = null, tagArg = null) {
   const crs = ctx.crs ?? crsOverride ?? null;
-  if (!crs || mode === 'off' || (mode !== 'on' && ctx.rootDiag < CURVED_MIN_DIAG)) return null;
+  const tag = tagArg ?? ctx.tag ?? 'copc-live';
+  if (!crs || mode === 'off' || (mode !== 'on' && (ctx.extent ?? ctx.rootDiag) < CURVED_MIN_DIAG)) return null;
   if (ctx.curvedCache.has(crs)) return ctx.curvedCache.get(crs);
   // the file's own CRS may say its heights are above sea level; an &crs= override says nothing about heights
   const undulation = ctx.geoid && crs === ctx.crs ? geoidHeight : undefined;
@@ -199,7 +202,7 @@ export function curvedFor(ctx, crsOverride, mode = null, tag = 'copc-live') {
   const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, tag, { undulation });
   const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation } } : null;   // spec: what a tile worker rebuilds toLocal from
   ctx.curvedCache.set(crs, curved);
-  if (curved) console.log(`[${tag}] curved placement on (${Math.round(ctx.rootDiag / 1000)} km extent)`);
+  if (curved) console.log(`[${tag}] curved placement on (${Math.round((ctx.extent ?? ctx.rootDiag) / 1000)} km extent)`);
   return curved;
 }
 
@@ -234,7 +237,7 @@ export function curvedBox(sc, toLocal) {
   return [c[0],c[1],c[2], h[0],0,0, 0,h[1],0, 0,0,h[2]];
 }
 
-const subCube = (cube, level, x, y, z) => {
+export const subCube = (cube, level, x, y, z) => {
   const n = 2**level, dx = (cube[3]-cube[0])/n, dy = (cube[4]-cube[1])/n, dz = (cube[5]-cube[2])/n;
   return [cube[0]+x*dx, cube[1]+y*dy, cube[2]+z*dz, cube[0]+(x+1)*dx, cube[1]+(y+1)*dy, cube[2]+(z+1)*dz];
 };

@@ -10,7 +10,7 @@ import { curvedLocalizer, wantedAttributeNames } from '../core/index.js';
 import { geoidHeight } from '../core/geoid.js';
 import { decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
 import { decodePotree1Node } from '../potree-to-3dtiles/src/potree1.js';
-import { copcViewGlb, potreeDataGlb } from './points-tile.js';
+import { copcViewGlb, potreeDataGlb, eptTileGlb } from './points-tile.js';
 
 export const TILE_TASKS = new URL(import.meta.url).href;
 
@@ -48,4 +48,12 @@ export async function potreeTileTask({ kind, raw, node, origin, colors, attribut
   const only = wantedAttributeNames(attributes);            // a tile that carries no scalar attribute decodes none
   const data = kind === '2' ? decodePotree2Node(meta, schema, node, bytes, only) : await decodePotree1Node(spec, node, bytes, only);
   return potreeDataGlb(data, { origin, colors, attributes, toLocal: curved ? localizerFor(curved) : null, subCube });
+}
+
+/**
+ * @param {{bytes:Uint8Array, dataType:string, schema:object[], rgb8?:boolean|'auto', origin:number[], colors?:string,
+ *          attributes?:string|null, curved?:object|null, subCube?:number[]|null}} a  one EPT tile's file (ept-live.js)
+ */
+export async function eptTileTask({ bytes, curved, ...o }) {
+  return eptTileGlb(bytes, { ...o, toLocal: curved ? localizerFor(curved) : null });
 }

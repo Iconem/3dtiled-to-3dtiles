@@ -1,8 +1,8 @@
 /**
  * 3dtiles-convert-core — input format detection. Sniffs a path (file or directory) → format id.
  * Cheap checks: index filenames for directory formats, magic bytes / extension for file formats.
- * Returns one of: 'rad' | 'sog' | 'lcc' | 'lcc2' | 'copc' | 'potree' | 'i3s' | 'vpc' | 'osgb' | 'nexus' | null ('osgb' and 'threemx'
- * have a live /stream adapter only, no offline converter).
+ * Returns one of: 'rad' | 'sog' | 'lcc' | 'lcc2' | 'copc' | 'ept' | 'potree' | 'i3s' | 'vpc' | 'osgb' | 'nexus' | null ('osgb', 'threemx'
+ * and 'ept' have a live /stream adapter only, no offline converter).
  */
 import fs from 'fs/promises';
 import path from 'path';
@@ -21,6 +21,7 @@ export function detectFormatByName(name) {
   if (l.endsWith('.vpc') || l.endsWith('.vpc.gz') || /\.gridvpc(\.json)?(\.gz)?$/.test(l)) return 'vpc';                 // PDAL/QGIS virtual point cloud: an index of LAS/LAZ/COPC files
   if (l.endsWith('.copc.laz') || l.endsWith('.copc') || l.endsWith('.laz') || l.endsWith('.las')) return 'copc';
   if (l.endsWith('.slpk')) return 'i3s';
+  if (/(^|\/)ept\.json$/.test(l)) return 'ept';                                   // Entwine Point Tile: ept.json beside ept-hierarchy/ and ept-data/
   if (l.endsWith('metadata.json') || l.endsWith('cloud.js')) return 'potree';
   if (l.endsWith('lod-meta.json')) return 'sog';
   if (l.endsWith('.lcc')) return 'lcc';
@@ -57,6 +58,7 @@ export async function detectFormat(input) {
   // ── directory- or index-file-based ──
   const dir = (await isDir(input)) ? input : path.dirname(input);
   const base = path.basename(input);
+  if (base.toLowerCase() === 'ept.json' || await exists(path.join(dir, 'ept.json'))) return 'ept';
   if (base === 'lod-meta.json' || await exists(path.join(dir, 'lod-meta.json'))) return 'sog';
   if (await exists(path.join(dir, 'metadata.json')) && await exists(path.join(dir, 'octree.bin'))) return 'potree';
   if (await exists(path.join(dir, 'cloud.js'))) return 'potree';

@@ -135,7 +135,7 @@ test('a failed build is not remembered for ever', async () => {
 
 test('every format reads its source through the shared layer', async () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
-  for (const f of ['copc-live', 'potree-live', 'sog-live', 'lcc-live', 'lcc2-live', 'rad-live', 'i3s-live', 'threemx-live', 'osgb-live', 'geosplats-live', 'remote-zip', 'range-getter', '3dtiles-self-contained', 'sqlite-http', 'export-live']) {
+  for (const f of ['copc-live', 'ept-live', 'potree-live', 'sog-live', 'lcc-live', 'lcc2-live', 'rad-live', 'i3s-live', 'threemx-live', 'osgb-live', 'geosplats-live', 'remote-zip', 'range-getter', '3dtiles-self-contained', 'sqlite-http', 'export-live']) {
     const code = (await readFile(path.join(dir, `${f}.js`), 'utf8')).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     assert.ok(!/(^|[^.\w])fetch\(/m.test(code), `${f}.js calls fetch itself`);
   }
@@ -170,6 +170,11 @@ const FORMATS = {
   osgb: { files: { '/root.osgb': encodeOsgb({ type: 'Geode', drawables: [quad(0, 0, 1)] }) }, root: '/root.osgb', tile: `${encodeURIComponent('root.osgb')}__0`, tileFile: '/root.osgb', sharedFile: true },
   i3s: { files: { '/3dSceneLayer.json': i3sLayer, '/nodepages/0.json': { nodes: [i3sNode(0)] } }, root: '/3dSceneLayer.json', tile: '0', tileFile: '/nodes/0/geometries/0.bin', probeFiles: ['/nodes/0/geometries/0.bin.gz'] },
   copc: { root: '/a.copc.laz', files: { '/a.copc.laz': Buffer.alloc(16) } },
+  ept: { root: '/ept.json', tile: '0-0-0-0', tileFile: '/ept-data/0-0-0-0.bin', files: {
+    '/ept.json': { bounds: [0, 0, 0, 1, 1, 1], dataType: 'binary', hierarchyType: 'json', span: 16, schema: [{ name: 'X', type: 'float', size: 8 }, { name: 'Y', type: 'float', size: 8 }, { name: 'Z', type: 'float', size: 8 }] },
+    '/ept-hierarchy/0-0-0-0.json': { '0-0-0-0': 1 },
+    '/ept-data/0-0-0-0.bin': Buffer.from(new Float64Array([0.5, 0.5, 0.5]).buffer),
+  } },
   potree: { root: '/metadata.json', files: { '/metadata.json': {} } },
   rad: { root: '/a.rad', files: { '/a.rad': Buffer.alloc(16) } },
 };

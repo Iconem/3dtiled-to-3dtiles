@@ -45,6 +45,7 @@
  */
 import { pathOfKey } from './path-key.js';
 import { copcTileset, copcTile, copcSubtree, copcTileRe, copcDrain } from './copc-live.js';
+import { eptTileset, eptTile, eptSubtree, eptTileRe, eptDrain, eptPage } from './ept-live.js';
 import { potreeTileset, potreeTile, potreeSubtree, potreeTileRe, potreeDrain, potreeFragment } from './potree-live.js';
 import { sogTileset, sogTile, sogTileRe } from './sog-live.js';
 import { lccTileset, lccTile, lccTileRe } from './lcc-live.js';
@@ -75,7 +76,7 @@ const CACHED = { 'Cache-Control': `public, max-age=${MAX_AGE}` };
 // (drained before the answer). Rebuilding these walked every node per request (I3S with ECEF trigonometry per node,
 // SOG's stray scan twice, RAD's topology scan of about 700 range reads), then stringified a tree of up to 25k nodes.
 const WHOLE_TREES = new Set(['i3s', 'nexus', 'lcc', 'lcc2', 'sog', 'rad', 'osgb', 'threemx', 'geosplats']);
-const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree') && sp.get('cache') === 'hierarchy');
+const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree' || fmt === 'ept') && sp.get('cache') === 'hierarchy');
 // `&name=` is not part of the key: it changes two strings of the answer and nothing of the tree. The text is kept
 // with a stand-in where the name goes (NAME_SLOT) and each request fills in its own (the source's name by default),
 // so a dataset opened with and without a name, or under two names, is still built and kept once.
@@ -137,6 +138,8 @@ const COORD_RE = /^\d+-\d+-\d+-\d+$/;
 // COPC/Potree are octrees → support &tiling=implicit|explicit (default implicit) + on-the-fly subtrees.
 const ADAPTERS = {
   copc:      { tileset: copcTileset,      tile: copcTile,      subtree: copcSubtree, tileRe: copcTileRe,      octree: true, drain: copcDrain },
+  // EPT (Entwine Point Tile): ept.json + per-node hierarchy pages and data files, the COPC octree keys (ept-live.js)
+  ept:       { tileset: eptTileset,       tile: eptTile,       subtree: eptSubtree, tileRe: eptTileRe,        octree: true, drain: eptDrain },
   potree:    { tileset: potreeTileset,    tile: potreeTile,    subtree: potreeSubtree, tileRe: potreeTileRe, octree: true, drain: potreeDrain },
   sog:       { tileset: sogTileset,       tile: sogTile,       tileRe: sogTileRe },
   lcc:       { tileset: lccTileset,       tile: lccTile,       tileRe: lccTileRe },
@@ -172,7 +175,7 @@ const attributesParam = (v) => attributesSpec(v);
 // An adapter that writes absolute /stream/… URIs itself (3MX, OSGB: their fragments are served at other paths) gets only
 // the output options (outputQuery): it writes its own &format=.
 const taggedJson = (ts, suffix, out = '') => JSON.stringify(ts, (k, v) =>
-  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') || v.startsWith('i3s/node/') || v.startsWith('potree/node/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
+  (k === 'uri' && typeof v === 'string' ? (v.startsWith('tile/') || v.startsWith('subtrees/') || v.startsWith('i3s/node/') || v.startsWith('potree/node/') || v.startsWith('ept/page/') ? v + suffix : out && v.startsWith('/stream/') ? v + out : v) : v));
 
 // 3MX is an arbitrary DAG with no persisted spatial index (unlike RAD/I3S, which dropped this same kind
 // of route once eager-scanning turned out to be cheap) — discovering its tree at all means fetching
@@ -264,6 +267,27 @@ async function handlePotreeNode(u, res) {
   return true;
 }
 
+// EPT's continuation: the tileset of one hierarchy page, for an explicit (curved) EPT tree (ept-live.js). Its URIs are
+// relative to this path (../../tile/…, <key>.json for the next pages) and get the point options the tileset's had.
+async function handleEptPage(u, res) {
+  const n = u.pathname.match(/^\/stream\/ept\/page\/(\d+-\d+-\d+-\d+)\.json$/);
+  if (!n) return false;
+  const url = u.searchParams.get('url');
+  if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
+  const sp = u.searchParams;
+  const crs = sp.get('crs') || undefined;
+  const placement = placementParam(sp.get('placement'), sp.get('curved')) ?? undefined;
+  const curved = placement === 'curved' ? 'on' : placement ? 'off' : null;
+  const frag = await eptPage(url, n[1], { crs, curved, placement });
+  if (!frag) { res.writeHead(404, CORS); res.end('no such page'); return true; }
+  const colorsQ = /^(u16|u8|f32)$/.test(sp.get('colors') || '') ? `&colors=${sp.get('colors')}` : '';
+  const attrsQ = attributesParam(sp.get('attributes'));
+  const suffix = '&format=ept' + colorsQ + (attrsQ ? `&attributes=${attrsQ}` : '') + (crs ? `&crs=${encodeURIComponent(crs)}` : '') + (placement ? `&placement=${placement}` : '') + outputQuery(sp);
+  res.writeHead(200, { 'Content-Type': 'application/json', ...CORS, ...CACHED });
+  res.end(JSON.stringify(frag, (k, v) => (k === 'uri' && typeof v === 'string' ? v + suffix : v)));
+  return true;
+}
+
 /** Try to handle a /stream/* request. Returns true iff it owned the response. */
 /**
  * A `+` in a request's query is a literal plus: file names carry them (PlanD's `Tile_+005_+006_OSGB.zip`, which
@@ -278,7 +302,7 @@ function placementOpts(sp) {
   return { placement, curved: placement === 'curved' ? 'on' : placement ? 'off' : null };
 }
 
-const LOCAL_BY_RANGES = new Set(['copc', 'potree', 'sog', 'lcc', 'lcc2', 'rad', 'geosplats']);
+const LOCAL_BY_RANGES = new Set(['copc', 'ept', 'potree', 'sog', 'lcc', 'lcc2', 'rad', 'geosplats']);
 
 /** For tileset-name.test.js: the kept tileset texts and their key. */
 export const __test = { tilesetJson, tilesetJsonKey };
@@ -296,6 +320,7 @@ export async function handleStream(req, res, u) {
   if (await handleRadSubtree(u, res)) return true;
   if (await handleI3sNode(u, res)) return true;
   if (await handlePotreeNode(u, res)) return true;
+  if (await handleEptPage(u, res)) return true;
   const url = u.searchParams.get('url');
   if (!url) { res.writeHead(400, CORS); res.end('missing ?url=<source url>'); return true; }
   const name = url.split('?')[0].split('/').pop() || '';

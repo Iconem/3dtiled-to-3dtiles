@@ -5,6 +5,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-07
+- **EPT (Entwine Point Tile) streams live.** `/stream/tileset.json?format=ept&url=<…/ept.json>` (or any URL ending in
+  `ept.json`) serves an EPT as 3D Tiles, read in place like COPC: `ept.json` and the root hierarchy page first, the
+  other pages when a subtree reaches into them, one node file per tile (LAZ, or `binary` and `zstandard` records read
+  by the schema). Implicit tiling by default; past a 20 km extent the points are placed on the ellipsoid, and each
+  hierarchy page is then an external tileset (`/stream/ept/page/<key>.json`), read when a viewer reaches it, instead
+  of the whole hierarchy up front. Geometric error from the node spacing (cube width / `span`, halved per level).
+  16-bit colour fields that hold 8-bit values are read as 8-bit, an RGB of zeros gives white points, and a vertical
+  CRS that is not ellipsoidal takes the EGM96 geoid. Tiles run on the tile workers (`TILED_WORKERS`). `format: "ept"`
+  in `/aggregate` manifests and uploads. Measured: Lyon (13.8 G points) tileset in 0.4 s, a tile in 0.2 s; Lille
+  0.5 s and 0.2 s; USGS 3DEP Wasatch 1.8 s and 1.2 s; São Paulo (31.7 G points) 3.4 s and 1.8 s, up to 25 s for a tile
+  when its host is slow. Viewer: an EPT pill with São Paulo, Lille, Lyon and Wasatch.
+
 ### Changed — 2026-12-06 (evening)
 - **`open` and `world` are regrouped.** `open` holds every open dataset (open licences, and public data whose source
   states no restriction): now with `splats-world`, `japan-pointclouds`, `flai` and Open Heritage 3D. `world` is `open`

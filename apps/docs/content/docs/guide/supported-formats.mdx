@@ -55,7 +55,20 @@ canonical source exists); formats with no public spec (reverse-engineered/undocu
 | Format  | Hierarchy / subdivision | Node (leaf) content | Refine | Intermediate nodes | Metadata location | HTTP range |
 |--------|-------------------------|---------------------|:------:|--------------------|-------------------|:----------:|
 | **[COPC](https://copc.io)** (Cloud Optimized Pointcloud) · [spec repo](https://github.com/copcio/copcio.github.io) | **octree** (EPT-style) | LAZ-compressed LAS points | ADD | octree nodes (accumulate) | COPC VLR + hierarchy pages | ✅ designed for range reads |
+| **[EPT](https://entwine.io/en/latest/entwine-point-tile.html)** (Entwine Point Tile) | **octree**, the COPC keys (`D-X-Y-Z`) | one file per node: LAZ (`ept-data/<key>.laz`), or packed records (`.bin`, or `.zst` with zstandard) | ADD | octree nodes (accumulate) | `ept.json` (cube, schema, `srs`) + `ept-hierarchy/<key>.json` pages | ➖ per-file GET (one file per node, one per page) |
 | **[Potree](https://github.com/potree/PotreeConverter)** (v1 and v2) · [2.0 format](https://github.com/potree/potree/blob/develop/docs/) | **octree** (named `r`/`r0`..`r7`) | points: position int32×3·scale+offset + rgb (2.0 `octree.bin` / 1.x per-node `.bin`) | ADD | octree nodes (accumulate) | 2.0 `metadata.json`+`hierarchy.bin` (22 B/node) · 1.x `cloud.js`+`.hrc` | ✅ (2.0 single octree.bin; 1.x per-node files) |
+
+**EPT streams like COPC.** `/stream/tileset.json?format=ept&url=<…/ept.json>` (or any URL ending in `ept.json`) reads
+`ept.json` and the root hierarchy page, nothing else. The tree is an implicit octree, each subtree waiting for the pages
+that reach into its levels. A tile's geometric error is the node spacing: the cube's width over `span`, halved per level.
+Past a 20 km extent of the data (`boundsConforming`), the points are placed on the ellipsoid as COPC's are (`&curved=`
+overrides it). The tree is then explicit, with boxes measured on the placed corners. COPC reads its whole hierarchy for
+that tree. An EPT of 30 billion points has 2,000 pages under its root page, so here each page is an external tileset,
+`/stream/ept/page/<key>.json`, read when a viewer reaches it. Colours: 16-bit fields holding 8-bit values (the schema's
+`maximum`, or each tile's own values) are read as 8-bit, and an RGB that is all zeros gives white points. Measured on
+2026-12-06 from a laptop in France, the curved tree of about 3,000 tiles: Lyon (13.8 G points) gave its tileset in
+0.4 s and a tile in 0.2 s; São Paulo (31.7 G points) took 3 to 7 s for the tileset and 2 to 25 s for a tile, the time
+its host takes to answer.
 
 **A virtual point cloud (`.vpc`) is an index, not a tiling.** PDAL and QGIS write one to treat a folder of
 LAS/LAZ/COPC tiles as a single dataset: a STAC ItemCollection with each file's extent, CRS and point count. It
@@ -185,6 +198,7 @@ format, and whether the server and the offline converter can spread it over work
 | Format | Decoded with | Written with | Workers, live | Workers, offline |
 |---|---|---|---|---|
 | COPC | [`copc`](https://github.com/connormanning/copc.js) reader, LAZ chunks through `laz-perf` (WASM) | glTF-Transform, POINTS | yes | yes |
+| EPT | LAZ nodes through `copc`'s LAS reader and `laz-perf`; `binary` records by the schema; `zstandard` through Node's `zlib` | glTF-Transform, POINTS | yes | no offline converter |
 | Potree 2.0 | our own reader; brotli nodes through Node's `zlib` | glTF-Transform, POINTS | yes | yes |
 | Potree 1.x | our own `.bin` reader; LAZ nodes through `copc`'s LAS reader and `laz-perf` | glTF-Transform, POINTS | yes | yes |
 | Streamed SOG | [`@playcanvas/splat-transform`](https://github.com/playcanvas/splat-transform) 3.x (`readSog`, WebP planes; see [splat tools](/docs/guide/splat-tools)) | our SPZ v2 writer, gzip through Node's `zlib`, wrapped by glTF-Transform | yes | yes, per chunk |
@@ -357,6 +371,8 @@ the source says its heights are above sea level:
   Esri's ellipsoidal codes (115700 to 115999);
 - a COPC file, from a compound WKT whose vertical part is not an ellipsoidal height (`COMPD_CS[…, VERT_CS["NAP height"…]]`);
 - a Potree cloud, from the same kind of WKT in its `metadata.json` (`projection`) or `cloud.js`, in every placement.
+- an EPT, from its `srs.vertical` (any EPSG code but an ellipsoidal one), or else a WKT as for COPC. Many EPTs give no
+  vertical CRS (Lyon, Lille, the USGS 3DEP ones): their heights are placed as they are.
 
 The grid is NGA's EGM96 at 15′, public domain, stored as `packages/core/data/egm96-15.i16.gz` (700 KB) and read by
 `packages/core/geoid.js`. A national datum differs from EGM96 by up to a metre or two (under 1 m for DHHN2016 in
