@@ -15,6 +15,7 @@
  *   …&nest=auto|mercator|geodetic|flat   &bv=sphere|region   &ttl=<seconds>
  *   …&cut=auto|<depth>|0  &cell=<key>       external tilesets every <depth> group levels (see the depth cut below)
  *   …&format=  &only=  &exclude=  &hide=<id>  &latest=1  &from=YYYY[-MM]  &to=YYYY[-MM]
+ *   …&lean=1|normals  &transform=meshopt|…   passed on to the children this server streams (childOutput below)
  *
  *   GET /aggregate/tileset.json?vpc=<url of a .vpc>  a PDAL/QGIS virtual point cloud as the set: its COPC
  *                                                    items, placed from their own extents (vpc-live.js)
@@ -35,6 +36,7 @@ import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from 
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
+import { outputQuery } from './tile-output.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -1640,7 +1642,7 @@ export async function handleAggregate(req, res, u) {
   // `&name=` renames the mosaic on a copy too: the cached tree and its key do not know the name.
   const asked = nameParam(u.searchParams);
   if (asked) out = stampName({ ...out }, asked, { className: 'mosaic' });
-  await sendJson(req, res, 200, vpc?.headers ?? {}, JSON.stringify(out, childNamer(origin)));
+  await sendJson(req, res, 200, vpc?.headers ?? {}, JSON.stringify(out, childNamer(origin, childOutput(u.searchParams))));
   return true;
 }
 
@@ -1653,14 +1655,50 @@ export async function handleAggregate(req, res, u) {
  * Left out when the child would find the same name itself (its file's name), which keeps a 100 000-file VPC small.
  */
 const OWN_CHILD = /^\/(?:(?:stream|tiles|convert)\/tileset\.json|proxy)\?/;
-function childNamer(origin) {
+function childNamer(origin, output = null) {
   return function (k, v) {
     if (k !== 'content' || !v || typeof v.uri !== 'string' || this.metadata?.class !== 'dataset') return v;
+    let uri = output && v.uri.startsWith(origin) ? withOutput(v.uri, v.uri.slice(origin.length), output) : v.uri;
     const name = this.metadata.properties?.name;
-    if (!name || !v.uri.startsWith(origin) || !OWN_CHILD.test(v.uri.slice(origin.length)) || nameIsInUrl(name, v.uri)) return v;
-    return { ...v, uri: withNameParam(v.uri, name) };
+    if (name && uri.startsWith(origin) && OWN_CHILD.test(uri.slice(origin.length)) && !nameIsInUrl(name, uri)) uri = withNameParam(uri, name);
+    return uri === v.uri ? v : { ...v, uri };
   };
 }
+
+/**
+ * What shapes the tiles (tile-output.js), asked of the mosaic and passed on to the datasets this server streams, so
+ * that a client asks once for the whole set: `&lean=` and `&transform=` on /aggregate/tileset.json. A mosaic only
+ * hands out its children's URLs, so without this a client could not have them (the Blender add-on asks `lean` by what
+ * it reads, and `transform=meshopt`).
+ *
+ *   /stream, /tiles, /convert children: `transform=` (meshopt, draco, ktx, ktx-uastc, decompress with its `tex`) and
+ *     `lean=1`. `lean=normals` is taken as `lean=1` there: a lean stream tile keeps its feature ids already;
+ *   /buildings children: `lean=1|normals|ids` as asked, and `transform=meshopt` (the only one /buildings takes).
+ *
+ * A child that says one of them already keeps its own. Children on another host are asked exactly what the
+ * manifest says. Added when the mosaic is written, as the names are: the cached tree, its key and the child-root
+ * caches (on disk) keep the URLs without them, so asking for meshopt reads nothing again. A cut mosaic's &cell=
+ * subtrees are this same request with &cell=, so they pass them on too. Null when the request asks for neither.
+ */
+export function childOutput(sp) {
+  const lean = sp.get('lean'), transform = sp.get('transform');
+  const asStream = new URLSearchParams(sp);
+  if (lean === 'normals') asStream.set('lean', '1');
+  const stream = outputQuery(asStream).slice(1);
+  const buildings = [['1', 'normals', 'ids'].includes(lean) ? `lean=${lean}` : '', transform === 'meshopt' ? 'transform=meshopt' : ''].filter(Boolean).join('&');
+  return stream || buildings ? { stream, buildings } : null;
+}
+const STREAM_CHILD = /^\/(?:stream|tiles|convert)\/tileset\.json\?/;
+const BUILDINGS_CHILD = /^\/buildings\/tileset\.json(?:\?|$)/;
+/** `uri` (`path` is it without the origin) with the output parameters its kind takes and does not say already. */
+function withOutput(uri, path, output) {
+  const q = STREAM_CHILD.test(path) ? output.stream : BUILDINGS_CHILD.test(path) ? output.buildings : '';
+  if (!q) return uri;
+  const has = (key) => new RegExp(`[?&]${key}=`).test(uri);
+  const add = q.split('&').filter((kv) => !has(kv.split('=')[0]) && !(kv.startsWith('tex=') && has('transform')));
+  return add.length ? `${uri}${uri.includes('?') ? '&' : '?'}${add.join('&')}` : uri;
+}
+
 /**
  * Whether a /stream child would name itself after the same file anyway: `name` is its source file's name or stem,
  * and the format holds no name of its own (a Potree cloud may, so it is always told).
@@ -1856,7 +1894,7 @@ function entryName(e) {
 }
 
 /** Internals exposed for scripts/debug-aggregate-nesting.mjs. */
-export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, splitChildName };
+export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, childOutput, splitChildName };
 
 /**
  * For scripts/aggregate-bake-bounds.mjs: the bounds /aggregate would compute for a manifest entry, via

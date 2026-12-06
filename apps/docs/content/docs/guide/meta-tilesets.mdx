@@ -876,6 +876,30 @@ Years outside 1990–2035 are rejected ("Church of the Assumption, 1783" names a
 The share-link script writes `date`, `dateSource`, `projectId`, `sceneId` and `assetId` into the
 manifest; re-running it in dry-run mode refreshes them without creating any link.
 
+## Lean and compressed tiles for the whole set: `&lean=`, `&transform=`
+
+A mosaic hands out its datasets' URLs, so the output options a client gives one tileset (`lean`, `transform`, see
+[Buildings on request](/docs/guide/buildings-on-request)) never reached the datasets of a set. Given on the
+`/aggregate` request, they are now passed on to the datasets this server streams:
+
+| Dataset served by | Gets |
+|---|---|
+| `/stream`, `/tiles`, `/convert` | `transform=` (`meshopt`, `draco`, `ktx`, `ktx-uastc`, `decompress` with its `tex`) and `lean=1`; `lean=normals` is taken as `lean=1`, since a lean stream tile keeps its feature ids |
+| `/buildings` | `lean=1`, `normals` or `ids` as asked, and `transform=meshopt` |
+| `/proxy`, or another host (the producers' own tilesets) | nothing: they are asked exactly what the manifest says |
+
+A dataset whose URL says one of them already keeps its own (`lean=0` in a manifest stays). In `cities`, 27 of the
+58 datasets are `/stream` URLs (I3S layers) and get them; the 31 others are 3D Tiles on their producers' hosts.
+
+```
+/aggregate/tileset.json?set=cities&nest=geodetic&lean=1&transform=meshopt
+```
+
+The parameters are added when the answer is written, like the datasets' `&name=`: the cached mosaic, its key and the
+child-root caches keep the URLs without them, so asking for meshopt reads no dataset root again, and the
+`&cell=` subtrees of a cut mosaic (the same request with `&cell=`) pass them on too. `/aggregate/index.json` lists
+the URLs as they are.
+
 ## Group bounding volumes: `&bv=cell | sphere | region | box`
 
 The nesting is always a quadtree: each group is a cell, and `extras.cell` records its key, level and
