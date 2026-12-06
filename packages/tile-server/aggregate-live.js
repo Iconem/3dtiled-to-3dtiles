@@ -958,18 +958,18 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + Open Heritage 3D + funes.world + Aerometrex + flai + Vexcel',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + Open Heritage 3D + funes.world + vendor demo meshes + Aerometrex + flai + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
-    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'aerometrex', 'flai', 'vexcel'],
+    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'vendor-meshes', 'aerometrex', 'flai', 'vexcel'],
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'Open data + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + funes.world + Aerometrex + Vexcel — every committed dataset',
+    label: 'Open data + national/city photomeshes, worldwide city photomeshes and 3D buildings + Esri meshes + heritage meshes + funes.world + vendor demo meshes + Aerometrex + Vexcel — every committed dataset',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
-    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'funes', 'aerometrex', 'vexcel'],
+    include: ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'funes', 'vendor-meshes', 'aerometrex', 'vexcel'],
   },
 };
 

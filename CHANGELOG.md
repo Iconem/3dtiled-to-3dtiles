@@ -29,6 +29,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **A new `japan-pointclouds` set: 103 colour aerial point clouds** of Tokyo, Shizuoka and the Noto peninsula
   (CC BY 4.0). Their buckets answer only requests that name the Tokyo Digital Twin viewer as referring page:
   `/proxy` adds that header for those two hosts. In the desktop app's list and as a viewer preset.
+- **181 more photomeshes in `photomeshes-world` (901 now, 54 countries)** from a second search aimed at 3D Tiles and
+  Asia-Pacific: Nürnberg, Wuppertal, Bochum and the Ruhr, Koblenz, Trier, St. Pölten, Linz, Antibes, Vilnius 2019,
+  Plzeň, Guangzhou, Hangzhou, and I3S layers of Japan, Taiwan, New Zealand, Australia, Malaysia and Indonesia.
+- **A new `vendor-meshes` set: 189 vendor demo meshes** in 3D Tiles from 35 countries, mostly public Skyline demo
+  servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London,
+  Hong Kong, Vienna, Rome, Dubai), plus Hexagon/Luciad, Planet SkySat, Aerowest and WhereGroup samples. Each says it is
+  not declared open data. In *Open data* and `world`.
+- **Yamanashi Prefecture's colour point clouds** (six regions, about 9,000 km², CC BY) in `japan-pointclouds` (109).
+- **EPSG:3414 (SVY21), 3826 (TWD97 TM2), 6673 (Japan plane V) and 9377 (Colombia's Origen Nacional)** are read
+  without a network.
+- **Docs: a page on the search itself**, *Finding public photomeshes*: what was found, why I3S outnumbers 3D Tiles, who
+  made the satellite meshes and the splat tilesets, the locks some hosts use, and how to run the search again, with
+  several agents or alone. Its scripts are in `scripts/photomesh-search/`.
 - **Viewer: Draco-compressed point tiles** (`.pnts` with `3DTILES_draco_point_compression`) decode: 3DTRjs's point
   loader asks for a `.drc` handler, which the viewer now registers.
 
