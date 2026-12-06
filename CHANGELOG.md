@@ -38,6 +38,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   three times tighter than the bounding sphere's circle, for coverage maps. Every set is re-baked with it.
 
 ### Fixed — 2026-12-06 (evening)
+- **Viewer: HD meshes no longer go blank up close.** The content tile cache was capped at 1 GB; Vantor's Athens mesh
+  decodes to about 8 MB a tile, so at the Acropolis 123 tiles filled it and every leaf after was refused. The cap now
+  follows the machine's memory: 2.5 GB at 8 GB or more, 1.5 GB at 4 GB, else 1 GB.
+- **Docs: screenshots** of the Vantor satellite meshes (Athens, Paris, Lisbon, Cusco) and of the splat cities (Milano,
+  Zürich, Stuttgart, Phoenix), far and close, on *Finding public photomeshes*.
 - **I3S: normals of geographic layers.** They are stored in Earth-centred axes and were read as east-north-up, so
   Dresden's LOD3 roofs were shaded as if tilted by 90° minus the latitude (39°). Rotated into the tile's frame, they
   now match the geometry; fixed in `/stream` and in the offline converter.

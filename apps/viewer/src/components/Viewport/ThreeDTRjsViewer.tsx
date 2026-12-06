@@ -126,6 +126,8 @@ dracoLoader.setWorkerLimit(DECODE_WORKERS);
 
 // Draco-compressed point tiles (.pnts with 3DTILES_draco_point_compression, Tokyo's open aerial clouds): 3DTRjs's
 // PNTSLoader asks its manager for a `.drc` handler, which no plugin registers. This one hands it the same DRACOLoader.
+const DEVICE_GB = (typeof navigator !== 'undefined' && (navigator as any).deviceMemory) || 4;
+const TILE_CACHE_BYTES = DEVICE_GB >= 8 ? 2.5e9 : DEVICE_GB >= 4 ? 1.5e9 : 1e9;   // content tile cache cap (see the TilesRenderer ref)
 const DRC = /\.drc$/i;   // one object: LoadingManager.removeHandler finds a handler by its regex's identity
 class DracoPntsPlugin {
   tiles: any = null;
@@ -2345,14 +2347,17 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           // 3d-tiles-renderer's cache refuses a tile past 0.4 GB of decoded content (textures at their GPU size):
           // the textured Unio shell's Nexus nodes decode to about 30 MB each (every node carries the JPEGs its
           // patches name), so its 14th node was refused and the level never completed: nothing drawn. 1 GB, which
-          // a 2026 laptop GPU has, with the trim starting at 0.6 GB.
+          // a 2026 laptop GPU has, with the trim starting at 0.6 GB. HD satellite meshes (Vantor's Athens) decode to about
+          // 8 MB a tile: 1 GB held 123 tiles at the Acropolis and every leaf after was refused, an empty view. So the cap
+          // follows the machine's memory (navigator.deviceMemory, Chromium only, capped at 8): 2.5 GB at 8 GB or more,
+          // 1.5 GB at 4, else 1 GB; the trim starts at 60 % of it.
           // The parse queue is 3d-tiles-renderer's shared one, 5 jobs. A mesh tile's parse mostly waits on the Draco
           // and KTX2 workers, so 5 at a time left them idle: Bing 3D drew its view in 60 s, 50 of them a backlog of
           // ~110 decoded tiles draining at 3 a second. 16 for meshes; points and splats parse on the main thread
           // and keep 5.
           ref={(t: any) => {
             (tilesRef as React.MutableRefObject<any>).current = t;
-            if (t?.lruCache && t.lruCache.maxBytesSize < 1e9) { t.lruCache.minBytesSize = 0.6e9; t.lruCache.maxBytesSize = 1e9; }
+            if (t?.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
             if (t?.parseQueue) t.parseQueue.maxJobs = loadArgs?.type === 'mesh' ? 16 : 5;
           }}
           url={tilesUrl}
