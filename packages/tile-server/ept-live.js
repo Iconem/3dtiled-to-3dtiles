@@ -83,8 +83,12 @@ const getCtx = memoizeAsync(async (url) => {
   const loadedPages = new Set();
   const inFlight = new Map();         // page key → promise
 
+  // Files are named by key, D-X-Y-Z; some writers put them in folders instead, D/X/Y/Z (Slovenia's national CLSS
+  // EPTs on assets.flycom.si: `ept-hierarchy/0/0/0/0.json`, `ept-data/0/0/0/0.laz`). Learnt from the root page.
+  let slashed = false;
+  const keyPath = (k) => (slashed ? k.replaceAll('-', '/') : k);
   const loadOnePage = async (k) => {
-    const page = await fetchSourceJson(at(`ept-hierarchy/${k}.json`));
+    const page = await fetchSourceJson(at(`ept-hierarchy/${keyPath(k)}.json`));
     for (const [key, count] of Object.entries(page ?? {})) {
       if (count === -1) {
         pageRoots.add(key);
@@ -105,7 +109,12 @@ const getCtx = memoizeAsync(async (url) => {
     inFlight.set(k, promise);
     return promise;
   };
-  await loadOnePage('0-0-0-0');
+  try { await loadOnePage('0-0-0-0'); }
+  catch (e) {
+    if (e.transient || !(e.status === 403 || e.status === 404)) throw e;
+    slashed = true;                   // no D-X-Y-Z root page: try the folder layout
+    await loadOnePage('0-0-0-0');
+  }
 
   const origin = [(cube[0]+cube[3])/2, (cube[1]+cube[4])/2, (cube[2]+cube[5])/2];
   let transform = null, geoid = false;
@@ -141,7 +150,7 @@ const getCtx = memoizeAsync(async (url) => {
 
   let warmed = false;
   console.log(`[ept-live] ${url} → root page read (${nodeMap.size} nodes, ${pendingPages.size} pages under it), ${dataType}, georef=${!!transform}${geoid ? ' +geoid' : ''}`);
-  return { tag: 'ept-live', info, dataType, at, cube, conf, nodeMap, pageRoots, loadPage, ensureForSubtree, drainAll,
+  return { tag: 'ept-live', info, dataType, at, keyPath, cube, conf, nodeMap, pageRoots, loadPage, ensureForSubtree, drainAll,
     origin, transform, crs: transform ? crs : null, geoid, rootDiag, spacing,
     extent: Math.hypot(conf[3]-conf[0], conf[4]-conf[1]), curvedCache: new Map(), fragments: new Map(),
     // 16-bit colours holding 8-bit values, or no colour at all (Lille's RGB is all zeros): the schema's statistics say
@@ -255,7 +264,7 @@ export async function eptTile(url, key, opts = {}) {
   const curved = curvedFor(ctx, opts.crs, opts.curved);
   let sc = null;
   if (curved) { const { level, x, y, z } = keyToCoords(key); sc = subCube(ctx.cube, level, x, y, z); }
-  const read = async () => ownBytes(await fetchSource(ctx.at(`ept-data/${key}.${DATA_EXT[ctx.dataType]}`)));
+  const read = async () => ownBytes(await fetchSource(ctx.at(`ept-data/${ctx.keyPath ? ctx.keyPath(key) : key}.${DATA_EXT[ctx.dataType]}`)));
   const bytes = await read();
   const task = { dataType: ctx.dataType, schema: ctx.info.schema, rgb8: ctx.rgb8, origin: ctx.origin, colors: opts.colors, attributes: opts.attributes ?? null, subCube: sc };
   const here = async () => {

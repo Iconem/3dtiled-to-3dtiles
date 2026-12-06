@@ -991,7 +991,7 @@ const OPEN_DATA = [
  * included). `world` is `open` plus the sets that are not open data: vendor demos, data whose terms restrict use, and
  * sales previews. So `world` always extends `open`, and a set is listed once.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'flai', 'splats-world', 'japan-pointclouds'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'flai', 'splats-world', 'japan-pointclouds', 'pointclouds-world'];
 const NON_OPEN_SETS = ['vendor-meshes', 'restricted-meshes', 'aerometrex', 'vexcel'];
 
 export const DEMO_SETS = {
@@ -1002,7 +1002,7 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, Japan colour point clouds, 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world, flai',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, colour point clouds (Japan and worldwide), 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world, flai',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,

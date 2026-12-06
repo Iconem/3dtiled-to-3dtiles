@@ -9,12 +9,13 @@ without a login. Each one was opened through this server before it went into a s
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 835 | City and regional photomeshes by public bodies and cities, from 47 countries: 690 I3S, 138 3D Tiles, 7 colour point clouds. |
-| `vendor-meshes` | 255 | Vendor demos from 44 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
-| `splats-world` | 115 | Gaussian-splat tilesets of 1 GB or more (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ), out of 444 found. |
+| `photomeshes-world` | 1,031 | City and regional photomeshes by public bodies and cities, from 58 countries: 797 I3S, 227 3D Tiles, 7 colour point clouds. |
+| `pointclouds-world` | 401 | Colour point clouds from 41 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
+| `vendor-meshes` | 320 | Vendor demos from 44 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
+| `splats-world` | 146 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ): the 115 of 1 GB or more on ArcGIS Online, out of 444 found, plus city splats from Skyline, Construkted and PropVR. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
-| `restricted-meshes` | 46 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
+| `restricted-meshes` | 54 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
 
 `open` holds the open sets (`photomeshes-world`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the
 older ones); `world` is `open` plus `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel.
@@ -170,7 +171,31 @@ Heights: most ArcGIS meshes store heights above sea level (EPSG:5773); `/stream`
 ArcGIS Online items of type `3DTiles Service` with splat or gaussian keywords, then `crawl.py <tileset.json> [max]`
 walks one set: external tilesets, glTF extensions, tile counts, depth, refinement.
 
-### 4. Failures, re-checked
+### 4. Per city, worldwide (2026-12-06 and 07)
+
+Five agents, one per region (Europe, Asia-Pacific, the Americas, the Middle East and Africa) plus one for vendors and
+platforms, took the top 50 cities of every country (and every European city over 100,000; the top 150 in the USA) from
+GeoNames' `cities15000` and searched each, with the shared brief in *With several agents* below. They added 1,000
+working records; the scripts are in `scripts/photomesh-search/deep-dive/` (less tidy than the others). What worked:
+
+- **ArcGIS Online organisation directories.** `tiles*.arcgis.com/<org>/arcgis/rest/services` lists every hosted
+  service of an organisation, also those whose item is private or has an empty or global extent, which no item search
+  returns: Madrid's 1,600 km² mesh and Vienna's 920 km² one came out this way. Listing every public item of each
+  organisation already found did the same for items without an extent.
+- **Self-hosted ArcGIS Enterprise servers** named in public web scenes, then their service directories: Ulaanbaatar
+  (190 mesh layers), Hualien, Qatar's Khazna portal, the Hong Kong Esri demo portal, Bangkok, Queenstown.
+- **Viewer configurations**: Terria catalogues (Digital Twin Victoria), Masterportal and VC Map configs, a viewer's
+  JavaScript (Macao), open storage listings (Hamburg's Azure container, CRAIG, Lille, Strasbourg).
+- **Point-cloud scene services** harvested per region and kept when their RGB statistics are not flat; NOAA's and
+  USGS's EPT buckets scanned for real colour.
+- **SkylineGlobe Server catalogues** (177 newer layers on known sites, new sites found by guessing names) and
+  **Construkted Reality**'s public asset list.
+
+Dry nearly everywhere: web searches in local languages, GitHub code search (rate-limited across agents), and most of
+China, Korea (V-World answers nothing abroad), India and South-East Asia. Some hosts answer only their own country
+(Jerusalem's Ofek, Istanbul, Korea): worth a retry from there.
+
+### 5. Failures, re-checked
 
 Every failed source was looked at again: moved (Salzburg), back online, replaced by a streamed copy, or still locked,
 with the reason. The ones a server can open without a login (Tokyo's referer, NSW's cookies) are now in.

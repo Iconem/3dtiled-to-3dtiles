@@ -8,6 +8,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (morning)
+- **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
+  100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:
+  - `photomeshes-world` 1,031 (+196): whole-city meshes of Łódź, Gdańsk, Wrocław and 20 more Polish cities (MGGP Aero
+    ObliView), Madrid (1,600 km²), Vienna (920 km²), Hamburg areas 2 to 5, Karlsruhe 2024, Lübeck, Riga (172 layers),
+    Luxembourg, Macao 2019 to 2025, Ulaanbaatar, Hualien, Bangkok, Bizkaia (669 km², iTwin), Israeli cities, Derna before
+    and after the flood, Monrovia, Qatar;
+  - **a new `pointclouds-world` set, 401 colour point clouds** from 41 countries: Slovenia's national LiDAR (9 EPT,
+    about 800 billion points), São Paulo (31.7 billion), NOAA's Portland, Sonoma, Tri-Cities and San Luis Obispo,
+    Connecticut statewide, Polish city clouds, Cantabria, Geneva, Auckland, Christchurch, Chicago, FEMA flights. In `open`;
+  - `splats-world` 146 (+31: downtown Dubai, Graz, Burghausen, Den Haag …), `vendor-meshes` 320 (+65: AAM Sydney,
+    Vexcel Port Phillip, Nearmap Norfolk, EagleView, Aerowest Frankfurt, Esri China's Hong Kong), `restricted-meshes` 54
+    (+8 Digital Twin Victoria meshes).
+  - `open` 2,402 datasets, `world` 2,788.
+- **EPT with folder paths**: Slovenia's EPTs name their files `ept-hierarchy/D/X/Y/Z.json` and `ept-data/D/X/Y/Z.laz`;
+  the reader now tries that layout when the usual `D-X-Y-Z` root page is not there.
+- **EPSG:2176, 2178, 2179** (PL-2000 zones 5, 7 and 8) are read without a network.
+- **Docs**: the per-city pass on *Finding public photomeshes* (what worked: organisation directories, self-hosted
+  servers named in web scenes, viewer configs), its scripts and shared agent brief in `scripts/photomesh-search/deep-dive/`.
+
 ### Added — 2026-12-07
 - **EPT (Entwine Point Tile) streams live.** `/stream/tileset.json?format=ept&url=<…/ept.json>` (or any URL ending in
   `ept.json`) serves an EPT as 3D Tiles, read in place like COPC: `ept.json` and the root hierarchy page first, the
