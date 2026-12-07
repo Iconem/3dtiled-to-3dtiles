@@ -238,6 +238,32 @@ function featureMaterial(o: any): THREE.Material {
   o.userData.__featureMaterial = mat;
   return mat;
 }
+/**
+ * A textured mesh drawn at the colours of its texture, as CesiumJS draws photogrammetry: an unlit MeshBasicMaterial
+ * in place of the glTF loader's lit MeshStandardMaterial (I3S, b3dm, glTF, OSGB, 3MX meshes all come that way, most
+ * without KHR_materials_unlit). Their light is baked into the texture; lit again by the scene, a mid-grey texel came
+ * out at 38 to 57 % of its linear value, the dark and washed-out look of the satellite-mesh screenshots (2026-12-07).
+ * Untextured meshes keep their lit material, which their shape needs.
+ */
+const UNLIT = new WeakMap<THREE.Material, THREE.MeshBasicMaterial>();   // one unlit copy per material (primitives share them)
+function unlitBakedTexture(o: any) {
+  const m = o.material;
+  if (!o.isMesh || o.isPoints || !m || Array.isArray(m) || !m.map || m.isMeshBasicMaterial) return;
+  if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return;
+  const seen = UNLIT.get(m);
+  if (seen) { o.material = seen; return; }
+  const basic = new THREE.MeshBasicMaterial({
+    map: m.map, color: m.color, alphaMap: m.alphaMap, aoMap: m.aoMap, aoMapIntensity: m.aoMapIntensity,
+    vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
+    side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, wireframe: m.wireframe,
+    polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
+  });
+  basic.name = m.name;
+  basic.userData = { ...m.userData };
+  UNLIT.set(m, basic);
+  o.material = basic;
+  m.dispose();                                                 // GPU program only: the textures stay, the copy holds them
+}
 function applyMaterialMode(o: any, { mode, opacity, points, color, range, stop, colorBy }: MaterialOpts) {
   if (o.isMesh && !o.isPoints) {
     if (mode !== 'features' && o.userData.__origColor !== undefined) {
@@ -439,9 +465,11 @@ function TerrariumGlobe({ basemap, source, gl }: { basemap: BasemapId; source: R
     const [overlay = null, ...rest] = makeBasemapOverlays(basemap);
     const src = RASTER_TERRAINS[source];
     return [
-      // Imagery "None": unlit (no lighting, no bump-map normals) and painted black below, so the
-      // ground is a plain black silhouette rather than a white hillshade competing with the data.
-      { url: src.url, maxZoom: src.maxZoom, terrainId: source, tileDimension: src.tileSize, overlay, applyOverlayTexture: !!overlay, unlit: !overlay },
+      // Always unlit, as CesiumJS draws its globe (no scene lighting there by default): the imagery at its own colours.
+      // Lit (MeshLambertMaterial under the scene's lights), a mid-grey pixel of imagery came out at 38 to 57 % of its
+      // linear value, which read as dark, murky and washed out (2026-12-07). Imagery "None": painted black below, so
+      // the ground is a plain black silhouette rather than a white hillshade competing with the data.
+      { url: src.url, maxZoom: src.maxZoom, terrainId: source, tileDimension: src.tileSize, overlay, applyOverlayTexture: !!overlay, unlit: true },
       rest.length ? { renderer: gl, overlays: rest } : null,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1505,9 +1533,16 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   }, [gl, camera, invalidate, scene, setControlsPivot]);
 
   const isSplat = loadArgs?.type === 'splat';
-  // A mosaic may mix splat tilesets with meshes and points (the open and world sets hold splats-world): the splat plugin
-  // passes any glTF without Gaussian primitives on to the usual loader, so it runs for every /aggregate URL too.
-  const withSplats = isSplat || isAggregateUrl(loadArgs?.url ?? '');
+  // The splat plugin is registered for every tileset: it passes any glTF without Gaussian primitives on to the usual
+  // loader. It used to be on only for `type=splat` and mosaics, so an Esri splat tileset opened any other way (a
+  // ?load= link without &type=splat, a custom URL, a dataset of a mosaic opened on its own) loaded its tiles as plain
+  // glTF POINTS: black dots, no splats (CesiumJS reads KHR_gaussian_splatting whatever the type). The scene-level
+  // renderer that draws them starts for a splat or mosaic URL, a root tileset that declares the extension, or the
+  // first splat tile that arrives (splatsSeen).
+  const [splatsSeen, setSplatsSeen] = useState(false);
+  const splatsSeenRef = useRef(false);
+  useEffect(() => { splatsSeenRef.current = false; setSplatsSeen(false); }, [loadArgs?.url]);
+  const withSplats = isSplat || splatsSeen || isAggregateUrl(loadArgs?.url ?? '');
   const isPoints = loadArgs?.type === 'pointcloud';
   const defaultSSE = defaultSseFor(loadArgs?.type, loadArgs?.url);   // see CesiumViewer: 2 px for points
   const errorTarget = loadArgs?.sseOverride ?? maxSSE ?? defaultSSE;
@@ -1656,7 +1691,11 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   const onLoadContentModel = useCallback((e: any) => {
     buildBoundsTrees(e.scene);
     setContentRenderOrder(e.scene);
+    // first, so that a dataset's tint and the material modes act on the material that is drawn
+    e.scene.traverse(unlitBakedTexture);
     styleDatasetModel(e.scene, e.tile, datasetStyleRef.current);
+    // a Gaussian splat in a tileset not typed `splat` (a ?load= link, a custom URL): start the splat renderer
+    if (!splatsSeenRef.current) e.scene.traverse((o: any) => { if (o.name === 'GaussianSplatTileMesh') { splatsSeenRef.current = true; setSplatsSeen(true); } });
     e.scene.traverse((o: any) => { applyPointSize(o, e.tile); applyMaterialMode(o, materialModeRef.current); });   // any points, whatever the preset's type
     if (store.getState().pointColorMode === 'height' && !store.getState().pointHeightRange) fitPointHeightsRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2318,8 +2357,11 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
 
   return (
     <>
-      <ambientLight intensity={1.2} />
-      <directionalLight position={[1, 1, 1]} intensity={0.6} />
+      {/* Untextured meshes (buildings, CAD): three's lights are physical, an ambient light of intensity pi gives a
+          diffuse surface its own colour. 0.6 pi all round plus 0.4 pi from one side spans 60 to 100 % of it (the old
+          1.2 + 0.6 spanned 37 to 57 %: dull). Textured meshes are drawn unlit (unlitBakedTexture). */}
+      <ambientLight intensity={0.6 * Math.PI} />
+      <directionalLight position={[1, 1, 1]} intensity={0.4 * Math.PI} />
       {/* Base globe surface. Hidden entirely for tilesets with no real geographic placement (see the
           comment in frameToTileset above). terrainMode 'cesium' gets REAL elevation (Cesium World
           Terrain via QuantizedMeshPlugin, TerrainGlobe above) with imagery draped on top as an optional
@@ -2375,6 +2417,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
             // devtools / headless inspection — the counterpart of CesiumViewer's window.viewer
             (window as any).tiles3dtr = { tiles: tilesRef.current, globeLru: GLOBE_LRU_CACHE, scene, camera, invalidate, store, terrarium: () => terrariumTiles, terrain: () => terrainTiles, handle: () => sceneHandleRef.current, controls: () => controlsRef.current, motionLod: () => [...motionLodPlugins], flight };
             if (!loadArgs?.skipAutoFrame) frameToTileset(tilesRef.current, true);
+            // a splat tileset says so in its root (Esri: 3DTILES_content_gltf lists KHR_gaussian_splatting)
+            const gltfExt = (tilesRef.current as any)?.rootTileset?.extensions?.['3DTILES_content_gltf'];
+            if ([...(gltfExt?.extensionsUsed ?? []), ...(gltfExt?.extensionsRequired ?? [])].some((x: string) => /^KHR_gaussian_splatting/.test(x))) { splatsSeenRef.current = true; setSplatsSeen(true); }
             const fly = pendingFlyToRef.current;
             pendingFlyToRef.current = null;
             if (fly && loadArgs?.skipAutoFrame) {
@@ -2423,7 +2468,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           <TilesPlugin plugin={FootprintGatePlugin as any} args={gateArgs as any} />
           <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
           <TilesPlugin plugin={NativeLeavesPlugin as any} args={nativeArgs as any} />
-          {withSplats && <TilesPlugin plugin={GaussianSplatPlugin as any} />}
+          <TilesPlugin plugin={GaussianSplatPlugin as any} />
           {debugMode === 'tiles' && <TilesPlugin plugin={DebugTilesPlugin as any} displayBoxBounds colorMode={7} />}
           {(debugMode === 'cells' || debugMode === 'cells-only') && <MosaicOutlines url={loadArgs.url} tilesRef={tilesRef} cellsOnly={debugMode === 'cells-only'} />}
           {/* enableDoubleTapZoom off: the controls' own double-click zoom raced our animated one

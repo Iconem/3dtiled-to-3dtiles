@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useUrlState } from '@/state/urlState';
 import { useViewerStore } from '@/state/store';
+import type { ViewerHandle } from '@/lib/viewer-handle';
 
 type ViewerStore = ReturnType<typeof useViewerStore.getState>;
 
@@ -88,4 +89,24 @@ export function useUrlSettings() {
     return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+/**
+ * The side panel's settings, from the store into a renderer that only takes them through its handle (CesiumJS: the
+ * side panel calls the handle of the renderer shown at the time, so a change made in 3DTRjs never reached it).
+ * Imagery and terrain are re-applied by BasemapSection's own effects on a switch.
+ */
+export function pushStoreSettings(h: ViewerHandle | null | undefined) {
+  if (!h) return;
+  const s = useViewerStore.getState();
+  h.setGlobeVisible?.(s.globeVisible);
+  h.toggleCollision(s.collisionEnabled);
+  h.setFov(s.fov);
+  h.setOrtho(s.ortho);
+  h.setMaxSSE(s.maxSSE);
+  h.toggleAssetVisible(s.assetVisible);
+  h.setDebugMode(s.debugMode as any);   // the side panel passes 'cells-only' through as well
+  h.applyPointShading();
+  h.applyShading(s.shadeless, s.brightness);
+  h.setControlMode?.(s.controlMode);
 }
