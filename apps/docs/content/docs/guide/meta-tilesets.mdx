@@ -37,7 +37,14 @@ Every request runs the same pipeline. Nothing below opens a dataset's *content*:
    Each child is one URL with, when known, an id, a name, a project, a scene, a date, a format and a
    licence. Sources that are not 3D Tiles are wrapped first: Potree and COPC through this server's
    `/stream` (with `&crs=` when the file declares none), and non-CORS 3D Tiles hosts through the
-   tileset-aware `/proxy`.
+   tileset-aware `/proxy`. A 3D Tiles entry marked `"upgrade": true` (its tiles are glTF 1.0, which
+   cesium-native refuses: *Only binary glTF version 2 is supported, found version 1*) is handed out as
+   `/3dtiles-tools/tileset.json?tool=upgrade&url=<source>`, which serves its tiles as glTF 2.0; CesiumJS
+   reads glTF 1.0, the Blender add-on and Cesium for Unreal/Unity do not.
+   `node scripts/aggregate-probe-gltf.mjs [--write]` reads one tile of every 3D Tiles member of the
+   committed sets and sets or clears the flag (`.local/` manifests: name the file). On 2026-12-07, 49 of
+   889 members were glTF 1.0: Lyon 2023, Luxembourg 2020 and Lille 2016 in `cities`, 38 in
+   `photomeshes-world` (ObliView cities, Frankfurt, Basel, Macao …), 4 Digital Twin Victoria meshes, 3 vendor demos.
 2. **Read each child's root.** Each child `tileset.json` is fetched, 16 at a time and cached for a
    day (60 s for failures). Its root `boundingVolume` gives one **bounding sphere in ECEF**:
    - `box` and `sphere` are multiplied by the root `transform`;

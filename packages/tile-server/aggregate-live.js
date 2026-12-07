@@ -970,7 +970,7 @@ const OPEN_DATA = [
   { id: 'strasbourg', provider: "Eurométropole de Strasbourg", country: 'FRA', attribution: "© Eurométropole de Strasbourg, Od@CiT", label: 'Strasbourg Od@CiT (FR)', url: 'https://s3.eu-west-2.wasabisys.com/ems-sgct-photomaillage/ODACIT/EMS_PM2022/tileset.json' },
   { id: 'clermont', provider: "CRAIG", country: 'FRA', attribution: "© CRAIG / Clermont Auvergne Métropole", label: 'Clermont-Ferrand (FR)', url: 'https://3d.craig.fr/datasets/Clermont/3dtiles/tileset.json' },
   { id: 'st-etienne', provider: "CRAIG", country: 'FRA', attribution: "© CRAIG / Saint-Étienne Métropole", label: 'Saint-Étienne (FR)', url: 'https://3d.craig.fr/datasets/St-Etienne/3dtiles/tileset.json' },
-  { id: 'lille', provider: "Métropole Européenne de Lille", country: 'FRA', attribution: "© Métropole Européenne de Lille", label: 'Métropole de Lille (FR)', url: 'https://webimaging.lillemetropole.fr/externe/maillage/2016_mel_10cm/3dtiles/tileset.json' },
+  { id: 'lille', provider: "Métropole Européenne de Lille", country: 'FRA', attribution: "© Métropole Européenne de Lille", label: 'Métropole de Lille (FR)', url: 'https://webimaging.lillemetropole.fr/externe/maillage/2016_mel_10cm/3dtiles/tileset.json', upgrade: true },
   { id: 'angkor-planet', provider: "Planet", country: 'KHM', attribution: "© Planet Labs PBC, SkySat; 3D by geofox.ai", label: 'Angkor Wat — Planet SkySat (KH)', url: 'https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json' },
   { id: 'utrecht', provider: "Gemeente Utrecht", country: 'NLD', attribution: "© Gemeente Utrecht, hosted by Esri", label: 'Utrecht integrated mesh (NL)', url: 'https://tiles.arcgis.com/tiles/V6ZHFr6zdgNZuVG0/arcgis/rest/services/Utrecht_3D_Tiles_Integrated_Mesh/3DTilesServer/tileset.json' },
   { id: 'soest', provider: "Stadt Soest", country: 'DEU', attribution: "© Stadt Soest, virtualcitySYSTEMS", label: 'Soest 3D mesh (DE)', url: 'https://soest.virtualcitymap.de/datasource-data/HOSTING-Soest/3D-Mesh_2023/tileset.json' },
@@ -1104,6 +1104,10 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   const fmt = entry.format || '3dtiles';
   // `proxy`: a host that sends no CORS (Aerometrex). /proxy is tileset-aware — it rewrites every child
   // content.uri to come back through itself — so the whole tree, not just the root, becomes readable.
+  // `upgrade`: tiles in glTF 1.0, which cesium-native refuses ("Only binary glTF version 2 is supported"): handed out
+  // through /3dtiles-tools?tool=upgrade, which serves them as glTF 2.0. It fetches as /proxy does (key, Referer) and
+  // answers with open CORS, so it takes the source URL even for a proxied entry. scripts/aggregate-probe-gltf.mjs sets it.
+  if (fmt === '3dtiles' && entry.upgrade) return upgradeUrlFor(entry.url, origin);
   if (fmt === '3dtiles') return entry.proxy ? `${origin}/proxy?url=${encodeURIComponent(entry.url)}` : entry.url;
   // `crs`: for point clouds whose file declares none (flai's COPC overviews).
   // `lon`/`lat` (+ `alt`, `heading`): placement for clouds in a LOCAL frame (Open Heritage 3D's TLS
@@ -1115,6 +1119,11 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   return `${origin}/stream/tileset.json?format=${encodeURIComponent(fmt)}&url=${encodeURIComponent(entry.url)}&cache=${cache}`
     + (prefetch != null ? `&prefetch=${prefetch}` : '')
     + (entry.crs ? `&crs=${encodeURIComponent(entry.crs)}` : '') + place + params;
+}
+
+/** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
+export function upgradeUrlFor(url, origin) {
+  return `${origin}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(url)}`;
 }
 
 /** Source format of an ad-hoc ?url= child: this server's /stream URLs say so; anything else is 3D Tiles. */
@@ -1779,7 +1788,7 @@ function selectChildren(req, u, sets) {
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? set.provider].filter(Boolean).join(' ') }))
     : [
         // a code-set entry with a `format` is a point cloud: wrapped by /stream like a manifest entry
-        ...set.entries.map((e) => ({ id: idOf(e.url), url: e.format ? childUrl(e) : e.url, fmt: e.format || '3dtiles', bounds: boundsOf(e), name: e.label || e.id,
+        ...set.entries.map((e) => ({ id: idOf(e.url), url: e.format || e.upgrade ? childUrl(e) : e.url, fmt: e.format || '3dtiles', bounds: boundsOf(e), name: e.label || e.id,
           provider: e.provider ?? null, attribution: e.attribution ?? null, set: setName, country: countryOf(e),
           text: [e.url, e.label, e.provider].filter(Boolean).join(' ') })),
         // code sets may pull in public manifests (the world set includes Aerometrex, through /proxy)
@@ -1856,7 +1865,7 @@ function entryName(e) {
 }
 
 /** Internals exposed for scripts/debug-aggregate-nesting.mjs. */
-export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, splitChildName };
+export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, splitChildName, childUrlFor, selectChildren };
 
 /**
  * For scripts/aggregate-bake-bounds.mjs: the bounds /aggregate would compute for a manifest entry, via

@@ -322,6 +322,16 @@ content is converted to glb on the fly; `.glb` is proxied as-is. Works on local 
   away (correct bounding boxes, empty tiles). The small relative mesh vertices still get RX+90°, as in
   native b3dm.
 
+- **Tables kept when they matter:** a b3dm whose feature table holds more than `BATCH_LENGTH` (an
+  `RTC_CENTER`) or whose batch table has properties is wrapped again as b3dm around the glTF 2.0 GLB, so
+  neither is lost; with empty tables (every glTF 1.0 photomesh probed) the tile is a plain GLB.
+- **Remote sources:** read as `/proxy` reads them (a host's referer or API key added), a tileset's query
+  (Agisoft Cloud's `?embed=`) carried to the content it names. Nested `tileset.json` are kept rewritten and
+  gzipped (Lyon's 22.6 MB `pyramid/tileset.json`: 0.8–1.0 s per request before, 0.05 s once kept, 3.1 MB
+  gzipped) and converted tiles by source URL, both in size-bounded memory caches
+  (`UPGRADE_JSON_CACHE_BYTES`, 192 MB, `UPGRADE_TILE_CACHE_BYTES`, 256 MB) read again after six hours,
+  served with `Cache-Control: max-age=3600`.
+
 `i3dm`/`cmpt` content and full PBR material rebuilds are deferred to `3d-tiles-tools`
 (`upgrade --targetVersion 1.1`).
 
