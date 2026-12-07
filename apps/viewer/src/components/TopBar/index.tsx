@@ -33,6 +33,32 @@ const START_FLY = (() => {
 // An explicit `&fly=` wins.
 const START_VIEW = START_FLY ? null : parsePose(START.get('view'));
 
+// `load=` names what the page opens with, and it wins over `preset=`. So once anything else is loaded (a pill,
+// the Load button), the address bar must stop naming the start URL: a link copied after picking the World pill
+// kept `load=<a splat>&preset=agg-world` and reopened the splat, not the mosaic. A pill drops `load`, `type` and
+// `fly`; the Load button writes its own URL, so the link reopens what is on screen.
+function syncLoadParam(loadUrl: string | null, type?: string) {
+  const page = new URL(location.href);
+  for (const k of ['load', 'type', 'fly']) page.searchParams.delete(k);
+  if (loadUrl) { page.searchParams.set('load', loadUrl); if (type) page.searchParams.set('type', type); }
+  if (page.href !== location.href) history.replaceState(history.state, '', page);
+}
+
+// A `load=` link without `&type=` to a splat tileset (ArcGIS's Gaussian-splat 3DTilesServer layers) loaded as a mesh,
+// with no splat renderer: an empty view. The root says what its content is (3DTILES_content_gltf's
+// KHR_gaussian_splatting…), so read it when the link does not say.
+const SPLAT_EXT = /gaussian_splatting|KHR_spz|SPZ_|3DTILES_content_gsplat/i;
+async function sniffStartType(url: string): Promise<'splat' | null> {
+  if (/\/(stream|aggregate|convert|tiles)\/tileset\.json/.test(url)) return null;      // this server's: typed by format
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const ts = await r.json();
+    const ext = JSON.stringify([ts?.extensionsUsed, ts?.extensionsRequired, ts?.extensions?.['3DTILES_content_gltf']]);
+    return SPLAT_EXT.test(ext) ? 'splat' : null;
+  } catch { return null; }
+}
+
 const MODE_PILLS: [string, string][] = [
   ['stream', '⚡ Live streaming'],
   ['offline', '💾 Prebuilt offline'],
@@ -263,7 +289,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   // takes the page's `view=`; it can run twice (StrictMode), so the view is dropped by the first click instead.
   // keepView: the same dataset again, streamed another way (point colour, tiling, centroids…): the camera stays.
   function selectPreset(p: Preset, fromStart = false, keepView = false) {
-    if (!fromStart) startViewRef.current = null;
+    if (!fromStart) { startViewRef.current = null; syncLoadParam(null); }
     shownRef.current = { datasetKey, depsKey, preset: p.id };
     setUrl({ preset: p.id });
     if (p.custom) {
@@ -299,6 +325,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     const field = urlField.trim();
     if (!field) return;
     const loadUrl = rawUrlMode && !field.startsWith(MW) ? buildMiddlewareUrl(field, params) : field;
+    syncLoadParam(loadUrl, store.getState().currentType);
     doLoad(loadUrl, store.getState().currentType);
   }
 
@@ -378,7 +405,11 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
       }
       store.getState().setRawUrlMode(false);
       store.getState().setUrlField(START_LOAD);
-      doLoad(START_LOAD, START_TYPE, START_FLY, startViewRef.current);
+      if (START.get('type')) doLoad(START_LOAD, START_TYPE, START_FLY, startViewRef.current);
+      else {
+        const view = startViewRef.current;
+        void sniffStartType(START_LOAD).then((t) => doLoad(START_LOAD, t ?? START_TYPE, START_FLY, view));
+      }
       return;
     }
     // Aggregate presets backed by a server set are hidden until /aggregate/demo.json answers. Picking

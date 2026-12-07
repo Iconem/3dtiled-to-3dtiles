@@ -32,6 +32,7 @@ import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
+import { PROXY_TILESET_PATH } from './proxy-live.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
@@ -570,7 +571,7 @@ function nestLeaves(leaves, schemeName, bv = 'sphere') {
     const sphere = children.reduce((acc, c) => unionSphere(acc, sph(c)), null);
     // Parent GE must exceed every child's (3D Tiles requires monotonic decrease on refine); 2× keeps
     // it monotonic while staying small enough that a distant group is never traversed.
-    const geometricError = Math.max(...children.map(c => c.geometricError)) * 2;
+    const geometricError = groupGe(Math.max(...children.map(c => c.geometricError)));
     // The geodetic path's first digit is the 2×1 root-cell selector, so its level is one shorter.
     const level = schemeName === 'geodetic' ? Math.max(0, node.path.length - 1) : node.path.length;
     const union = () => children.reduce((acc, c) => unionRegion(acc, reg(c)), null);
@@ -685,7 +686,7 @@ export function subtreeTileset(ts, node, depth, uriFor, key) {
     schema: ts.schema,
     ...(ts.metadata ? { metadata: ts.metadata } : {}),
     ...(ts.extensionsUsed ? { extensionsUsed: ts.extensionsUsed } : {}),
-    geometricError: node.geometricError * 2,
+    geometricError: groupGe(node.geometricError),
     root,
   };
 }
@@ -761,6 +762,23 @@ function groupName(n, country, scheme, key) {
 /** Non-empty values as strings, the rest dropped: the `properties` of a metadata entity. */
 const metadataProperties = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
 
+/**
+ * The reference tile's GE: the error of not showing the dataset at all, i.e. its size (see childInfo). Capped at
+ * LEAF_GE_PER_RADIUS times the radius: Macao's 3D Map meshes declare geometricError = Number.MAX_VALUE, every group
+ * above doubled it to Infinity, JSON wrote that as null, and a client then never refined the mosaic root. Half the
+ * world set (2 030 datasets, Strasbourg's among them) was unreachable from every view. Non-finite: the radius.
+ */
+const LEAF_GE_PER_RADIUS = 16;
+export function referenceGe(ge, radius) {
+  const r = Number.isFinite(radius) && radius > 0 ? radius : 1;
+  return Number.isFinite(ge) && ge > 0 ? Math.min(ge, r * LEAF_GE_PER_RADIUS) : r;
+}
+/** A group's GE: twice its children's largest, and always a finite number (JSON has no Infinity). */
+const groupGe = (max) => (Number.isFinite(max * 2) ? max * 2 : Number.MAX_VALUE);
+
+/** A child sphere larger than this (the Earth's diameter, in metres) is broken data, not a dataset. */
+export const MAX_CHILD_RADIUS = 2 * 6378137;
+
 export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null, placements = {} } = {}) {
   // Timings are part of the output because they are the whole cost story of a mosaic: fetching every
   // child root dominates a cold build by orders of magnitude, while the tree itself takes milliseconds.
@@ -785,10 +803,18 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       unplaced.push({ url: urls[i], reason: 'no georeference — centre is at the ECEF origin' });
       return;
     }
+    // Bounds larger than the planet: the dataset's own boxes are broken (Lota_House_HR_SL, an I3S house whose root
+    // box reached 424 000 km). Every camera on Earth is inside such a sphere, so a client finds it in view and
+    // refines it from everywhere: in the world mosaic its 6 800 tiles filled the download queue and the tile cache
+    // on every view, and nothing else drew. Reported with the others, not mosaicked.
+    if (!(sphere[3] <= MAX_CHILD_RADIUS)) {
+      unplaced.push({ url: urls[i], reason: `bounds larger than the Earth (radius ${Math.round(sphere[3] / 1000)} km)` });
+      return;
+    }
     const props = metadataProperties(labels[urls[i]]);
     children.push({
       boundingVolume: { sphere },
-      geometricError,
+      geometricError: referenceGe(geometricError, sphere[3]),
       refine: 'ADD',
       content: { uri: urls[i], ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
       ...(Object.keys(props).length ? { metadata: { class: 'dataset', properties: props } } : {}),
@@ -861,7 +887,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       // ×2, not max(): 3D Tiles requires geometric error to DECREASE on refine, and plain max() ties
       // the root to its largest child — so the root and that child become selectable at the same SSE.
       // The nested path has always doubled; this keeps the flat path consistent with it.
-      geometricError: maxOf(children, (c) => c.geometricError) * 2,
+      geometricError: groupGe(maxOf(children, (c) => c.geometricError)),
       refine: 'ADD',
       children,
     };
@@ -923,7 +949,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
     schema: DATASET_SCHEMA,
     metadata: { class: 'mosaic', properties: mosaicProps },
     ...(children.some((c) => c.content?.extensions?.[NATIVE_EXT]) ? { extensionsUsed: [NATIVE_EXT] } : {}),
-    geometricError: root.geometricError * 2,
+    geometricError: groupGe(root.geometricError),
     root,
   };
 }
@@ -1104,7 +1130,9 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   const fmt = entry.format || '3dtiles';
   // `proxy`: a host that sends no CORS (Aerometrex). /proxy is tileset-aware — it rewrites every child
   // content.uri to come back through itself — so the whole tree, not just the root, becomes readable.
-  if (fmt === '3dtiles') return entry.proxy ? `${origin}/proxy?url=${encodeURIComponent(entry.url)}` : entry.url;
+  // A tileset whose address has no `.json` path (an OGC API `…/3dtiles?f=json`) goes through it too: 3DTilesRendererJS
+  // recognises an external tileset by that extension only, and fetched it as a binary tile.
+  if (fmt === '3dtiles') return entry.proxy || !hasJsonPath(entry.url) ? `${origin}${PROXY_TILESET_PATH}?url=${encodeURIComponent(entry.url)}` : entry.url;
   // `crs`: for point clouds whose file declares none (flai's COPC overviews).
   // `lon`/`lat` (+ `alt`, `heading`): placement for clouds in a LOCAL frame (Open Heritage 3D's TLS
   // scans) — /stream's own &lon=&lat= placement, which a real georeference always overrides.
@@ -1116,6 +1144,8 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
     + (prefetch != null ? `&prefetch=${prefetch}` : '')
     + (entry.crs ? `&crs=${encodeURIComponent(entry.crs)}` : '') + place + params;
 }
+
+const hasJsonPath = (url) => { try { return /\.json$/i.test(new URL(url).pathname); } catch { return true; } };
 
 /** Source format of an ad-hoc ?url= child: this server's /stream URLs say so; anything else is 3D Tiles. */
 function formatOfUrl(x) {
@@ -1652,7 +1682,7 @@ export async function handleAggregate(req, res, u) {
  * which read it and never pass it on); a tileset on another host is asked exactly what the manifest says.
  * Left out when the child would find the same name itself (its file's name), which keeps a 100 000-file VPC small.
  */
-const OWN_CHILD = /^\/(?:(?:stream|tiles|convert)\/tileset\.json|proxy)\?/;
+const OWN_CHILD = /^\/(?:(?:stream|tiles|convert|proxy)\/tileset\.json|proxy)\?/;
 function childNamer(origin) {
   return function (k, v) {
     if (k !== 'content' || !v || typeof v.uri !== 'string' || this.metadata?.class !== 'dataset') return v;

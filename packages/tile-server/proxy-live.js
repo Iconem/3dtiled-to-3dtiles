@@ -83,15 +83,25 @@ function rewriteTree(node, srcUrl) {
     const uri = content.uri ?? content.url;
     if (typeof uri === 'string' && !/\{level\}|\{x\}|\{y\}|\{z\}/.test(uri)) {
       const abs = withoutKey(resolveUri(uri, srcUrl));
-      const rewritten = `/proxy?url=${encodeURIComponent(abs)}`;
+      const rewritten = `${proxyPathFor(abs)}?url=${encodeURIComponent(abs)}`;
       if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
     }
   }
   for (const c of node.children || []) rewriteTree(c, srcUrl);
 }
 
+/**
+ * The proxy path for a resource. 3DTilesRendererJS tells an external tileset from a tile by the EXTENSION of the
+ * content URI's path, and `/proxy` has none: a proxied nested tileset.json was fetched as a binary tile and failed
+ * ("Cannot read properties of null (reading 'toLowerCase')"), and so did every proxied dataset of a mosaic (the
+ * Aerometrex previews). A tileset goes through `/proxy/tileset.json`; a tile keeps `/proxy` (its magic bytes say
+ * what it is). Both paths answer the same.
+ */
+export const PROXY_TILESET_PATH = '/proxy/tileset.json';
+export const proxyPathFor = (abs) => (/\.json$/i.test(String(abs).split(/[?#]/)[0]) ? PROXY_TILESET_PATH : '/proxy');
+
 export async function handleProxy(req, res, u) {
-  if (u.pathname !== '/proxy') return false;
+  if (u.pathname !== '/proxy' && u.pathname !== PROXY_TILESET_PATH) return false;
   const url = u.searchParams.get('url') && withoutKey(u.searchParams.get('url'));
   if (!url) { sendErr(res, 400, 'missing ?url=<source URL>'); return true; }
   if (!/^https?:\/\//i.test(url)) { sendErr(res, 400, 'url must be absolute http(s)'); return true; }

@@ -142,6 +142,7 @@ check(kids(t, gA.id).includes(grouped.id), 'selection group is created in the fi
   const u = unwrapChildUrl('http://localhost:3001/stream/tileset.json?format=potree&url=https%3A%2F%2Fh%2Fcloud.js&cache=none');
   check(u.url === 'https://h/cloud.js' && u.format === 'potree', 'unwrap /stream');
   check(unwrapChildUrl('http://localhost:3001/proxy?url=https%3A%2F%2Fh%2Ft.json').proxy === true, 'unwrap /proxy');
+  check(unwrapChildUrl('http://localhost:3001/proxy/tileset.json?url=https%3A%2F%2Fh%2Ft.json').proxy === true, 'unwrap /proxy/tileset.json');
   const keep = 'http://localhost:3001/stream/tileset.json?format=lcc&url=x&lon=2&lat=48';
   check(unwrapChildUrl(keep).url === keep, 'placed /stream URLs are kept whole');
   const m = toManifest(t);

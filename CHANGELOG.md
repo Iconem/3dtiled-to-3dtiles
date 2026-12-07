@@ -5,6 +5,38 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-07 (afternoon)
+- **The world mosaic drew nothing, anywhere** (Strasbourg included). Two datasets broke it for all the others, and
+  neither was a format or plugin problem: every format was blocked the same way.
+  - Three Macao 3D Map meshes declare `geometricError` = `Number.MAX_VALUE`. Each group above a dataset doubles its
+    children's largest error, so the next level up was `Infinity`, which JSON writes as `null`. With a null error
+    on the mosaic root and its first groups, the renderer never opened them: 2,030 of the 2,788 datasets (the eastern
+    half of the geodetic tree) could not load from any view. A dataset's reference error is now capped at 16 times its radius
+    (its size is what that error means), and group errors are always finite numbers.
+  - One I3S layer, `Lota_House_HR_SL` (a house in Brisbane), declares node boxes of 400 to 5,600 km and a
+    162,744 km root for a 5 km layer. Its mosaic sphere was 424,000 km across, so every camera on Earth was inside
+    it: the footprint gate never held it back, and its tiles were queued and cached on every view (4,300 to 6,300
+    tiles, about 1 GB, measured on production at six places). Three guards: the I3S reader caps node boxes to the
+    layer's own extent (Lota now bakes to a 19 km sphere); a mosaic reports a child larger than the Earth under
+    `unplaced` instead of mosaicking it; the viewer never loads a dataset root larger than the Earth.
+- **Proxied datasets and OGC API tilesets failed in 3DTRjs** ("Cannot read properties of null (reading
+  'toLowerCase')"). 3DTilesRendererJS tells an external tileset from a tile only by the `.json` of the content
+  path, and `/proxy?url=…` has none: the Aerometrex previews, Vexcel's cities, every nested tileset behind the proxy
+  and NRW's `…/3dtiles?f=json` were fetched as binary tiles. Tilesets now go through `/proxy/tileset.json?url=`
+  (tiles keep `/proxy`, the same handler), and a 3D Tiles entry whose address has no `.json` path is referenced
+  through it. The Aggregate Builder writes and reads the new form.
+- **The tile server ran out of memory on the world set**: every source it opened (a Potree hierarchy, COPC or EPT
+  pages, I3S node pages) was kept for the life of the process, and about 1,700 `/stream` sources took the heap past
+  4 GB, twice. The per-source contexts are now a least-recently-used cache of 256 (`TILED_SOURCE_CTX_MAX`).
+- **A copied viewer link reopened the wrong thing**: `load=` wins over `preset=`, and picking a pill left the start
+  `load=` in the address bar, so a link copied after choosing the World pill reopened the start URL. A pill now
+  drops `load`, `type` and `fly`; the Load button writes its own URL. A `load=` link to a Gaussian-splat tileset
+  without `&type=` now reads the root and loads it as splats, not as an empty mesh.
+- `scripts/check-aggregate-sets.mjs` opens every dataset of every set as its mosaic references it (root, then one
+  tile, with CORS checked) and summarises failures by set, format, host and reason; `scripts/check-viewer-views.mjs`
+  opens the viewer headless on a list of views and reports visible datasets, load errors, failed requests and what
+  fills the tile cache, optionally with an "allow CORS" extension emulated.
+
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
   100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:

@@ -17,19 +17,26 @@
  *     each running the builder.
  *   • `failureTtlMs` bounds how long a rejection is served, by default a minute: one "socket hang up"
  *     during the root read must not mark a perfectly good dataset broken until the process restarts.
+ *   • `maxEntries` bounds how many are kept, least recently used out first (TILED_SOURCE_CTX_MAX, default 256). A ctx
+ *     holds a source's whole index (a Potree hierarchy, COPC or EPT pages, I3S node pages): kept forever, the world
+ *     mosaic's 2 000 /stream sources took the heap past 4 GB and the process died (2026-12-07).
  */
-export function memoizeAsync(builder, { failureTtlMs = 60_000 } = {}) {
-  const cache = new Map();                      // key → { promise } | { error, at }
+const DEFAULT_MAX_ENTRIES = Math.max(1, Number(typeof process !== 'undefined' ? process.env?.TILED_SOURCE_CTX_MAX : 0) || 256);
+export function memoizeAsync(builder, { failureTtlMs = 60_000, maxEntries = DEFAULT_MAX_ENTRIES } = {}) {
+  const cache = new Map();                      // key → { promise } | { error, at }; Map order = least recently used first
   return (key) => {
     const hit = cache.get(key);
     if (hit) {
-      if (!('error' in hit)) return hit.promise;
+      if (!('error' in hit)) { cache.delete(key); cache.set(key, hit); return hit.promise; }
       if (Date.now() - hit.at < failureTtlMs) return Promise.reject(hit.error);
       cache.delete(key);                        // expired failure: try again
     }
     const promise = Promise.resolve().then(() => builder(key));
-    cache.set(key, { promise });
-    promise.then(() => {}, (error) => { cache.set(key, { error, at: Date.now() }); });
+    const entry = { promise };
+    cache.set(key, entry);
+    promise.then(() => {}, (error) => { if (cache.get(key) === entry) cache.set(key, { error, at: Date.now() }); });
+    // the oldest go past maxEntries (a request still using one keeps its own reference; the next one rebuilds it)
+    for (const k of cache.keys()) { if (cache.size <= maxEntries) break; cache.delete(k); }
     return promise;
   };
 }

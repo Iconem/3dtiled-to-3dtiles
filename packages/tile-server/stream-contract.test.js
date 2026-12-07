@@ -133,6 +133,17 @@ test('a failed build is not remembered for ever', async () => {
   assert.equal(await load('k'), 'ok');
 });
 
+test('memoizeAsync keeps at most maxEntries contexts, the least recently used go first', async () => {
+  const built = [];
+  const load = memoizeAsync(async (k) => { built.push(k); return { k }; }, { maxEntries: 2 });
+  const a = await load('a'); await load('b');
+  assert.equal(await load('a'), a);            // a is now the most recent
+  await load('c');                             // b goes
+  assert.equal(await load('a'), a);
+  await load('b');                             // rebuilt
+  assert.deepEqual(built, ['a', 'b', 'c', 'b']);
+});
+
 test('every format reads its source through the shared layer', async () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   for (const f of ['copc-live', 'ept-live', 'potree-live', 'sog-live', 'lcc-live', 'lcc2-live', 'rad-live', 'i3s-live', 'threemx-live', 'osgb-live', 'geosplats-live', 'remote-zip', 'range-getter', '3dtiles-self-contained', 'sqlite-http', 'export-live']) {

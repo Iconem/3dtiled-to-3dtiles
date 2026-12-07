@@ -49,7 +49,8 @@ export function guessFormat(url: string): 'potree' | 'copc' | '3dtiles' {
  */
 export function wrapChildUrl(raw: string, { proxy = false, crs = '' } = {}): { url: string; format: string } {
   const format = guessFormat(raw);
-  if (format === '3dtiles') return { url: proxy ? `${MW}/proxy?url=${encodeURIComponent(raw)}` : raw, format };
+  // /proxy/tileset.json, not /proxy: 3DTRjs recognises an external tileset by the `.json` of its path
+  if (format === '3dtiles') return { url: proxy ? `${MW}/proxy/tileset.json?url=${encodeURIComponent(raw)}` : raw, format };
   const url = `${MW}/stream/tileset.json?format=${format}&url=${encodeURIComponent(raw)}&cache=none`
     + (crs ? `&crs=${encodeURIComponent(crs)}` : '');
   return { url, format };

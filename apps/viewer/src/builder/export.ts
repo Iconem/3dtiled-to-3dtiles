@@ -186,7 +186,7 @@ export function unwrapChildUrl(url: string): { url: string; format?: string; pro
       const extra = [...u.searchParams.keys()].filter((k) => !['url', 'format', 'cache', 'crs'].includes(k));
       if (!extra.length) return { url: inner, format: u.searchParams.get('format') ?? undefined, crs: u.searchParams.get('crs') ?? undefined };
     }
-    if (inner && /\/proxy$/.test(u.pathname) && [...u.searchParams.keys()].length === 1) return { url: inner, proxy: true };
+    if (inner && /\/proxy(\/tileset\.json)?$/.test(u.pathname) && [...u.searchParams.keys()].length === 1) return { url: inner, proxy: true };
   } catch { /* relative or malformed: keep as is */ }
   return { url };
 }

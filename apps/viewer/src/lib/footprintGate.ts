@@ -22,6 +22,8 @@
 import * as THREE from 'three';
 
 const _sphere = new THREE.Sphere();
+/** The Earth's diameter, in metres: no real dataset has a bounding sphere larger than this. */
+export const MAX_DATASET_RADIUS = 2 * 6378137;
 
 export class FootprintGatePlugin {
   name = 'FOOTPRINT_GATE_PLUGIN';
@@ -50,6 +52,10 @@ export class FootprintGatePlugin {
     const bv = tile.engineData?.boundingVolume;
     if (!bv?.getSphere) return false;
     bv.getSphere(_sphere);
+    // A dataset root larger than the planet is broken data (an I3S house whose root box reached 424 000 km): every
+    // camera is inside it, so the rule below would never gate it, and its whole tree loaded from every view on Earth,
+    // filling the download queue and the cache until nothing else drew. Never load one.
+    if (_sphere.radius > MAX_DATASET_RADIUS) { target.inView = false; target.error = 0; target.distance = Infinity; return true; }
     let maxPx = 0;
     for (const info of this.tiles.cameraInfo as any[]) {
       if (info.isOrthographic) return false;

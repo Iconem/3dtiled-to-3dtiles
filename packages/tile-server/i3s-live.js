@@ -249,6 +249,9 @@ const getCtx = memoizeAsync(async (url) => {
   const isGeographic = [4326, 4490, 4258, 4283, 7844, 4269, 6668, 4612].includes(wkid);
   // Heights above sea level (EGM96 for most ArcGIS meshes, DHHN2016, NAP, …) get the EGM96 geoid height added (core/geoid.js).
   const geoid = i3sHeightsAreGravity(sl);
+  // Node boxes no bigger than the layer itself (i3sObbCap): one broken layer (Lota House: a 5 km extent, node boxes of
+  // 400 to 5 600 km, a root of 162 000 km) otherwise drew from every view on Earth and, in a mosaic, starved the rest.
+  const obbCap = i3sObbCap(sl, isGeographic);
 
   // PointCloud RGB (when present) is NOT part of DefaultGeometrySchema — it's a separate per-node
   // resource, `nodes/<res>/attributes/<key>` (see lepccDecode.js's header comment for the URL
@@ -263,7 +266,7 @@ const getCtx = memoizeAsync(async (url) => {
   const parse = (b) => JSON.parse(b.toString('utf8'));
   let rootKey = 0, getNode, loadAllPages = async () => {};
   if (!legacy) {
-    const addNodes = (pg) => { pg.nodes.forEach((n, i) => { n.key = Number.isInteger(n.index) ? n.index : pg.first + i; nodes[n.key] = n; }); };
+    const addNodes = (pg) => { pg.nodes.forEach((n, i) => { n.key = Number.isInteger(n.index) ? n.index : pg.first + i; clampObb(n.obb, obbCap); nodes[n.key] = n; }); };
     const pages = new Map();
     // A page that could not be read is forgotten, so the next request asks for it again. Some SceneServers answer a
     // missing page with HTTP 200 and an ArcGIS error envelope (`{error:{code:404}}`): a page with no `nodes` is empty.
@@ -301,7 +304,7 @@ const getCtx = memoizeAsync(async (url) => {
       const tex = d.textureData?.[0]?.href;
       return {
         key: String(d.id), index: String(d.id),
-        obb: d.obb ?? { center: [x, y, z], halfSize: [r, r, r], quaternion: [0, 0, 0, 1] },
+        obb: clampObb(d.obb ?? { center: [x, y, z], halfSize: [r, r, r], quaternion: [0, 0, 0, 1] }, obbCap),
         children: (d.children || []).map((c) => String(c.id)),
         lodSelection: d.lodSelection,
         mesh: d.geometryData?.length ? { geometry: { resource: String(d.id) }, material: tex ? { resource: String(d.id), legacyTexture: tex.split('/').pop() } : undefined } : undefined,
@@ -354,6 +357,37 @@ const getCtx = memoizeAsync(async (url) => {
     names: { textureExt: false, flatGeometry: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
   };
 });
+
+// ── Node boxes larger than the layer ─────────────────────────────────────────────────────────────
+// Some published layers carry node OBBs far larger than the data: Lota_House_HR_SL (tiles.arcgis.com, a house in
+// Brisbane, store.extent 5 km wide) has leaf boxes with half-sizes of 400 to 5 600 km and a root of 162 744 km. A 3D
+// Tiles client then finds the layer in view, and refines it, from anywhere on Earth. No node can be larger than the
+// layer's own extent, so the half-sizes are capped to twice the extent's half-diagonal (or its height range, and
+// never below 1 km), in the units the OBB uses: metres for a geographic layer, CRS units for a projected one.
+const M_PER_DEG = 111320;
+/** The largest half-size a node of this layer may have, or null when the layer states no usable extent. */
+export function i3sObbCap(sl, isGeographic) {
+  let ext = sl?.store?.extent;
+  if (!(Array.isArray(ext) && ext.length >= 4) && sl?.fullExtent) { const f = sl.fullExtent; ext = [f.xmin, f.ymin, f.xmax, f.ymax]; }
+  if (!Array.isArray(ext) || ext.length < 4 || !ext.slice(0, 4).every(Number.isFinite)) return null;
+  const [x0, y0, x1, y1] = ext;
+  let hx = Math.abs(x1 - x0) / 2, hy = Math.abs(y1 - y0) / 2;
+  if (isGeographic) {
+    if (Math.abs(y0) > 90 || Math.abs(y1) > 90) return null;              // not degrees after all
+    const lat = ((y0 + y1) / 2) * Math.PI / 180;
+    hx *= M_PER_DEG * Math.max(Math.cos(lat), 0.01); hy *= M_PER_DEG;
+  }
+  const half = Math.hypot(hx, hy);
+  if (!(half > 0)) return null;
+  const f = sl?.fullExtent, dz = f && Number.isFinite(f.zmin) && Number.isFinite(f.zmax) ? Math.abs(f.zmax - f.zmin) : 0;
+  return Math.max(1000, 2 * half, dz);
+}
+/** Caps an OBB's half-sizes (in place) to `cap`; returns the OBB. */
+export function clampObb(obb, cap) {
+  if (!cap || !Array.isArray(obb?.halfSize)) return obb;
+  if (obb.halfSize.some((h) => h > cap)) obb.halfSize = obb.halfSize.map((h) => Math.min(h, cap));
+  return obb;
+}
 
 // ── Bounding box from OBB (cheap pass — no geometry) ──────────────────────────────────────────
 // Convert the node OBB to an axis-aligned box in the shared root frame by enclosing its 8 corners.

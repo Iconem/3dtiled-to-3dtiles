@@ -53,8 +53,8 @@ const KNOWN_EXT = /\.(json|glb|gltf|b3dm|i3dm|pnts|cmpt|subtree|bin|ktx2|png|jpe
 function effectiveName(abs) {
   const u = new URL(abs);
   const own = path.posix.basename(u.pathname);
-  if (KNOWN_EXT.test(own)) return own;
   const inner = u.searchParams.get('url');
+  if (KNOWN_EXT.test(own) && !(inner && u.pathname.startsWith('/proxy/'))) return own;   // /proxy/tileset.json: the inner name
   if (inner) { try { return path.posix.basename(new URL(inner).pathname) || own; } catch { /* not a url */ } }
   return own;
 }
