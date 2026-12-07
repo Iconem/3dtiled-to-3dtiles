@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (evening)
+- **305 more datasets in the world sets**, found by searching vendor demo servers (ArcGIS Online keyword search for
+  vendor and sensor names, Construkted Reality public uploads, Esri distributor org directories). 142 vendor demo meshes
+  join `vendor-meshes`, 141 agency, university and school meshes join `photomeshes-world`, and 22 I3S colour point clouds
+  (every one has an RGB attribute) join `pointclouds-world`. Nine I3S twins of datasets already in the sets were left
+  out. The search scripts and report are in `scripts/photomesh-search/search4/`.
+- Fixed the garbled spelling of São Paulo in its EPT entry (a UTF-8 text read as Latin-1).
+
 ### Changed — 2026-12-07 (afternoon)
 - **Docs: screenshots open in a lightbox.** The image grids of the photomesh search page open full screen on click,
   with previous and next (arrows or swipe), Esc to close and the alt text as caption (`<Gallery>` in MDX).
