@@ -71,7 +71,12 @@ Every request runs the same pipeline. Nothing below opens a dataset's *content*:
    - each leaf carries **tile metadata** (class `dataset`: `id`, `name`, `project`, `scene`,
      `date`, `format`, `licence`), so any 1.1 client can tell which dataset a tile is;
    - `asset.extras` records the nesting (depth, groups, root fanout), `failed` and `unplaced`
-     children, and build timings (`build`).
+     children, and build timings (`build`), and counts what the file holds: `datasets` (the total),
+     `formats` (the datasets by source format, `{ "3dtiles": 38, "i3s": 8 }`) and
+     `externalTilesets: { datasets, groups, inline }` — every dataset root below is an external tileset
+     (`datasets`), `groups` are the cut groups this file links to (`&cell=`, see the depth cut below; 0
+     when the tree is not cut) and `inline` the dataset roots written in this file itself. A `&cell=`
+     subtree carries the same three for its own group.
 
    The whole mosaic is cached, keyed by the selection. `index.json` flattens the same cached tree.
 
@@ -100,7 +105,10 @@ own numbers in `asset.extras.build` (`childRoots`, `childRootsFetched`, `fetchMs
 ## Try it — the demo sets
 
 `?set=` expands server-side to a curated list of real, public, key-less tilesets, so the endpoint can
-be *seen* rather than described. `GET /aggregate/demo.json` lists what each set contains.
+be *seen* rather than described. `GET /aggregate/demo.json` lists what each set contains, with the same
+counts per set, from its manifest: `formats` and `externalTilesets: { datasets, groups }`, where `groups` is 0
+for a set under the automatic cut's 1 024 datasets and `null` above it (the number of cut groups is known once
+the tree is built: `tileset.json` and `index.json` then give it).
 
 **What the collection holds (2026-12-06).** Most of it comes from a worldwide search run on 2026-12-05 and
 2026-12-06, described on [Finding public photomeshes](/docs/guide/photomesh-search). Every entry was opened through
@@ -220,7 +228,8 @@ Three ways to look at them:
 Whenever an `/aggregate` tileset is loaded, the demo app shows a search box over the globe, fed by
 `/aggregate/index.json` — the same query as the tileset, flattened to one row per placed dataset
 (`id`, `name`, `project`, `scene`, `group`, `date`, `format`, `lon`, `lat`, `height`, `radius`), plus
-the `unplaced` and `failed` lists. The two can never disagree about which datasets a URL means: they
+the `unplaced` and `failed` lists, and the counts of the root tileset for the same query (`formats`,
+`externalTilesets`, the `&cut=` included). The two can never disagree about which datasets a URL means: they
 share one selection function and one cached mosaic.
 
 The index is plain JSON rows rather than a vector format because its first reader is the search box,
@@ -301,7 +310,29 @@ it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
   themselves after writing the manifest (`scripts/lib/bake-after-write.mjs`): only the new entries are probed,
   Potree and COPC ones through the tile server at `--server=` (default `http://localhost:3001`; without one
   running they stay unbaked and the script says so), and `--no-bake` skips the step. `&ttl=0` and `&curved=`
-  ignore baked bounds and probe. Re-bake after re-georeferencing a dataset.
+  ignore baked bounds and probe. Re-bake after re-georeferencing a dataset. An entry that fails to probe (a
+  source that needs a key you do not have locally, such as Vexcel's) keeps the bounds it had.
+- **Footprints that follow the data.** The bake also writes each entry's ground outline for coverage maps
+  (terrain-viewer draws them): `bounds.footprint`, one closed `[lon, lat]` ring, and, when the data lies in
+  several disjoint patches, `bounds.footprints`, the patches as rings (largest first), `footprint` being then
+  their convex hull, so a reader that knows only `footprint` still gets one ring that covers everything. The
+  outline is not the root box any more: the root of a national dataset is the union of its children, a
+  600 km rectangle for the 25 urban cores of PNOA, a cube three times the size of Finland for a flai COPC.
+  `packages/tile-server/aggregate-footprint.js` reads the dataset's own tree breadth first down to the
+  deepest level with at most 512 tiles, following external tilesets and implicit subtrees within a request
+  budget that grows with the dataset (4 requests under 10 km, 12 under 50 km, 40 above, largest tiles first;
+  I3S, COPC, EPT and Potree are read as the 3D Tiles `/stream` makes of them: node pages' oriented boxes,
+  hierarchy nodes). Each tile's ground outline (box corners, region rectangle; a sphere's 16-gon only when a
+  tile has nothing better) is painted on a grid of ~128 cells along the longer side, holes filled, grown by one
+  cell so the outline contains the tiles, then traced and simplified (at most 40 vertices a ring, about 240 for
+  all of them). Patches under 0.1 % of the area are
+  dropped, and for a point cloud so is a leaf three or more levels shallower than the level read: the few
+  stray points that blow up a COPC header's bounds. A sanity check rejects an outline wider than the
+  dataset's bounding sphere allows (1.25 × its diameter) or wider than 5 000 km: the entry then keeps no
+  footprint rather than a wrong one. When the root sphere itself is broken (its centre thousands of km
+  inside the planet, as both Taipei building sets declare it) and the outline is believable, the sphere is
+  replaced by one around the outline. Datasets under 2 km keep the outline of their root box.
+  `--footprints[=missing]` re-derives the footprints of entries whose bounds are kept.
 - **Every `/stream` child of a mosaic opens lazily.** The server never asks a child for
   `cache=hierarchy`, which drains the whole hierarchy before the root answers (measured below), for
   every dataset the client merely sees from afar. The top bar's cache pills reach a mosaic as:
