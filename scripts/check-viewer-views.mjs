@@ -120,8 +120,9 @@ async function drive(v, chrome) {
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
     const p = m.params;
     if (m.method === 'Fetch.requestPaused') {
-      if (p.request.method === 'OPTIONS') send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 204, responseHeaders: CORS_HEADERS });
-      else send('Fetch.continueResponse', { requestId: p.requestId, responseHeaders: [...(p.responseHeaders || []).filter((h) => !/^access-control-/i.test(h.name)), ...CORS_HEADERS] });
+      if (p.responseErrorReason || p.responseStatusCode == null) send('Fetch.continueRequest', { requestId: p.requestId });   // failed before any response
+      else if (p.request.method === 'OPTIONS') send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 204, responseHeaders: CORS_HEADERS });
+      else send('Fetch.continueResponse', { requestId: p.requestId, responseCode: p.responseStatusCode, responsePhrase: p.responseStatusText || undefined, responseHeaders: [...(p.responseHeaders || []).filter((h) => !/^access-control-/i.test(h.name)), ...CORS_HEADERS] });
       return;
     }
     if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(p.type)) log.console.push(`${p.type}: ${p.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300)}`);
@@ -130,10 +131,16 @@ async function drive(v, chrome) {
     else if (m.method === 'Network.loadingFailed' && !p.canceled) log.failed.push(`${(reqUrl.get(p.requestId) || '').slice(0, 220)} — ${p.errorText}${p.corsErrorStatus ? ' CORS:' + p.corsErrorStatus.corsError : ''}${p.blockedReason ? ' blocked:' + p.blockedReason : ''}`);
     else if (m.method === 'Network.responseReceived' && p.response.status >= 400) log.http.push(`${p.response.status} ${p.response.url.slice(0, 220)}`);
   };
-  const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
-  const evalJs = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
+  // every call answers within 60 s (an evaluation: its settle time + 2 min), or resolves empty: one stuck command must not hang the whole run
+  const send = (method, params = {}, ms = 60000) => new Promise((res) => {
+    const id = ++seq; const timer = setTimeout(() => { pending.delete(id); res({ timeout: method }); }, ms);
+    pending.set(id, (m) => { clearTimeout(timer); res(m); }); ws.send(JSON.stringify({ id, method, params }));
+  });
+  let lastEval = null;
+  const evalJs = async (expression) => { const m = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, (v.settle ?? SETTLE) + 120000); lastEval = m; return m.result?.result?.value; };
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
-  if (CORS_EXT) await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Response' }] });
+  // only what tiles and tilesets load through (fetch, XHR): the page's own documents and scripts are left alone
+  if (CORS_EXT) await send('Fetch.enable', { patterns: ['Fetch', 'XHR'].map((resourceType) => ({ urlPattern: '*', resourceType, requestStage: 'Response' })) });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   const url = v.url || `${VIEWER}/?${v.query}`;
   await send('Page.navigate', { url });
@@ -141,10 +148,11 @@ async function drive(v, chrome) {
   const t1 = Date.now();
   while (Date.now() - t1 < TIMEOUT) { if (await evalJs('!!(window.tiles3dtr && window.tiles3dtr.tiles)')) { ready = true; break; } await new Promise((r) => setTimeout(r, 1000)); }
   let result = null;
+  if (!ready) result = { notReadyEval: JSON.stringify(lastEval).slice(0, 600) };
   if (ready) { try { result = JSON.parse(await evalJs(EVAL(v.settle ?? SETTLE))); } catch (e) { result = { evalError: String(e) }; } }
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   const png = path.join(outDir, `${v.name}.png`);
-  await fs.writeFile(png, Buffer.from(shot.result.data, 'base64'));
+  if (shot.result?.data) await fs.writeFile(png, Buffer.from(shot.result.data, 'base64'));
   ws.close();
   const dedupe = (a) => { const m = new Map(); for (const x of a) m.set(x, (m.get(x) || 0) + 1); return [...m.entries()].map(([k, n]) => (n > 1 ? `${n}× ${k}` : k)).slice(0, 40); };
   return { name: v.name, url, ready, png, ...result, console: dedupe(log.console), exceptions: dedupe(log.exceptions), failed: dedupe(log.failed), http: dedupe(log.http) };
