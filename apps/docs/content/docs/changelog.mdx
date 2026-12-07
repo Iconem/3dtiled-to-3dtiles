@@ -8,6 +8,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (evening)
+- **305 more datasets in the world sets**, found by searching vendor demo servers (ArcGIS Online keyword search for
+  vendor and sensor names, Construkted Reality public uploads, Esri distributor org directories). 142 vendor demo meshes
+  join `vendor-meshes`, 141 agency, university and school meshes join `photomeshes-world`, and 22 I3S colour point clouds
+  (every one has an RGB attribute) join `pointclouds-world`. Nine I3S twins of datasets already in the sets were left
+  out. The search scripts and report are in `scripts/photomesh-search/search4/`.
+- Fixed the garbled spelling of São Paulo in its EPT entry (a UTF-8 text read as Latin-1).
+
 ### Changed — 2026-12-07 (evening)
 - **Aggregate footprints follow the data**: the bake (`scripts/aggregate-bake-bounds.mjs`) reads each dataset's own tree
   down to at most 512 tiles (external tilesets, implicit subtrees, I3S node pages, COPC/EPT/Potree hierarchy nodes via
@@ -23,7 +31,44 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `/aggregate/index.json` give the same per set / per query.
 - The bake keeps an entry's baked bounds when its probe fails (a source that needs a key you do not have locally).
 
+### Changed — 2026-12-07 (afternoon)
+- **Docs: screenshots open in a lightbox.** The image grids of the photomesh search page open full screen on click,
+  with previous and next (arrows or swipe), Esc to close and the alt text as caption (`<Gallery>` in MDX).
+- **Docs: the Potree hierarchy wording.** Lille's 249 MB `hierarchy.bin` is never read whole: Potree splits it in chunks
+  read by byte range, its own form of subtrees, a few KB per request.
+
+### Added — 2026-12-07 (afternoon)
+- **Aggregate sources, a table of every dataset in the sets** (docs: *Aggregate sources*): all 2,788 datasets of
+  `world`, one table per section (cities and urban photomeshes, buildings, heritage, point clouds, splats, vendor demos,
+  restricted), with one filter bar for all of them: search, and faceted filters with counts for open or not, asset type,
+  format, licence, set, country, provider, compression and crawl status. Columns: size (points, splats, file size),
+  nodes, leaves and depth (exact, a lower bound or an estimate, as marked), root geometric error, the first leaf's
+  triangles, points or splats, texture size and compression (Draco, meshopt, KTX2, SPZ, LEPCC, LAZ), per-format
+  details (Potree spacing, COPC points and spacing, I3S layer type and version, EPT span), footprint area, centre and
+  an **Open ↗** link to the demo viewer. Filters live in the address bar; CSV export. Linked from *Meta-tilesets* and
+  *Finding public photomeshes*.
+- **`scripts/aggregate-sources-stats.mjs`**, the crawler behind it: reads each dataset's root and first leaf, at most
+  4 requests per host through the tile server's own fetcher, counts trees only where cheap, keeps its output as an
+  incremental cache (`--refresh`, `--retry-errors`, `--offline`), never stores credential-like query parameters, skips
+  key-protected hosts and reads referer-locked ones through a local tile server's `/proxy` (`--tile-server=`).
+
 ### Fixed — 2026-12-07 (afternoon)
+- **Splat tilesets in 3DTRjs**: the splat plugin ran only for a `type=splat` load or a mosaic, so an Esri splat
+  tileset opened any other way (a `?load=` link without `&type=splat`, a custom URL, a dataset of a mosaic opened on its
+  own) loaded its tiles as plain glTF points: black dots, no splats. CesiumJS reads `KHR_gaussian_splatting` whatever
+  the type. The plugin now runs for every tileset, and the splat renderer starts when the root tileset declares the
+  extension or the first splat tile arrives. SPZ v3, the `..` content paths and `ESRI_crs` were never the problem.
+- **Esri splat pills open in CesiumJS** by default (the eight `gs-*` pills, the splats-world mosaic and its
+  "open in" links); the renderer pill still switches to 3DTRjs, and a link that names `renderer=` keeps it.
+- **Switching renderer keeps the viewport**: the camera pose goes from one renderer to the other (it used to re-frame
+  the whole tileset), and CesiumJS now takes the side panel's settings from the store on a switch and at start (field
+  of view, orthographic, globe, collision, debug, LOD, shading). The same `view=` frames the same scene in both:
+  CesiumJS kept its own 60° *horizontal* field of view, 3DTRjs a 60° vertical one. The address bar's `view=` follows
+  the renderer on screen (after a switch it kept reading the hidden one).
+- **Colours in 3DTRjs**: textured meshes (photogrammetry: I3S, b3dm, glTF, OSGB, 3MX) and the imagery on the terrain
+  are drawn unlit, at the colours of their textures, as CesiumJS draws them. Lit by the scene, a mid-grey texel came out
+  at 38 to 57 % of its linear value: dark, murky, washed out. The colour pipeline itself was right (sRGB textures and
+  output, no tone mapping). Untextured meshes stay lit, now at 60 to 100 % of their colour instead of 37 to 57 %.
 - **The world mosaic drew nothing, anywhere** (Strasbourg included). Two datasets broke it for all the others, and
   neither was a format or plugin problem: every format was blocked the same way.
   - Three Macao 3D Map meshes declare `geometricError` = `Number.MAX_VALUE`. Each group above a dataset doubles its
@@ -126,7 +171,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   take the same parameter (a mosaic forwards it to its COPC and Potree children).
 - **A curved Potree tree is read one hierarchy chunk at a time.** Its root tileset is the first chunk; each chunk below
   is an external tileset at `/stream/potree/node/<name>.json`, read when a client refines into it. COPC drains its
-  hierarchy for a curved tree, but a national Potree cloud has millions of nodes (Lille's `hierarchy.bin` is 249 MB).
+  hierarchy for a curved tree; Potree reads its `hierarchy.bin` (Lille's is 249 MB, millions of nodes) by byte range, one chunk of a few KB per request, never whole.
   Boxes are fitted to each node's placed corners, clipped to the heights the points span. Works for Potree 2.0 and
   for 1.x with an `.hrc` hierarchy, on the server's thread and on tile workers.
 - Measured on Lille's 22.7 billion points (EPSG:2154): the curved root tileset in 0.45–0.6 s cold, a chunk in

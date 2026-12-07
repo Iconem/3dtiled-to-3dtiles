@@ -126,8 +126,9 @@ The older `&curved=on|off` still works: `on` is `curved`, `off` is `frame`. Tile
 and tileset agree. A curved tree is explicit, since implicit tiling subdivides the root box and curved content no
 longer fits it. COPC reads its whole hierarchy for it and keeps the tree. Potree reads it one hierarchy chunk at a
 time instead: the root tileset is the first chunk, and each further chunk is an external tileset at
-`/stream/potree/node/<name>.json`, read when a client refines into it. A national Potree cloud has millions of nodes
-(Lille's `hierarchy.bin` is 249 MB), too many for one tree. Measured on Lille's 22.7 billion points: the curved root
+`/stream/potree/node/<name>.json`, read when a client refines into it. This is Potree's own form of subtrees: its
+`hierarchy.bin` is one file of small chunks, each read by byte range when needed, never the whole file. Lille's file is
+249 MB on its host (millions of nodes), yet no request reads more than one chunk of a few KB. Measured on Lille's 22.7 billion points: the curved root
 tileset in 0.45–0.6 s cold (the first 4 KB hierarchy chunk, 72 nodes and 177 chunk pointers), a chunk in 30–40 ms.
 A Potree cloud's origin sits at the middle of the heights its points span, not at the centre of its cube: Potree
 cubes are as tall as they are wide, and a frame measured 22.6 km up stretched Lille's horizontal distances by 0.35 %.

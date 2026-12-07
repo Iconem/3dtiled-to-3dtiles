@@ -9,9 +9,9 @@ without a login. Each one was opened through this server before it went into a s
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 1,031 | City and regional photomeshes by public bodies and cities, from 58 countries: 797 I3S, 227 3D Tiles, 7 colour point clouds. |
-| `pointclouds-world` | 401 | Colour point clouds from 41 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
-| `vendor-meshes` | 320 | Vendor demos from 44 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
+| `photomeshes-world` | 1,172 | City and regional photomeshes by public bodies and cities, from 61 countries: 938 I3S, 227 3D Tiles, 7 colour point clouds. |
+| `pointclouds-world` | 423 | Colour point clouds from 41 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
+| `vendor-meshes` | 462 | Vendor demos from 56 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
 | `splats-world` | 146 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ): the 115 of 1 GB or more on ArcGIS Online, out of 444 found, plus city splats from Skyline, Construkted and PropVR. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
@@ -20,6 +20,8 @@ without a login. Each one was opened through this server before it went into a s
 `open` holds the open sets (`photomeshes-world`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the
 older ones); `world` is `open` plus `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel.
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
+Every dataset found is in the [Aggregate sources](/docs/guide/aggregate-sources) table, with filters by format,
+licence, set, country and provider, tree and content figures, and a link to open it in the viewer.
 
 <details>
 <summary>What counts as "found"</summary>
@@ -69,14 +71,14 @@ older ones (`vricon_i3s`, `bangkokvricon_i3s`, `santiago_vricon_i3s`) come from 
 mesh of Sydney (Airbus) is in the same family. They are coarser than aerial meshes (façades are smeared, a building is
 a few metres sharp), but they cover cities no agency publishes. Seen in this viewer through `/stream` (2026-12-06):
 
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+<Gallery>
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-athens-acropolis-close.jpg" alt="Athens satellite reality mesh (Vantor): the Acropolis and the Parthenon, close" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-paris-invalides-close.jpg" alt="Paris satellite reality mesh (Vantor): Les Invalides and its golden dome" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-lisbon-praca-do-comercio-close.jpg" alt="Lisbon satellite reality mesh (Vantor): Praça do Comércio" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-cusco-plaza-de-armas-close.jpg" alt="Cusco satellite reality mesh (Vantor): Plaza de Armas, the cathedral and La Compañía" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-lisbon-far.jpg" alt="Lisbon satellite mesh from about 4 km: coarse tiles at that distance" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-cusco-far.jpg" alt="Cusco satellite mesh in its valley, from about 7 km" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
-</div>
+</Gallery>
 
 Close to a landmark, an HD satellite mesh asks for many tiles at once: at the Acropolis the viewer's old 1 GB tile cache
 filled with 123 tiles and the view stayed empty. The cap now follows the machine's memory (2.5 GB at 8 GB or more).
@@ -104,20 +106,21 @@ without lidar. The output:
 
 The largest is Esri's Stuttgart (52 GB, published 2026-12-02). Cesium uses the same two glTF extensions for its own
 splat tiles. The closest research is Hierarchical 3D Gaussians (Kerbl et al., 2024), with CityGaussian, VastGaussian,
-Octree-GS and LODGE. The viewer's splat plugin reads this format; open the set with its splat preset (`type=splat`).
+Octree-GS and LODGE. The viewer opens these tilesets in CesiumJS by default, which reads them natively; its 3DTRjs mode
+draws them with the splat plugin, which now starts by itself on any tileset that holds splats.
 Their content paths contain `..`: a client must normalise the path, as browsers do, or tiles.arcgis.com answers 403.
 
 In this viewer, straight from ArcGIS Online with the splat plugin (screen-space error 4 px; the default 0.5 px queues
 thousands of tiles):
 
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+<Gallery>
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-milano-duomo-splat-close.jpg" alt="Milano Gaussian splats (Leica CityMapper-2): the Duomo, its piazza and the Galleria" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-zurich-splat-close.jpg" alt="Zürich Gaussian splats (Wingtra drone): the Grossmünster and the Limmat bridges" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-stuttgart-splat-close.jpg" alt="Stuttgart Gaussian splats (Esri): Schlossplatz, the Neues and Altes Schloss" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-phoenix-splat-close.jpg" alt="Phoenix Gaussian splats: the Central Avenue towers in midtown" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-milano-splat-far.jpg" alt="Milano splats: the whole historic centre inside its ring roads" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
   <img src="https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/download/docs-media/photomesh-zurich-splat-far.jpg" alt="Zürich splats from about 3 km: the old town, the Limmat and the lake" loading="lazy" className="h-auto w-full rounded-lg border border-fd-border shadow-sm" />
-</div>
+</Gallery>
 
 ## Hosts that need care
 
