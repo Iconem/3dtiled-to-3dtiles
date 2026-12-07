@@ -1,5 +1,5 @@
 {
-  "label": "Aerometrex US city previews — 12 reality meshes (via /proxy)",
+  "label": "Aerometrex US city previews — 11 reality meshes (via /proxy)",
   "provider": "Aerometrex",
   "attribution": "© Aerometrex (aerometrex.com) — sales preview",
   "source": "Viewer pages linked from https://aerometrex.com/models/ — sales previews, not declared open data",
@@ -45,20 +45,6 @@
       "bounds": {
         "sphere": [1335760.32, -4652351.426, 4140202.591, 1532.515],
         "geometricError": 3065.03
-      }
-    },
-    {
-      "format": "3dtiles",
-      "proxy": true,
-      "name": "Denver 2 cm + street level",
-      "country": "USA",
-      "project": "Aerometrex",
-      "scene": "Denver",
-      "date": "2020-08",
-      "url": "https://demo3d.aerometrex.com/USA/US0001_Denver_20mm_and_SL_Combo_Aug2020/Scene/Cesium_Denver_HR_with_SL.json",
-      "bounds": {
-        "sphere": [-1270903.571, -4744658.276, 4057517.538, 1851.423],
-        "geometricError": 3001.991
       }
     },
     {
@@ -169,5 +155,6 @@
       }
     }
   ],
-  "boundsBakedAt": "2026-12-06T21:31:03.869Z"
+  "boundsBakedAt": "2026-12-06T21:31:03.869Z",
+  "footprintsBakedAt": "2026-12-07T15:47:14.008Z"
 }

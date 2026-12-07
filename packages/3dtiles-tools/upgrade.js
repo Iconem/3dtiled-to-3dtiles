@@ -69,6 +69,40 @@ export async function b3dmToGlb2(buf) {
   return fixGlbExtensionsUsed(bakeCesiumRtc(glb));
 }
 
+/**
+ * The feature and batch tables of a spec (28-byte header) b3dm, when they hold anything a renderer uses: RTC_CENTER,
+ * per-feature properties. `null` for empty tables (`{"BATCH_LENGTH":0}`, the photomesh case) and for legacy headers.
+ */
+export function b3dmTables(buf) {
+  if (buf.length < 28 || buf.toString('ascii', 0, 4) !== 'b3dm') return null;
+  const [ftJ, ftB, btJ, btB] = [12, 16, 20, 24].map((o) => buf.readUInt32LE(o));
+  const end = 28 + ftJ + ftB + btJ + btB;
+  if (end + 4 > buf.length || buf.readUInt32LE(end) !== 0x46546c67) return null;   // legacy layout: no spec tables
+  let ft = {};
+  try { ft = ftJ ? JSON.parse(buf.toString('utf8', 28, 28 + ftJ)) : {}; } catch { return null; }
+  const meaningful = Object.keys(ft).some((k) => k !== 'BATCH_LENGTH') || ((ft.BATCH_LENGTH ?? 0) > 0 && btJ > 0);
+  if (!meaningful) return null;
+  let o = 28;
+  const take = (n) => buf.subarray(o, (o += n));
+  return { ftJson: take(ftJ), ftBin: take(ftB), btJson: take(btJ), btBin: take(btB) };
+}
+
+/**
+ * A b3dm upgraded for a glTF 2.0-only client, always as a GLB: `{ body, type: 'glb' }`.
+ *   • Empty tables (every glTF 1.0 photomesh probed): the fast path, b3dmToGlb2 (glTF 1.0 upgraded, CESIUM_RTC baked).
+ *   • RTC_CENTER or a batch table: CesiumGS 3d-tiles-tools' own 1.0 → 1.1 tile migration
+ *     (TileFormatsMigration.convertB3dmToGlb, what `3d-tiles-tools upgrade --targetVersion 1.1` runs per b3dm):
+ *     RTC_CENTER (and CESIUM_RTC) become the translation of a new root node, pre-rotated for the Y-up glTF as
+ *     bakeCesiumRtc does; the batch table becomes an EXT_structural_metadata property table and `_BATCHID` an
+ *     EXT_mesh_features feature ID (`_FEATURE_ID_0`) pointing at it.
+ */
+export async function b3dmUpgrade(buf) {
+  if (!b3dmTables(buf)) return { body: await b3dmToGlb2(buf), type: 'glb' };
+  const { TileFormatsMigration } = await import('3d-tiles-tools');
+  const glb = await TileFormatsMigration.convertB3dmToGlb(buf);
+  return { body: fixGlbExtensionsUsed(glb), type: 'glb' };
+}
+
 // ── CESIUM_RTC → node translation ──────────────────────────────────────────────
 
 /** Re-serialize a glTF 2.0 JSON object + BIN buffer into a GLB Buffer. */

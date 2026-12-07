@@ -61,15 +61,7 @@ import { outputQuery, shapeTile } from './tile-output.js';
 import { detectFormatByName, applyPlacement, applyVerticalOffset, stampGeoreference, placementParam, attributesSpec, geRuleParam } from '../core/index.js';
 import { localSourceUrl } from '../core/source-fetch.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT, fillNameSlot, withoutNameParam } from './tileset-name.js';
-import { gzip } from 'node:zlib';
-import { promisify } from 'node:util';
-const gzipAsync = promisify(gzip);
-
-// Tiles, subtrees and the tilesets kept below may be cached by the client (and a proxy) for an hour: a tile asked for
-// again after the client evicted it is then not fetched, decoded and encoded once more. A source rewritten in place
-// shows its old tiles for up to that long.
-const MAX_AGE = 3600;
-const CACHED = { 'Cache-Control': `public, max-age=${MAX_AGE}` };
+import { MAX_AGE, CACHED, tilesetJson, tilesetJsonKey, keepTilesetJson, keptTilesetJson, sendTilesetJson } from './tileset-json-cache.js';
 
 // Finished tileset JSON (and its gzip), per request query, for an hour. Only for trees that do not grow as a lazy
 // hierarchy loads: the formats whose tree is built from an index read whole, and COPC or Potree with cache=hierarchy
@@ -77,49 +69,6 @@ const CACHED = { 'Cache-Control': `public, max-age=${MAX_AGE}` };
 // SOG's stray scan twice, RAD's topology scan of about 700 range reads), then stringified a tree of up to 25k nodes.
 const WHOLE_TREES = new Set(['i3s', 'nexus', 'lcc', 'lcc2', 'sog', 'rad', 'osgb', 'threemx', 'geosplats']);
 const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree' || fmt === 'ept') && sp.get('cache') === 'hierarchy');
-// `&name=` is not part of the key: it changes two strings of the answer and nothing of the tree. The text is kept
-// with a stand-in where the name goes (NAME_SLOT) and each request fills in its own (the source's name by default),
-// so a dataset opened with and without a name, or under two names, is still built and kept once.
-const tilesetJson = new Map();   // query without name → { text, name, gz: Map name → Promise, at }; insertion order = age
-const TILESET_JSON_BYTES = 128 * 1024 * 1024;
-let tilesetJsonBytes = 0;
-const tilesetJsonKey = (sp) => withoutNameParam(sp).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('&');
-function keepTilesetJson(key, text, name) {
-  const old = tilesetJson.get(key);
-  if (old) { tilesetJson.delete(key); tilesetJsonBytes -= old.text.length; }
-  const entry = { text, name, gz: new Map(), at: Date.now() };
-  tilesetJson.set(key, entry); tilesetJsonBytes += text.length;
-  for (const [k, e] of tilesetJson) {
-    if (tilesetJsonBytes <= TILESET_JSON_BYTES || k === key) break;
-    tilesetJson.delete(k); tilesetJsonBytes -= e.text.length;
-  }
-  return entry;
-}
-function keptTilesetJson(key) {
-  const e = tilesetJson.get(key);
-  if (e && Date.now() - e.at > MAX_AGE * 1000) { tilesetJson.delete(key); tilesetJsonBytes -= e.text.length; return null; }
-  return e ?? null;
-}
-const GZ_NAMES = 8;              // gzipped answers kept per tileset, one per name it was asked under
-async function sendTilesetJson(req, res, entry, cacheable, asked = null) {
-  const name = asked ?? entry.name;
-  const base = { 'Content-Type': 'application/json', ...CORS, ...(cacheable ? CACHED : {}), Vary: 'Accept-Encoding' };
-  if (entry.text.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
-    let gz = entry.gz.get(name);
-    if (!gz) {
-      if (entry.gz.size >= GZ_NAMES) entry.gz.delete(entry.gz.keys().next().value);
-      entry.gz.set(name, gz = gzipAsync(fillNameSlot(entry.text, name), { level: 6 }));
-    }
-    const z = await gz;
-    res.writeHead(200, { ...base, 'Content-Encoding': 'gzip', 'Content-Length': z.length });
-    res.end(z);
-    return;
-  }
-  res.writeHead(200, base);
-  res.end(fillNameSlot(entry.text, name));
-}
-
-
 // Package formats are already 3D Tiles inside a single file — they don't "convert" geometry, they
 // stream a tileset out of a .3tz/.3dtiles container. /stream delegates them to the self-contained
 // handler (range-reads for .3tz, SQLite pages by range for .3dtiles). Accept explicit format= aliases or the extension.
