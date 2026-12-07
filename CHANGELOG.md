@@ -5,6 +5,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (afternoon)
+- **glTF 1.0 aggregate members load in cesium-native clients.** A 3D Tiles entry marked `"upgrade": true` is handed
+  out as `/3dtiles-tools/tileset.json?tool=upgrade&url=<source>` instead of its raw URL, so the Blender add-on (and
+  Cesium for Unreal/Unity) no longer fail with *Only binary glTF version 2 is supported, found version 1*.
+  `scripts/aggregate-probe-gltf.mjs` reads one tile of every 3D Tiles member and sets the flag: 49 of 889 are glTF
+  1.0 (Lyon 2023, Luxembourg 2020, Lille 2016 in `cities`; 38 in `photomeshes-world`; 4 in `restricted-meshes`; 3 in
+  `vendor-meshes`; Lille in `opendata`).
+- **`tool=upgrade` keeps what it builds**: nested tileset.json rewritten and gzipped (Lyon's 22.6 MB nested tileset
+  0.8–1.0 s → 0.05 s per request, 3.1 MB gzipped; Luxembourg's 1.6 s → 0.1 s) and converted tiles (80 ms → 2 ms),
+  in size-bounded memory caches, with `Cache-Control`. It reads upstream as `/proxy` does (referer, API key), carries a
+  tileset's query to its content (Agisoft `?embed=`), keeps an upstream 404 a 404, and wraps the glTF 2.0 GLB back
+  into a b3dm when the feature or batch table holds something (`RTC_CENTER`, properties) instead of dropping it.
+
 ### Changed — 2026-12-07 (afternoon)
 - **Docs: screenshots open in a lightbox.** The image grids of the photomesh search page open full screen on click,
   with previous and next (arrows or swipe), Esc to close and the alt text as caption (`<Gallery>` in MDX).

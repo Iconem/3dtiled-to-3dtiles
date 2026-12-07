@@ -38,7 +38,12 @@ import os   from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { buildExplicitFromUrl, transcodeToExplicit } from 'implicit-to-explicit';
-import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, upgradeTilesetReal } from '3dtiles-tools';
+import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, b3dmUpgrade, upgradeTilesetReal } from '3dtiles-tools';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
+import { sizedLru } from '../core/index.js';
+import { upstreamFetch } from './proxy-live.js';
+import { resolveTileUri } from './gltf-version.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 
@@ -189,48 +194,109 @@ async function serveI2ETile(relPathRaw, u, res) {
 }
 
 // ── upgrade ───────────────────────────────────────────────────────────────────
+//
+// Remote sources are read as /proxy reads them (upstreamFetch: a host's API key or referring page added), so an
+// aggregate member that needs /proxy can be upgraded from its source URL, and a tileset's query (Agisoft's ?embed=)
+// is carried to the content it names (resolveTileUri). What a remote upgrade builds is kept, by size:
+//   • nested tileset.json, rewritten, as text and gzip: Lyon's pyramid/tileset.json is 22.6 MB and 46,864 tiles,
+//     fetched and rewritten again on every request before;
+//   • converted tiles, by source URL.
+// Both answer with Cache-Control so a client's HTTP cache keeps them too.
+
+const gzipAsync = promisify(zlib.gzip);
+const JSON_BYTES = Number(process.env.UPGRADE_JSON_CACHE_BYTES) || 192 * 1024 * 1024;
+const TILE_BYTES = Number(process.env.UPGRADE_TILE_CACHE_BYTES) || 256 * 1024 * 1024;
+let upgradeJson  = sizedLru(JSON_BYTES);
+let upgradeTiles = sizedLru(TILE_BYTES);
+// a source that changes is read again within six hours: the period is part of every key, old keys age out by size
+const UPGRADE_PERIOD_MS = 6 * 3600 * 1000;
+const period = () => Math.floor(Date.now() / UPGRADE_PERIOD_MS);
+const UPGRADE_MAX_AGE = { 'Cache-Control': 'public, max-age=3600' };
+
+/** Directory of a tileset URL, its query kept (resolveTileUri hands it on to relative content). */
+export function baseOfTileset(url) {
+  const b = new URL('.', url);
+  b.search = new URL(url).search;
+  return b.href;
+}
+
+class UpstreamError extends Error { constructor(status, url) { super(`upstream ${status} ${url}`); this.status = status; } }
+async function fetchUpstream(url) {
+  const r = await upstreamFetch(url);
+  if (!r.ok) throw new UpstreamError(r.status, url);
+  return r;
+}
+
+/** A tileset JSON text → { text, gz }, gzipped once for every client that accepts it. */
+async function packedJson(text) { return { text, gz: await gzipAsync(text, { level: 6 }) }; }
+const packedSize = (p) => p.text.length + p.gz.length;
+
+function sendPackedJson(req, res, packed) {
+  const base = { ...CORS_JSON, ...UPGRADE_MAX_AGE, Vary: 'Accept-Encoding' };
+  if (/\bgzip\b/.test(req?.headers?.['accept-encoding'] || '')) {
+    res.writeHead(200, { ...base, 'Content-Encoding': 'gzip', 'Content-Length': String(packed.gz.length) }); res.end(packed.gz);
+  } else {
+    res.writeHead(200, { ...base, 'Content-Length': String(Buffer.byteLength(packed.text)) }); res.end(packed.text);
+  }
+}
+
+/** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1 and packed. */
+async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
+  const obj = await (await fetchUpstream(tilesetUrl)).json();
+  if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
+  if (obj.asset) obj.asset.version = '1.1';
+  const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}`;
+  rewriteContentUris(obj.root, (uri) => wrap(uri, `tool=upgrade&${baseParam}`));
+  return packedJson(JSON.stringify(finish(obj)));
+}
+
+/** A remote tile, converted for a glTF 2.0 client: b3dm (glTF 1.0 upgraded), pnts → glb, the rest as it is. */
+async function upgradedTile(tileUrl, ext) {
+  const buf = Buffer.from(await (await fetchUpstream(tileUrl)).arrayBuffer());
+  if (ext === '.b3dm') {
+    const { body, type } = await b3dmUpgrade(buf);
+    return { body, type: type === 'glb' ? 'model/gltf-binary' : 'application/octet-stream' };
+  }
+  if (ext === '.pnts') return { body: pntsToGlb(buf), type: 'model/gltf-binary' };
+  return { body: buf, type: 'model/gltf-binary' };
+}
+
+/** For tests: forget what the remote upgrade kept. */
+export function forgetUpgradeCaches() { upgradeJson = sizedLru(JSON_BYTES); upgradeTiles = sizedLru(TILE_BYTES); }
 
 async function getRawTileset(cacheKey, loader) {
   if (!tilesetCache.has(cacheKey)) tilesetCache.set(cacheKey, await loader());
   return tilesetCache.get(cacheKey);
 }
 
-async function serveUpgradeTileset(u, res) {
+async function serveUpgradeTileset(u, res, req) {
   const dir         = u.searchParams.get('dir');
   const url         = u.searchParams.get('url');
   const tilesetFile = u.searchParams.get('tilesetFile') ?? 'tileset.json';
   if (!dir && !url) { res.writeHead(400, CORS_ERR); res.end(JSON.stringify({ error: 'missing ?dir= or ?url=' })); return; }
+  if (url) {
+    const name = u.searchParams.get('name') ?? '';
+    const packed = await upgradeJson(`root\n${period()}\n${url}\n${name}`,
+      () => upgradedTilesetText(url, wrapTileUri, (obj) => named(obj, u, url)), packedSize);
+    sendPackedJson(req, res, packed);
+    return;
+  }
 
-  const cacheKey = url ? `upgrade:url:${url}` : `upgrade:dir:${path.resolve(dir)}:${tilesetFile}`;
+  const cacheKey = `upgrade:dir:${path.resolve(dir)}:${tilesetFile}`;
   const raw = await getRawTileset(cacheKey, async () => {
-    let obj;
-    if (url) {
-      const r = await fetch(url); if (!r.ok) throw new Error(`fetch ${url} → ${r.status}`);
-      obj = await r.json();
-    } else {
-      obj = JSON.parse(await fs.readFile(path.join(path.resolve(dir), tilesetFile), 'utf8'));
-    }
+    const obj = JSON.parse(await fs.readFile(path.join(path.resolve(dir), tilesetFile), 'utf8'));
     if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
     return obj;
   });
 
   const out = JSON.parse(JSON.stringify(raw));
   if (out.asset) out.asset.version = '1.1';
-
-  const encBase = url
-    ? encodeURIComponent(url.replace(/\/[^/]+$/, '/'))
-    : encodeURIComponent(dir);
-  const baseParam = url ? `url=${encBase}` : `dir=${encBase}`;
-
-  rewriteContentUris(out.root, (uri) =>
-    wrapTileUri(uri, `tool=upgrade&${baseParam}`)
-  );
-
-  named(out, u, url || path.resolve(dir));
+  rewriteContentUris(out.root, (uri) => wrapTileUri(uri, `tool=upgrade&dir=${encodeURIComponent(dir)}`));
+  named(out, u, path.resolve(dir));
   res.writeHead(200, CORS_JSON); res.end(JSON.stringify(out));
 }
 
-async function serveUpgradeTile(relPathRaw, u, res) {
+async function serveUpgradeTile(relPathRaw, u, res, req) {
   const dir = u.searchParams.get('dir');
   const url = u.searchParams.get('url');
   // See the matching comment in serveI2ETile — relPathRaw is encodeURIComponent'd (wrapTileUri).
@@ -245,29 +311,15 @@ async function serveUpgradeTile(relPathRaw, u, res) {
     // kept crashing in the client's own (legacy-glTF-1.0-incapable) b3dm parser even with the "upgrade"
     // transform selected — only the ROOT tileset was ever actually being upgraded.
     if (ext === '.json') {
-      const tilesetUrl = new URL(relPath, url).href;
-      const r = await fetch(tilesetUrl);
-      if (!r.ok) { res.writeHead(r.status, CORS_ERR); res.end(`upstream ${r.status}`); return; }
-      const obj = await r.json();
-      if (obj.asset) obj.asset.version = '1.1';
-      const newBaseParam = `url=${encodeURIComponent(tilesetUrl.replace(/\/[^/]+$/, '/'))}`;
-      rewriteContentUris(obj.root, (uri) => wrapNestedTileUri(uri, `tool=upgrade&${newBaseParam}`));
-      res.writeHead(200, CORS_JSON); res.end(JSON.stringify(obj));
+      const tilesetUrl = resolveTileUri(relPath, url);
+      sendPackedJson(req, res, await upgradeJson(`nested\n${period()}\n${tilesetUrl}`, () => upgradedTilesetText(tilesetUrl, wrapNestedTileUri), packedSize));
       return;
     }
-    const tileUrl = new URL(relPath, url).href;
-    const r = await fetch(tileUrl);
-    if (!r.ok) { res.writeHead(r.status, CORS_ERR); res.end(`upstream ${r.status}`); return; }
-    if (ext === '.b3dm') {
-      const buf = Buffer.from(await r.arrayBuffer()); const glb = await b3dmToGlb2(buf);
-      res.writeHead(200, { ...CORS_GLB, 'Content-Length': String(glb.length) }); res.end(glb);
-    } else if (ext === '.pnts') {
-      const buf = Buffer.from(await r.arrayBuffer()); const glb = pntsToGlb(buf);
-      res.writeHead(200, { ...CORS_GLB, 'Content-Length': String(glb.length) }); res.end(glb);
-    } else {
-      const buf = Buffer.from(await r.arrayBuffer());
-      res.writeHead(200, { ...CORS_GLB, 'Content-Length': String(buf.length) }); res.end(buf);
-    }
+    const tileUrl = resolveTileUri(relPath, url);
+    const { body, type } = await upgradeTiles(`${ext}\n${period()}\n${tileUrl}`, () => upgradedTile(tileUrl, ext), (t) => t.body.length);
+    res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': type,
+      'Content-Length': String(body.length), ...UPGRADE_MAX_AGE });
+    res.end(body);
   } else {
     const abs = path.join(path.resolve(dir), relPath);
     if (ext === '.json') {
@@ -416,7 +468,7 @@ export async function handle3dtilesTools(req, res, u) {
   try {
     if (subPath === 'tileset.json') {
       if      (tool === 'implicit-to-explicit') await serveI2ETileset(u, res);
-      else if (tool === 'upgrade')              await serveUpgradeTileset(u, res);
+      else if (tool === 'upgrade')              await serveUpgradeTileset(u, res, req);
       else if (tool === 'upgrade-real')         await serveRealUpgradeTileset(u, res);
       else { res.writeHead(400, CORS_ERR); res.end(JSON.stringify({ error: `unknown tool "${tool}" — use ${TOOLS}` })); }
       return true;
@@ -424,7 +476,7 @@ export async function handle3dtilesTools(req, res, u) {
     if (subPath.startsWith('tile/')) {
       const relPath = subPath.slice('tile/'.length);
       if      (tool === 'implicit-to-explicit') await serveI2ETile(relPath, u, res);
-      else if (tool === 'upgrade')              await serveUpgradeTile(relPath, u, res);
+      else if (tool === 'upgrade')              await serveUpgradeTile(relPath, u, res, req);
       else if (tool === 'upgrade-real')         await serveRealUpgradeTile(relPath, u, res);
       else { res.writeHead(400, CORS_ERR); res.end(JSON.stringify({ error: `unknown tool "${tool}" — use ${TOOLS}` })); }
       return true;
@@ -432,7 +484,9 @@ export async function handle3dtilesTools(req, res, u) {
     res.writeHead(404, CORS_ERR); res.end('expected /3dtiles-tools/tileset.json or /3dtiles-tools/tile/<relPath>');
   } catch (e) {
     console.error('[3dtiles-tools]', e.message);
-    if (!res.headersSent) { res.writeHead(500, CORS_ERR); res.end(JSON.stringify({ error: e.message })); }
+    // an upstream refusal keeps its status (a 404 tile is a 404 here too, not a server fault)
+    if (!res.headersSent && e instanceof UpstreamError) { res.writeHead(e.status, CORS_ERR); res.end(JSON.stringify({ error: e.message })); }
+    else if (!res.headersSent) { res.writeHead(500, CORS_ERR); res.end(JSON.stringify({ error: e.message })); }
     else res.end();
   }
   return true;
