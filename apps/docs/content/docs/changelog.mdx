@@ -223,6 +223,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   161 × 279 m), well under the 20 km where the tangent plane starts to matter.
 
 ### Added — 2026-12-06
+- **A set's datasets get `&lean=` and `&transform=`.** Given on `/aggregate/tileset.json`, they are passed on to the
+  datasets this server streams (`/stream`, `/tiles`, `/convert`: `transform=` and `lean=1`, with `lean=normals` taken
+  as `lean=1`; `/buildings`: `lean` as asked and `transform=meshopt`), not to `/proxy` nor to other hosts. A mosaic
+  hands out its datasets' URLs, so a client could not have them before: the Blender add-on now asks for lean, meshopt
+  tiles of a whole set once. Added when the answer is written, like the datasets' names: no cache is read again.
 - **Heights above sea level are placed right.** Most ArcGIS integrated meshes store heights above sea level (vertical
   datum EPSG:5773, EGM96), as do national layers in DHHN2016, NAP or NGF-IGN69. They used to sit too low by the geoid
   height: 45 m in Germany, 41 m in Brisbane. `/stream` now adds the EGM96 geoid height at every vertex and box corner
