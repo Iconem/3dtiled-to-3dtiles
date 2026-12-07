@@ -11,7 +11,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `/stream`, within a request budget) and traces their union into rings, instead of outlining the root box. Disjoint
   data gets `bounds.footprints` (several rings); `bounds.footprint` stays one ring (the convex hull of the patches).
   A sanity check drops outlines wider than the dataset's sphere allows; broken root spheres (Taipei, New Taipei,
-  Estonia 2018) are replaced around the data. Every committed set re-baked: FOOTPRINT_SUMMARY.
+  Estonia 2018) are replaced around the data. Every committed set re-baked (vexcel kept: no key locally): footprints over 50 × 50 km
+  193 → 157; PLATEAU 5.08 M → 59 k km², PNOA urban cores 193 k → 8.3 k, Hong Kong photomesh 689 k → 2.1 k, Finland 2023
+  1.27 M → 144 k, Estonia 2018 13.2 M → 9.4 k, Levanger 49 k → 760; 240 entries now have several rings; Lota House keeps
+  no footprint (its outline is not believable).
 - **Mosaic counts**: the root `asset.extras` gains `formats` (datasets per source format) and
   `externalTilesets: { datasets, groups, inline }` (cut groups included); `/aggregate/demo.json` and
   `/aggregate/index.json` give the same per set / per query.
