@@ -29,6 +29,24 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   incremental cache (`--refresh`, `--retry-errors`, `--offline`), never stores credential-like query parameters, skips
   key-protected hosts and reads referer-locked ones through a local tile server's `/proxy` (`--tile-server=`).
 
+### Fixed — 2026-12-07 (afternoon)
+- **Splat tilesets in 3DTRjs**: the splat plugin ran only for a `type=splat` load or a mosaic, so an Esri splat
+  tileset opened any other way (a `?load=` link without `&type=splat`, a custom URL, a dataset of a mosaic opened on its
+  own) loaded its tiles as plain glTF points: black dots, no splats. CesiumJS reads `KHR_gaussian_splatting` whatever
+  the type. The plugin now runs for every tileset, and the splat renderer starts when the root tileset declares the
+  extension or the first splat tile arrives. SPZ v3, the `..` content paths and `ESRI_crs` were never the problem.
+- **Esri splat pills open in CesiumJS** by default (the eight `gs-*` pills, the splats-world mosaic and its
+  "open in" links); the renderer pill still switches to 3DTRjs, and a link that names `renderer=` keeps it.
+- **Switching renderer keeps the viewport**: the camera pose goes from one renderer to the other (it used to re-frame
+  the whole tileset), and CesiumJS now takes the side panel's settings from the store on a switch and at start (field
+  of view, orthographic, globe, collision, debug, LOD, shading). The same `view=` frames the same scene in both:
+  CesiumJS kept its own 60° *horizontal* field of view, 3DTRjs a 60° vertical one. The address bar's `view=` follows
+  the renderer on screen (after a switch it kept reading the hidden one).
+- **Colours in 3DTRjs**: textured meshes (photogrammetry: I3S, b3dm, glTF, OSGB, 3MX) and the imagery on the terrain
+  are drawn unlit, at the colours of their textures, as CesiumJS draws them. Lit by the scene, a mid-grey texel came out
+  at 38 to 57 % of its linear value: dark, murky, washed out. The colour pipeline itself was right (sRGB textures and
+  output, no tone mapping). Untextured meshes stay lit, now at 60 to 100 % of their colour instead of 37 to 57 %.
+
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
   100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:

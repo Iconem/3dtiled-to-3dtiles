@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { MW } from './formats';
+import { preferredRenderer } from './rendererSwitch';
 import { resolveTerrainMode, snapRasterFor, type TerrainMode } from './terrainModes';
 
 /** One placed dataset of a mosaic, as returned by /aggregate/index.json. */
@@ -180,6 +181,9 @@ export function externalViewerUrl(d: { url: string; format: string }): { href: s
   const u = new URL(d.url, location.href);
   const src = /\/stream\/tileset\.json/.test(u.pathname) ? u.searchParams.get('url') : null;
   if (d.format === 'potree' && src) return { href: `/potree-lab?url=${encodeURIComponent(src)}`, label: 'open in potree lab' };
+  // Esri's splat services (the splats-world set) open in CesiumJS, as their pills do (lib/rendererSwitch.ts)
+  const splat = d.format === '3dtiles' && preferredRenderer(d.url, 'splat') === 'cesium';
+  if (splat) return { href: `/?renderer=cesium&load=${encodeURIComponent(d.url)}&type=splat`, label: 'open in CesiumJS' };
   const type = d.format === '3dtiles' ? 'mesh' : 'pointcloud';
   return { href: `/?renderer=3dtrjs&load=${encodeURIComponent(d.url)}&type=${type}`, label: 'open in 3DTRjs' };
 }

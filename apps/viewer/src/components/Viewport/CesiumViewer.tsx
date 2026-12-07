@@ -7,6 +7,7 @@ import type { AssetType } from '@/lib/formats';
 import { defaultSseFor } from '@/lib/utils';
 import { CESIUM_ION_TOKEN } from '@/lib/ion';
 import { useViewerStore } from '@/state/store';
+import { pushStoreSettings } from '@/lib/urlSettings';
 import DatasetTooltip, { MARKER_RING_COLOR, markerColor, type TooltipChannel } from './DatasetTooltip';
 import { MARKER_INACTIVE_PX, MARKER_PX } from './ThreeDatasetMarkers';
 import { createRasterTerrainProvider, RASTER_TERRAINS, REEARTH_QM_URL, resolveTerrainMode, sampleRasterTerrain, snapRasterFor } from '@/lib/terrarium';
@@ -102,6 +103,8 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
   const pendingLoadRef = useRef<{ url: string; type: AssetType; opts?: { sseOverride?: number | null; skipAutoFrame?: boolean } } | null>(null);
 
   const getViewer = () => viewerRef.current;
+  // The handle below, for initViewer: the store's settings (fov, ortho, globe, debug...) go through it once the viewer exists.
+  const handleRef = useRef<ViewerHandle | null>(null);
 
   function loadTilesetInternal(url: string, type: AssetType, opts?: { sseOverride?: number | null; skipAutoFrame?: boolean }) {
     const v = getViewer();
@@ -388,6 +391,9 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
       lookAtFrom(v, lon, lat, height);
     }
     if (pendingPoseRef.current) { const pose = pendingPoseRef.current; pendingPoseRef.current = null; applyCameraPose(v, pose); }
+    // a link's (or a 3DTRjs session's) side-panel settings: Cesium's own defaults otherwise (its 60 deg field of view
+    // is horizontal on a wide canvas, 3DTRjs's vertical: the same `view=` framed differently)
+    pushStoreSettings(handleRef.current);
   }
 
   /**
@@ -959,6 +965,7 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
         return result;
       };
     }
+    handleRef.current = wrapped as ViewerHandle;
     return wrapped as ViewerHandle;
   }, []);
 

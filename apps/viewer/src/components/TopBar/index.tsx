@@ -10,6 +10,7 @@ import { buildMiddlewareUrl, currentPresets, densityErrorOn, facadeHex, pointAtt
 import type { ViewerHandle } from '@/lib/viewer-handle';
 import { formatPose, parsePose, type CameraPose } from '@/lib/cameraPose';
 import { GOOGLE_MAPS_API_KEY } from '@/lib/google';
+import { pendingSwitchLoad, preferredRenderer } from '@/lib/rendererSwitch';
 import { cn } from '@/lib/utils';
 import { aggregateIndexUrl, isAggregateUrl, loadMosaic, forgetUploadedSet, noteUploadedUrl, restoreUploadedSet, uploadManifest, uploadedSetOf, useAvailableSets, useUploadedSets } from '@/lib/aggregate';
 
@@ -32,6 +33,8 @@ const START_FLY = (() => {
 // `&view=<lon,lat,height,heading,pitch,roll>` — the exact camera the page opens on (urlState.ts keeps it current).
 // An explicit `&fly=` wins.
 const START_VIEW = START_FLY ? null : parsePose(START.get('view'));
+// A link that names its renderer keeps it; otherwise a dataset may open in its own (lib/rendererSwitch.ts).
+const START_RENDERER = START.has('renderer');
 
 const MODE_PILLS: [string, string][] = [
   ['stream', '⚡ Live streaming'],
@@ -164,7 +167,9 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     const t = setInterval(() => {
       // The page's own view stays the one in the address bar until its first load had time to apply it.
       if (startViewRef.current) { if (performance.now() - mountedAt.current < 8000) return; startViewRef.current = null; }
-      const pose = activeHandleRef.current?.getCameraPose?.();
+      // the handle of the renderer shown NOW: App gives a new ref object on a renderer switch, and this interval
+      // outlives it (it kept reading the first one, so `view=` followed the hidden renderer after a switch)
+      const pose = handleRefRef.current.current?.getCameraPose?.();
       const text = pose ? formatPose(pose) : '';
       if (text && text !== urlViewRef.current) { urlViewRef.current = text; setUrl({ view: text }); }
     }, 1000);
@@ -173,6 +178,8 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   }, []);
   const urlViewRef = useRef(url.view);
   const mountedAt = useRef(performance.now());
+  const handleRefRef = useRef(activeHandleRef);
+  handleRefRef.current = activeHandleRef;
 
   // Your own set manifest (e.g. the Iconem share-link list from scripts/iconem-share-links.mjs), from
   // a local file: uploaded to the server, then a pill of the Aggregate row like any server set. The
@@ -241,7 +248,9 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     .map((item) => ({ ...item, meta: pillMeta(item.id) }))
     .filter((item): item is typeof item & { meta: NonNullable<typeof item.meta> } => item.meta != null);
 
-  function doLoad(loadUrl: string, type: Preset['type'], flyTo?: Preset['flyTo'], pose?: CameraPose | null) {
+  // allowSwitch: a pill or a start link may move to the dataset's own renderer (preferredRenderer); the Load button
+  // never does.
+  function doLoad(loadUrl: string, type: Preset['type'], flyTo?: Preset['flyTo'], pose?: CameraPose | null, allowSwitch = false) {
     // &curved=on|off on this server's /stream and /aggregate URLs (auto = the server's extent rule)
     if (/\/(stream|aggregate)\/tileset\.json\?/.test(loadUrl)) {
       const w = new URL(loadUrl, location.href);
@@ -251,6 +260,14 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     store.getState().setCurrentType(type);
     store.getState().setLastLoadUrl(loadUrl);
     store.getState().tlogReset(`${url.mode} · ${url.format}${flyTo ? ' [fly]' : ''}`);
+    const own = allowSwitch ? preferredRenderer(loadUrl, type) : null;
+    if (own && own !== url.renderer) {
+      // App's renderer switch loads it in the other renderer (and only there)
+      pendingSwitchLoad.current = { url: loadUrl, type, flyTo, pose };
+      setUrl({ renderer: own });
+      store.getState().setStatus(`Opening in ${own === 'cesium' ? 'CesiumJS' : '3DTRjs'}: Esri splat tilesets open there by default (the renderer pill switches back).`);
+      return;
+    }
     // A pose comes from the page's own `view=` on its first load, or from a switch between two globes
     // (selectPreset). A city pill's fly-to wins over it.
     const keep = flyTo ? null : pose;
@@ -291,8 +308,11 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
     // a link's own `view=` is where its author was looking: it wins over the pill's city
     const flyTo = (fromStart && startViewRef.current) || (keepView && pose) ? undefined : p.flyTo ?? (uploadedSetOf(loadUrl) && startFlyRef.current ? startFlyRef.current : undefined);
     startFlyRef.current = undefined;
+    // a click on the pill, or a start link that does not name its renderer (keepView: the same dataset, streamed
+    // another way, stays where it is)
+    const allowSwitch = !keepView && !(fromStart && START_RENDERER);
     if (uploadedSetOf(loadUrl)) restoreUploadedSet(loadUrl).finally(() => doLoad(loadUrl, p.type, flyTo, keepView ? pose : null));
-    else doLoad(loadUrl, p.type, flyTo, pose);
+    else doLoad(loadUrl, p.type, flyTo, pose, allowSwitch);
   }
 
   function handleLoadClick() {
@@ -378,7 +398,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
       }
       store.getState().setRawUrlMode(false);
       store.getState().setUrlField(START_LOAD);
-      doLoad(START_LOAD, START_TYPE, START_FLY, startViewRef.current);
+      doLoad(START_LOAD, START_TYPE, START_FLY, startViewRef.current, !START_RENDERER);
       return;
     }
     // Aggregate presets backed by a server set are hidden until /aggregate/demo.json answers. Picking

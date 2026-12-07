@@ -106,7 +106,8 @@ without lidar. The output:
 
 The largest is Esri's Stuttgart (52 GB, published 2026-12-02). Cesium uses the same two glTF extensions for its own
 splat tiles. The closest research is Hierarchical 3D Gaussians (Kerbl et al., 2024), with CityGaussian, VastGaussian,
-Octree-GS and LODGE. The viewer's splat plugin reads this format; open the set with its splat preset (`type=splat`).
+Octree-GS and LODGE. The viewer opens these tilesets in CesiumJS by default, which reads them natively; its 3DTRjs mode
+draws them with the splat plugin, which now starts by itself on any tileset that holds splats.
 Their content paths contain `..`: a client must normalise the path, as browsers do, or tiles.arcgis.com answers 403.
 
 In this viewer, straight from ArcGIS Online with the splat plugin (screen-space error 4 px; the default 0.5 px queues
