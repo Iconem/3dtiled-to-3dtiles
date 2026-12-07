@@ -329,9 +329,10 @@ reloads the tileset and keeps the camera.
 `/aggregate` mosaics: one 3D Tiles endpoint over many datasets (see
 [Meta-tilesets](/docs/guide/meta-tilesets)). Two pills: **Iconem — all formats** (every dataset of the
 machine-local manifest, 692 of them, only where `.local/aggregate-sets/iconem.json` exists) and
-**Open data** (the `open` set: the RESOURCES.md open data, Aerometrex, flai's national LiDAR and
-Vexcel — 145 datasets). Where the Iconem manifest is absent, **Iconem — demo** (the 23 Angkor sites
-and Geghard — shared by Iconem for these demos, © Iconem, not open data) stands in for it. Sub-selections — Angkor only, Mes Aynak, one format, latest captures —
+**Open data** (the `open` set, 2,441 datasets). **World** (`world`, 2,967), split by size into **World — small
+datasets** and **World — large datasets** (footprint under / from 50 km), and **World + flai** (`world-all`, 3,080).
+Where the Iconem manifest is absent, **Iconem — public projects** (the `iconem-open` set: the Iconem datasets whose
+project is public on app.iconem.com, © Iconem) stands in for it. Sub-selections — Angkor only, Mes Aynak, one format, latest captures —
 are the picker's job, and every one of them is a URL (`&only=`, `&format=`, `&latest=1` …).
 
 The checkbox beside **Terrain** draws the globe at all: untick it for datasets that sit under the

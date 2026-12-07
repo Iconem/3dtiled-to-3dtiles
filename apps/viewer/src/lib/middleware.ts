@@ -181,10 +181,14 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // server has it — see TopBar's requiresSet filter), and every open or evaluation dataset from
       // outside Iconem. Sub-selections (Angkor, Mes Aynak, one format …) are the picker's job.
       { id: 'agg-iconem-all', label: '🧩 Iconem — all formats', type: 'pointcloud', url: agg('set=iconem&nest=geodetic'), requiresSet: 'iconem' },
-      // Iconem's demo set (Angkor + Geghard) is also a machine-local manifest: shown only where the
-      // server has it and the full manifest is absent.
-      { id: 'agg-iconem-open', label: '🧩 Iconem — demo (Angkor + Geghard)', type: 'mesh', url: agg('set=iconem-open&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-open' },
+      // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
+      // shown only where the server has it and the full manifest is absent.
+      { id: 'agg-iconem-open', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-open&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-open' },
       { id: 'agg-world', label: '🧩 World — every committed dataset (open + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
+      // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
+      { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
+      { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
+      { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
       { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (103: Tokyo, Shizuoka, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },

@@ -13,16 +13,17 @@ error from it, and emits a parent whose children external-reference the child UR
 ```
 GET /aggregate/tileset.json?url=<u1>&url=<u2>&…        # repeated form
 GET /aggregate/tileset.json?urls=<u1>,<u2>,…           # comma form (each URL-encoded)
-GET /aggregate/tileset.json?set=opendata|iconem-open|world|flai|aerometrex|vexcel|…  # a named set (below)
+GET /aggregate/tileset.json?set=opendata|iconem-open|world|world-small|world-large|world-all|flai|…  # a named set (below)
 GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual point cloud as the set (below)
     [&nest=auto|mercator|geodetic|flat]  [&bv=cell|sphere|region|box]  [&snap=0|1|<terrain>]  [&ttl=<seconds>]
     [&cut=auto|<depth>|0] [&cell=<key>]               # external tilesets past <depth> group levels (below)
     [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&latest=1] [&from=…] [&to=…]
+    [&min_km=<km>] [&max_km=<km>]                     # only datasets from / up to that wide (see Size split below)
 GET /aggregate/snap.ndjson?<same query, with &snap=>  # the snap offsets, one line per dataset as each resolves
 GET /aggregate/index.json?<same query>                 # one row per dataset, for UIs
 GET /aggregate/index.geojson?<same query>              # the same rows as a GeoJSON FeatureCollection of points
 GET /aggregate/footprints.geojson?<same query>         # each dataset's ground outline, a GeoJSON Polygon (below)
-    index answers also take [&max_km=<km>]             # only datasets up to that wide (twice their radius)
+    index answers also take [&min_km=<km>] [&max_km=<km>]  # as tileset.json: footprint's longer side, else sphere diameter
 ```
 
 JSON answers (`tileset.json`, `index.json`, `index.geojson`) are gzipped for clients that send
@@ -135,7 +136,7 @@ this server and placed on the globe before it went in.
 | `pointclouds-world` | open | 417 | 348 I3S, 45 Potree, 15 EPT, 8 3D Tiles, 1 COPC | Colour point clouds from 41 countries: Slovenia's national LiDAR (9 EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Sonoma, Connecticut statewide, Polish cities, Cantabria, Auckland, Christchurch, FEMA flights … |
 | `openheritage3d` | open | 441 | Potree | Open Heritage 3D's heritage point clouds |
 | `splats-world` | open | 146 | 3D Tiles (glTF + SPZ splats) | Gaussian-splat tilesets from 34 countries: Stuttgart, Phoenix, Milano, Aruba, Zürich, downtown Dubai, Graz, Burghausen … (most state no licence) |
-| `flai` | open | 113 | COPC | National LiDAR overviews |
+| `flai` | world-all | 113 | COPC | National LiDAR overviews (in neither `open` nor `world` since 2026-12-08) |
 | `japan-pointclouds` | open | 109 | 3D Tiles (Draco `.pnts`) | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and Noto, CC BY 4.0 |
 | `cities` | open | 58 | 32 3D Tiles, 26 I3S | National and city photomeshes by agencies |
 | `buildings-3d` | open | 46 | 38 3D Tiles, 8 I3S | LoD1/LoD2/LoD3 buildings |
@@ -145,13 +146,32 @@ this server and placed on the globe before it went in.
 | `restricted-meshes` | world | 54 | 38 3D Tiles, 16 I3S | Digital Twin Victoria, Queensland SISP, Mesa, Nottingham, Fullerton: public to stream, terms restrict use |
 | `aerometrex`, `vexcel` | world | 22 | 3D Tiles | Sales previews; Vexcel needs a key on the server |
 
-In all, `open` holds 2,554 datasets and `world` 3,080 (2026-12-07). Every one of them is listed, with filters and
-what was read from its root and first leaf, in [Aggregate sources](/docs/guide/aggregate-sources).
+In all, `open` holds 2,441 datasets, `world` 2,967 and `world-all` (`world` + `flai`) 3,080 (2026-12-08, Vexcel's 10
+not counted: they need a key). Every one of them is listed, with filters and what was read from its root and first
+leaf, in [Aggregate sources](/docs/guide/aggregate-sources).
+
+**Size split.** Like a terrain viewer's coverage layers, the world can be opened as two mosaics: the small datasets
+(sites, cities) and the large ones (regions, countries), so that a country-wide mesh does not hide the sites inside it.
+A dataset's extent is the longer side of its baked footprint (`bounds.footprint` and `bounds.footprints`, measured on a
+local lon/lat frame), else its bounding sphere's diameter. The threshold is 50 km. The sets are rules on the baked
+bounds, not copies of entries, so a re-bake moves a dataset from one half to the other by itself.
+
+| `set=` | Rule | Entries (2026-12-08) |
+|---|---|---|
+| `world-small` | `world`, extent under 50 km; datasets of unknown size (the ten RESOURCES.md cities, no baked bounds) go here | 2,872 |
+| `world-large` | `world`, extent of 50 km or more | 95 |
+| `photomeshes-world-small` | `photomeshes-world`, under 50 km | 1,160 |
+| `photomeshes-world-large` | `photomeshes-world`, 50 km or more | 7 |
+| `world-all` | `world` + `flai`, no size rule | 3,080 |
+
+Any mosaic takes the same rule by query: `&min_km=<km>` keeps datasets at least that wide, `&max_km=<km>` at most that
+wide, both on `tileset.json`, `index.json`, `index.geojson` and `footprints.geojson`. A query leaves out the datasets of
+unknown size (`set=world&max_km=50` gives 2,861: `world-small` without the ten RESOURCES.md cities).
 
 | `set=` | What |
 |---|---|
 | `opendata` | The ten open datasets from 3D Tiles' own [RESOURCES.md](https://github.com/CesiumGS/3d-tiles/blob/main/RESOURCES.md#open-data) — Strasbourg, Clermont-Ferrand, Saint-Étienne, Lille, Planet's Angkor Wat SkySat, Utrecht, Soest, Aarhus, AGI HQ, Tokyo Minato-ku. Four continents, and all three bounding-volume kinds (`region`, `box`, `sphere`). |
-| `open` | **Every open dataset**: `opendata` + `cities` + `photomeshes-world` + `buildings-3d` + `esri-3d` + `heritage-meshes` + `openheritage3d` + `funes` + `flai` + `splats-world` + `japan-pointclouds` + `pointclouds-world`. Open licences, and public data whose source states no restriction (each entry says what its source says). The demo app's *Open data* pill. |
+| `open` | **Every open dataset** except `flai`: `opendata` + `cities` + `photomeshes-world` + `buildings-3d` + `esri-3d` + `heritage-meshes` + `openheritage3d` + `funes` + `splats-world` + `japan-pointclouds` + `pointclouds-world`. Open licences, and public data whose source states no restriction (each entry says what its source says). The demo app's *Open data* pill. |
 | `cities` | **Open city and national photomeshes** published by public bodies, 58 (23 of them I3S layers added on 2026-12-05, listed below the table): Spain's PNOA true-orthophoto 3D of 31 urban cores (IGN España, CC BY 4.0), Hong Kong (Lands Department), Luxembourg 2020 (whole country, CC0), Brandenburg (25 towns), Hamburg 2022, Lyon 2023, Lille 2016 and 2020, Strasbourg 2022, Rotterdam (5 parts), Vienna 2020 (through `/proxy`: no CORS), Düsseldorf 2025, Soest 2023, Aarhus, Køge, Helsinki 2024, 12 CRAIG meshes (Auvergne-Rhône-Alpes), and three I3S meshes through `/stream?format=i3s`: Grand Nancy (Vandœuvre) 2024, Kraków 2023 (WSL1), Merri-bek 2025. Licences differ and several are not stated: each entry says what was found. |
 | `photomeshes-world` | **City photomeshes worldwide**, 1,167 from 61 countries, by public bodies and cities, found between 2026-12-05 and 2026-12-07 (ArcGIS Online scan, national and city portals in their languages, GitHub, VC Map instances, Asia-Pacific ArcGIS boxes): Japan, Germany (Bavaria, Essen, Frankfurt, Nürnberg, Wuppertal, the Ruhr …), Australia (NSW's Sydney and Newcastle meshes), the USA, France, Brazil, New Zealand, Israel, Taiwan, Switzerland … 797 I3S layers, 227 3D Tiles, 7 colour point clouds. Most state no licence. Vendor demos found by the same scan are in `vendor-meshes`. How it was found: [Finding public photomeshes](/docs/guide/photomesh-search). |
 | `pointclouds-world` | **Colour point clouds worldwide**, 417 from 41 countries, found on 2026-12-06 and 2026-12-07: Slovenia's national LiDAR as 9 EPT (about 800 billion points), São Paulo (31.7 billion points, EPT), NOAA's Portland, Sonoma, Tri-Cities and San Luis Obispo clouds, Connecticut statewide (Sanborn), Polish city clouds as Potree, Cantabria, Bizkaia, Geneva, Auckland, Christchurch, Chicago, Fairfax County, FEMA flights … 326 I3S, 51 Potree, 15 EPT, 8 3D Tiles, 1 COPC. For most I3S layers only the RGB attribute was checked, not the colours. In `open`. |
@@ -164,9 +184,10 @@ what was read from its root and first leaf, in [Aggregate sources](/docs/guide/a
 | `restricted-meshes` | **Public to stream, restricted by licence**, 16: the Queensland SISP meshes (Brisbane 2018, Ipswich, Sunshine Coast: SISP members only), Mesa, Arizona (© Nearmap), Nottingham 2018, 2023 and 2025 (Bluesky Metrovista; use outside the council's apps forbidden without consent) and Fullerton (Esri only). For evaluation: read each entry's licence. Not in *Open data* or `world`. |
 | `heritage-meshes` | **Heritage sites and monuments as I3S**, 30, found on ArcGIS Online on 2026-12-05: Segovia's old town (2.5 cm), Kyoto in 1946, 1961, 1987 and 2020 from GSI air photos (Takashi Kirimura), Pompeii Insula I 14, Rapa Nui, the Giza plateau, Trakai, Hohensalzburg, Schloss Münster, Meaux cathedral, the Citadelle de Belfort, Covadonga, the Iron Pagoda of Kaifeng, Hearst Castle and the Castello del Valentino as point clouds, and more. Most items state no licence: each entry says what its item says. Plus **Palmyra 3D** (IIMK RAS with Geoscan, 2016 and 2019 surveys) as five 3D Tiles from Agisoft Cloud, through `/proxy`: the whole site (20 GB), the Great Colonnade, the temples of Bel and Baalshamin, and a piazza. No licence; IIMK RAS says it gives the model "to Syria and to the whole world". |
 | `funes` | [funes.world](https://funes.world) Gaussian splats of built heritage, as **streamed SOG**. Two scenes, the only two the site publishes that way on 2026-11-19: Pompeii (4.6 M splats) and the hanging sculptures of the Mahavira Hall at Xiaoxitian, Linfen (11.2 M splats, an interior). The list is kept by hand: the site's `robots.txt` disallows its API, the only place that names a model's files. CC BY-NC 4.0, so the set is non-commercial. Part of `open` and `world`. Each scene is anchored by the median of its splats (`center=1`) at the SRTM ground height of its site, without its stray splats (`strays=0`: Pompeii's sky box, a 40 km cube, hid the globe). Seen from above in the viewer, Pompeii lies on the modern town's imagery at about metric scale; its heading was not checked against the imagery, and Xiaoxitian's is unknown. |
-| `iconem-open` | *Local, Iconem only.* Iconem's demo datasets: the 23 Angkor sites and Geghard (Potree), © Iconem, not open data. The *Iconem — demo* pill where the full manifest is absent. |
+| `iconem-open` | *Local, Iconem only.* The Iconem datasets whose project is **public on app.iconem.com** (the projects a visitor sees without logging in: 24 projects, 100 datasets on 2026-12-08), © Iconem. Built from the share-link manifest by `node scripts/iconem-public-set.mjs <iconem.json> <iconem-open.json>`. The *Iconem — public projects* pill where the full manifest is absent. |
 | `world` | **Every committed dataset**: `open` + the sets that are not open data, `vendor-meshes`, `restricted-meshes`, `aerometrex` and `vexcel` (both through `/proxy`, credited). `world` always extends `open` (both lists are built from the same two arrays in `aggregate-live.js`, `OPEN_SETS` and `NON_OPEN_SETS`), so a set is listed once. Without `VEXCEL_API_KEY` on the server, Vexcel is left out. |
-| `flai` | [flai open LiDAR](https://github.com/flai-ai/open-lidar-data): **113 national LiDAR campaigns** (Estonia, UK, Finland, Belgium, Poland, Spain, Denmark, France, Germany, the Netherlands, NOAA …) as one COPC overview each, streamed through `/stream`. |
+| `world-small`, `world-large`, `world-all`, `photomeshes-world-small`, `photomeshes-world-large` | `world` and `photomeshes-world` split by size, and `world` + `flai`: see *Size split* above. |
+| `flai` | Not in `open` or `world` (country-wide clouds would bury the sites; in `world-all`). [flai open LiDAR](https://github.com/flai-ai/open-lidar-data): **113 national LiDAR campaigns** (Estonia, UK, Finland, Belgium, Poland, Spain, Denmark, France, Germany, the Netherlands, NOAA …) as one COPC overview each, streamed through `/stream`. |
 | `vexcel` | Vexcel's **10 Australian 3D city collections** (Gold Coast, Canberra, Sydney and its Opera House prototypes, Perth, Brisbane, Melbourne, Adelaide). Key-protected, see [below](#key-protected-providers-vexcel). |
 | `aerometrex` | Aerometrex's **12 US city reality meshes** (Brooklyn, Hudson Yards, Denver, Las Vegas, LA, San Diego, Miami Beach, San Francisco, Tampa …), served through the tileset-aware `/proxy` because their host sends no CORS. These are sales previews, not declared open data. |
 
@@ -185,7 +206,9 @@ use: they are in their own set, `restricted-meshes`, outside *Open data* and `wo
 sea level (most ArcGIS meshes declare EGM96) are now raised by the EGM96 geoid height; see *Heights above sea level*
 in the supported formats.
 
-`opendata`, `open` and `world` are defined in code. `iconem-open` uses Iconem share links,
+`opendata`, `open`, `world` and the size-split sets are defined in code; `node scripts/export-aggregate-set.mjs <set>
+<out.json>` writes any of them as one resolved manifest (every entry, baked bounds kept) for a sets folder. A file named
+like a built-in set (`world.json`) in a served folder takes its place there. `iconem-open` uses Iconem share links,
 which are kept out of the repository: it is a machine-local manifest (`iconem-open.json`, in `.local/aggregate-sets/`
 or a shared sets folder) and exists only where that file does. `flai` and `aerometrex` are committed manifests
 in `packages/tile-server/aggregate-sets/`, in the same shape as local sets, and any public manifest
@@ -216,10 +239,13 @@ are relative to it (the demo app's URL field needs the absolute form).
 | Relative path | What it shows |
 |---|---|
 | `/aggregate/demo.json` | index of available sets (local sets: names and counts only) |
-| `/aggregate/tileset.json?set=world&nest=geodetic` | every committed dataset, five continents |
+| `/aggregate/tileset.json?set=world&nest=geodetic` | every committed dataset but flai, five continents |
+| `/aggregate/tileset.json?set=world-small&nest=geodetic` | the same, datasets under 50 km |
+| `/aggregate/tileset.json?set=world-large&nest=geodetic` | the same, datasets of 50 km and more |
+| `/aggregate/tileset.json?set=world-all&nest=geodetic` | `world` + flai |
 | `/aggregate/tileset.json?set=opendata&nest=geodetic` | the 10 RESOURCES.md datasets |
-| `/aggregate/tileset.json?set=iconem-open&nest=geodetic` | 23 Angkor sites and Geghard, **local** (`nest=mercator` to compare seams) |
-| `/aggregate/tileset.json?set=iconem-open&only=PhnomKulen` | 4 sites, name filter, **local** |
+| `/aggregate/tileset.json?set=iconem-open&nest=geodetic` | Iconem's public projects, **local** (`nest=mercator` to compare seams) |
+| `/aggregate/tileset.json?set=iconem-open&only=Kurdistan` | name filter, **local** |
 | `/aggregate/tileset.json?set=iconem&nest=geodetic` | every Iconem share link (a **local** set, see below) |
 | `/aggregate/tileset.json?set=iconem&format=3dtiles` | only its 3D Tiles datasets |
 | `/aggregate/tileset.json?set=iconem&format=potree` | only Potree |
