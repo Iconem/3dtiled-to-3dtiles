@@ -2,7 +2,7 @@
 // why each one blocks), checked by checkTileset and fixed (or refused) by repairTileset. No network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTileset, repairTileset, volumeSphere, MAX_RADIUS } from './tileset-health.js';
+import { checkTileset, repairTileset, volumeSphere, isBlocking, MAX_RADIUS } from './tileset-health.js';
 import { llhToEcef } from '../core/index.js';
 
 const D = Math.PI / 180;
@@ -140,10 +140,28 @@ test('a transform places the volume: a local box under an ECEF transform is chec
   assert.deepEqual(codes(ts(tile(box(100, [0, 0, 0]), 100, undefined, { transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...deep, 1] }))), ['bv-underground']);
 });
 
-test('replace-empty-root: REPLACE, no content and a huge GE is flagged and the GE repaired', () => {
-  const t = ts(tile(sphere(300), 1e12, [tile(sphere(150), 10, undefined, { content: { uri: 'a.glb' } })], { refine: 'REPLACE' }));
-  assert.ok(codes(t).includes('replace-empty-root'));
-  assert.ok(repairTileset(t).tileset.root.geometricError <= 300 * 16);
+test("replace-empty-root and a finite huge GE (Skyline's 1e30): reported, not blocking, left as they are", () => {
+  const t = ts(tile(sphere(300), 1e30, [tile(sphere(150), 10, undefined, { content: { uri: 'a.glb' } })], { refine: 'REPLACE' }));
+  assert.deepEqual(codes(t), ['ge-huge', 'replace-empty-root']);
+  const r = repairTileset(t);
+  assert.equal(r.tileset.root.geometricError, 1e30);
+  assert.deepEqual(r.unrepaired, []);
+  assert.deepEqual(r.notes.map((i) => i.code).sort(), ['ge-huge', 'replace-empty-root']);
+  assert.ok(!r.notes.some(isBlocking));
+  // a huge child under a sane parent is the child's defect, and does not drag the parent up
+  const k = ts(tile(sphere(300), 300, [tile(sphere(150), 1e30)]));
+  assert.deepEqual(codes(k), ['ge-huge']);
+  assert.equal(repairTileset(k).tileset.root.geometricError, 300);
+});
+
+test('isBlocking: what stops finer tiles from loading', () => {
+  assert.ok(isBlocking({ code: 'ge-zero-nonleaf', path: 'root' }));
+  assert.ok(isBlocking({ code: 'ge-nonfinite', path: 'root/children/0' }));
+  assert.ok(!isBlocking({ code: 'ge-nonfinite', path: '' }));             // an external tileset's own GE: ignored by renderers
+  assert.ok(isBlocking({ code: 'ge-huge', path: 'root', detail: Number.MAX_VALUE }));
+  assert.ok(!isBlocking({ code: 'ge-huge', path: 'root', detail: 1e30 }));
+  assert.ok(!isBlocking({ code: 'ge-child-above', path: 'root/children/0' }));
+  assert.ok(isBlocking({ code: 'bv-underground', path: 'root' }));
 });
 
 test('implicit-no-subtree: an implicit root without a subtrees uri', () => {
@@ -190,6 +208,10 @@ test('mosaic: a clamped leaf GE and a baked repair are listed under repaired', a
   assert.equal(rep[urls[0]], undefined);
   assert.deepEqual(rep[urls[1]].repairs, ['leaf GE 1.80e+308 → 32000']);
   assert.deepEqual(rep[urls[2]], { url: urls[2], repairs: ['ge-nonfinite'], servedRepaired: true });
+  // the glTF 1.0 upgrade route repairs too (Macao, Helsinki 1915 go through it)
+  const up = 'http://h/3dtiles-tools/tileset.json?tool=upgrade&url=x';
+  const t2 = await buildAggregate([urls[0], up], { nest: 'off', known: { [urls[0]]: at(7.75, 48.58), [up]: { ...at(2.3, 48.8), repair: ['ge-huge'] } } });
+  assert.equal(t2.asset.extras.repaired.find((r) => r.url === up).servedRepaired, true);
 });
 
 test('mosaic: a dataset whose bake found defects is handed out through the repairing proxy', () => {
@@ -228,4 +250,20 @@ test('proxy: a tileset served through /proxy is repaired, and says so in asset.e
   assert.match(out.asset.extras.repaired, /ge-nonfinite/);
   assert.match(out.asset.extras.repaired, /ge-zero-nonleaf/);
   assert.equal(out.root.children[0].children[0].content.uri, '/proxy?url=' + encodeURIComponent('https://src.example/t/a.glb'));
+});
+
+test('upgrade route: a tileset upgraded from glTF 1.0 is repaired too (Macao, Helsinki 1915 go through it)', async (t) => {
+  const http = await import('node:http');
+  const { once } = await import('node:events');
+  const { handle3dtilesTools, forgetUpgradeCaches } = await import('./3dtiles-tools-live.js');
+  forgetUpgradeCaches();
+  const broken = ts(tile(sphere(300), Number.MAX_VALUE, [tile(sphere(150), null, [tile(sphere(70), 0, undefined, { content: { uri: 'a.b3dm' } })])]), Number.MAX_VALUE);
+  const up = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(broken)); });
+  const me = http.createServer(async (req, res) => { if (!(await handle3dtilesTools(req, res, new URL(req.url, 'http://localhost')))) { res.writeHead(404); res.end(); } });
+  for (const s of [up, me]) { s.listen(0); await once(s, 'listening'); t.after(() => s.close()); }
+  const src = `http://127.0.0.1:${up.address().port}/m/tileset.json`;
+  const out = await (await fetch(`http://127.0.0.1:${me.address().port}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(src)}`)).json();
+  assert.deepEqual(checkTileset(out).filter(isBlocking), []);
+  assert.match(out.asset.extras.repaired, /ge-huge/);
+  assert.match(out.asset.extras.repaired, /ge-nonfinite/);
 });

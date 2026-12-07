@@ -15,7 +15,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { checkTileset, repairTileset } from '../packages/tile-server/tileset-health.js';
+import { checkTileset, repairTileset, isBlocking } from '../packages/tile-server/tileset-health.js';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
@@ -141,14 +141,18 @@ for (const r of results) for (const code of new Set(r.issues.map((i) => i.code))
   const e = byCode.get(code) || { datasets: 0, names: [] }; e.datasets++; e.names.push(r.name || r.url); byCode.set(code, e);
 }
 const offenders = results.filter((r) => r.issues.length);
+const blockingOf = (r) => r.issues.filter((i) => i.code === 'external-unreadable' || isBlocking(i));
+const blocked = results.filter((r) => blockingOf(r).length);
 const md = [
   `# Tileset health scan — ${new Date().toISOString()}`, '',
-  `Server ${SERVER}, sets ${SETS.join(', ')}, depth ${DEPTH}. ${results.length} datasets, ${offenders.length} with at least one defect, ${results.filter((r) => r.error).length} unreadable.`, '',
-  '## Patterns', '', '| pattern | datasets | examples |', '|---|---:|---|',
-  ...[...byCode.entries()].sort((a, b) => b[1].datasets - a[1].datasets).map(([c, e]) => `| ${c} | ${e.datasets} | ${e.names.slice(0, 4).join('; ').replace(/\|/g, '/')} |`), '',
-  '## Offenders', '', '| set | format | name | issues |', '|---|---|---|---|',
+  `Server ${SERVER}, sets ${SETS.join(', ')}, depth ${DEPTH}. ${results.length} datasets, ${offenders.length} with at least one defect, ${blocked.length} with a defect that stops finer tiles from loading (blocking), ${results.filter((r) => r.error).length} unreadable.`, '',
+  '## Patterns', '', '| pattern | blocking | datasets | examples |', '|---|---|---:|---|',
+  ...[...byCode.entries()].sort((a, b) => b[1].datasets - a[1].datasets).map(([c, e]) => `| ${c} | ${['ge-child-above', 'ge-root-below', 'replace-empty-root'].includes(c) ? 'no' : c === 'ge-huge' ? 'when it overflows' : c === 'ge-nonfinite' ? 'at a tile' : 'yes'} | ${e.datasets} | ${e.names.slice(0, 4).join('; ').replace(/\|/g, '/')} |`), '',
+  '## Blocking', '', '| set | format | name | issues |', '|---|---|---|---|',
+  ...blocked.map((r) => `| ${r.set} | ${r.format || ''} | ${(r.name || '').replace(/\|/g, '/')} | ${blockingOf(r).map((i) => `${i.where}:${i.path} ${i.code}`).join('; ').replace(/\|/g, '/').slice(0, 400)} |`), '',
+  '## All offenders', '', '| set | format | name | issues |', '|---|---|---|---|',
   ...offenders.map((r) => `| ${r.set} | ${r.format || ''} | ${(r.name || '').replace(/\|/g, '/')} | ${r.issues.map((i) => `${i.where}:${i.path} ${i.code}${i.detail !== undefined ? ` (${JSON.stringify(i.detail)})` : ''}`).join('; ').replace(/\|/g, '/').slice(0, 400)} |`),
   '', '## Unreadable', '', ...results.filter((r) => r.error).map((r) => `- ${r.name || r.url}: ${r.error}`), '',
 ].join('\n');
 await fs.writeFile(path.join(OUT, 'summary.md'), md);
-console.log(`${offenders.length}/${results.length} with defects — ${path.join(OUT, 'summary.md')}`);
+console.log(`${offenders.length}/${results.length} with defects, ${blocked.length} blocking — ${path.join(OUT, 'summary.md')}`);

@@ -5,6 +5,27 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 (night)
+- **Tileset defects that stop finer tiles from loading are now caught in three places.** One list of patterns
+  (`packages/tile-server/tileset-health.js`): a non-finite, negative or overflowing GE (Macao's `Number.MAX_VALUE`), GE 0
+  on a tile with children, a child GE far above its parent's, missing, NaN, degenerate, planet-sized, underground,
+  inverted or wildly-larger-than-parent volumes, NaN or singular transforms, implicit roots without subtrees. Each says
+  whether it blocks loading; Skyline's `1e30` "always refine" roots are reported, not changed.
+  - **Bake** (`scripts/aggregate-bake-bounds.mjs`): bounds that place nothing are refused and said; defects in a dataset's
+    own tree are written as `bounds.repair`, and warns about broken bounds baked earlier.
+  - **Server**: `/proxy` and the glTF 1.0 upgrade route repair every tileset they serve (`asset.extras.repaired` says
+    what); a dataset with `bounds.repair` is handed out through them. The mosaic repairs a probed root before placing it,
+    lists non-finite, underground and broken-transform datasets under `unplaced`, and every repair under a new
+    `asset.extras.repaired`.
+  - **Scan**: `scripts/scan-tileset-health.mjs` reads the root and first two levels of every dataset of a set. On
+    `world-all` (3,079): 225 datasets with a defect, 9 blocking. Re-baked: Jiuquan and Chiba Makuhari (GE 0 on tiles
+    with children), Helsinki 1915 (tiles without a GE), the three Macao meshes, Brisbane textured surface (a child box
+    12× its parent). Point_CMTV_WSL1 (an I3S node 112 km underground) cannot be repaired.
+- **Implicit tilesets through `/proxy`** (NRW buildings): templates are proxied as paths (`/proxy/p/<scheme>/<host>/…`),
+  so CesiumJS, which copies the parent's query onto every child request, loads their subtrees again.
+- **CesiumJS colours**: meshes and point clouds are drawn at the colours their tiles carry. The viewer's brightness
+  default was 1.6, which made every mesh 1.6× too bright in linear light (Les Invalides looked washed out next to 3DTRjs).
+
 ### Changed — 2026-12-07 (night)
 - **Aggregate sources table re-crawled**: all 3,080 datasets, the 305 new ones included (0 failed).
 - **Docs sidebar**: *Finding public photomeshes* sits at the top, before the changelog.

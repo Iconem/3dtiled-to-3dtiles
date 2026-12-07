@@ -41,6 +41,7 @@ import { buildExplicitFromUrl, transcodeToExplicit } from 'implicit-to-explicit'
 import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, b3dmUpgrade, upgradeTilesetReal } from '3dtiles-tools';
 import { CACHED, tilesetJson, keepTilesetJson, keptTilesetJson, sendTilesetJson } from './tileset-json-cache.js';
 import { upstreamFetch } from './proxy-live.js';
+import { repairTileset, summarise } from './tileset-health.js';
 import { resolveTileUri } from './gltf-version.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT } from './tileset-name.js';
@@ -221,8 +222,15 @@ async function fetchUpstream(url) {
 
 /** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1, as text. */
 async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
-  const obj = await (await fetchUpstream(tilesetUrl)).json();
+  let obj = await (await fetchUpstream(tilesetUrl)).json();
   if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
+  // repaired as /proxy repairs (tileset-health.js): aggregate members needing both go through here only (Macao's
+  // MAX_VALUE GE, Helsinki 1915's tiles without a GE)
+  const fixed = obj?.root ? repairTileset(obj) : null;
+  if (fixed?.repairs.length) {
+    obj = fixed.tileset;
+    obj.asset = { ...(obj.asset || {}), extras: { ...(obj.asset?.extras || {}), repaired: summarise(fixed.repairs) } };
+  }
   if (obj.asset) obj.asset.version = '1.1';
   const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}`;
   rewriteContentUris(obj.root, (uri) => wrap(uri, `tool=upgrade&${baseParam}`));

@@ -34,7 +34,7 @@ import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { PROXY_TILESET_PATH } from './proxy-live.js';
-import { repairTileset, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
+import { repairTileset, isBlocking, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
@@ -300,7 +300,8 @@ const childInfo = ttlCache(async (url) => {
   // The root's defects (tileset-health.js), repaired before the sphere and GE are read from it: a planet-sized root box
   // over sound children becomes the sphere around them, a MAX_VALUE GE a size. Only the levels this request returned
   // are looked at (one for /stream's depth=0). `repair` lists what was changed: the dataset is then handed out through
-  // the repairing /proxy (childUrlFor), so the renderer reads the repaired tree too, not only the mosaic leaf.
+  // the repairing /proxy (childUrlFor), so the renderer reads the repaired tree too, not only the mosaic leaf. Only the
+  // defects that stop finer tiles from loading count (isBlocking): Skyline's 1e30 roots stay direct.
   const { tileset: ts, repairs, unrepaired } = repairTileset(raw, { maxDepth: 2 });
   const root = ts.root || {};
   const sphere = sphereToParent(sphereOfVolume(root.boundingVolume || {}), root.transform, !!root.boundingVolume?.region);
@@ -316,7 +317,7 @@ const childInfo = ttlCache(async (url) => {
   const ground = groundOfVolume(root.boundingVolume, root.transform);
   const codes = (list) => [...new Set(list.map((i) => i.code))];
   return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
-    ...(repairs.length ? { repair: codes(repairs) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
+    ...(repairs.some(isBlocking) ? { repair: codes(repairs.filter(isBlocking)) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
 // ── &native=1: leaves a renderer may load in their SOURCE format ─────────────────────────────────
@@ -951,7 +952,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
     const fixes = [...(repair || [])];
     const num = (v) => (!Number.isFinite(v) ? String(v ?? null) : Math.abs(v) >= 1e6 ? v.toExponential(2) : String(+v.toFixed(2)));
     if (leafGe !== geometricError) fixes.push(`leaf GE ${num(geometricError)} → ${num(leafGe)}`);
-    if (fixes.length) repaired.push({ url: urls[i], repairs: fixes, ...(repair?.length ? { servedRepaired: /\/proxy\/tileset\.json\?/.test(urls[i]) } : {}) });
+    if (fixes.length) repaired.push({ url: urls[i], repairs: fixes, ...(repair?.length ? { servedRepaired: /\/(proxy|3dtiles-tools)\/tileset\.json\?/.test(urls[i]) } : {}) });
     const props = metadataProperties(labels[urls[i]]);
     children.push({
       boundingVolume: { sphere },

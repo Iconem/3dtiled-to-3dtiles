@@ -7,12 +7,14 @@
  * distance, passes a threshold, and only inside its bounding volume's view test):
  *   ge-nonfinite      NaN, Infinity, null or a missing GE. JSON writes Infinity as null; a NaN SSE never passes or
  *                     always passes, depending on the renderer. Macao: MAX_VALUE doubled to Infinity.
- *   ge-huge           GE far above any meaningful size (Number.MAX_VALUE, 1e30): doubled once by a parent it is
- *                     Infinity; at a leaf it pins the tile to "always refine" and starves the queue.
+ *   ge-huge           GE far above any meaningful size. Number.MAX_VALUE (Macao) becomes Infinity once doubled (JSON
+ *                     then writes null): repaired. A finite convention (Skyline's 1e30, "always refine") is reported.
  *   ge-negative       never valid.
  *   ge-zero-nonleaf   GE 0 says "perfect": the renderer never opens the children.
- *   ge-child-above    a child far above its parent (×4 and more): the parent stops refining long before the child
- *                     would want to; refinement is not monotonic.
+ *   ge-child-above    a child far above its parent (×4 and more): refinement is not monotonic; the parent is raised.
+ *
+ * isBlocking() tells the defects that stop finer tiles from loading from those only reported (a finite huge GE, REPLACE
+ * under one, a tileset-level GE below its root's or missing, a child GE above its parent's).
  *   ge-root-below     the tileset's GE below its own root's: some clients never load the root.
  *   bv-missing / bv-nonfinite / bv-degenerate   no volume, NaN in it, or a box with two or three zero axes: the
  *                     view test fails (or always passes) and the tile never refines, or is always selected.
@@ -47,6 +49,23 @@ export const UNDERGROUND_RADIUS = 6_300_000;
 export const LOCAL_FRAME_RADIUS = 1e6;
 
 const finite = (a) => Array.isArray(a) && a.every(Number.isFinite);
+/** A GE this large overflows to Infinity as soon as anything doubles or sums it (Macao's MAX_VALUE under the mosaic). */
+export const GE_OVERFLOW = 1e300;
+/** A GE far above any size: flagged. Skyline's 1e30 and the 999999999999 of other producers mean "always refine"; the
+ * renderers cope (they refine), so only an overflowing one is repaired. */
+const hugeGe = (ge, r) => ge > 1e15 || (r > 0 && ge > r * GE_PER_RADIUS * 64);
+
+/**
+ * Does this defect stop finer tiles from loading (or a dataset from being seen at all)? Those send a dataset through
+ * the repairing /proxy and are what the bake and the mosaic report as such. The others are reported, not acted on:
+ * a huge but finite GE, REPLACE under one, a tileset-level GE below its root's or missing (renderers read the tiles'),
+ * a child GE above its parent's (the child only refines sooner).
+ */
+export function isBlocking({ code, path, detail, from }) {
+  if (code === 'ge-nonfinite') return path !== '';
+  if (code === 'ge-huge') return (detail ?? from) >= GE_OVERFLOW;
+  return !['replace-empty-root', 'ge-root-below', 'ge-child-above'].includes(code);
+}
 
 /** The enclosing sphere [x, y, z, r] of a bounding volume in its own frame, or null when it has none or is broken. */
 export function volumeSphere(bv) {
@@ -165,8 +184,9 @@ export function checkTileset(ts, { maxDepth = Infinity, frame = null } = {}) {
     else if (ge < 0) issues.push(issue(path, 'ge-negative', ge));
     else {
       if (ge === 0 && !leaf) issues.push(issue(path, 'ge-zero-nonleaf'));
-      if (ge > 1e15 || (r > 0 && ge > r * GE_PER_RADIUS * 64)) issues.push(issue(path, 'ge-huge', ge));
-      if (parent && Number.isFinite(parent.ge) && parent.ge >= 0 && ge > Math.max(parent.ge * CHILD_GE_FACTOR, 1e-3) && !(parent.ge === 0)) issues.push(issue(path, 'ge-child-above', { parent: parent.ge, child: ge }));
+      if (hugeGe(ge, r)) issues.push(issue(path, 'ge-huge', ge));
+      // (a huge child is its own defect above, not its parent's)
+      else if (parent && Number.isFinite(parent.ge) && parent.ge > 0 && ge > Math.max(parent.ge * CHILD_GE_FACTOR, 1e-3)) issues.push(issue(path, 'ge-child-above', { parent: parent.ge, child: ge }));
     }
     if (depth === 0 && (t.refine ?? ts.root.refine) === 'REPLACE' && !t.content && !t.contents && Number.isFinite(ge) && r > 0 && ge > r * GE_PER_RADIUS * 64)
       issues.push(issue(path, 'replace-empty-root', ge));
@@ -231,17 +251,18 @@ export function repairTileset(input, { maxDepth = Infinity } = {}) {
     if (depth < maxDepth) kids.forEach((c, i) => fix(c, `${path}/children/${i}`, depth + 1, M, own ? null : t.boundingVolume, world));
     // the GE, once the children are done
     const r = world?.[3] > 0 ? world[3] : null;
-    const childMax = depth < maxDepth ? kids.reduce((m, c) => (Number.isFinite(c.geometricError) ? Math.max(m, c.geometricError) : m), -Infinity) : -Infinity;
+    // the children's largest sane GE (a huge one, left as it is, must not drag its parent up with it)
+    const childMax = depth < maxDepth ? kids.reduce((m, c) => (Number.isFinite(c.geometricError) && !hugeGe(c.geometricError, volumeSphere(c.boundingVolume)?.[3]) ? Math.max(m, c.geometricError) : m), -Infinity) : -Infinity;
     const ge = t.geometricError;
     const sized = r ? r * GE_PER_RADIUS : null;
-    if (!Number.isFinite(ge) || ge < 0 || ge > 1e15 || (r && ge > r * GE_PER_RADIUS * 64)) {
+    if (!Number.isFinite(ge) || ge < 0 || ge >= GE_OVERFLOW) {
       const code = !Number.isFinite(ge) ? 'ge-nonfinite' : ge < 0 ? 'ge-negative' : 'ge-huge';
       const to = Math.max(sized ?? 1, childMax > -Infinity ? childMax * 2 : 0);
       note(path, code, Number.isFinite(ge) ? ge : ge ?? null, to); t.geometricError = to;
     } else if (ge === 0 && (kids.length || t.implicitTiling)) {
       const to = childMax > 0 ? childMax * 2 : r ? r / 16 : 1;
       note(path, 'ge-zero-nonleaf', 0, to); t.geometricError = to;
-    } else if (childMax > -Infinity && childMax > Math.max(ge * CHILD_GE_FACTOR, 1e-3)) {
+    } else if (!hugeGe(ge, r) && ge > 0 && childMax > -Infinity && childMax > Math.max(ge * CHILD_GE_FACTOR, 1e-3)) {
       note(path, 'ge-child-above', ge, childMax * 2); t.geometricError = childMax * 2;
     }
   };
@@ -252,8 +273,9 @@ export function repairTileset(input, { maxDepth = Infinity } = {}) {
     note('', Number.isFinite(ts.geometricError) && ts.geometricError >= 0 ? 'ge-root-below' : Number.isFinite(ts.geometricError) ? 'ge-negative' : 'ge-nonfinite', ts.geometricError ?? null, to);
     ts.geometricError = to;
   }
-  // whatever a check still finds after the repair is, by definition, not repaired
-  return { tileset: ts, repairs, unrepaired: checkTileset(ts, { maxDepth }) };
+  // what a check still finds after the repair: the blocking ones are `unrepaired`, the others `notes`
+  const left = checkTileset(ts, { maxDepth });
+  return { tileset: ts, repairs, unrepaired: left.filter(isBlocking), notes: left.filter((i) => !isBlocking(i)) };
 }
 
 /** A sphere enclosing spheres (not minimal: centre of their box, radius to the farthest edge). */
