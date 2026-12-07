@@ -1,0 +1,84 @@
+---
+title: "Aggregate sources: every dataset in the sets"
+description: "All 2,788 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
+full: true
+---
+
+import { SourcesControls, SourcesSection, SourcesSummary } from '@/components/aggregate-sources-table';
+
+Every dataset of the [aggregate sets](/docs/guide/meta-tilesets#try-it--the-demo-sets), one table per section. The
+filter bar works on all the tables at once. Filters, search, sort and columns are kept in the address bar, so a
+filtered view can be shared as a link. **Export CSV** saves the rows shown. Click a column title to sort, a second
+time to reverse the order and a third time to clear it. Each row links to its source, and **Open ↗** opens the
+dataset alone in the [demo viewer](/docs/guide/demo-viewer).
+
+How these datasets were found: [Finding public photomeshes](/docs/guide/photomesh-search).
+
+<SourcesControls />
+
+## World = open + non-open
+
+`world` holds all of them. `open` holds the open sets: open licences, and public data whose source states no
+restriction. The others are vendor demos and restricted meshes, in `world` only.
+
+<SourcesSummary />
+
+<details>
+<summary>What the columns mean, and where the figures come from</summary>
+
+The figures come from `scripts/aggregate-sources-stats.mjs`. It reads each dataset's root document, then the first
+leaf down the first branch. Hover a cell for details.
+
+| Column | What |
+|---|---|
+| **Size** | The dataset total, where the format gives it: points (Potree, COPC, EPT, I3S point clouds of 16 node pages or fewer) or splats (SOG). Below it, the file size of a COPC file or of a Potree 2 `octree.bin`. 3D Tiles and I3S meshes give no total. |
+| **Nodes · leaves · depth** | Counted only where it is cheap. Exact for an I3S layer's nodes (the last node page is found by doubling, then halving), a Potree 2 `hierarchy.bin` of 4 MB or less, COPC and EPT hierarchies of 30 pages or fewer, and 3D Tiles trees of 12 tileset files or fewer. **≥** means only part of the tree was read: the counts are a lower bound. **~** is an estimate (a larger `hierarchy.bin`, at 22 bytes a node). **d*** is the depth the format declares, **d≥** the depth along the first branch. I3S leaves are counted for layers of 16 node pages or fewer. Implicit 3D Tiles are not counted. |
+| **Root error** | A 3D Tiles tileset's root geometric error, in metres. For I3S, greyed, the root node's `lodThreshold`. |
+| **First leaf content** | The first leaf on the first branch, or the root content where the tree is implicit or a point-cloud octree: triangles (or vertices), points or splats, the largest texture, and the compression (Draco, meshopt, KTX2, SPZ, LEPCC, LAZ, quantized). For I3S, triangles are vertices / 3, and the texture size is read from its header. |
+| **Format details** | Potree version and root spacing; COPC LAS version and root spacing; I3S layer type and version; EPT span and data type; SOG LoD levels and chunks; 3D Tiles version, refinement and notable extensions. |
+| **Area km²**, **Centre** | From the bounds baked into each set: the footprint polygon's area, and the bounding sphere's centre as longitude, latitude. |
+| **Licence** | A class for the filter. Hover it for the source's own words, or show the *Licence text* column. |
+
+The hidden columns (**Columns**) add the set, provider, date, licence text and the crawl status. Datasets the
+crawler could not read are still listed. Vexcel needs an API key and is skipped. The referer-locked buckets (Tokyo,
+Shizuoka, Digital Twin Victoria) are read through a local tile server's `/proxy`.
+
+To refresh: `node scripts/aggregate-sources-stats.mjs --tile-server=http://[::1]:<port>`. The output file is the
+cache: only missing datasets, those older than 30 days or new ones are read again (`--refresh` reads all,
+`--retry-errors` those that failed, `--offline` only rebuilds the rows from the sets).
+
+</details>
+
+## Open
+
+### Cities and urban photomeshes
+
+<SourcesSection section="cities" />
+
+### Buildings
+
+<SourcesSection section="buildings" />
+
+### Heritage
+
+<SourcesSection section="heritage" />
+
+### Point clouds
+
+<SourcesSection section="pointclouds" />
+
+### Splats
+
+<SourcesSection section="splats" />
+
+## Non-open
+
+### Vendor demos
+
+<SourcesSection section="vendor" />
+
+### Restricted
+
+Public to stream, but their terms restrict use. Each entry quotes them.
+
+<SourcesSection section="restricted" />
