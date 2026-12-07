@@ -5,31 +5,46 @@
  * child root.
  *
  *   node scripts/aggregate-bake-bounds.mjs .local/aggregate-sets/iconem.json
- *     [--server=http://localhost:3001]   a running tile server: /stream wraps the Potree/COPC entries
+ *     [--server=http://localhost:3001]   a running tile server: /stream wraps the I3S/Potree/COPC/EPT entries
  *     [--fresh]                          re-probe every entry (default: reuse baked bounds and the
  *                                        server's persisted child-root cache, .local/aggregate-cache/)
+ *     [--footprints[=missing]]           re-derive the footprints of entries whose bounds are kept
+ *                                        (=missing: only of those that have none)
+ *     [--only=<regex>]                   only the entries whose name matches
  *     [--dry-run]                        report, write nothing
  *
- * Each entry gains `bounds: { sphere: [x, y, z, r], geometricError, native? }` — exactly what the
- * server would derive from the child's root (ECEF sphere in the mosaic frame, the reference tile's GE,
- * the &native=1 source descriptor), plus `footprint`, the root volume's ground outline as a closed [lon, lat] ring (absent
- * for a sphere), for coverage maps. A request with &ttl=0 or &curved= ignores baked bounds and probes.
- * Re-run after re-georeferencing or re-tiling a dataset; entries that fail to probe keep no bounds and
- * are probed by the server as before.
+ * Each entry gains `bounds: { sphere: [x, y, z, r], geometricError, native?, footprint?, footprints? }`:
+ * the sphere, GE and &native=1 descriptor are exactly what the server would derive from the child's
+ * root (ECEF sphere in the mosaic frame, the reference tile's GE, the source descriptor). For coverage
+ * maps, `footprint` is the dataset's ground outline as ONE closed [lon, lat] ring, read from the tiles a
+ * few levels down its own tree (aggregate-footprint.js: at most ~512 tiles, a bounded number of
+ * requests), so it follows the data rather than the root box. Where the data is in several disjoint
+ * patches, `footprints` lists them (closed rings, largest first) and `footprint` is their convex hull.
+ * An outline wider than the dataset's bounding sphere allows, or than any dataset here can be, is
+ * rejected: the entry keeps no footprint rather than a wrong one. Datasets under ~2 km keep their root
+ * box's outline (reading their tree would add nothing).
+ *
+ * A request with &ttl=0 or &curved= ignores baked bounds and probes. Re-run after re-georeferencing or
+ * re-tiling a dataset. An entry that fails to probe keeps the bounds it had (a source that needs a key
+ * you do not have locally keeps its baked ones); an entry that never had any is probed by the server.
  *
  * `--server` must be the origin the server is reached at when it builds mosaics (the persisted cache is
  * keyed by the child URLs, which embed it). Share links stay where they already were: in the git-ignored
  * local manifest.
  */
 import fs from 'node:fs/promises';
-import { probeEntryBounds } from '../packages/tile-server/aggregate-live.js';
+import { probeEntryBounds, entryProbeUrl } from '../packages/tile-server/aggregate-live.js';
+import { dataFootprint, saneFootprint, singleRing, ringsExtentKm } from '../packages/tile-server/aggregate-footprint.js';
+import { llhToEcef, ecefToLlh } from '../packages/core/index.js';
 
 const argv = process.argv.slice(2);
 const file = argv.find((a) => !a.startsWith('--'));
 const opt = (n, d) => { const a = argv.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
 const fresh = argv.includes('--fresh'), dry = argv.includes('--dry-run');
+const refoot = argv.includes('--footprints') ? 'all' : opt('footprints', null);   // 'missing': only entries without one
+const only = opt('only', null) ? new RegExp(opt('only'), 'i') : null;
 const server = opt('server', 'http://localhost:3001').replace(/\/$/, '');
-if (!file) { console.error('usage: aggregate-bake-bounds.mjs <manifest.json> [--server=…] [--fresh] [--dry-run]'); process.exit(2); }
+if (!file) { console.error('usage: aggregate-bake-bounds.mjs <manifest.json> [--server=…] [--fresh] [--footprints] [--only=<regex>] [--dry-run]'); process.exit(2); }
 
 const original = await fs.readFile(file, 'utf8');
 const manifest = JSON.parse(original);
@@ -41,7 +56,9 @@ const inline = (v) => Array.isArray(v) ? `[${v.map(inline).join(', ')}]`
   : v && typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(', ')} }`
   : JSON.stringify(v);
 const endsWithNewline = original.endsWith('\n');
-const collapseNumberArrays = (txt) => txt.replace(/\[\s*(-?[\d.eE+-]+(?:,\s*-?[\d.eE+-]+)*)\s*\]/g, (_, body) => `[${body.split(/,\s*/).join(', ')}]`);
+const collapseNumberArrays = (txt) => txt.replace(/\[\s*(-?[\d.eE+-]+(?:,\s*-?[\d.eE+-]+)*)\s*\]/g, (_, body) => `[${body.split(/,\s*/).join(', ')}]`)
+  // and a footprint ring ([lon, lat] pairs) on one line too: one line per ring
+  .replace(/\[\s*(\[-?[\d.eE+-]+, -?[\d.eE+-]+\](?:,\s*\[-?[\d.eE+-]+, -?[\d.eE+-]+\])*)\s*\]/g, (_, body) => `[${body.split(/,\s*(?=\[)/).join(', ')}]`);
 const serialise = (m) => {
   let txt;
   if (!oneLinePerEntry) txt = collapseNumberArrays(JSON.stringify(m, null, 2));
@@ -54,34 +71,94 @@ const serialise = (m) => {
 };
 const entries = manifest.entries || [];
 const round = (v, d) => +v.toFixed(d);
-let baked = 0, kept = 0, failed = 0, unplaced = 0, done = 0;
+let baked = 0, kept = 0, failed = 0, unplaced = 0, done = 0, outlined = 0, rejected = 0, resphered = 0;
 const t0 = performance.now();
+const POINT_FORMATS = /^(copc|ept|potree)$/;
 
-const CONCURRENCY = 8;
+/**
+ * The entry's footprint(s), from its data (see the header). `rootRing` is the root volume's outline, the
+ * fallback. Writes `footprint` / `footprints` on `b`, or removes them when nothing believable is found.
+ */
+async function footprintOf(e, b, rootRing) {
+  delete b.footprint; delete b.footprints;
+  const fmt = e.format || '3dtiles';
+  const sizeKm = rootRing ? Math.max(...ringsExtentKm([rootRing])) : (2 * b.sphere[3]) / 1000;
+  const small = rootRing && sizeKm < 2;          // a sphere root is read down: its tiles may have boxes
+  // requests in proportion to what there is to find: a town needs a few, a country a few dozen
+  const maxRequests = sizeKm < 10 ? 4 : sizeKm < 50 ? 12 : 40;
+  let rings = rootRing ? [rootRing] : null;
+  if (!small) {
+    try {
+      const fp = await dataFootprint(entryProbeUrl(e, server), { strays: POINT_FORMATS.test(fmt), maxRequests });
+      if (fp?.rings.length) {
+        // A broken root sphere (a centre deep inside the planet, a radius of thousands of km) is replaced
+        // by one around the outline, when that outline is believable on its own.
+        const [x, y, z] = b.sphere;
+        const [, , h] = ecefToLlh(x, y, z);
+        // (a country-sized box's centre sits below the ground by the sag of the Earth, r² / 2R: that is not broken)
+        const brokenSphere = h < -(50e3 + 1.5 * b.sphere[3] ** 2 / (2 * 6371e3)) || b.sphere[3] > 2.5e6;
+        if (brokenSphere && saneFootprint(fp.rings, null)) {
+          const pts = fp.rings.flat(), lon = (Math.min(...pts.map((p) => p[0])) + Math.max(...pts.map((p) => p[0]))) / 2,
+            lat = (Math.min(...pts.map((p) => p[1])) + Math.max(...pts.map((p) => p[1]))) / 2;
+          const [ew, ns] = ringsExtentKm(fp.rings);
+          const r = Math.hypot(ew, ns) * 500 * 1.05 + 1000;
+          const oldR = b.sphere[3];
+          b.sphere = [...llhToEcef(lon, lat, 0).map((v) => round(v, 3)), round(r, 3)];
+          if (b.geometricError >= oldR) b.geometricError = round(r, 3);
+          console.warn(`  sphere  ${entryLabel(e)}: root sphere r = ${Math.round(oldR / 1000)} km (centre at h = ${Math.round(h / 1000)} km) → ${Math.round(r / 1000)} km around the data`);
+          resphered++;
+          rings = fp.rings;
+        } else if (saneFootprint(fp.rings, b.sphere)) rings = fp.rings;
+        else { rejected++; console.warn(`  footprint rejected  ${entryLabel(e)}: ${ringsExtentKm(fp.rings).map(Math.round).join(' × ')} km for a sphere of r = ${Math.round(b.sphere[3] / 1000)} km`); }
+      }
+    } catch (err) { console.warn(`  footprint  ${entryLabel(e)}: ${String(err.message).slice(0, 120)} (root outline kept)`); }
+  }
+  if (rings && !saneFootprint(rings, b.sphere)) { rings = null; rejected++; console.warn(`  footprint dropped  ${entryLabel(e)}: no believable outline`); }
+  if (!rings) return;
+  b.footprint = singleRing(rings);
+  if (rings.length > 1) b.footprints = rings;
+  outlined++;
+}
+const entryLabel = (e) => e.name ?? e.label ?? e.url.slice(0, 60);
+
+const CONCURRENCY = 6;
 let next = 0;
+const todo = entries.filter((e) => !only || only.test(entryLabel(e)));
+const placedOnGlobe = (b) => Math.hypot(b.sphere[0], b.sphere[1], b.sphere[2]) >= 1e6;
 await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-  while (next < entries.length) {
-    const e = entries[next++];
-    if (!fresh && e.bounds?.sphere) { kept++; continue; }
+  while (next < todo.length) {
+    const e = todo[next++];
+    if (!fresh && e.bounds?.sphere) {
+      kept++;
+      if (refoot === 'all' || (refoot === 'missing' && !e.bounds.footprint)) {
+        // the root outline is the probe's: read it again (from the child-root cache when warm)
+        const rootRing = await probeEntryBounds(e, server).then((i) => i.footprint, () => e.bounds.footprint ?? null);
+        if (placedOnGlobe(e.bounds)) await footprintOf(e, e.bounds, rootRing);
+      }
+      continue;
+    }
     try {
       const info = await probeEntryBounds(e, server, { fresh });
       const [x, y, z, r] = info.sphere;
       e.bounds = { sphere: [round(x, 3), round(y, 3), round(z, 3), round(r, 3)], geometricError: round(info.geometricError, 3),
-        ...(info.native ? { native: info.native } : {}), ...(info.footprint ? { footprint: info.footprint } : {}) };
+        ...(info.native ? { native: info.native } : {}) };
       if (Math.hypot(x, y, z) < 1e6) unplaced++;
+      else await footprintOf(e, e.bounds, info.footprint);
       baked++;
     } catch (err) {
       failed++;
-      delete e.bounds;
-      console.warn(`  failed  ${e.name ?? e.label ?? ''}: ${String(err.message).slice(0, 120)}`);
+      // what was baked before stays: a source that needs a key you do not have keeps its bounds
+      console.warn(`  failed  ${entryLabel(e)}: ${String(err.message).slice(0, 120)}${e.bounds ? ' (baked bounds kept)' : ''}`);
     }
-    if (++done % 50 === 0) console.log(`  ${done}/${entries.length - kept}`);
+    if (++done % 50 === 0) console.log(`  ${done}/${todo.length - kept}`);
   }
 }));
 
-manifest.boundsBakedAt = new Date().toISOString();
-if (!dry) await fs.writeFile(file, serialise(manifest));
-console.log(`${entries.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced}`
-  + ` · ${((performance.now() - t0) / 1000).toFixed(1)} s${dry ? ' (dry run, nothing written)' : ` → ${file}`}`);
+// nothing new (every probe failed, as for a set whose key is not on this machine): the file is left as it was
+const changed = baked > 0 || outlined > 0 || rejected > 0;
+if (changed) manifest.boundsBakedAt = new Date().toISOString();
+if (!dry && changed) await fs.writeFile(file, serialise(manifest));
+console.log(`${todo.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced} · outlined ${outlined} · outlines rejected ${rejected} · spheres replaced ${resphered}`
+  + ` · ${((performance.now() - t0) / 1000).toFixed(1)} s${dry ? ' (dry run, nothing written)' : changed ? ` → ${file}` : ' (nothing new, file left as it was)'}`);
 // the persisted cache writes on a 2 s debounce; let it flush, then exit (keep-alive sockets would hold us)
 setTimeout(() => process.exit(failed && !baked ? 1 : 0), 2500);

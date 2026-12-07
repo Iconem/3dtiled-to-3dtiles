@@ -164,3 +164,33 @@ test('?set=: names from the manifest (label, title), never its file name nor a s
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('counts by format and external tilesets: the root tileset, index.json and demo.json agree', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'agg-counts-'));
+  const sets = path.join(dir, 'sets');
+  await mkdir(sets);
+  const env = { AGGREGATE_CACHE_DIR: dir, AGGREGATE_SETS_DIR: sets };
+  const ring = [[2, 48], [2.01, 48], [2.01, 48.01], [2, 48]];
+  const entries = [
+    { url: 'https://a.example/one/tileset.json', format: '3dtiles', name: 'One', bounds: { ...at(2, 48), footprint: ring, footprints: [ring, ring] } },
+    { url: 'https://a.example/two/tileset.json', name: 'Two', bounds: at(3, 48) },
+    { url: 'https://a.example/a.copc.laz', format: 'copc', name: 'Cloud', bounds: at(4, 48) },
+    { url: 'https://a.example/SceneServer', format: 'i3s', name: 'Mesh', bounds: at(5, 48) },
+  ];
+  try {
+    await writeFile(path.join(sets, 'mixed.json'), JSON.stringify({ label: 'Mixed', entries }));
+    const formats = { '3dtiles': 2, copc: 1, i3s: 1 };
+    const ts = JSON.parse((await request(env, '/aggregate/tileset.json?set=mixed&nest=geodetic')).body);
+    assert.deepEqual(ts.asset.extras.formats, formats);
+    assert.deepEqual(ts.asset.extras.externalTilesets, { datasets: 4, groups: 0, inline: 4 });
+    const index = JSON.parse((await request(env, '/aggregate/index.json?set=mixed&nest=geodetic')).body);
+    assert.deepEqual(index.formats, formats);
+    assert.deepEqual(index.externalTilesets, { datasets: 4, groups: 0, inline: 4 });
+    const demo = JSON.parse((await request(env, '/aggregate/demo.json')).body);
+    assert.deepEqual(demo.mixed.formats, formats);
+    assert.deepEqual(demo.mixed.externalTilesets, { datasets: 4, groups: 0 });
+    assert.ok(!JSON.stringify(demo.mixed).includes('footprint'), 'outlines stay in the manifest');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
