@@ -182,8 +182,22 @@ function infoKey(url) {
  * sphere: a box's 8 corners through the root transform to ECEF, then to geodetic, then their convex hull; a region is its
  * rectangle. Far tighter than the bounding sphere for a flat city mesh: what a coverage map should draw.
  */
-/** An entry without its baked ground outline: what lists of sets send (the outline is for coverage maps, read from the manifest). */
-const withoutFootprint = (e) => (e?.bounds?.footprint ? { ...e, bounds: (({ footprint, ...b }) => b)(e.bounds) } : e);
+/** An entry without its baked ground outlines: what lists of sets send (the outlines are for coverage maps, read from the manifest). */
+const withoutFootprint = (e) => (e?.bounds?.footprint || e?.bounds?.footprints ? { ...e, bounds: (({ footprint, footprints, ...b }) => b)(e.bounds) } : e);
+
+/**
+ * A set's counts as /aggregate/demo.json lists them, from its manifest (included sets too): `formats`, its
+ * entries by source format, and `externalTilesets`, `datasets` (one per entry) and `groups`, the cut groups of
+ * the root tileset.json, 0 below the automatic cut's threshold, else null: known once the tree is built
+ * (tileset.json and index.json then say).
+ */
+function setCounts(v, sets) {
+  const all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+  const formats = {};
+  for (const e of all) { const f = e.format || '3dtiles'; formats[f] = (formats[f] ?? 0) + 1; }
+  return { formats: Object.fromEntries(Object.entries(formats).sort(([a], [b]) => a.localeCompare(b))),
+    externalTilesets: { datasets: all.length, groups: all.length < CUT_AUTO_MIN ? 0 : null } };
+}
 
 export function footprintOfVolume(bv, transform) {
   let pts = null;
@@ -637,6 +651,32 @@ export function parseCut(v, datasets) {
 /** Datasets (content tiles) at or below a tile. */
 export const datasetsBelow = (t) => (t.children ? t.children.reduce((n, c) => n + datasetsBelow(c), 0) : t.content?.uri ? 1 : 0);
 
+/** Datasets at or below a tile, counted by source format (`{ "3dtiles": n, "i3s": n, … }`, keys sorted). */
+export function formatsBelow(root) {
+  const n = {};
+  (function walk(t) {
+    if (t.children) { for (const c of t.children) walk(c); return; }
+    if (!t.content?.uri) return;
+    const f = t.metadata?.properties?.format || formatOfUrl(t.content.uri);
+    n[f] = (n[f] ?? 0) + 1;
+  })(root);
+  return Object.fromEntries(Object.entries(n).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * The external tilesets a mosaic file points at: `datasets`, every dataset root below it (each one is
+ * its own tileset); `groups`, the cut groups this file links to (&cell=, see cutTree); `inline`, the
+ * dataset roots written in this file itself (the rest sit below the groups).
+ */
+export function externalTilesets(root, groups = 0) {
+  let inline = 0;
+  (function walk(t) { if (t.children) { for (const c of t.children) walk(c); return; } if (t.content?.uri && !/[?&]cell=/.test(t.content.uri)) inline++; })(root);
+  return { datasets: datasetsOfCut(root), groups, inline };
+}
+/** Datasets below a cut tree: a cut group carries its count in `extras.datasets`. */
+const datasetsOfCut = (t) => (t.children ? t.children.reduce((n, c) => n + datasetsOfCut(c), 0)
+  : /[?&]cell=/.test(t.content?.uri ?? '') ? (t.extras?.datasets ?? 0) : t.content?.uri ? 1 : 0);
+
 /**
  * The tree cut at `depth` group levels (the root is depth 0): a group at that depth or deeper, with
  * at least CUT_MIN_DATASETS datasets below it, becomes a childless tile whose content is `uriFor(its
@@ -681,7 +721,7 @@ export function subtreeOf(root, key) {
 export function subtreeTileset(ts, node, depth, uriFor, key) {
   const { root, externals } = cutTree(node, depth, uriFor);
   return {
-    asset: { ...ts.asset, extras: { ...ts.asset.extras, datasets: datasetsBelow(node), cell: key, cut: { depth, externals } } },
+    asset: { ...ts.asset, extras: { ...ts.asset.extras, datasets: datasetsBelow(node), formats: formatsBelow(node), externalTilesets: externalTilesets(root, externals), cell: key, cut: { depth, externals } } },
     schema: ts.schema,
     ...(ts.metadata ? { metadata: ts.metadata } : {}),
     ...(ts.extensionsUsed ? { extensionsUsed: ts.extensionsUsed } : {}),
@@ -905,6 +945,9 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       extras: {
         name: mosaicProps.name,
         datasets: children.length,
+        // the datasets by source format, and the external tilesets this file points at (cut groups: see cutTree)
+        formats: formatsBelow(root),
+        externalTilesets: externalTilesets(root),
         build: {
           builtAt: new Date().toISOString(),
           childRoots: urls.length,
@@ -1459,9 +1502,12 @@ export async function handleAggregate(req, res, u) {
   if (u.pathname === '/aggregate/demo.json') {
     const shown = ([k, v]) => !UPLOAD_NAME.test(k) && (!v.unlisted || (v.local && process.env.AGGREGATE_LIST_UNLISTED === '1'));
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => [k, v.local
-      ? { label: v.label, count: v.entries.length, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
-      : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}) }]))));
+    res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => {
+      const counts = setCounts(v, sets);
+      return [k, v.local
+        ? { label: v.label, count: v.entries.length, ...counts, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
+        : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), ...counts, entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}) }];
+    }))));
     return true;
   }
   const isTileset = u.pathname === '/aggregate/tileset.json';
@@ -1612,8 +1658,11 @@ export async function handleAggregate(req, res, u) {
       });
       return true;
     }
+    // the same counts as the root tileset.json would carry for this request (its &cut= included)
+    const cut = cutTree(ts.root, parseCut(u.searchParams.get('cut'), ts.asset.extras.datasets), () => '?cell=');
     await sendJson(req, res, 200, vpc?.headers ?? {}, {
-      count: datasets.length, build: ts.asset.extras.build, ...(vpc ? { vpc: vpc.extras } : {}), datasets,
+      count: datasets.length, formats: formatsBelow(ts.root), externalTilesets: externalTilesets(cut.root, cut.externals),
+      build: ts.asset.extras.build, ...(vpc ? { vpc: vpc.extras } : {}), datasets,
       unplaced: ts.asset.extras.unplaced ?? [], failed: ts.asset.extras.failed ?? [],
     });
     return true;
@@ -1633,7 +1682,7 @@ export async function handleAggregate(req, res, u) {
     out = subtreeTileset(ts, node, cutDepth, uriFor, cell);
   } else if (cutDepth) {
     const { root, externals } = cutTree(ts.root, cutDepth, uriFor);
-    if (externals) out = { ...ts, asset: { ...ts.asset, extras: { ...ts.asset.extras, cut: { depth: cutDepth, externals } } }, root };
+    if (externals) out = { ...ts, asset: { ...ts.asset, extras: { ...ts.asset.extras, externalTilesets: externalTilesets(root, externals), cut: { depth: cutDepth, externals } } }, root };
   }
   // the mosaic is cached and shared: a VPC's report (items streamed, skipped and why) goes on a copy
   if (vpc) out = { ...out, asset: { ...out.asset, extras: { ...out.asset.extras, vpc: vpc.extras } } };
@@ -1864,6 +1913,10 @@ export const __test = { cellBounds, SCHEMES, infoKey, viewKeyOf, childNamer, spl
  * without a single request). `fresh` re-probes.
  */
 export async function probeEntryBounds(entry, origin, { fresh = false } = {}) {
-  const url = (entry.format || '3dtiles') === '3dtiles' && !entry.proxy ? entry.url : childUrlFor(entry, origin);
-  return childInfo(infoKey(url), fresh ? 0 : DEFAULT_TTL_MS);
+  return childInfo(entryProbeUrl(entry, origin), fresh ? 0 : DEFAULT_TTL_MS);
+}
+
+/** The URL a manifest entry is read at for its bounds: the tileset itself, or this server's /stream (and /proxy) of it. */
+export function entryProbeUrl(entry, origin) {
+  return infoKey((entry.format || '3dtiles') === '3dtiles' && !entry.proxy ? entry.url : childUrlFor(entry, origin));
 }

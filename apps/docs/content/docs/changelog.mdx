@@ -47,6 +47,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   at 38 to 57 % of its linear value: dark, murky, washed out. The colour pipeline itself was right (sRGB textures and
   output, no tone mapping). Untextured meshes stay lit, now at 60 to 100 % of their colour instead of 37 to 57 %.
 
+### Changed — 2026-12-07 (evening)
+- **Aggregate footprints follow the data**: the bake (`scripts/aggregate-bake-bounds.mjs`) reads each dataset's own tree
+  down to at most 512 tiles (external tilesets, implicit subtrees, I3S node pages, COPC/EPT/Potree hierarchy nodes via
+  `/stream`, within a request budget) and traces their union into rings, instead of outlining the root box. Disjoint
+  data gets `bounds.footprints` (several rings); `bounds.footprint` stays one ring (the convex hull of the patches).
+  A sanity check drops outlines wider than the dataset's sphere allows; broken root spheres (Taipei, New Taipei,
+  Estonia 2018) are replaced around the data. Every committed set re-baked (vexcel kept: no key locally): footprints over 50 × 50 km
+  193 → 157; PLATEAU 5.08 M → 59 k km², PNOA urban cores 193 k → 8.3 k, Hong Kong photomesh 689 k → 2.1 k, Finland 2023
+  1.27 M → 144 k, Estonia 2018 13.2 M → 9.4 k, Levanger 49 k → 760; 240 entries now have several rings; Lota House keeps
+  no footprint (its outline is not believable).
+- **Mosaic counts**: the root `asset.extras` gains `formats` (datasets per source format) and
+  `externalTilesets: { datasets, groups, inline }` (cut groups included); `/aggregate/demo.json` and
+  `/aggregate/index.json` give the same per set / per query.
+- The bake keeps an entry's baked bounds when its probe fails (a source that needs a key you do not have locally).
+
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
   100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:
