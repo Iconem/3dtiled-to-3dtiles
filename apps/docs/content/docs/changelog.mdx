@@ -31,6 +31,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   root box. Baked in every committed set (`aggregate-bake-bounds.mjs --footprints`): 2,682 of 2,781 datasets.
 - **Seven members removed** that still fail on a second check: Denver 2 cm + street level (403), the Gdańsk 2022, 2018
   and 2016, Bolesławiec and Będzin county photomeshes (unverifiable TLS chain), Nanxun oblique block 1 (404).
+- **Six Polish Potree clouds removed** from `pointclouds-world` (Gdańsk ALS 2022, Będzin county ALS 2011, 2019 and 2024,
+  Bolesławiec ALS 2024 and 2025): their hosts' TLS chain cannot be verified (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`), as for
+  the photomeshes removed above. `open` now holds 2,391 datasets and `world` 2,775.
 
 ### Changed — 2026-12-07 (afternoon)
 - **Docs: screenshots open in a lightbox.** The image grids of the photomesh search page open full screen on click,

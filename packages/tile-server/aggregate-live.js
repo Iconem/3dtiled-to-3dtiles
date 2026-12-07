@@ -1043,11 +1043,10 @@ const OPEN_DATA = [
   { id: 'minato', provider: "Project PLATEAU", country: 'JPN', attribution: "© MLIT Japan, Project PLATEAU", label: 'Tokyo Minato-ku LOD4 — PLATEAU (JP)', url: 'https://assets.cms.plateau.reearth.io/assets/99/e2a800-7d75-4d11-94e1-bef604c39d01/13103_minato-ku_pref_2023_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod4/tileset.json' },
 ];
 
-// Iconem's own demo sets (`iconem-open`: the 23 Angkor sites as individual tilesets
-// plus Geghard; `iconem-public`: a selection of them) are NOT here: their URLs are Iconem share links, which stay out of the repository.
-// They live as machine-local manifests in .local/aggregate-sets/ (iconem-open.json, iconem-public.json),
-// same shape as the iconem.json that scripts/iconem-share-links.mjs writes, and appear only where
-// those files exist. Everything committed below is open or evaluation data from outside Iconem.
+// Iconem's own demo set (`iconem-open`: the 23 Angkor sites as individual tilesets plus Geghard) is NOT here: its URLs
+// are Iconem share links, which stay out of the repository. It lives as a machine-local manifest (iconem-open.json, beside
+// iconem.json, the shape scripts/iconem-share-links.mjs writes) in a sets folder outside the repository (.local/aggregate-sets/
+// or a shared folder), and appears only where that file exists. Everything committed below is open or evaluation data from outside Iconem.
 
 /**
  * The committed sets, in two groups. `open` holds every open dataset: open licences, and public data whose source states
