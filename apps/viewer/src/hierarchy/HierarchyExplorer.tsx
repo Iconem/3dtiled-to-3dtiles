@@ -40,6 +40,8 @@ interface Item {
  */
 const DIRECT_PRESETS = [
   { key: 'agg:world', label: '★ /aggregate?set=world — every committed dataset', url: `${MW}/aggregate/tileset.json?set=world&nest=geodetic` },
+  { key: 'agg:world-small', label: '★ /aggregate?set=world-small — datasets under 50 km', url: `${MW}/aggregate/tileset.json?set=world-small&nest=geodetic` },
+  { key: 'agg:world-large', label: '★ /aggregate?set=world-large — datasets of 50 km and more', url: `${MW}/aggregate/tileset.json?set=world-large&nest=geodetic` },
   { key: 'agg:opendata', label: '★ /aggregate?set=opendata — 10 open datasets', url: `${MW}/aggregate/tileset.json?set=opendata&nest=geodetic` },
   { key: 'agg:open', label: '★ /aggregate?set=open — all open data', url: `${MW}/aggregate/tileset.json?set=open&nest=geodetic` },
   { key: 'agg:open-merc', label: '★ same, nest=mercator (compare the seams)', url: `${MW}/aggregate/tileset.json?set=open&nest=mercator` },

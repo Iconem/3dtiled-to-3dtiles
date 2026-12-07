@@ -36,6 +36,7 @@ import { PROXY_TILESET_PATH } from './proxy-live.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
+import { extentKm, sizeTest, sizeRuleOfQuery, SPLIT_KM } from './aggregate-size.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -178,6 +179,17 @@ function infoKey(url) {
   return url.replace(/&(cache|prefetch|name)=[^&]*/g, '').replace(/\?(cache|prefetch|name)=[^&]*&?/, '?');
 }
 
+/**
+ * Every entry a set holds: its own, then those of the sets it includes, kept by the set's size rule (`size`, the
+ * size-split sets: see aggregate-size.js). An entry without baked bounds has an unknown size.
+ */
+function setMembers(v, sets) {
+  const all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+  if (!v.size) return all;
+  const keep = sizeTest(v.size);
+  return all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null));
+}
+
 /** An entry without its baked ground outlines and heights: what lists of sets send (the outlines are for coverage maps, read from the manifest). */
 const withoutFootprint = (e) => (e?.bounds?.footprint || e?.bounds?.footprints || e?.bounds?.heights ? { ...e, bounds: (({ footprint, footprints, heights, ...b }) => b)(e.bounds) } : e);
 
@@ -188,7 +200,7 @@ const withoutFootprint = (e) => (e?.bounds?.footprint || e?.bounds?.footprints |
  * (tileset.json and index.json then say).
  */
 function setCounts(v, sets) {
-  const all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+  const all = setMembers(v, sets);
   const formats = {};
   for (const e of all) { const f = e.format || '3dtiles'; formats[f] = (formats[f] ?? 0) + 1; }
   return { formats: Object.fromEntries(Object.entries(formats).sort(([a], [b]) => a.localeCompare(b))),
@@ -1114,9 +1126,9 @@ const OPEN_DATA = [
   { id: 'minato', provider: "Project PLATEAU", country: 'JPN', attribution: "© MLIT Japan, Project PLATEAU", label: 'Tokyo Minato-ku LOD4 — PLATEAU (JP)', url: 'https://assets.cms.plateau.reearth.io/assets/99/e2a800-7d75-4d11-94e1-bef604c39d01/13103_minato-ku_pref_2023_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod4/tileset.json' },
 ];
 
-// Iconem's own demo set (`iconem-open`: the 23 Angkor sites as individual tilesets plus Geghard) is NOT here: its URLs
+// Iconem's own public set (`iconem-open`: the datasets of the projects public on app.iconem.com) is NOT here: its URLs
 // are Iconem share links, which stay out of the repository. It lives as a machine-local manifest (iconem-open.json, beside
-// iconem.json, the shape scripts/iconem-share-links.mjs writes) in a sets folder outside the repository (.local/aggregate-sets/
+// iconem.json, the shape scripts/iconem-share-links.mjs writes; scripts/iconem-public-set.mjs derives it) in a sets folder outside the repository (.local/aggregate-sets/
 // or a shared folder), and appears only where that file exists. Everything committed below is open or evaluation data from outside Iconem.
 
 /**
@@ -1124,9 +1136,22 @@ const OPEN_DATA = [
  * no restriction (photomeshes-world, splats-world and the rest say per entry what their source says, vendor demos
  * included). `world` is `open` plus the sets that are not open data: vendor demos, data whose terms restrict use, and
  * sales previews. So `world` always extends `open`, and a set is listed once.
+ *
+ * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
+ * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'flai', 'splats-world', 'japan-pointclouds', 'pointclouds-world'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world'];
 const NON_OPEN_SETS = ['vendor-meshes', 'restricted-meshes', 'aerometrex', 'vexcel'];
+const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
+
+/**
+ * The size split, as terrain viewers do it: one mosaic of the small datasets (a site, a city: footprint under SPLIT_KM on
+ * its longer side) and one of the large ones (a region, a country), each defined by a size rule on the baked bounds
+ * (aggregate-size.js), not by a copy of the entries. A dataset whose size is unknown (no baked bounds: the RESOURCES.md
+ * cities) goes with the small ones, so the two halves always add up to the whole.
+ */
+const SMALL = { belowKm: SPLIT_KM, unknown: 'keep' };
+const LARGE = { minKm: SPLIT_KM };
 
 export const DEMO_SETS = {
   opendata: {
@@ -1136,7 +1161,7 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, colour point clouds (Japan and worldwide), 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world, flai',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, colour point clouds (Japan and worldwide), 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
@@ -1147,7 +1172,43 @@ export const DEMO_SETS = {
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
-    include: [...OPEN_SETS, ...NON_OPEN_SETS],
+    include: WORLD_SETS,
+  },
+  /** `world` split by size: footprint under 50 km on its longer side (sites, cities), or 50 km and more (regions). */
+  'world-small': {
+    label: 'World, small datasets — footprint under 50 km on its longer side (sites, cities)',
+    urls: OPEN_DATA.map((d) => d.url),
+    entries: OPEN_DATA,
+    include: WORLD_SETS,
+    size: SMALL,
+  },
+  'world-large': {
+    label: 'World, large datasets — footprint of 50 km or more on its longer side (regions, countries)',
+    urls: [],
+    entries: [],
+    include: WORLD_SETS,
+    size: LARGE,
+  },
+  /** `world` plus the 113 national LiDAR overviews of flai: every committed dataset. */
+  'world-all': {
+    label: 'World + flai — every committed dataset, the national LiDAR overviews included',
+    urls: OPEN_DATA.map((d) => d.url),
+    entries: OPEN_DATA,
+    include: [...WORLD_SETS, 'flai'],
+  },
+  'photomeshes-world-small': {
+    label: 'Worldwide photomeshes, small datasets — footprint under 50 km on its longer side',
+    urls: [],
+    entries: [],
+    include: ['photomeshes-world'],
+    size: SMALL,
+  },
+  'photomeshes-world-large': {
+    label: 'Worldwide photomeshes, large datasets — footprint of 50 km or more on its longer side',
+    urls: [],
+    entries: [],
+    include: ['photomeshes-world'],
+    size: LARGE,
   },
 };
 
@@ -1220,6 +1281,22 @@ async function extraSetsDirs() {
     const dirs = JSON.parse(await readFile(file, 'utf8'))?.dirs;
     return Array.isArray(dirs) ? dirs.filter((d) => typeof d === 'string' && path.isAbsolute(d)) : [];
   } catch { return []; }                           // no file yet = no extra folder
+}
+
+/**
+ * A committed set resolved into one manifest of the readSetsDir shape (scripts/export-aggregate-set.mjs): every entry of
+ * the set, those of its included sets and its size rule applied, each carrying its set's provider and attribution and
+ * the name of the set it comes from (`set`). Machine-local sets are not read: only what is committed.
+ */
+export async function resolveCommittedSet(name) {
+  const sets = { ...DEMO_SETS, ...(await readSetsDir(PUBLIC_SETS_DIR, false)) };
+  const v = sets[name];
+  if (!v) throw new Error(`unknown set "${name}" — committed sets: ${Object.keys(sets).join(', ')}`);
+  const stamp = (e, from, m) => ({ ...e, provider: e.provider ?? m.provider ?? undefined, attribution: e.attribution ?? m.attribution ?? undefined, set: from });
+  const all = [...v.entries.map((e) => stamp(e, name, v)), ...(v.include || []).flatMap((i) => (sets[i]?.entries ?? []).map((e) => stamp(e, i, sets[i])))];
+  const keep = v.size ? sizeTest(v.size) : null;
+  const entries = keep ? all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null)) : all;
+  return { label: v.label, ...(v.size ? { size: v.size } : {}), ...(v.include ? { include: v.include } : {}), entries };
 }
 
 /** Read on every request: a regenerated manifest is picked up without a restart. Local names win. */
@@ -1610,7 +1687,8 @@ export async function handleAggregate(req, res, u) {
       const counts = setCounts(v, sets);
       return [k, v.local
         ? { label: v.label, count: v.entries.length, ...counts, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
-        : { label: v.label, count: v.entries.length + (v.include || []).reduce((n, i) => n + (sets[i]?.entries.length ?? 0), 0), ...counts, entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}) }];
+        : { label: v.label, count: counts.externalTilesets.datasets, ...counts, entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}),
+          ...(v.size ? { size: v.size } : {}) }];
     }))));
     return true;
   }
@@ -1731,12 +1809,15 @@ export async function handleAggregate(req, res, u) {
     const byUrl = new Map(items.map((it) => [it.url, it]));
     const datasets = [];
     const outlines = [];
-    // &max_km=<km>: only the datasets up to that wide (twice their radius), those of unknown size left out: the Blender
-    // add-on's own filter (it hides the rest by id on tileset.json), read here by the index answers
-    const maxKm = Number(u.searchParams.get('max_km'));
-    const fits = (t) => !(maxKm > 0) || ((r) => r > 0 && 2 * r <= maxKm * 1000)(t.boundingVolume?.sphere?.[3]);
+    // &max_km=<km> / &min_km=<km>: only the datasets up to / from that wide, those of unknown size left out: the Blender
+    // add-on's own filter (it hides the rest by id on tileset.json). The selection already applied it on the baked bounds
+    // (children without any are left out there); the placed leaves are checked again by the same rule (footprint's longer
+    // side, else the sphere's diameter: aggregate-size.js), as a re-probe (&ttl=0) may have moved a dataset's bounds.
+    const sizeQ = sizeRuleOfQuery(u.searchParams);
+    const keepSize = sizeQ ? sizeTest(sizeQ) : null;
+    const fits = (t) => !keepSize || keepSize(extentKm({ footprint: t.extras?.footprint, sphere: t.boundingVolume?.sphere }));
     (function walk(t, depth = 0) {
-      if (t.content?.uri && !fits(t)) { /* wider than max_km */ }
+      if (t.content?.uri && !fits(t)) { /* outside min_km / max_km */ }
       else if (t.content?.uri && isFootprints) {
         // the ground outlines alone: datasets whose root is a sphere (or in a local frame) have none and are left out
         const it = byUrl.get(t.content.uri) || {};
@@ -1996,7 +2077,14 @@ function selectChildren(req, u, sets) {
   const from = u.searchParams.get('from'), to = u.searchParams.get('to');
   if (from) items = items.filter(it => !it.date || dateSpan(it.date)[1] >= dateSpan(from)[0]);
   if (to) items = items.filter(it => !it.date || dateSpan(it.date)[0] <= dateSpan(to)[1]);
-  if (!items.length) return { error: `no children left after format=[${formats}] only=[${only}] exclude=[${exclude}] hide=${hide.size} from=${from ?? ''} to=${to ?? ''}` };
+  // Size: a size-split set's own rule (`size`, on the set's entries only: an added ?url= is kept), then &min_km= / &max_km=
+  // on every child, both measured on the baked bounds (aggregate-size.js). The query leaves out children of unknown size.
+  const sizeOf = (it) => (it.bounds ? extentKm(it.bounds) : null);
+  if (set?.size) { const keep = sizeTest(set.size); const ofSet = new Set(fromSet); items = items.filter((it) => !ofSet.has(it) || keep(sizeOf(it))); }
+  const sizeQ = sizeRuleOfQuery(u.searchParams);
+  if (sizeQ) { const keep = sizeTest(sizeQ); items = items.filter((it) => keep(sizeOf(it))); }
+  if (!items.length) return { error: `no children left after format=[${formats}] only=[${only}] exclude=[${exclude}] hide=${hide.size} from=${from ?? ''} to=${to ?? ''}`
+    + (set?.size || sizeQ ? ` size=${JSON.stringify({ ...set?.size, ...sizeQ })}` : '') };
   const nest = u.searchParams.get('nest') ?? 'auto';
   // &ttl=<seconds>; ttl=0 bypasses the cache entirely (both the mosaic and its child roots), which is
   // what you want while iterating on a dataset that is actively being re-tiled.
