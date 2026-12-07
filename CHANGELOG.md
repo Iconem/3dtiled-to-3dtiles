@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-07 (evening)
+- **Aggregate footprints follow the data**: the bake (`scripts/aggregate-bake-bounds.mjs`) reads each dataset's own tree
+  down to at most 512 tiles (external tilesets, implicit subtrees, I3S node pages, COPC/EPT/Potree hierarchy nodes via
+  `/stream`, within a request budget) and traces their union into rings, instead of outlining the root box. Disjoint
+  data gets `bounds.footprints` (several rings); `bounds.footprint` stays one ring (the convex hull of the patches).
+  A sanity check drops outlines wider than the dataset's sphere allows; broken root spheres (Taipei, New Taipei,
+  Estonia 2018) are replaced around the data. Every committed set re-baked: FOOTPRINT_SUMMARY.
+- **Mosaic counts**: the root `asset.extras` gains `formats` (datasets per source format) and
+  `externalTilesets: { datasets, groups, inline }` (cut groups included); `/aggregate/demo.json` and
+  `/aggregate/index.json` give the same per set / per query.
+- The bake keeps an entry's baked bounds when its probe fails (a source that needs a key you do not have locally).
+
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
   100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:
