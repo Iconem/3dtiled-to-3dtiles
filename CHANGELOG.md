@@ -11,6 +11,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Docs: the Potree hierarchy wording.** Lille's 249 MB `hierarchy.bin` is never read whole: Potree splits it in chunks
   read by byte range, its own form of subtrees, a few KB per request.
 
+### Added — 2026-12-07 (afternoon)
+- **Aggregate sources, a table of every dataset in the sets** (docs: *Aggregate sources*): all 2,788 datasets of
+  `world`, one table per section (cities and urban photomeshes, buildings, heritage, point clouds, splats, vendor demos,
+  restricted), with one filter bar for all of them: search, and faceted filters with counts for open or not, asset type,
+  format, licence, set, country, provider, compression and crawl status. Columns: size (points, splats, file size),
+  nodes, leaves and depth (exact, a lower bound or an estimate, as marked), root geometric error, the first leaf's
+  triangles, points or splats, texture size and compression (Draco, meshopt, KTX2, SPZ, LEPCC, LAZ), per-format
+  details (Potree spacing, COPC points and spacing, I3S layer type and version, EPT span), footprint area, centre and
+  an **Open ↗** link to the demo viewer. Filters live in the address bar; CSV export. Linked from *Meta-tilesets* and
+  *Finding public photomeshes*.
+- **`scripts/aggregate-sources-stats.mjs`**, the crawler behind it: reads each dataset's root and first leaf, at most
+  4 requests per host through the tile server's own fetcher, counts trees only where cheap, keeps its output as an
+  incremental cache (`--refresh`, `--retry-errors`, `--offline`), never stores credential-like query parameters, skips
+  key-protected hosts and reads referer-locked ones through a local tile server's `/proxy` (`--tile-server=`).
+
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over
   100,000) searched by five agents, one per region plus vendors and platforms. About 1,000 working records, merged:
