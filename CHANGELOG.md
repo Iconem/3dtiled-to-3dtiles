@@ -5,14 +5,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-07 (evening)
+- **Aggregate footprints follow the data**: the bake (`scripts/aggregate-bake-bounds.mjs`) reads each dataset's own tree
+  down to at most 512 tiles (external tilesets, implicit subtrees, I3S node pages, COPC/EPT/Potree hierarchy nodes via
+  `/stream`, within a request budget) and traces their union into rings, instead of outlining the root box. Disjoint
+  data gets `bounds.footprints` (several rings); `bounds.footprint` stays one ring (the convex hull of the patches).
+  A sanity check drops outlines wider than the dataset's sphere allows; broken root spheres (Taipei, New Taipei,
+  Estonia 2018) are replaced around the data. Every committed set re-baked (vexcel kept: no key locally): footprints over 50 × 50 km
+  193 → 157; PLATEAU 5.08 M → 59 k km², PNOA urban cores 193 k → 8.3 k, Hong Kong photomesh 689 k → 2.1 k, Finland 2023
+  1.27 M → 144 k, Estonia 2018 13.2 M → 9.4 k, Levanger 49 k → 760; 240 entries now have several rings; Lota House, whose
+  node boxes were broken, is outlined since its boxes are capped (see Fixed).
+- **Mosaic counts**: the root `asset.extras` gains `formats` (datasets per source format) and
+  `externalTilesets: { datasets, groups, inline }` (cut groups included); `/aggregate/demo.json` and
+  `/aggregate/index.json` give the same per set / per query.
+- The bake keeps an entry's baked bounds when its probe fails (a source that needs a key you do not have locally).
+
 ### Fixed — 2026-12-07 (afternoon)
 - **The world mosaic drew nothing, anywhere** (Strasbourg included). Two datasets broke it for all the others, and
   neither was a format or plugin problem: every format was blocked the same way.
   - Three Macao 3D Map meshes declare `geometricError` = `Number.MAX_VALUE`. Each group above a dataset doubles its
     children's largest error, so the next level up was `Infinity`, which JSON writes as `null`. With a null error
     on the mosaic root and its first groups, the renderer never opened them: 2,030 of the 2,788 datasets (the eastern
-    half of the geodetic tree) could not load from any view. A dataset's reference error is now capped at 16 times its radius
-    (its size is what that error means), and group errors are always finite numbers.
+    half of the geodetic tree) could not load from any view. A dataset's reference error
+    is now capped at 16 times its radius (its size is what that error means), and group errors are always finite.
   - One I3S layer, `Lota_House_HR_SL` (a house in Brisbane), declares node boxes of 400 to 5,600 km and a
     162,744 km root for a 5 km layer. Its mosaic sphere was 424,000 km across, so every camera on Earth was inside
     it: the footprint gate never held it back, and its tiles were queued and cached on every view (4,300 to 6,300
@@ -35,7 +50,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - `scripts/check-aggregate-sets.mjs` opens every dataset of every set as its mosaic references it (root, then one
   tile, with CORS checked) and summarises failures by set, format, host and reason; `scripts/check-viewer-views.mjs`
   opens the viewer headless on a list of views and reports visible datasets, load errors, failed requests and what
-  fills the tile cache, optionally with an "allow CORS" extension emulated.
+  fills the tile cache, optionally with an "allow CORS" browser extension
+  emulated through DevTools.
 
 ### Added — 2026-12-07 (morning)
 - **A per-city search, worldwide**: the top 50 cities of every country (top 150 in the USA, every European city over

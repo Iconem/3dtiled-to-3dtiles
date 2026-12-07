@@ -3,7 +3,7 @@
 // dataset is reached exactly once through it. No network: bounds are baked (`known`), as a VPC's are.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAggregate, parseCut, cutTree, subtreeOf, subtreeTileset, datasetsBelow } from './aggregate-live.js';
+import { buildAggregate, parseCut, cutTree, subtreeOf, subtreeTileset, datasetsBelow, formatsBelow, externalTilesets } from './aggregate-live.js';
 import { llhToEcef } from '../core/index.js';
 
 /** An n × n grid of 1 km tiles around Luxembourg (lon 6.1°, lat 49.6°), as /aggregate sees a VPC: bounds baked, nothing fetched. */
@@ -124,4 +124,25 @@ test('every dataset is reached exactly once through the cut root and its subtree
   assert.ok([...seen.values()].every((n) => n === 1));
   assert.ok(tilesets > 1 && maxHops >= 2, `${tilesets} tilesets, ${maxHops} hops`);
   assert.equal(subtreeOf(ts.root, 'nowhere'), null);
+});
+
+test('the root counts datasets by format and the external tilesets it points at, cut groups included', async () => {
+  const { urls, known } = grid(48);
+  // a third of the grid are /stream COPC children, labelled as the manifests label them
+  const labels = Object.fromEntries(urls.map((u, i) => [u, { name: `t${i}`, format: i % 3 ? '3dtiles' : 'copc' }]));
+  const ts = await buildAggregate(urls, { nest: 'geodetic', known, labels });
+  assert.deepEqual(ts.asset.extras.formats, { '3dtiles': 1536, copc: 768 });
+  assert.deepEqual(ts.asset.extras.externalTilesets, { datasets: 2304, groups: 0, inline: 2304 });
+  const { root, externals } = cutTree(ts.root, 2, uriFor);
+  const x = externalTilesets(root, externals);
+  assert.equal(x.datasets, 2304, 'a cut group carries the count of what it holds');
+  assert.equal(x.groups, externals);
+  assert.ok(x.inline < 2304, 'the datasets below the groups are not in the cut root itself');
+  // a subtree counts its own datasets and formats
+  const key = (function first(t) { if (isExternal(t)) return new URL(t.content.uri).searchParams.get('cell'); for (const c of t.children || []) { const k = first(c); if (k) return k; } return null; })(root);
+  const node = subtreeOf(ts.root, key);
+  const sub = subtreeTileset(ts, node, 2, uriFor, key);
+  assert.equal(sub.asset.extras.externalTilesets.datasets, datasetsBelow(node));
+  assert.deepEqual(sub.asset.extras.formats, formatsBelow(node));
+  assert.equal(Object.values(sub.asset.extras.formats).reduce((a, b) => a + b, 0), datasetsBelow(node));
 });
