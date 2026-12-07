@@ -8,12 +8,13 @@
  *     [--server=http://localhost:3001]   a running tile server: /stream wraps the I3S/Potree/COPC/EPT entries
  *     [--fresh]                          re-probe every entry (default: reuse baked bounds and the
  *                                        server's persisted child-root cache, .local/aggregate-cache/)
- *     [--footprints[=missing]]           re-derive the footprints of entries whose bounds are kept
- *                                        (=missing: only of those that have none)
+ *     [--footprints[=missing]]           re-derive the footprints (from the data) and heights (from the root) of
+ *                                        entries whose bounds are kept (=missing: only of those without a footprint)
  *     [--only=<regex>]                   only the entries whose name matches
  *     [--dry-run]                        report, write nothing
+ *     [--concurrency=6]                  entries read at a time (fewer for sets of very large roots)
  *
- * Each entry gains `bounds: { sphere: [x, y, z, r], geometricError, native?, footprint?, footprints? }`:
+ * Each entry gains `bounds: { sphere: [x, y, z, r], geometricError, native?, footprint?, footprints?, heights? }`:
  * the sphere, GE and &native=1 descriptor are exactly what the server would derive from the child's
  * root (ECEF sphere in the mosaic frame, the reference tile's GE, the source descriptor). For coverage
  * maps, `footprint` is the dataset's ground outline as ONE closed [lon, lat] ring, read from the tiles a
@@ -22,7 +23,10 @@
  * patches, `footprints` lists them (closed rings, largest first) and `footprint` is their convex hull.
  * An outline wider than the dataset's bounding sphere allows, or than any dataset here can be, is
  * rejected: the entry keeps no footprint rather than a wrong one. Datasets under ~2 km keep their root
- * box's outline (reading their tree would add nothing).
+ * box's outline (reading their tree would add nothing). `heights` is the root volume's [min, max] ellipsoidal height
+ * in metres (aggregate-live.js groundOfVolume). /aggregate hands both out on each leaf (`extras.footprint`, a GeoJSON
+ * Polygon, or a MultiPolygon for several patches; `extras.heights`) and in /aggregate/footprints.geojson, and builds
+ * its groups' regions from them.
  *
  * A request with &ttl=0 or &curved= ignores baked bounds and probes. Re-run after re-georeferencing or
  * re-tiling a dataset. An entry that fails to probe keeps the bounds it had (a source that needs a key
@@ -121,7 +125,7 @@ async function footprintOf(e, b, rootRing) {
 }
 const entryLabel = (e) => e.name ?? e.label ?? e.url.slice(0, 60);
 
-const CONCURRENCY = 6;
+const CONCURRENCY = Math.max(1, Number(opt('concurrency', 6)) || 6);
 let next = 0;
 const todo = entries.filter((e) => !only || only.test(entryLabel(e)));
 const placedOnGlobe = (b) => Math.hypot(b.sphere[0], b.sphere[1], b.sphere[2]) >= 1e6;
@@ -132,7 +136,10 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       kept++;
       if (refoot === 'all' || (refoot === 'missing' && !e.bounds.footprint)) {
         // the root outline is the probe's: read it again (from the child-root cache when warm)
-        const rootRing = await probeEntryBounds(e, server).then((i) => i.footprint, () => e.bounds.footprint ?? null);
+        // (and its heights: groups build their regions from footprint + heights)
+        const info = await probeEntryBounds(e, server).catch(() => null);
+        if (info?.heights) e.bounds.heights = info.heights;
+        const rootRing = info ? info.footprint : (e.bounds.footprint ?? null);
         if (placedOnGlobe(e.bounds)) await footprintOf(e, e.bounds, rootRing);
       }
       continue;
@@ -141,7 +148,7 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       const info = await probeEntryBounds(e, server, { fresh });
       const [x, y, z, r] = info.sphere;
       e.bounds = { sphere: [round(x, 3), round(y, 3), round(z, 3), round(r, 3)], geometricError: round(info.geometricError, 3),
-        ...(info.native ? { native: info.native } : {}) };
+        ...(info.native ? { native: info.native } : {}), ...(info.heights ? { heights: info.heights } : {}) };
       if (Math.hypot(x, y, z) < 1e6) unplaced++;
       else await footprintOf(e, e.bounds, info.footprint);
       baked++;
@@ -156,7 +163,7 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
 
 // nothing new (every probe failed, as for a set whose key is not on this machine): the file is left as it was
 const changed = baked > 0 || outlined > 0 || rejected > 0;
-if (changed) manifest.boundsBakedAt = new Date().toISOString();
+if (changed) manifest[refoot && !baked ? 'footprintsBakedAt' : 'boundsBakedAt'] = new Date().toISOString();
 if (!dry && changed) await fs.writeFile(file, serialise(manifest));
 console.log(`${todo.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced} · outlined ${outlined} · outlines rejected ${rejected} · spheres replaced ${resphered}`
   + ` · ${((performance.now() - t0) / 1000).toFixed(1)} s${dry ? ' (dry run, nothing written)' : changed ? ` → ${file}` : ' (nothing new, file left as it was)'}`);

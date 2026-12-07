@@ -322,6 +322,19 @@ content is converted to glb on the fly; `.glb` is proxied as-is. Works on local 
   away (correct bounding boxes, empty tiles). The small relative mesh vertices still get RX+90°, as in
   native b3dm.
 
+- **Tables as glTF metadata:** a b3dm whose feature table holds more than `BATCH_LENGTH` (an
+  `RTC_CENTER`) or whose batch table has properties goes through 3d-tiles-tools' own 1.0 → 1.1 tile
+  migration (`TileFormatsMigration.convertB3dmToGlb`, what `3d-tiles-tools upgrade --targetVersion 1.1`
+  runs): the batch table becomes an `EXT_structural_metadata` property table, `_BATCHID` an
+  `EXT_mesh_features` feature ID pointing at it, `RTC_CENTER` the translation of a new root node. Always a
+  GLB; with empty tables (every glTF 1.0 photomesh probed) the faster plain path.
+- **Remote sources:** read as `/proxy` reads them (a host's referer or API key added), a tileset's query
+  (Agisoft Cloud's `?embed=`) carried to the content it names. Caching is `/stream`'s, nothing of its own:
+  each `tileset.json`, root or nested, is kept rewritten in `/stream`'s store of finished tilesets (128 MB,
+  one hour, gzipped once, as for I3S, SOG or OSGB), so Lyon's 22.6 MB `pyramid/tileset.json` is fetched and
+  rewritten once an hour instead of on every request (5 ms when kept, 3.1 MB gzipped). Tiles are converted
+  on every request, as `/stream`'s are, with `Cache-Control: max-age=3600` for the client's cache.
+
 `i3dm`/`cmpt` content and full PBR material rebuilds are deferred to `3d-tiles-tools`
 (`upgrade --targetVersion 1.1`).
 

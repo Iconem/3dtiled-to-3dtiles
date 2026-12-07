@@ -66,6 +66,11 @@ const HOST_HEADERS = {
 };
 const hostHeaders = (url) => { try { return HOST_HEADERS[new URL(url).hostname]; } catch { return undefined; } };
 
+/** fetch() as /proxy asks the upstream host: its API key and referring page added (the glTF probe, the upgrade tool). */
+export function upstreamFetch(url, init = {}) {
+  return fetch(withKey(url), { ...init, headers: { ...(hostHeaders(url) ?? {}), ...(init.headers ?? {}) } });
+}
+
 const isAbsUri = (u) => /^https?:\/\//i.test(u);
 function resolveUri(uri, srcUrl) {
   if (isAbsUri(uri)) return uri;
@@ -107,7 +112,7 @@ export async function handleProxy(req, res, u) {
   if (!/^https?:\/\//i.test(url)) { sendErr(res, 400, 'url must be absolute http(s)'); return true; }
 
   try {
-    const upstream = await fetch(withKey(url), { headers: hostHeaders(url) });
+    const upstream = await upstreamFetch(url);
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
     const buf = Buffer.from(await upstream.arrayBuffer());
 
