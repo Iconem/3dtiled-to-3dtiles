@@ -2014,6 +2014,35 @@
               "type": "string"
             },
             "description": "The mosaic's name. Default: the label of the set (a manifest's `label` or `title`, a VPC's file stem), else `Mosaic of N datasets`; never the file name of a manifest. Each dataset's own name goes to its child tileset as `&name=` on the leaf's `content.uri`, for the children this server serves. Written in `tileset.metadata` (the property with the 3D Tiles 1.1 semantic NAME) and in `asset.extras.name`; a 1.0 tileset gets `asset.extras.name` only. Never part of a cache key, never sent to the source."
+          },
+          {
+            "name": "lean",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "normals",
+                "ids"
+              ]
+            },
+            "description": "Passed on to the datasets this server streams: /stream, /tiles and /convert children get lean=1 (for 1 or normals: a lean stream tile keeps its feature ids), /buildings children the value as asked. Not to /proxy children nor to other hosts; a child whose URL says lean keeps its own. Added when the answer is written: never part of a cache key."
+          },
+          {
+            "name": "transform",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "meshopt",
+                "draco",
+                "ktx",
+                "ktx-uastc",
+                "decompress"
+              ]
+            },
+            "description": "Passed on to the datasets this server streams: /stream, /tiles and /convert children get it (decompress with its &tex=), /buildings children only meshopt. Not to /proxy children nor to other hosts; a child whose URL says transform keeps its own. Added when the answer is written: never part of a cache key."
           }
         ],
         "responses": {

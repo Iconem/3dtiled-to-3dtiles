@@ -5,6 +5,32 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-07 (night)
+- **Aggregate sources table re-crawled**: all 3,080 datasets, the 305 new ones included (0 failed).
+- **Docs sidebar**: *Finding public photomeshes* sits at the top, before the changelog.
+- **Docs screenshots** of the photomesh search page retaken with the true texture colours.
+
+### Added — 2026-12-08
+- **World split by size**: new sets `world-small` (footprint under 50 km on its longer side: sites, cities; 2,872) and
+  `world-large` (50 km and more: regions, countries; 95), and the same for `photomeshes-world` (`photomeshes-world-small`
+  1,160, `photomeshes-world-large` 7). They are rules on the baked bounds (footprint's longer side, else the bounding
+  sphere's diameter: `packages/tile-server/aggregate-size.js`), not copies of entries. Datasets of unknown size go with
+  the small ones. Viewer pills *World — small datasets* / *World — large datasets*, and the desktop app lists them.
+- `&min_km=` / `&max_km=` on `/aggregate/tileset.json` (and `index.json`, `index.geojson`, `footprints.geojson`), measured
+  by the same rule; datasets of unknown size are left out.
+- `world-all` = `world` + `flai` (3,080), with a viewer pill *World + flai*.
+- `scripts/export-aggregate-set.mjs <set> <out.json>`: a committed set as one resolved manifest (every entry, baked
+  bounds kept) for a sets folder. `scripts/iconem-public-set.mjs`: builds the machine-local `iconem-open` manifest from
+  the share-link manifest and the projects app.iconem.com lists to a visitor who is not logged in.
+
+### Changed — 2026-12-08
+- **flai left `world` and `open`**: its 113 country-wide LiDAR overviews buried the site-scale datasets. `open` now
+  holds 2,441 datasets, `world` 2,967 (Vexcel's 10 not counted); `set=flai` and `world-all` still serve them.
+- `index.json`'s `&max_km=` measures a dataset by its footprint's longer side when it has one (it used the sphere's
+  diameter alone), and the selection applies it before the mosaic is built.
+- `iconem-open` is now the Iconem datasets of the projects public on app.iconem.com (24 projects, 100 datasets), not the
+  Angkor and Geghard demo; the viewer pill is *Iconem — public projects*.
+
 ### Added — 2026-12-07 (evening)
 - **305 more datasets in the world sets**, found by searching vendor demo servers (ArcGIS Online keyword search for
   vendor and sensor names, Construkted Reality public uploads, Esri distributor org directories). 142 vendor demo meshes
@@ -220,6 +246,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   161 × 279 m), well under the 20 km where the tangent plane starts to matter.
 
 ### Added — 2026-12-06
+- **A set's datasets get `&lean=` and `&transform=`.** Given on `/aggregate/tileset.json`, they are passed on to the
+  datasets this server streams (`/stream`, `/tiles`, `/convert`: `transform=` and `lean=1`, with `lean=normals` taken
+  as `lean=1`; `/buildings`: `lean` as asked and `transform=meshopt`), not to `/proxy` nor to other hosts. A mosaic
+  hands out its datasets' URLs, so a client could not have them before: the Blender add-on now asks for lean, meshopt
+  tiles of a whole set once. Added when the answer is written, like the datasets' names: no cache is read again.
 - **Heights above sea level are placed right.** Most ArcGIS integrated meshes store heights above sea level (vertical
   datum EPSG:5773, EGM96), as do national layers in DHHN2016, NAP or NGF-IGN69. They used to sit too low by the geoid
   height: 45 m in Germany, 41 m in Brisbane. `/stream` now adds the EGM96 geoid height at every vertex and box corner
