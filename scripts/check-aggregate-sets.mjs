@@ -121,17 +121,19 @@ async function collect(setName) {
 function firstContent(ts, baseUrl) {
   const root = ts.root;
   if (!root) return null;
-  // implicit tiling: substitute the root of the subtree
-  if (root.implicitTiling && root.content?.uri) {
-    const uri = root.content.uri.replace(/\{level\}/g, '0').replace(/\{x\}/g, '0').replace(/\{y\}/g, '0').replace(/\{z\}/g, '0');
-    return new URL(uri, baseUrl).href;
+  // implicit tiling: the root subtree, which always exists (the root tile itself may have no content: NRW's OGC API
+  // answers 404 for 0_0_0.glb, and its subtree says so); else the root tile's content
+  const fill = (u) => u.replace(/\{level\}|\{x\}|\{y\}|\{z\}/g, '0');
+  if (root.implicitTiling) {
+    const uri = root.implicitTiling.subtrees?.uri ?? root.content?.uri;
+    if (uri) return new URL(fill(uri), baseUrl).href;
   }
   const q = [root];
   while (q.length) {
     const t = q.shift();
     const c = t.content?.uri ?? t.content?.url ?? t.contents?.[0]?.uri;
     if (c) {
-      if (t.implicitTiling) return new URL(c.replace(/\{level\}|\{x\}|\{y\}|\{z\}/g, '0'), baseUrl).href;
+      if (t.implicitTiling) return new URL(fill(t.implicitTiling.subtrees?.uri ?? c), baseUrl).href;
       return new URL(c, baseUrl).href;
     }
     for (const ch of t.children || []) q.push(ch);

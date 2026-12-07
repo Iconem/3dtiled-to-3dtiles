@@ -17,11 +17,13 @@
  *     each running the builder.
  *   • `failureTtlMs` bounds how long a rejection is served, by default a minute: one "socket hang up"
  *     during the root read must not mark a perfectly good dataset broken until the process restarts.
- *   • `maxEntries` bounds how many are kept, least recently used out first (TILED_SOURCE_CTX_MAX, default 256). A ctx
- *     holds a source's whole index (a Potree hierarchy, COPC or EPT pages, I3S node pages): kept forever, the world
- *     mosaic's 2 000 /stream sources took the heap past 4 GB and the process died (2026-12-07).
+ *   • `maxEntries` bounds how many are kept, least recently used out first (TILED_SOURCE_CTX_MAX, default 48). A ctx
+ *     holds a source's whole index (a Potree hierarchy, COPC or EPT pages, I3S node pages) and, for a curved COPC,
+ *     its finished 15–25 k-tile tree: tens of MB each. Kept forever, the world mosaic's 2 000 /stream sources took the
+ *     heap past 4 GB and the process died; at 256 it still did (heap profile: 715 MB of curved COPC trees, 270 MB of
+ *     I3S node pages, at 2 GB). 2026-12-07.
  */
-const DEFAULT_MAX_ENTRIES = Math.max(1, Number(typeof process !== 'undefined' ? process.env?.TILED_SOURCE_CTX_MAX : 0) || 256);
+const DEFAULT_MAX_ENTRIES = Math.max(1, Number(typeof process !== 'undefined' ? process.env?.TILED_SOURCE_CTX_MAX : 0) || 48);
 export function memoizeAsync(builder, { failureTtlMs = 60_000, maxEntries = DEFAULT_MAX_ENTRIES } = {}) {
   const cache = new Map();                      // key → { promise } | { error, at }; Map order = least recently used first
   return (key) => {
