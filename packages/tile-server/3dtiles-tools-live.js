@@ -39,13 +39,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { buildExplicitFromUrl, transcodeToExplicit } from 'implicit-to-explicit';
 import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, b3dmUpgrade, upgradeTilesetReal } from '3dtiles-tools';
-import { promisify } from 'node:util';
-import zlib from 'node:zlib';
-import { sizedLru } from '../core/index.js';
+import { CACHED, tilesetJson, keepTilesetJson, keptTilesetJson, sendTilesetJson } from './tileset-json-cache.js';
 import { upstreamFetch } from './proxy-live.js';
 import { resolveTileUri } from './gltf-version.js';
 import { pathKey, pathOfKey } from './path-key.js';
-import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
+import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT } from './tileset-name.js';
 
 // The root tileset a tool answers is named: `&name=`, else the name the source tileset gives itself, else a readable
 // piece of its address. `name` is read from our own query only; the tile URIs written below do not carry it.
@@ -197,21 +195,15 @@ async function serveI2ETile(relPathRaw, u, res) {
 //
 // Remote sources are read as /proxy reads them (upstreamFetch: a host's API key or referring page added), so an
 // aggregate member that needs /proxy can be upgraded from its source URL, and a tileset's query (Agisoft's ?embed=)
-// is carried to the content it names (resolveTileUri). What a remote upgrade builds is kept, by size:
-//   • nested tileset.json, rewritten, as text and gzip: Lyon's pyramid/tileset.json is 22.6 MB and 46,864 tiles,
-//     fetched and rewritten again on every request before;
-//   • converted tiles, by source URL.
-// Both answer with Cache-Control so a client's HTTP cache keeps them too.
-
-const gzipAsync = promisify(zlib.gzip);
-const JSON_BYTES = Number(process.env.UPGRADE_JSON_CACHE_BYTES) || 192 * 1024 * 1024;
-const TILE_BYTES = Number(process.env.UPGRADE_TILE_CACHE_BYTES) || 256 * 1024 * 1024;
-let upgradeJson  = sizedLru(JSON_BYTES);
-let upgradeTiles = sizedLru(TILE_BYTES);
-// a source that changes is read again within six hours: the period is part of every key, old keys age out by size
-const UPGRADE_PERIOD_MS = 6 * 3600 * 1000;
-const period = () => Math.floor(Date.now() / UPGRADE_PERIOD_MS);
-const UPGRADE_MAX_AGE = { 'Cache-Control': 'public, max-age=3600' };
+// is carried to the content it names (resolveTileUri).
+//
+// Caching is /stream's, nothing of its own (tileset-json-cache.js): each remote tileset.json, root or nested, is a
+// document read whole whose answer does not grow, the case /stream keeps for an hour in its shared 128 MB store with
+// its gzip (I3S, SOG, OSGB … with any cache=, COPC/Potree/EPT with cache=hierarchy). Lyon's pyramid/tileset.json is
+// 22.6 MB and 46,864 tiles, fetched and rewritten on every request otherwise. Tiles are converted on every request,
+// as /stream's are, and answered with the same Cache-Control so the client's HTTP cache keeps them. `cache=` is
+// accepted as on /stream for those formats: none and hierarchy are the same here (the whole of a tileset.json is read
+// either way), and cache=full is /convert's (a dataset converted to disk), not offered by this route.
 
 /** Directory of a tileset URL, its query kept (resolveTileUri hands it on to relative content). */
 export function baseOfTileset(url) {
@@ -227,42 +219,37 @@ async function fetchUpstream(url) {
   return r;
 }
 
-/** A tileset JSON text → { text, gz }, gzipped once for every client that accepts it. */
-async function packedJson(text) { return { text, gz: await gzipAsync(text, { level: 6 }) }; }
-const packedSize = (p) => p.text.length + p.gz.length;
-
-function sendPackedJson(req, res, packed) {
-  const base = { ...CORS_JSON, ...UPGRADE_MAX_AGE, Vary: 'Accept-Encoding' };
-  if (/\bgzip\b/.test(req?.headers?.['accept-encoding'] || '')) {
-    res.writeHead(200, { ...base, 'Content-Encoding': 'gzip', 'Content-Length': String(packed.gz.length) }); res.end(packed.gz);
-  } else {
-    res.writeHead(200, { ...base, 'Content-Length': String(Buffer.byteLength(packed.text)) }); res.end(packed.text);
-  }
-}
-
-/** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1 and packed. */
+/** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1, as text. */
 async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
   const obj = await (await fetchUpstream(tilesetUrl)).json();
   if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
   if (obj.asset) obj.asset.version = '1.1';
   const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}`;
   rewriteContentUris(obj.root, (uri) => wrap(uri, `tool=upgrade&${baseParam}`));
-  return packedJson(JSON.stringify(finish(obj)));
+  return JSON.stringify(finish(obj));
 }
 
-/** A remote tile, converted for a glTF 2.0 client: b3dm (glTF 1.0 upgraded), pnts → glb, the rest as it is. */
+/** A remote tile, converted for a glTF 2.0 client: b3dm (glTF 1.0 upgraded, tables as glTF metadata), pnts → glb, the rest as it is. */
 async function upgradedTile(tileUrl, ext) {
   const buf = Buffer.from(await (await fetchUpstream(tileUrl)).arrayBuffer());
-  if (ext === '.b3dm') {
-    const { body, type } = await b3dmUpgrade(buf);
-    return { body, type: type === 'glb' ? 'model/gltf-binary' : 'application/octet-stream' };
-  }
+  if (ext === '.b3dm') return { body: (await b3dmUpgrade(buf)).body, type: 'model/gltf-binary' };
   if (ext === '.pnts') return { body: pntsToGlb(buf), type: 'model/gltf-binary' };
   return { body: buf, type: 'model/gltf-binary' };
 }
 
-/** For tests: forget what the remote upgrade kept. */
-export function forgetUpgradeCaches() { upgradeJson = sizedLru(JSON_BYTES); upgradeTiles = sizedLru(TILE_BYTES); }
+/** For tests: forget the upgraded tileset JSON kept in the shared store. */
+export function forgetUpgradeCaches() { for (const k of [...tilesetJson.keys()]) if (k.startsWith('upgrade\n')) tilesetJson.delete(k); }
+
+/**
+ * An upgraded tileset.json from the shared store (tileset-json-cache.js), built by `build` (→ { text, name }) when it
+ * is not there. As on /stream, the text is kept with NAME_SLOT where a root's name goes and `&name=` fills it at send
+ * time; a nested tileset has no name (null leaves its text as it is).
+ */
+async function sendUpgradedJson(req, res, key, asked, build) {
+  let entry = keptTilesetJson(key);
+  if (!entry) { const { text, name } = await build(); entry = keepTilesetJson(key, text, name); }
+  await sendTilesetJson(req, res, entry, true, asked);
+}
 
 async function getRawTileset(cacheKey, loader) {
   if (!tilesetCache.has(cacheKey)) tilesetCache.set(cacheKey, await loader());
@@ -275,10 +262,14 @@ async function serveUpgradeTileset(u, res, req) {
   const tilesetFile = u.searchParams.get('tilesetFile') ?? 'tileset.json';
   if (!dir && !url) { res.writeHead(400, CORS_ERR); res.end(JSON.stringify({ error: 'missing ?dir= or ?url=' })); return; }
   if (url) {
-    const name = u.searchParams.get('name') ?? '';
-    const packed = await upgradeJson(`root\n${period()}\n${url}\n${name}`,
-      () => upgradedTilesetText(url, wrapTileUri, (obj) => named(obj, u, url)), packedSize);
-    sendPackedJson(req, res, packed);
+    let ownName = null;
+    await sendUpgradedJson(req, res, `upgrade\nroot\n${url}`, nameParam(u.searchParams), async () => ({
+      text: await upgradedTilesetText(url, wrapTileUri, (obj) => {
+        ownName = firstName(tilesetOwnName(obj), sourceName(url), formatName());
+        return stampName(obj, NAME_SLOT);
+      }),
+      get name() { return ownName; },
+    }));
     return;
   }
 
@@ -312,13 +303,13 @@ async function serveUpgradeTile(relPathRaw, u, res, req) {
     // transform selected — only the ROOT tileset was ever actually being upgraded.
     if (ext === '.json') {
       const tilesetUrl = resolveTileUri(relPath, url);
-      sendPackedJson(req, res, await upgradeJson(`nested\n${period()}\n${tilesetUrl}`, () => upgradedTilesetText(tilesetUrl, wrapNestedTileUri), packedSize));
+      await sendUpgradedJson(req, res, `upgrade\nnested\n${tilesetUrl}`, null, async () => ({ text: await upgradedTilesetText(tilesetUrl, wrapNestedTileUri), name: null }));
       return;
     }
     const tileUrl = resolveTileUri(relPath, url);
-    const { body, type } = await upgradeTiles(`${ext}\n${period()}\n${tileUrl}`, () => upgradedTile(tileUrl, ext), (t) => t.body.length);
+    const { body, type } = await upgradedTile(tileUrl, ext);
     res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': type,
-      'Content-Length': String(body.length), ...UPGRADE_MAX_AGE });
+      'Content-Length': String(body.length), ...CACHED });
     res.end(body);
   } else {
     const abs = path.join(path.resolve(dir), relPath);

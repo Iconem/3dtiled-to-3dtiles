@@ -87,32 +87,20 @@ export function b3dmTables(buf) {
   return { ftJson: take(ftJ), ftBin: take(ftB), btJson: take(btJ), btBin: take(btB) };
 }
 
-/** A b3dm around `glb` with the given tables, each section padded to 8 bytes (JSON with spaces, binary with zeros). */
-export function wrapB3dm(glb, { ftJson, ftBin, btJson, btBin }) {
-  const pad = (b, start, fill) => { const n = (8 - ((start + b.length) % 8)) % 8; return n ? Buffer.concat([b, Buffer.alloc(n, fill)]) : b; };
-  let at = 28;
-  const parts = [];
-  for (const [b, fill] of [[ftJson, 0x20], [ftBin, 0], [btJson, 0x20], [btBin, 0]]) {
-    const p = b.length ? pad(Buffer.from(b), at, fill) : Buffer.alloc(0);
-    parts.push(p); at += p.length;
-  }
-  const head = Buffer.alloc(28);
-  head.write('b3dm', 0, 'ascii');
-  head.writeUInt32LE(1, 4);
-  head.writeUInt32LE(at + glb.length, 8);
-  parts.forEach((p, i) => head.writeUInt32LE(p.length, 12 + 4 * i));
-  return Buffer.concat([head, ...parts, glb]);
-}
-
 /**
- * A b3dm upgraded for a glTF 2.0-only client: `{ body, type: 'glb' }` when its tables are empty (every glTF 1.0
- * photomesh probed), else `{ body, type: 'b3dm' }`, the glTF 2.0 GLB wrapped again with the original tables, so
- * RTC_CENTER and per-feature properties survive (gltf-pipeline names the batch id attribute _BATCHID).
+ * A b3dm upgraded for a glTF 2.0-only client, always as a GLB: `{ body, type: 'glb' }`.
+ *   • Empty tables (every glTF 1.0 photomesh probed): the fast path, b3dmToGlb2 (glTF 1.0 upgraded, CESIUM_RTC baked).
+ *   • RTC_CENTER or a batch table: CesiumGS 3d-tiles-tools' own 1.0 → 1.1 tile migration
+ *     (TileFormatsMigration.convertB3dmToGlb, what `3d-tiles-tools upgrade --targetVersion 1.1` runs per b3dm):
+ *     RTC_CENTER (and CESIUM_RTC) become the translation of a new root node, pre-rotated for the Y-up glTF as
+ *     bakeCesiumRtc does; the batch table becomes an EXT_structural_metadata property table and `_BATCHID` an
+ *     EXT_mesh_features feature ID (`_FEATURE_ID_0`) pointing at it.
  */
 export async function b3dmUpgrade(buf) {
-  const glb = await b3dmToGlb2(buf);
-  const tables = b3dmTables(buf);
-  return tables ? { body: wrapB3dm(glb, tables), type: 'b3dm' } : { body: glb, type: 'glb' };
+  if (!b3dmTables(buf)) return { body: await b3dmToGlb2(buf), type: 'glb' };
+  const { TileFormatsMigration } = await import('3d-tiles-tools');
+  const glb = await TileFormatsMigration.convertB3dmToGlb(buf);
+  return { body: fixGlbExtensionsUsed(glb), type: 'glb' };
 }
 
 // ── CESIUM_RTC → node translation ──────────────────────────────────────────────
