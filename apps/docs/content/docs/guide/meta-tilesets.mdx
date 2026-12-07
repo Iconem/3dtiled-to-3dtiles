@@ -353,6 +353,19 @@ it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
   patches; `extras.heights`) and in `/aggregate/footprints.geojson`, and builds its groups' regions from them
   instead of the leaves' spheres. `--footprints[=missing]` re-derives the footprints and heights of entries
   whose bounds are kept.
+- **Footprints from the geometry.** A tree whose tiles have only spheres (all of Aerometrex, the Taiwan building
+  sets, Lille's 2020 photomesh) outlines circles. For those, and for any tree that gives no believable outline, the
+  bake reads the topmost tiles that have content (the root's, or the first level's, up to 128 files) and takes the
+  convex hull of their vertices in lon/lat, the 0.1 % most outlying points on either side left out
+  (`geometryFootprint` in `aggregate-footprint.js`, on `datasetTopPositions` in `packages/core/dataset-ground.js`:
+  b3dm, pnts, glb, Draco and meshopt decoded, quantized positions read). `--footprint-source=tiles|geometry|auto`
+  picks the source for every entry (`auto`, the default, is the rule above), and an entry's own
+  `footprintFrom: "geometry"` wins. Heights no dataset has (below −2 km or above 10 km: the cube of a COPC root,
+  the broken boxes of an I3S house) are replaced by the geometry's, or dropped; a mesh with such heights is
+  outlined from its geometry first. A root sphere over 750 km, or one whose centre is far above or below the
+  ground, is tightened around the footprint and heights when the result is under 80 % of it.
+  On a few datasets (km², root box / tile union / geometry): Bologna mesh 9.1 / 7.7 / 7.1, Lota House 447 / 627 / 8.1,
+  Taipei buildings – / 303 / 246, Lille 2020 photomesh – / 852 / 758, Aerometrex Denver – / 21.6 / 18.6.
 - **Every `/stream` child of a mosaic opens lazily.** The server never asks a child for
   `cache=hierarchy`, which drains the whole hierarchy before the root answers (measured below), for
   every dataset the client merely sees from afar. The top bar's cache pills reach a mosaic as:

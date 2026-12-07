@@ -2,7 +2,8 @@
 // into rings. No network: the tilesets are served by a fake fetch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dataFootprint, frontierNodes, unionOutlines, saneFootprint, singleRing, ringsExtentKm, ringsAreaKm2 } from './aggregate-footprint.js';
+import { dataFootprint, frontierNodes, unionOutlines, saneFootprint, singleRing, ringsExtentKm, ringsAreaKm2, geometryFootprint } from './aggregate-footprint.js';
+import { llhToEcef } from '../core/index.js';
 
 const R = Math.PI / 180;
 /** A region volume [w, s, e, n] in degrees. */
@@ -112,4 +113,78 @@ test('sanity: an outline wider than the bounding sphere, or a continent, is reje
   // several rings → one for older readers: their convex hull
   const hull = singleRing([ring, [...square(7, 45, 0.5), [7, 45]]]);
   assert.ok(inside(hull, [6.5, 45.4]));
+});
+
+// ── from the top tile's geometry ──
+/** The column-major ENU → ECEF matrix at lon, lat (degrees), h = 0. */
+function enu(lon, lat) {
+  const lo = lon * R, la = lat * R;
+  const [x, y, z] = llhToEcef(lon, lat, 0);
+  return [-Math.sin(lo), Math.cos(lo), 0, 0, -Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la), 0,
+    Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la), 0, x, y, z, 1];
+}
+const pad = (n, k) => Math.ceil(n / k) * k;
+/** A pnts of quantized positions (east, north, up in metres, within the volume offset + scale). */
+function quantizedPnts(points, offset, scale) {
+  const ft = { POINTS_LENGTH: points.length, POSITION_QUANTIZED: { byteOffset: 0 }, QUANTIZED_VOLUME_OFFSET: offset, QUANTIZED_VOLUME_SCALE: scale };
+  let json = JSON.stringify(ft);
+  json += ' '.repeat(pad(28 + json.length, 8) - 28 - json.length);
+  const bin = pad(points.length * 6, 8);
+  const buf = new ArrayBuffer(28 + json.length + bin), dv = new DataView(buf);
+  new Uint8Array(buf).set(new TextEncoder().encode('pnts'), 0);
+  dv.setUint32(4, 1, true); dv.setUint32(8, buf.byteLength, true); dv.setUint32(12, json.length, true); dv.setUint32(16, bin, true);
+  new Uint8Array(buf).set(new TextEncoder().encode(json), 28);
+  points.forEach((p, i) => p.forEach((v, k) => dv.setUint16(28 + json.length + i * 6 + k * 2, Math.round(((v - offset[k]) / scale[k]) * 65535), true)));
+  return buf;
+}
+/** A glb whose POSITION is normalized int16 (KHR_mesh_quantization), dequantized by its node's scale. */
+function quantizedGlb(points, scale) {
+  const bin = new ArrayBuffer(pad(points.length * 8, 4)), dv = new DataView(bin);
+  points.forEach((p, i) => p.forEach((v, k) => dv.setInt16(i * 8 + k * 2, Math.round((v / scale) * 32767), true)));
+  const json = { asset: { version: '2.0' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'],
+    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, scale: [scale, scale, scale] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, mode: 0 }] }],
+    accessors: [{ bufferView: 0, componentType: 5122, normalized: true, count: points.length, type: 'VEC3' }],
+    bufferViews: [{ buffer: 0, byteLength: bin.byteLength, byteStride: 8 }], buffers: [{ byteLength: bin.byteLength }] };
+  let js = JSON.stringify(json); js += ' '.repeat(pad(js.length, 4) - js.length);
+  const out = new ArrayBuffer(12 + 8 + js.length + 8 + bin.byteLength), o = new DataView(out);
+  o.setUint32(0, 0x46546c67, true); o.setUint32(4, 2, true); o.setUint32(8, out.byteLength, true);
+  o.setUint32(12, js.length, true); o.setUint32(16, 0x4e4f534a, true); new Uint8Array(out).set(new TextEncoder().encode(js), 20);
+  o.setUint32(20 + js.length, bin.byteLength, true); o.setUint32(24 + js.length, 0x004e4942, true); new Uint8Array(out).set(new Uint8Array(bin), 28 + js.length);
+  return out;
+}
+
+test('a tree of spheres is flagged, and its geometry gives the outline: quantized pnts at the root', async () => {
+  // an L of points 2 km east and 1 km north at Denver, heights 1 600 to 1 650 m
+  const pts = [];
+  for (let i = 0; i <= 40; i++) { pts.push([i * 50, 0, 1600 + (i % 5) * 10]); pts.push([0, i * 25, 1610]); }
+  const T = enu(-105, 39.7);
+  const files = {
+    'https://h/t.json': { asset: { version: '1.0' }, geometricError: 100, root: { transform: T, boundingVolume: { sphere: [0, 0, 0, 3000] }, geometricError: 50, content: { uri: 'r.pnts' },
+      children: [{ boundingVolume: { sphere: [1000, 0, 0, 1200] }, geometricError: 0, content: { uri: 'a.pnts' } }] } },
+    'https://h/r.pnts': quantizedPnts(pts, [0, 0, 1500], [2000, 1000, 200]),
+  };
+  const tiles = await dataFootprint('https://h/t.json', { fetchImpl: fakeFetch(files) });
+  assert.ok(tiles.spheresOnly, 'a sphere-only tree is flagged');
+  const g = await geometryFootprint('https://h/t.json', { fetchImpl: fakeFetch(files) });
+  assert.equal(g.files, 1);
+  const [ew, ns] = ringsExtentKm(g.rings);
+  assert.ok(Math.abs(ew - 2) < 0.05 && Math.abs(ns - 1) < 0.05, `the points' extent, not the sphere's: ${ew} × ${ns} km`);
+  assert.ok(ringsAreaKm2(g.rings) < 1.1, 'the hull of an L is a triangle, about 1 km²');
+  assert.ok(g.heights[0] >= 1595 && g.heights[0] <= 1601 && g.heights[1] >= 1639 && g.heights[1] <= 1645, `heights ${g.heights}`);
+});
+
+test('geometry: quantized glb on the first content level, every file read, or none when there are too many', async () => {
+  const T = enu(2.35, 48.85);
+  // Y-up glTF: x east, -z north
+  const quad = (e, n) => quantizedGlb([[e, 0, -n], [e + 500, 0, -n], [e + 500, 30, -n - 500], [e, 30, -n - 500]], 4000);
+  const files = { 'https://h/t.json': { asset: { version: '1.0' }, geometricError: 100, root: { transform: T, boundingVolume: { box: [0, 0, 0, 4000, 0, 0, 0, 4000, 0, 0, 0, 100] }, geometricError: 50,
+    children: [0, 1, 2].map((i) => ({ boundingVolume: { box: [i * 1000, 0, 0, 500, 0, 0, 0, 500, 0, 0, 0, 50] }, geometricError: 10, content: { uri: `${i}.glb` } })) } } };
+  [0, 1, 2].forEach((i) => { files[`https://h/${i}.glb`] = quad(i * 1000, 0); });
+  const g = await geometryFootprint('https://h/t.json', { fetchImpl: fakeFetch(files) });
+  assert.equal(g.files, 3);
+  const [ew, ns] = ringsExtentKm(g.rings);
+  assert.ok(Math.abs(ew - 2.5) < 0.05 && Math.abs(ns - 0.5) < 0.05, `${ew} × ${ns} km`);
+  assert.ok(g.heights[0] >= -1 && g.heights[1] <= 31);
+  assert.equal(await geometryFootprint('https://h/t.json', { fetchImpl: fakeFetch(files), maxFiles: 2 }), null, 'a hull of part of the level would be wrong');
 });

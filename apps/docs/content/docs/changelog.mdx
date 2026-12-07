@@ -8,6 +8,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-08
+- **Footprints from the root tile's geometry.** Where a dataset's tree has only spheres (all 11 Aerometrex cities, the
+  Taiwan building sets, Lille's 2020 photomesh) or gives no believable outline, the bake reads the topmost tiles with
+  content and takes the convex hull of their vertices (b3dm, pnts and glb; Draco, meshopt and quantized positions are
+  decoded). `aggregate-bake-bounds.mjs --footprint-source=tiles|geometry|auto` (auto by default) and a per-entry
+  `footprintFrom: "geometry"` choose the source; `--format=<regex>` limits a bake to some formats. Aerometrex Denver
+  21.6 → 18.6 km², Taipei buildings 303 → 246 km².
+- **Impossible heights and loose spheres fixed**: root heights below −2 km or above 10 km (the cubes of the Estonia
+  and Spain 25831 COPC roots, up to 7,443 km; Lota House's broken I3S boxes) come from the geometry, or are dropped;
+  37 Estonia/Spain spheres whose centres sat 60–180 km up are re-centred on the data, and PLATEAU LOD1's sphere goes from
+  1,726 to 872 km. Lota House's outline goes from 627 to 8 km².
+- `datasetTopPositions` (packages/core/dataset-ground.js) reads quantized glb accessors and quantized pnts (so the
+  ground offset estimate reads those tiles too), and Draco and meshopt glb where a decoder is set (`setGlbDecoder`;
+  the bake sets gltf-decompress.js).
+
 ### Added — 2026-12-07 (evening)
 - **305 more datasets in the world sets**, found by searching vendor demo servers (ArcGIS Online keyword search for
   vendor and sensor names, Construkted Reality public uploads, Esri distributor org directories). 142 vendor demo meshes

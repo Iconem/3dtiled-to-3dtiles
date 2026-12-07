@@ -7,7 +7,8 @@
  * Fetch the tileset's top content (the root tile, the implicit root's level-0 tile, or the first tiles
  * under a content-less root, following external tilesets), decode its positions (glb with node
  * transforms and CESIUM_RTC, b3dm with RTC_CENTER, float pnts, the SPZ blob of a KHR_gaussian_splatting
- * tile; Draco/meshopt/quantized content is skipped), and
+ * tile, quantized positions (KHR_mesh_quantization, pnts POSITION_QUANTIZED); Draco and meshopt glb only when a
+ * decoder was given with setGlbDecoder, which the Node side does with gltf-decompress.js), and
  * bin them on a horizontal GRID × GRID grid: each bin's 10th-percentile height estimates the ground
  * there. The top content is a sparse, spatially uniform subsample (Potree/COPC root nodes, a mesh's
  * coarsest LOD), so 8 × 8 bins of a few hundred points each are both populated and robust; 3 × 3
@@ -54,6 +55,14 @@ function trs(n) {
     tx, ty, tz, 1,
   ];
 }
+
+// An optional decoder for Draco / meshopt glb (async (ArrayBuffer) → ArrayBuffer of a plain glb). Left unset in
+// the browser, where such tiles are skipped; the tile server and the bake set it (gltf-decompress.js).
+let glbDecoder = null;
+export function setGlbDecoder(fn) { glbDecoder = typeof fn === 'function' ? fn : null; }
+
+// accessor component types → [bytes, DataView getter, normalisation divisor (0: not normalisable)]
+const COMPONENTS = { 5120: [1, 'getInt8', 127], 5121: [1, 'getUint8', 255], 5122: [2, 'getInt16', 32767], 5123: [2, 'getUint16', 65535], 5125: [4, 'getUint32', 0], 5126: [4, 'getFloat32', 0] };
 
 /** Inflate a gzip-compressed buffer (browser and Node 18+ both have DecompressionStream). */
 async function gunzip(bytes) {
@@ -114,7 +123,13 @@ async function glbPositions(buf, tileM, out, budget, zUp, baseUrl = null, fetchF
   const parts = first[0] === 0x7b || (first[0] === 0xef && first[3] === 0x7b) ? await gltfParts(buf, baseUrl, fetchFn) : glbParts(buf);
   if (!parts) return false;
   const { json, buffers } = parts;
-  if ((json.extensionsRequired ?? []).some((e) => /draco|meshopt|quantization/i.test(e))) return false;
+  const compressed = [...(json.extensionsRequired ?? []), ...(json.extensionsUsed ?? [])].some((e) => /draco|meshopt/i.test(e));
+  if (compressed) {
+    if (!glbDecoder || !glbParts(buf)) return false;
+    const plain = await glbDecoder(buf).catch(() => null);
+    if (!plain || plain === buf) return false;
+    return glbPositions(plain, tileM, out, budget, zUp, null, fetchFn);
+  }
   const rtc = json.extensions?.CESIUM_RTC?.center;
   const base = mul(mul(tileM, rtc ? translate(rtc[0], rtc[1], rtc[2]) : I4), zUp ? I4 : Y_UP_TO_Z_UP);
   const scene = json.scenes?.[json.scene ?? 0];
@@ -135,15 +150,21 @@ async function glbPositions(buf, tileM, out, budget, zUp, baseUrl = null, fetchF
           continue;
         }
         const acc = json.accessors[prim.attributes?.POSITION];
-        if (!acc || acc.componentType !== 5126 || acc.sparse || acc.bufferView == null) continue;
+        const comp = acc && COMPONENTS[acc.componentType];
+        if (!comp || acc.sparse || acc.bufferView == null) continue;
         const bv = json.bufferViews[acc.bufferView], b = buffers[bv.buffer ?? 0];
         if (!b) continue;
         const dv = new DataView(b);
-        const stride = bv.byteStride || 12;
+        // float, or quantized (KHR_mesh_quantization: the node's transform holds the dequantisation)
+        const [size, get, norm] = comp;
+        const stride = bv.byteStride || Math.ceil((3 * size) / 4) * 4;
         const off = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+        const read = acc.normalized && norm ? (o) => Math.max(dv[get](o, true) / norm, -1) : (o) => dv[get](o, true);
         const step = Math.max(1, Math.floor(acc.count / budget));
         for (let i = 0; i < acc.count; i += step) {
-          out.push(...apply(m, dv.getFloat32(off + i * stride, true), dv.getFloat32(off + i * stride + 4, true), dv.getFloat32(off + i * stride + 8, true)));
+          const o = off + i * stride;
+          if (o + 3 * size > b.byteLength) break;
+          out.push(...apply(m, read(o), read(o + size), read(o + 2 * size)));
         }
         found = true;
       }
@@ -164,12 +185,22 @@ async function contentPositions(buf, tileM, out, budget, zUp, url = null, fetchF
   const rtc = ft.RTC_CENTER;
   const m = rtc ? mul(tileM, translate(rtc[0], rtc[1], rtc[2])) : tileM;
   if (magic === 'b3dm') return glbPositions(buf.slice(28 + ftJson + ftBin + btJson + btBin), m, out, budget, zUp);
-  if (ft.POSITION == null) return false;                                 // quantized pnts: skip
-  const off = 28 + ftJson + (ft.POSITION.byteOffset ?? 0);
   const count = ft.POINTS_LENGTH;
   const step = Math.max(1, Math.floor(count / budget));
+  if (ft.POSITION != null) {
+    const off = 28 + ftJson + (ft.POSITION.byteOffset ?? 0);
+    for (let i = 0; i < count; i += step) {
+      out.push(...apply(m, dv.getFloat32(off + i * 12, true), dv.getFloat32(off + i * 12 + 4, true), dv.getFloat32(off + i * 12 + 8, true)));
+    }
+    return count > 0;
+  }
+  // quantized: offset + q / 65535 × scale, per axis
+  const q = ft.POSITION_QUANTIZED, qo = ft.QUANTIZED_VOLUME_OFFSET, qs = ft.QUANTIZED_VOLUME_SCALE;
+  if (q == null || !qo || !qs) return false;                              // Draco pnts: not read
+  const off = 28 + ftJson + (q.byteOffset ?? 0);
   for (let i = 0; i < count; i += step) {
-    out.push(...apply(m, dv.getFloat32(off + i * 12, true), dv.getFloat32(off + i * 12 + 4, true), dv.getFloat32(off + i * 12 + 8, true)));
+    const o = off + i * 6;
+    out.push(...apply(m, qo[0] + (dv.getUint16(o, true) / 65535) * qs[0], qo[1] + (dv.getUint16(o + 2, true) / 65535) * qs[1], qo[2] + (dv.getUint16(o + 4, true) / 65535) * qs[2]));
   }
   return count > 0;
 }
@@ -201,7 +232,33 @@ async function topContents(url, maxFiles, fetchFn, frame) {
     }
     for (const c of tile.implicitTiling ? [] : tile.children ?? []) queue.push({ tile: c, base, m: mul(m, colM(c.transform)), zUp });
   }
+  found.more = queue.length > 0;                 // stopped at maxFiles with tiles left: the top level was not all read
   return found;
+}
+
+/**
+ * The positions of a tileset's top content (see the header), Earth-centred metres, flat [x, y, z, …], at most
+ * about `budget` points, read from up to `maxFiles` files. Empty when nothing readable was found. `complete` is
+ * false when the top content level has more files than `maxFiles` (the points then cover only part of it).
+ */
+export async function datasetTopPositions(tilesetUrl, { budget = 60000, maxFiles = 4, concurrency = 4, fetch: fetchFn = globalThis.fetch, frame = null } = {}) {
+  const files = await topContents(tilesetUrl, maxFiles, fetchFn, frame);
+  const pts = [];
+  const queue = files.slice();
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+    while (queue.length) {
+      const f = queue.shift();
+      try {
+        const buf = await (await fetchFn(f.url)).arrayBuffer();
+        const mine = [];
+        await contentPositions(buf, f.m, mine, Math.ceil(budget / files.length), f.zUp, f.url, fetchFn);
+        for (const v of mine) pts.push(v);
+      } catch { /* one unreadable tile is not fatal */ }
+    }
+  }));
+  pts.files = files.length;
+  pts.complete = !files.more;
+  return pts;
 }
 
 /**
@@ -209,14 +266,7 @@ async function topContents(url, maxFiles, fetchFn, frame) {
  * heights. Null when nothing readable was found.
  */
 export async function datasetGroundSamples(tilesetUrl, { grid = GROUND_GRID, budget = 60000, fetch: fetchFn = globalThis.fetch, frame = null } = {}) {
-  const files = await topContents(tilesetUrl, 4, fetchFn, frame);
-  const pts = [];
-  for (const f of files) {
-    try {
-      const buf = await (await fetchFn(f.url)).arrayBuffer();
-      await contentPositions(buf, f.m, pts, Math.ceil(budget / files.length), f.zUp, f.url, fetchFn);
-    } catch { /* one unreadable tile is not fatal */ }
-  }
+  const pts = await datasetTopPositions(tilesetUrl, { budget, maxFiles: 4, fetch: fetchFn, frame });
   if (pts.length < 30) return null;
 
   let cx = 0, cy = 0, cz = 0;
