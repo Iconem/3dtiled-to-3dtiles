@@ -34,6 +34,7 @@ import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { PROXY_TILESET_PATH } from './proxy-live.js';
+import { repairTileset, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
@@ -295,7 +296,12 @@ const childInfo = ttlCache(async (url) => {
   const infoUrl = /\/stream\/tileset\.json\?/.test(url) && !/[?&]depth=/.test(url) ? `${url}&depth=0` : url;
   const r = await fetch(infoUrl);
   if (!r.ok) throw new Error(`fetch ${url} → ${r.status}`);
-  const ts = await r.json();
+  const raw = await r.json();
+  // The root's defects (tileset-health.js), repaired before the sphere and GE are read from it: a planet-sized root box
+  // over sound children becomes the sphere around them, a MAX_VALUE GE a size. Only the levels this request returned
+  // are looked at (one for /stream's depth=0). `repair` lists what was changed: the dataset is then handed out through
+  // the repairing /proxy (childUrlFor), so the renderer reads the repaired tree too, not only the mosaic leaf.
+  const { tileset: ts, repairs, unrepaired } = repairTileset(raw, { maxDepth: 2 });
   const root = ts.root || {};
   const sphere = sphereToParent(sphereOfVolume(root.boundingVolume || {}), root.transform, !!root.boundingVolume?.region);
   // The reference tile's GE gates when the renderer LOADS the child tileset, so it has to mean "the
@@ -308,7 +314,9 @@ const childInfo = ttlCache(async (url) => {
   const declared = [ts.geometricError, root.geometricError].filter(Number.isFinite);
   const geometricError = Math.max(sphere[3] || 0, ...declared, declared.length ? 0 : 1e6);
   const ground = groundOfVolume(root.boundingVolume, root.transform);
-  return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}) };
+  const codes = (list) => [...new Set(list.map((i) => i.code))];
+  return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
+    ...(repairs.length ? { repair: codes(repairs) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
 // ── &native=1: leaves a renderer may load in their SOURCE format ─────────────────────────────────
@@ -899,10 +907,20 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   const cold = urls.filter((u) => !known[u] && !childInfo.isWarm(infoKey(u), ttlMs)).length;
   const results = await pooledSettled(urls, (u) => known[u] ? Promise.resolve(known[u]) : childInfo(infoKey(u), ttlMs));
   const t1 = performance.now();
-  const children = [], failed = [], unplaced = [];
+  const children = [], failed = [], unplaced = [], repaired = [];
   results.forEach((res, i) => {
     if (res.status === 'rejected') { failed.push({ url: urls[i], error: String(res.reason?.message || res.reason) }); return; }
-    const { sphere, geometricError, native: nativeSrc, footprint, footprints, heights } = res.value;
+    const { sphere, geometricError, native: nativeSrc, footprint, footprints, heights, repair, defects } = res.value;
+    // A sphere with NaN in it (a broken probe or bake) places nothing: every test below would pass or fail by accident.
+    if (!Array.isArray(sphere) || sphere.length < 4 || !sphere.slice(0, 4).every(Number.isFinite) || sphere[3] < 0) {
+      unplaced.push({ url: urls[i], reason: 'bounds not finite' });
+      return;
+    }
+    // Defects the dataset's root has that no edit can fix (tileset-health.js UNREPAIRABLE: a singular transform…).
+    if (defects?.some((c) => /^tf-/.test(c))) {
+      unplaced.push({ url: urls[i], reason: `broken root transform (${defects.join(', ')})` });
+      return;
+    }
     // A dataset in its own local frame (no georeference, no root transform) has its centre near the
     // ECEF origin — i.e. inside the Earth. Mosaicking it is worse than useless: ecefToLlh of a point
     // at the core yields an arbitrary lon/lat, so it lands in a random quadtree cell, and its sphere
@@ -921,10 +939,23 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       unplaced.push({ url: urls[i], reason: `bounds larger than the Earth (radius ${Math.round(sphere[3] / 1000)} km)` });
       return;
     }
+    // Wholly deep inside the planet (Estonia's and Spain CNIG's root spheres were): never in any camera's view, so never
+    // loaded. The bake re-centres such a sphere on the data's outline; one that is still underground is reported.
+    const dist = Math.hypot(sphere[0], sphere[1], sphere[2]);
+    if (dist > LOCAL_FRAME_RADIUS && dist + sphere[3] < UNDERGROUND_RADIUS) {
+      unplaced.push({ url: urls[i], reason: `bounds deep inside the Earth (${Math.round((EARTH_RADIUS - dist - sphere[3]) / 1000)} km below the surface)` });
+      return;
+    }
+    // What was repaired, said: the leaf's own GE (referenceGe) and the dataset's tree (`repair`, from the probe or the bake)
+    const leafGe = referenceGe(geometricError, sphere[3]);
+    const fixes = [...(repair || [])];
+    const num = (v) => (!Number.isFinite(v) ? String(v ?? null) : Math.abs(v) >= 1e6 ? v.toExponential(2) : String(+v.toFixed(2)));
+    if (leafGe !== geometricError) fixes.push(`leaf GE ${num(geometricError)} → ${num(leafGe)}`);
+    if (fixes.length) repaired.push({ url: urls[i], repairs: fixes, ...(repair?.length ? { servedRepaired: /\/proxy\/tileset\.json\?/.test(urls[i]) } : {}) });
     const props = metadataProperties(labels[urls[i]]);
     children.push({
       boundingVolume: { sphere },
-      geometricError: referenceGe(geometricError, sphere[3]),
+      geometricError: leafGe,
       refine: 'ADD',
       content: { uri: urls[i], ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
       ...(Object.keys(props).length ? { metadata: { class: 'dataset', properties: props } } : {}),
@@ -1067,6 +1098,9 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
           : { ...nesting, depth, groups, rootFanout: root.children?.length ?? 0 },
         ...(failed.length ? { failed } : {}),
         ...(unplaced.length ? { unplaced } : {}),
+        // datasets placed after a repair (tileset-health.js): what was wrong, and whether the renderer reads the repaired
+        // tree (through /proxy) or only the mosaic leaf was fixed (re-bake the manifest to route it through /proxy)
+        ...(repaired.length ? { repaired } : {}),
       },
     },
     schema: DATASET_SCHEMA,
@@ -1323,7 +1357,9 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   if (fmt === '3dtiles' && entry.upgrade) return upgradeUrlFor(entry.url, origin);
   // A tileset whose address has no `.json` path (an OGC API `…/3dtiles?f=json`) goes through it too: 3DTilesRendererJS
   // recognises an external tileset by that extension only, and fetched it as a binary tile.
-  if (fmt === '3dtiles') return entry.proxy || !hasJsonPath(entry.url) ? `${origin}${PROXY_TILESET_PATH}?url=${encodeURIComponent(entry.url)}` : entry.url;
+  // `bounds.repair`: the bake found defects in the dataset's own tree (tileset-health.js) that stop a renderer from loading
+  // finer tiles: the repairing /proxy serves it, so what the renderer reads is the repaired tree.
+  if (fmt === '3dtiles') return entry.proxy || entry.bounds?.repair?.length || !hasJsonPath(entry.url) ? `${origin}${PROXY_TILESET_PATH}?url=${encodeURIComponent(entry.url)}` : entry.url;
   // `crs`: for point clouds whose file declares none (flai's COPC overviews).
   // `lon`/`lat` (+ `alt`, `heading`): placement for clouds in a LOCAL frame (Open Heritage 3D's TLS
   // scans) — /stream's own &lon=&lat= placement, which a real georeference always overrides.

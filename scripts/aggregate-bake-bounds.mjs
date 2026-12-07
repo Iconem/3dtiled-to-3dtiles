@@ -40,6 +40,7 @@ import fs from 'node:fs/promises';
 import { probeEntryBounds, entryProbeUrl } from '../packages/tile-server/aggregate-live.js';
 import { dataFootprint, saneFootprint, singleRing, ringsExtentKm } from '../packages/tile-server/aggregate-footprint.js';
 import { llhToEcef, ecefToLlh } from '../packages/core/index.js';
+import { EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS, MAX_RADIUS } from '../packages/tile-server/tileset-health.js';
 
 const argv = process.argv.slice(2);
 const file = argv.find((a) => !a.startsWith('--'));
@@ -75,7 +76,7 @@ const serialise = (m) => {
 };
 const entries = manifest.entries || [];
 const round = (v, d) => +v.toFixed(d);
-let baked = 0, kept = 0, failed = 0, unplaced = 0, done = 0, outlined = 0, rejected = 0, resphered = 0;
+let baked = 0, kept = 0, failed = 0, unplaced = 0, done = 0, outlined = 0, rejected = 0, resphered = 0, repairedN = 0, refused = 0;
 const t0 = performance.now();
 const POINT_FORMATS = /^(copc|ept|potree)$/;
 
@@ -124,6 +125,12 @@ async function footprintOf(e, b, rootRing) {
   outlined++;
 }
 const entryLabel = (e) => e.name ?? e.label ?? e.url.slice(0, 60);
+/** Not baked, and said: the entry keeps no bounds, so the server probes it and lists it under `unplaced` with the reason. */
+function refuse(e, reason) {
+  refused++;
+  delete e.bounds;
+  console.warn(`  refused  ${entryLabel(e)}: ${reason} (no bounds written)`);
+}
 
 const CONCURRENCY = Math.max(1, Number(opt('concurrency', 6)) || 6);
 let next = 0;
@@ -134,6 +141,10 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     const e = todo[next++];
     if (!fresh && e.bounds?.sphere) {
       kept++;
+      // bounds baked before the gate existed: said, not silently kept (re-bake them with --fresh --only=<name>)
+      const [bx, by, bz, br] = e.bounds.sphere, d = Math.hypot(bx, by, bz);
+      if (![bx, by, bz, br].every(Number.isFinite) || br > MAX_RADIUS || (d > LOCAL_FRAME_RADIUS && d + br < UNDERGROUND_RADIUS))
+        console.warn(`  broken  ${entryLabel(e)}: baked bounds place nothing (r = ${Math.round(br / 1000)} km, centre ${Math.round((d - EARTH_RADIUS) / 1000)} km from the surface): re-bake with --fresh`);
       if (refoot === 'all' || (refoot === 'missing' && !e.bounds.footprint)) {
         // the root outline is the probe's: read it again (from the child-root cache when warm)
         // (and its heights: groups build their regions from footprint + heights)
@@ -147,10 +158,22 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     try {
       const info = await probeEntryBounds(e, server, { fresh });
       const [x, y, z, r] = info.sphere;
+      // The gate (tileset-health.js, the same patterns the server checks): bounds that place nothing are refused, not
+      // baked, and said; defects in the dataset's own tree that the repairing /proxy fixes are written as `repair`, so
+      // the mosaic hands the dataset out through it (aggregate-live childUrlFor).
+      if (![x, y, z, r].every(Number.isFinite) || r < 0 || r > MAX_RADIUS || info.defects?.some((c) => /^tf-/.test(c))) {
+        refuse(e, !info.sphere.every(Number.isFinite) ? 'bounds not finite' : r > MAX_RADIUS ? `bounds larger than the Earth (r = ${Math.round(r / 1000)} km)` : `broken root transform (${info.defects.join(', ')})`);
+        continue;
+      }
       e.bounds = { sphere: [round(x, 3), round(y, 3), round(z, 3), round(r, 3)], geometricError: round(info.geometricError, 3),
-        ...(info.native ? { native: info.native } : {}), ...(info.heights ? { heights: info.heights } : {}) };
+        ...(info.native ? { native: info.native } : {}), ...(info.heights ? { heights: info.heights } : {}),
+        ...(info.repair?.length ? { repair: info.repair } : {}) };
+      if (info.repair?.length) { repairedN++; console.warn(`  repair  ${entryLabel(e)}: ${info.repair.join(', ')} (served through the repairing /proxy)`); }
       if (Math.hypot(x, y, z) < 1e6) unplaced++;
       else await footprintOf(e, e.bounds, info.footprint);
+      // still wholly underground after footprintOf had its chance to re-centre the sphere on the data: refused
+      const [bx, by, bz, br] = e.bounds.sphere, d = Math.hypot(bx, by, bz);
+      if (d > LOCAL_FRAME_RADIUS && d + br < UNDERGROUND_RADIUS) { refuse(e, `bounds deep inside the Earth (${Math.round((EARTH_RADIUS - d - br) / 1000)} km below the surface)`); continue; }
       baked++;
     } catch (err) {
       failed++;
@@ -162,10 +185,10 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
 }));
 
 // nothing new (every probe failed, as for a set whose key is not on this machine): the file is left as it was
-const changed = baked > 0 || outlined > 0 || rejected > 0;
+const changed = baked > 0 || outlined > 0 || rejected > 0 || refused > 0;
 if (changed) manifest[refoot && !baked ? 'footprintsBakedAt' : 'boundsBakedAt'] = new Date().toISOString();
 if (!dry && changed) await fs.writeFile(file, serialise(manifest));
-console.log(`${todo.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced} · outlined ${outlined} · outlines rejected ${rejected} · spheres replaced ${resphered}`
+console.log(`${todo.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced} · outlined ${outlined} · outlines rejected ${rejected} · spheres replaced ${resphered} · repaired ${repairedN} · refused ${refused}`
   + ` · ${((performance.now() - t0) / 1000).toFixed(1)} s${dry ? ' (dry run, nothing written)' : changed ? ` → ${file}` : ' (nothing new, file left as it was)'}`);
 // the persisted cache writes on a 2 s debounce; let it flush, then exit (keep-alive sockets would hold us)
 setTimeout(() => process.exit(failed && !baked ? 1 : 0), 2500);
