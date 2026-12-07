@@ -12,11 +12,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `scripts/aggregate-probe-gltf.mjs` reads one tile of every 3D Tiles member and sets the flag: 49 of 889 are glTF
   1.0 (Lyon 2023, Luxembourg 2020, Lille 2016 in `cities`; 38 in `photomeshes-world`; 4 in `restricted-meshes`; 3 in
   `vendor-meshes`; Lille in `opendata`).
-- **`tool=upgrade` keeps what it builds**: nested tileset.json rewritten and gzipped (Lyon's 22.6 MB nested tileset
-  0.8–1.0 s → 0.05 s per request, 3.1 MB gzipped; Luxembourg's 1.6 s → 0.1 s) and converted tiles (80 ms → 2 ms),
-  in size-bounded memory caches, with `Cache-Control`. It reads upstream as `/proxy` does (referer, API key), carries a
-  tileset's query to its content (Agisoft `?embed=`), keeps an upstream 404 a 404, and wraps the glTF 2.0 GLB back
-  into a b3dm when the feature or batch table holds something (`RTC_CENTER`, properties) instead of dropping it.
+- **`tool=upgrade` caches as `/stream` does**: its root and nested tileset.json are kept in `/stream`'s store of
+  finished tilesets (128 MB, one hour, gzipped once; `tileset-json-cache.js`), as I3S, SOG or OSGB trees are: Lyon's
+  22.6 MB nested tileset answers in 5 ms once kept (3.1 MB gzipped) instead of 0.8–1.0 s. Tiles are converted on each
+  request, as `/stream`'s are, with `Cache-Control: max-age=3600`. It reads upstream as `/proxy` does (referer, API key),
+  carries a tileset's query to its content (Agisoft `?embed=`) and keeps an upstream 404 a 404.
+- **b3dm batch tables become glTF metadata** in `tool=upgrade`: a b3dm with `RTC_CENTER` or a batch table goes through
+  3d-tiles-tools' `TileFormatsMigration.convertB3dmToGlb` (batch table → `EXT_structural_metadata` property table,
+  `_BATCHID` → `EXT_mesh_features` feature ID, `RTC_CENTER` → root node translation), always answered as a GLB.
+- **Dataset footprints**: each dataset leaf of `/aggregate/tileset.json` carries `extras.footprint`, a GeoJSON Polygon
+  of its root volume's ground outline (a region's rectangle, a box's 4 ground corners; none for a sphere), and
+  `extras.heights` [min, max]. New `/aggregate/footprints.geojson` (the selection and filters of index.json) lists them
+  with id, name, format and url, and the index answers take `&max_km=`. Group regions take their extent from them:
+  `set=cities` groups reached ±330 km (Spain's PNOA, a 327 km sphere); the widest now is Brandenburg's own 139 km-thick
+  root box. Baked in every committed set (`aggregate-bake-bounds.mjs --footprints`): 2,682 of 2,781 datasets.
+- **Seven members removed** that still fail on a second check: Denver 2 cm + street level (403), the Gdańsk 2022, 2018
+  and 2016, Bolesławiec and Będzin county photomeshes (unverifiable TLS chain), Nanxun oblique block 1 (404).
 
 ### Changed — 2026-12-07 (afternoon)
 - **Docs: screenshots open in a lightbox.** The image grids of the photomesh search page open full screen on click,

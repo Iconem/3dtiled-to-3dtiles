@@ -21,6 +21,8 @@ GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual po
 GET /aggregate/snap.ndjson?<same query, with &snap=>  # the snap offsets, one line per dataset as each resolves
 GET /aggregate/index.json?<same query>                 # one row per dataset, for UIs
 GET /aggregate/index.geojson?<same query>              # the same rows as a GeoJSON FeatureCollection of points
+GET /aggregate/footprints.geojson?<same query>         # each dataset's ground outline, a GeoJSON Polygon (below)
+    index answers also take [&max_km=<km>]             # only datasets up to that wide (twice their radius)
 ```
 
 JSON answers (`tileset.json`, `index.json`, `index.geojson`) are gzipped for clients that send
@@ -77,6 +79,12 @@ Every request runs the same pipeline. Nothing below opens a dataset's *content*:
      external reference);
    - each leaf carries **tile metadata** (class `dataset`: `id`, `name`, `project`, `scene`,
      `date`, `format`, `licence`), so any 1.1 client can tell which dataset a tile is;
+   - each leaf whose root volume is a region or a box carries its **footprint**: `extras.footprint`, a
+     GeoJSON geometry `{"type":"Polygon","coordinates":[[[lon,lat],…]]}` (degrees, counter-clockwise: a
+     region's rectangle, a box's 4 ground corners), and `extras.heights`, `[min, max]` ellipsoidal metres.
+     A sphere root gets none (no circle is made up). The group regions above take their extent from these
+     instead of the leaf's sphere: Spain's PNOA urban cores, a 327 km sphere, made every group above it
+     reach 330 km up and down before;
    - `asset.extras` records the nesting (depth, groups, root fanout), `failed` and `unplaced`
      children, and build timings (`build`).
 
@@ -296,7 +304,7 @@ it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
   The key ignores the child URL's `cache=`.
 - **Bounds baked into the manifest**: `scripts/aggregate-bake-bounds.mjs <manifest.json>` writes
   each entry's placement into the manifest as
-  `bounds: { sphere: [x, y, z, r], geometricError, native? }`, exactly what the server would derive
+  `bounds: { sphere: [x, y, z, r], geometricError, native?, footprint?, heights? }`, exactly what the server would derive
   from the child's root: the bounding sphere's centre in Earth-centred coordinates (metres) and its
   radius, the root's geometric error (the dataset's reference-tile error), and for a Potree source
   the native descriptor (format, version, URI, source-to-leaf transform) that `&native=1` hands the
@@ -309,7 +317,10 @@ it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
   themselves after writing the manifest (`scripts/lib/bake-after-write.mjs`): only the new entries are probed,
   Potree and COPC ones through the tile server at `--server=` (default `http://localhost:3001`; without one
   running they stay unbaked and the script says so), and `--no-bake` skips the step. `&ttl=0` and `&curved=`
-  ignore baked bounds and probe. Re-bake after re-georeferencing a dataset.
+  ignore baked bounds and probe. Re-bake after re-georeferencing a dataset. `footprint` (a closed
+  `[lon, lat]` ring) and `heights` are the root volume's ground extent, absent for a sphere;
+  `--footprints` re-reads every root for them alone, keeping the sphere and error. Coverage on
+  2026-12-07: 2,682 of 2,781 datasets in the committed sets (the rest have a sphere root, or Vexcel's need a key).
 - **Every `/stream` child of a mosaic opens lazily.** The server never asks a child for
   `cache=hierarchy`, which drains the whole hierarchy before the root answers (measured below), for
   every dataset the client merely sees from afar. The top bar's cache pills reach a mosaic as:

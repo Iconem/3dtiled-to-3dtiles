@@ -177,39 +177,85 @@ function infoKey(url) {
   return url.replace(/&(cache|prefetch|name)=[^&]*/g, '').replace(/\?(cache|prefetch|name)=[^&]*&?/, '?');
 }
 
-/**
- * The ground footprint of a root bounding volume, as a convex polygon of [lon, lat] degrees (closed ring), or null for a
- * sphere: a box's 8 corners through the root transform to ECEF, then to geodetic, then their convex hull; a region is its
- * rectangle. Far tighter than the bounding sphere for a flat city mesh: what a coverage map should draw.
- */
 /** An entry without its baked ground outline: what lists of sets send (the outline is for coverage maps, read from the manifest). */
-const withoutFootprint = (e) => (e?.bounds?.footprint ? { ...e, bounds: (({ footprint, ...b }) => b)(e.bounds) } : e);
+const withoutFootprint = (e) => (e?.bounds?.footprint || e?.bounds?.heights ? { ...e, bounds: (({ footprint, heights, ...b }) => b)(e.bounds) } : e);
 
-export function footprintOfVolume(bv, transform) {
-  let pts = null;
-  if (bv?.box?.length === 12) {
-    const b = bv.box, T = Array.isArray(transform) && transform.length === 16 ? transform : null;
-    pts = [];
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-      let p = [0, 1, 2].map((k) => b[k] + sx * b[3 + k] + sy * b[6 + k] + sz * b[9 + k]);
-      if (T) p = [0, 1, 2].map((k) => T[k] * p[0] + T[4 + k] * p[1] + T[8 + k] * p[2] + T[12 + k]);
-      if (Math.hypot(...p) < 1e6) return null;           // a local frame: not on the globe
-      const [lon, lat] = ecefToLlh(p[0], p[1], p[2]);
-      pts.push([lon, lat]);
-    }
-  } else if (bv?.region?.length >= 4) {
-    const [w, s, e, n] = bv.region.map((v) => v * 180 / Math.PI);
-    pts = [[w, s], [e, s], [e, n], [w, n]];
+/**
+ * The ground extent of a root bounding volume, or null for a sphere (a sphere says nothing about the ground, and no circle
+ * is made up for it) and for a box in a local frame:
+ *   • `footprint`: a closed ring of [lon, lat] degrees, counter-clockwise (RFC 7946). A region gives its rectangle; a box
+ *     its 4 ground corners: the face across its most vertical axis (against the local up at its centre) at the bottom,
+ *     corners through the root transform to ECEF, then to geodetic.
+ *   • `heights`: [min, max] ellipsoidal metres: a region's own; for a box, over a 5 × 5 grid of every face, so the rise
+ *     of a wide flat box's corners above the curved ground (about 14 km for 600 km across) is counted.
+ *   • `region`: [w, s, e, n, minH, maxH] radians enclosing the volume, from the same samples (padded 2 % for the bow of
+ *     straight edges between samples): what a mosaic's groups are built from in place of the leaf's sphere.
+ */
+export function groundOfVolume(bv, transform) {
+  const round = (ring) => ring.map(([lon, lat]) => [+lon.toFixed(6), +lat.toFixed(6)]);
+  const ccw = (ring) => {
+    let a = 0;
+    for (let i = 0; i < ring.length; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length]; a += x0 * y1 - x1 * y0; }
+    return a < 0 ? ring.slice().reverse() : ring;
+  };
+  const close = (ring) => [...ring, ring[0]];
+  if (bv?.region?.length >= 6 || (bv?.region?.length >= 4 && !bv.box)) {
+    const [w, s, e, n, h0 = 0, h1 = 0] = bv.region;
+    if (![w, s, e, n, h0, h1].every(Number.isFinite)) return null;
+    const D = 180 / Math.PI;
+    return { footprint: close(round([[w * D, s * D], [e * D, s * D], [e * D, n * D], [w * D, n * D]])), heights: [+h0.toFixed(1), +h1.toFixed(1)], region: [w, s, e, n, h0, h1] };
   }
-  if (!pts || !pts.every((p) => p.every(Number.isFinite))) return null;
-  // monotone-chain convex hull
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list) => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
-  const hull = [...half(pts), ...half(pts.slice().reverse())];
-  if (hull.length < 3) return null;
-  const ring = hull.map(([lon, lat]) => [+lon.toFixed(6), +lat.toFixed(6)]);
-  return [...ring, ring[0]];
+  if (bv?.box?.length !== 12) return null;
+  const b = bv.box, T = Array.isArray(transform) && transform.length === 16 ? transform : null;
+  const toEcef = (p) => (T ? [0, 1, 2].map((k) => T[k] * p[0] + T[4 + k] * p[1] + T[8 + k] * p[2] + T[12 + k]) : p);
+  const at = (u, v, w) => toEcef([0, 1, 2].map((k) => b[k] + u * b[3 + k] + v * b[6 + k] + w * b[9 + k]));
+  const c = at(0, 0, 0);
+  if (Math.hypot(...c) < 1e6) return null;                // a local frame: not on the globe
+  // the most vertical of the three half-axes, in ECEF, against the geodetic up at the centre
+  const [clon, clat] = ecefToLlh(...c);
+  const lo = clon * Math.PI / 180, la = clat * Math.PI / 180;
+  const up = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  const axis = (i) => { const o = at(0, 0, 0), p = at(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0); return [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; };
+  const dots = [0, 1, 2].map((i) => { const a = axis(i), n = Math.hypot(...a) || 1; return (a[0] * up[0] + a[1] * up[1] + a[2] * up[2]) / n; });
+  const vi = dots.map(Math.abs).indexOf(Math.max(...dots.map(Math.abs)));
+  const down = dots[vi] > 0 ? -1 : 1;                     // the bottom face along that axis
+  const [i1, i2] = [0, 1, 2].filter((i) => i !== vi);
+  const uvw = (s1, s2, s3) => { const q = [0, 0, 0]; q[i1] = s1; q[i2] = s2; q[vi] = s3; return at(...q); };
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => ecefToLlh(...uvw(s1, s2, down)));
+  if (!corners.every((p) => p.every(Number.isFinite))) return null;
+  // heights and the enclosing region over a grid of every face
+  let h0 = Infinity, h1 = -Infinity, w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+  const G = [-1, -0.5, 0, 0.5, 1];
+  for (let f = 0; f < 3; f++) for (const side of [-1, 1]) for (const g1 of G) for (const g2 of G) {
+    const q = [0, 0, 0]; const [a1, a2] = [0, 1, 2].filter((i) => i !== f);
+    q[f] = side; q[a1] = g1; q[a2] = g2;
+    const [lon, lat, h] = ecefToLlh(...at(...q));
+    h0 = Math.min(h0, h); h1 = Math.max(h1, h);
+    w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat);
+  }
+  const R = Math.PI / 180;
+  // across the antimeridian: no region (the leaf's sphere is used), the footprint still drawn
+  const region = e - w > 180 ? null : (() => {
+    const pw = (e - w) * 0.02 + 1e-6, ps = (n - s) * 0.02 + 1e-6;
+    return [(w - pw) * R, Math.max(-90, s - ps) * R, (e + pw) * R, Math.min(90, n + ps) * R, h0, h1];
+  })();
+  return { footprint: close(round(ccw(corners.map(([lon, lat]) => [lon, lat])))), heights: [+h0.toFixed(1), +h1.toFixed(1)], region };
+}
+
+/** The footprint ring alone (older callers): see groundOfVolume. */
+export const footprintOfVolume = (bv, transform) => groundOfVolume(bv, transform)?.footprint ?? null;
+
+/** A baked or probed `bounds` → its tight region (radians), when it carries a footprint and heights: groups are built from it. */
+function regionOfBounds(bounds) {
+  const ring = bounds?.footprint, hs = bounds?.heights;
+  if (!Array.isArray(ring) || ring.length < 4 || !Array.isArray(hs) || hs.length !== 2) return null;
+  const lons = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
+  let w = Math.min(...lons), e = Math.max(...lons), s = Math.min(...lats), n = Math.max(...lats);
+  if (e - w > 180) return null;
+  // the footprint is the ground corners: pad 2 % for the top face and the bow of edges (as groundOfVolume's region)
+  const pw = (e - w) * 0.02 + 1e-6, ps = (n - s) * 0.02 + 1e-6;
+  const R = Math.PI / 180;
+  return [(w - pw) * R, Math.max(-90, s - ps) * R, (e + pw) * R, Math.min(90, n + ps) * R, hs[0], hs[1]];
 }
 
 // One child's meta entry: fetch its tileset.json (cached per URL, persisted to disk), derive sphere + GE.
@@ -232,7 +278,8 @@ const childInfo = ttlCache(async (url) => {
   // degenerate ones to their bounding radius; ≥ the child root's GE keeps refinement monotonic.
   const declared = [ts.geometricError, root.geometricError].filter(Number.isFinite);
   const geometricError = Math.max(sphere[3] || 0, ...declared, declared.length ? 0 : 1e6);
-  return { sphere, geometricError, native: nativeSource(url, root), footprint: footprintOfVolume(root.boundingVolume, root.transform) };
+  const ground = groundOfVolume(root.boundingVolume, root.transform);
+  return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
 // ── &native=1: leaves a renderer may load in their SOURCE format ─────────────────────────────────
@@ -520,6 +567,15 @@ async function streamSnapOffsets(res, tree, items, terrain, ttlMs) {
   res.end();
 }
 
+/**
+ * A leaf's tight region (from its footprint and heights, regionOfBounds), for the groups built above it: a leaf's
+ * sphere is what its root says, and a wide one (Spain's PNOA urban cores, 327 km) turned into a region reached 330 km
+ * up and down, a height range every group above it inherited. A leaf moved by a transform (a placement, a snap) keeps
+ * its sphere's region, which the transform's widening already accounts for.
+ */
+const leafRegion = new WeakMap();
+const leafRegionOf = (t) => (t.transform ? null : leafRegion.get(t) ?? null);
+
 function unionRegion(a, b) {
   if (!a) return b;
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3]),
@@ -543,7 +599,7 @@ function nestLeaves(leaves, schemeName, bv = 'sphere') {
   const below = new Map();
   const tally = (t) => below.get(t) ?? { n: 1, country: t.metadata?.properties?.country ?? null };
   const sph = (t) => sphereOf.get(t) ?? t.boundingVolume.sphere;
-  const reg = (t) => t.boundingVolume.region ?? sphereToRegion(t.boundingVolume.sphere);
+  const reg = (t) => t.boundingVolume.region ?? leafRegionOf(t) ?? sphereToRegion(t.boundingVolume.sphere);
   // trie over path digits; a node holds the datasets whose own cell stops at that node's level
   const root = { kids: new Map(), here: [], path: '' };
   for (const lf of leaves) {
@@ -774,7 +830,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   const children = [], failed = [], unplaced = [];
   results.forEach((res, i) => {
     if (res.status === 'rejected') { failed.push({ url: urls[i], error: String(res.reason?.message || res.reason) }); return; }
-    const { sphere, geometricError, native: nativeSrc } = res.value;
+    const { sphere, geometricError, native: nativeSrc, footprint, heights } = res.value;
     // A dataset in its own local frame (no georeference, no root transform) has its centre near the
     // ECEF origin — i.e. inside the Earth. Mosaicking it is worse than useless: ecefToLlh of a point
     // at the core yields an arbitrary lon/lat, so it lands in a random quadtree cell, and its sphere
@@ -792,7 +848,15 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       refine: 'ADD',
       content: { uri: urls[i], ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
       ...(Object.keys(props).length ? { metadata: { class: 'dataset', properties: props } } : {}),
+      // the dataset's ground outline (its root volume: a region's rectangle, a box's 4 ground corners; none for a
+      // sphere) as a GeoJSON geometry, and its height range: what a client draws next to its marker
+      ...(Array.isArray(footprint) && footprint.length >= 4 ? { extras: {
+        footprint: { type: 'Polygon', coordinates: [footprint] },
+        ...(Array.isArray(heights) && heights.length === 2 ? { heights } : {}),
+      } } : {}),
     });
+    const tight = regionOfBounds({ footprint, heights });
+    if (tight) leafRegion.set(children[children.length - 1], tight);
     // The platform's own alignment of this dataset (aggregate-placement.js): a leaf transform, ECEF → ECEF,
     // above the child's root transform. The sphere stays in the leaf's frame, widened by how far the
     // dataset moves, so the groups built from it in the parent frame still enclose it.
@@ -875,7 +939,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
     const earthR = maxOf(children, (c) => { const [x, y, z, r] = c.boundingVolume.sphere; return Math.hypot(x, y, z) + r; });
     // union of the children's regions — the nested root already is one; a region around the union
     // SPHERE would be useless (that sphere can be larger than the planet)
-    const regionOf = (c) => c.boundingVolume.region ?? sphereToRegion(c.boundingVolume.sphere ?? sphereOfVolume(c.boundingVolume));
+    const regionOf = (c) => c.boundingVolume.region ?? leafRegionOf(c) ?? sphereToRegion(c.boundingVolume.sphere ?? sphereOfVolume(c.boundingVolume));
     if (bv === 'region' || bv === 'cell') {
       root.boundingVolume = { region: root.boundingVolume.region ?? root.children.reduce((acc, c) => unionRegion(acc, regionOf(c)), null) };
     } else if (bv === 'box' && root.boundingVolume.box) {
@@ -1475,7 +1539,8 @@ export async function handleAggregate(req, res, u) {
   }
   const isTileset = u.pathname === '/aggregate/tileset.json';
   const isGeojson = u.pathname === '/aggregate/index.geojson';
-  const isIndex = u.pathname === '/aggregate/index.json' || isGeojson;
+  const isFootprints = u.pathname === '/aggregate/footprints.geojson';
+  const isIndex = u.pathname === '/aggregate/index.json' || isGeojson || isFootprints;
   const isSnapStream = u.pathname === '/aggregate/snap.ndjson';
   if (!isTileset && !isIndex && !isSnapStream) return false;
 
@@ -1588,8 +1653,21 @@ export async function handleAggregate(req, res, u) {
     // exactly what the renderer sees.
     const byUrl = new Map(items.map((it) => [it.url, it]));
     const datasets = [];
+    const outlines = [];
+    // &max_km=<km>: only the datasets up to that wide (twice their radius), those of unknown size left out: the Blender
+    // add-on's own filter (it hides the rest by id on tileset.json), read here by the index answers
+    const maxKm = Number(u.searchParams.get('max_km'));
+    const fits = (t) => !(maxKm > 0) || ((r) => r > 0 && 2 * r <= maxKm * 1000)(t.boundingVolume?.sphere?.[3]);
     (function walk(t, depth = 0) {
-      if (t.content?.uri) {
+      if (t.content?.uri && !fits(t)) { /* wider than max_km */ }
+      else if (t.content?.uri && isFootprints) {
+        // the ground outlines alone: datasets whose root is a sphere (or in a local frame) have none and are left out
+        const it = byUrl.get(t.content.uri) || {};
+        if (t.extras?.footprint) outlines.push({ type: 'Feature', id: it.id ?? idOf(t.content.uri), geometry: t.extras.footprint, properties: {
+          id: it.id ?? idOf(t.content.uri), name: it.name || readableNameFromUrl(t.content.uri), format: it.fmt || '3dtiles', url: t.content.uri,
+          ...(t.extras.heights ? { heights: t.extras.heights } : {}),
+        } });
+      } else if (t.content?.uri) {
         const [x, y, z, r] = t.boundingVolume.sphere;
         const [lon, lat, h0] = ecefToLlh(x, y, z);
         const height = h0 + (t.extras?.snap?.dz ?? 0);          // where the dataset IS once snapped
@@ -1612,6 +1690,12 @@ export async function handleAggregate(req, res, u) {
       }
       for (const c of t.children || []) walk(c, depth + 1);
     })(ts.root);
+    if (isFootprints) {
+      // One Polygon per dataset that has a footprint (RFC 7946, lon/lat degrees, counter-clockwise), the same selection and
+      // filters as index.json (set=, format=, max_km=, hide= …): what a map or the Blender add-on draws beside the markers.
+      await sendJson(req, res, 200, { 'Content-Type': 'application/geo+json', ...(vpc?.headers ?? {}) }, { type: 'FeatureCollection', features: outlines });
+      return true;
+    }
     if (isGeojson) {
       // The same rows as a GeoJSON FeatureCollection (RFC 7946: lon, lat, ellipsoidal height in metres),
       // for a GIS, a map library or a Blender add-on that wants the dataset roots as points.
