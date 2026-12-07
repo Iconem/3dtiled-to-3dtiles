@@ -3,6 +3,7 @@ import type { MDXComponents } from 'mdx/types';
 import { Mermaid } from './mermaid';
 import { GltfLayers } from './gltf-layers';
 import { AppScreen } from './app-screen';
+import { Gallery } from './gallery';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -12,6 +13,7 @@ export function getMDXComponents(components?: MDXComponents) {
     GltfLayers,
     InlineTOC,
     AppScreen,
+    Gallery,
     ...components,
   } satisfies MDXComponents;
 }
