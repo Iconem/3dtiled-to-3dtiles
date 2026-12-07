@@ -392,6 +392,8 @@ it. See [Tileset names](/docs/guide/cli-usage#tileset-names-name).
   ground, is tightened around the footprint and heights when the result is under 80 % of it.
   On a few datasets (km², root box / tile union / geometry): Bologna mesh 9.1 / 7.7 / 7.1, Lota House 447 / 627 / 8.1,
   Taipei buildings – / 303 / 246, Lille 2020 photomesh – / 852 / 758, Aerometrex Denver – / 21.6 / 18.6.
+- **The built-in `opendata` entries** (the RESOURCES.md cities defined in `aggregate-live.js`) carry the same baked
+  `bounds`, kept in `packages/tile-server/opendata-bounds.json` and merged into them by url.
 - **Every `/stream` child of a mosaic opens lazily.** The server never asks a child for
   `cache=hierarchy`, which drains the whole hierarchy before the root answers (measured below), for
   every dataset the client merely sees from afar. The top bar's cache pills reach a mosaic as:

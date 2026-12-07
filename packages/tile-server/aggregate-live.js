@@ -24,6 +24,7 @@
  * `asset.extras.failed` (with the error), so a mosaic of 40 datasets survives one dead host.
  */
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1127,6 +1128,13 @@ const OPEN_DATA = [
   { id: 'agi-hq', provider: "Cesium", country: 'USA', attribution: "© Cesium (AGI)", label: 'AGI Headquarters (US)', url: 'https://pelican-public.s3.amazonaws.com/3dtiles/agi-hq/tileset.json' },
   { id: 'minato', provider: "Project PLATEAU", country: 'JPN', attribution: "© MLIT Japan, Project PLATEAU", label: 'Tokyo Minato-ku LOD4 — PLATEAU (JP)', url: 'https://assets.cms.plateau.reearth.io/assets/99/e2a800-7d75-4d11-94e1-bef604c39d01/13103_minato-ku_pref_2023_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod4/tileset.json' },
 ];
+// Their baked bounds (sphere, GE, footprint, heights: what a manifest entry carries), kept in opendata-bounds.json so
+// the bake script can write them (`node scripts/aggregate-bake-bounds.mjs packages/tile-server/opendata-bounds.json
+// --server=… --fresh`) and terrain viewers read these entries like the others. Merged by url; a missing file is no error.
+try {
+  const baked = new Map(JSON.parse(readFileSync(new URL('./opendata-bounds.json', import.meta.url), 'utf8')).entries.map((e) => [e.url, e.bounds]));
+  for (const d of OPEN_DATA) if (baked.get(d.url)?.sphere) d.bounds = baked.get(d.url);
+} catch { /* unbaked: probed at first use, as before */ }
 
 // Iconem's own public set (`iconem-open`: the datasets of the projects public on app.iconem.com) is NOT here: its URLs
 // are Iconem share links, which stay out of the repository. It lives as a machine-local manifest (iconem-open.json, beside
@@ -1149,8 +1157,9 @@ const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 /**
  * The size split, as terrain viewers do it: one mosaic of the small datasets (a site, a city: footprint under SPLIT_KM on
  * its longer side) and one of the large ones (a region, a country), each defined by a size rule on the baked bounds
- * (aggregate-size.js), not by a copy of the entries. A dataset whose size is unknown (no baked bounds: the RESOURCES.md
- * cities) goes with the small ones, so the two halves always add up to the whole.
+ * (aggregate-size.js), not by a copy of the entries. A dataset whose size is unknown (no baked bounds) goes with the
+ * small ones, so the two halves always add up to the whole. The RESOURCES.md cities (OPEN_DATA, baked in
+ * opendata-bounds.json) are all under 37 km: `world-large` leaves them out by construction.
  */
 const SMALL = { belowKm: SPLIT_KM, unknown: 'keep' };
 const LARGE = { minKm: SPLIT_KM };
