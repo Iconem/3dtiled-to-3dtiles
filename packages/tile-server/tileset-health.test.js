@@ -249,7 +249,7 @@ test('proxy: a tileset served through /proxy is repaired, and says so in asset.e
   assert.deepEqual(checkTileset(out), []);
   assert.match(out.asset.extras.repaired, /ge-nonfinite/);
   assert.match(out.asset.extras.repaired, /ge-zero-nonleaf/);
-  assert.equal(out.root.children[0].children[0].content.uri, '/proxy?url=' + encodeURIComponent('https://src.example/t/a.glb'));
+  assert.equal(out.root.children[0].children[0].content.uri, '/proxy/p/https/src.example/t/a.glb');   // the extension ends the path (3DTRjs)
 });
 
 test('upgrade route: a tileset upgraded from glTF 1.0 is repaired too (Macao, Helsinki 1915 go through it)', async (t) => {

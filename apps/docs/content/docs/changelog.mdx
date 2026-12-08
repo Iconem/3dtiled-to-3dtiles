@@ -24,8 +24,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
     `world-all` (3,079): 225 datasets with a defect, 9 blocking. Re-baked: Jiuquan and Chiba Makuhari (GE 0 on tiles
     with children), Helsinki 1915 (tiles without a GE), the three Macao meshes, Brisbane textured surface (a child box
     12× its parent). Point_CMTV_WSL1 (an I3S node 112 km underground) cannot be repaired.
-- **Implicit tilesets through `/proxy`** (NRW buildings): templates are proxied as paths (`/proxy/p/<scheme>/<host>/…`),
-  so CesiumJS, which copies the parent's query onto every child request, loads their subtrees again.
+- **Everything under `/proxy` is proxied as a path** (`/proxy/p/<scheme>/<host>/<path>`): implicit templates keep their
+  placeholders and CesiumJS, which copies the parent's query onto every child request, loads NRW's subtrees again;
+  and tiles keep their extension at the end of the path, which 3DTRjs picks its loader by (`/proxy?url=….b3dm` failed
+  with "Cannot read properties of null (reading 'toLowerCase')": every proxied dataset's tiles, Aerometrex's too).
 - **3d.ruhr meshes in 3DTRjs** (Ruhr 3D Mesh 2020 to 2025, through the glTF 1.0 upgrade route): a nested tileset whose
   address has its own query (`tileset.json?id=679`) was handed out as `…tileset.json%3Fid%3D679`, which 3DTRjs took for
   an unknown content type; its 139 Dortmund sub-tilesets never loaded. The tile key now ends in the extension again.

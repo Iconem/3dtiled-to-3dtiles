@@ -113,7 +113,10 @@ function rewriteTree(node, srcUrl) {
     const uri = content.uri ?? content.url;
     if (typeof uri === 'string') {
       const abs = withoutKey(resolveUri(uri, srcUrl));
-      const rewritten = TEMPLATE.test(uri) ? proxyTemplate(abs) : `${proxyPathFor(abs)}?url=${encodeURIComponent(abs)}`;
+      // As a path, every one (proxyTemplate): the source's own path, so its extension, stays the end of the URL's path.
+      // 3DTilesRendererJS picks a tile's loader by that extension (`/proxy?url=…b3dm` failed: "Cannot read properties
+      // of null (reading 'toLowerCase')"), and an implicit template's placeholders must survive.
+      const rewritten = proxyTemplate(abs);
       if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
     }
   }
