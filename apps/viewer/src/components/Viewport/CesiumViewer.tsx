@@ -7,6 +7,7 @@ import type { AssetType } from '@/lib/formats';
 import { defaultSseFor } from '@/lib/utils';
 import { CESIUM_ION_TOKEN } from '@/lib/ion';
 import { useViewerStore } from '@/state/store';
+import { IMAGE_ADJUST_GLSL, adjustUniforms, isIdentityAdjust } from '@/lib/imageAdjust';
 import { pushStoreSettings } from '@/lib/urlSettings';
 import DatasetTooltip, { MARKER_RING_COLOR, markerColor, type TooltipChannel } from './DatasetTooltip';
 import { MARKER_INACTIVE_PX, MARKER_PX } from './ThreeDatasetMarkers';
@@ -79,6 +80,8 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
   const currentTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null);
   const currentTypeRef = useRef<AssetType>('pointcloud');
   const placementBaseRef = useRef<Cesium.Matrix4 | null>(null);
+  /** The side panel's image controls (lib/imageAdjust.ts): a post-process stage, present only off the defaults. */
+  const imageStageRef = useRef<Cesium.PostProcessStage | null>(null);
   const loadGenRef = useRef(0);
   const cropEntityRef = useRef<Cesium.Entity | null>(null);
   const cropHandlesRef = useRef<Cesium.Entity[]>([]);
@@ -379,7 +382,8 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
     if (visibleRef.current) store.getState().setStatus('Cesium ready. Select a preset or enter a tileset.json URL.');
     // The sidebar pushed the terrain before this viewer existed (construction waits a frame).
     void applyTerrainMode(store.getState().terrainMode);
-    cleanupRef.current = () => { cancelAnimationFrame(hoverRaf); handler.destroy(); v.destroy(); viewerRef.current = null; };
+    applyImageAdjust();
+    cleanupRef.current = () => { cancelAnimationFrame(hoverRaf); handler.destroy(); imageStageRef.current = null; v.destroy(); viewerRef.current = null; };
     if (pendingLoadRef.current) {
       const { url, type, opts } = pendingLoadRef.current;
       pendingLoadRef.current = null;
@@ -647,10 +651,40 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
     }, Cesium.ScreenSpaceEventType.LEFT_UP);
   }
 
+  /**
+   * Image controls: one PostProcessStage over the finished frame, with the same maths as 3DTRjs's pass (Cesium's
+   * colour texture already holds display values, as the GLSL expects). Removed again at the defaults, so the plain
+   * frame is Cesium's own. The tileset's brightness CustomShader (applyShadingInternal) is separate and unchanged.
+   */
+  function applyImageAdjust() {
+    const v = getViewer();
+    if (!v) return;
+    const stages = v.scene.postProcessStages;
+    const adj = store.getState().imageAdjust;
+    if (isIdentityAdjust(adj)) {
+      if (imageStageRef.current) { stages.remove(imageStageRef.current); imageStageRef.current = null; }
+    } else if (!imageStageRef.current) {
+      const uniforms = Object.fromEntries(Object.keys(adjustUniforms(adj)).map((k) => [k, () => (adjustUniforms(store.getState().imageAdjust) as any)[k]]));
+      imageStageRef.current = stages.add(new Cesium.PostProcessStage({
+        name: 'viewer_image_adjust',
+        fragmentShader: `uniform sampler2D colorTexture;
+in vec2 v_textureCoordinates;
+${IMAGE_ADJUST_GLSL}
+void main() {
+  vec4 c = texture(colorTexture, v_textureCoordinates);
+  out_FragColor = vec4(imageAdjust(clamp(c.rgb, 0.0, 1.0)), c.a);
+}`,
+        uniforms,
+      })) as Cesium.PostProcessStage;
+    }
+    v.scene.requestRender();
+  }
+
   // Re-draw crop box whenever the store's crop bbox changes externally (e.g. numeric inputs).
   useEffect(() => {
     const unsub = store.subscribe((s, prev) => {
       if (s.crop !== prev.crop) updateCropBoxInternal();
+      if (s.imageAdjust !== prev.imageAdjust) applyImageAdjust();
     });
     return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps

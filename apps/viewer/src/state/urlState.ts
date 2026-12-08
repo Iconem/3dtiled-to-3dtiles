@@ -82,6 +82,12 @@ const urlStateParsers = {
   edls: parseAsString.withDefault(''),
   shadeless: parseAsString.withDefault(''),
   brightness: parseAsString.withDefault(''),
+  // manual image controls (lib/imageAdjust.ts): exposure, brightness offset, contrast, saturation, gamma
+  iexp: parseAsString.withDefault(''),
+  ibri: parseAsString.withDefault(''),
+  icon: parseAsString.withDefault(''),
+  isat: parseAsString.withDefault(''),
+  igam: parseAsString.withDefault(''),
 };
 
 /** One hook, one URL sync — everything in the "shareable" slice. */

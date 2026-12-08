@@ -303,8 +303,14 @@ The side panel's settings are in the address bar too, so a link opens with them 
 `zauto=1|0` (the ground snap, counted as the user's choice), `clearance=`, `globe=`, `collision=`, `tbehind=` (terrain
 behind data), `fov=`, `ortho=`, `sse=`, `asset=` (show asset), `material=` (default, xray, wireframe, features),
 `xray=` (its opacity), `pcolor=` (rgb, color, height), `color=#rrggbb`, `psize=`, `pshape=` (square, round, sphere),
-`adaptive=`, `edl=`, `edls=`, `shadeless=`, `brightness=`. A value equal to the default is left out, so a plain link
-stays plain (`lib/urlSettings.ts`).
+`adaptive=`, `edl=`, `edls=`, `shadeless=`, `brightness=`, and the *Image* controls `iexp=` (exposure, stops), `ibri=`
+(brightness, added), `icon=` (contrast), `isat=` (saturation), `igam=` (gamma). A value equal to the default is left
+out, so a plain link stays plain (`lib/urlSettings.ts`).
+
+The *Image* section adjusts the whole 3D view, the same way in both renderers: exposure in linear light, then
+brightness, contrast, saturation and gamma on the displayed values. 3DTRjs draws the frame once more through a
+full-screen pass, CesiumJS through a post-process stage; at the defaults neither runs, so the view is unchanged until
+a slider moves. *Reset* puts all five back; a double-click on a label resets that one.
 
 ### Buildings 🏢
 

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useUrlState } from '@/state/urlState';
 import { useViewerStore } from '@/state/store';
 import type { ViewerHandle } from '@/lib/viewer-handle';
+import { clampAdjust } from '@/lib/imageAdjust';
 
 type ViewerStore = ReturnType<typeof useViewerStore.getState>;
 
@@ -58,6 +59,8 @@ const SETTINGS: Setting[] = [
   number('edls', (s) => s.edlStrength, (s, v) => s.setEdlStrength(v)),
   flag('shadeless', (s) => s.shadeless, (s, v) => s.setShadeless(v)),
   number('brightness', (s) => s.brightness, (s, v) => s.setBrightness(v)),
+  ...([['iexp', 'exposure'], ['ibri', 'brightness'], ['icon', 'contrast'], ['isat', 'saturation'], ['igam', 'gamma']] as const)
+    .map(([key, k]) => number(key, (s) => s.imageAdjust[k], (s, v) => s.setImageAdjust({ [k]: clampAdjust(k, v) }))),
 ];
 export const URL_SETTING_KEYS = SETTINGS.map((x) => x.key);
 

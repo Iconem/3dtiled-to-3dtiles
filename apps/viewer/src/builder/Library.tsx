@@ -398,12 +398,13 @@ export default function Library({ importUrl }: { importUrl: string | null }) {
                 return (
                   <label key={s.key} className="flex items-center gap-1.5 text-xs" title={('title' in s ? s.title : '') + (c?.note ? `\n${c.note}` : '')} data-testid="source-option" data-key={s.key}>
                     <Checkbox checked={on} onCheckedChange={(v) => toggleSource(s.key, v === true)} className="size-3.5" />
+                    {/* the set's dataset count first (live from demo.json, or the rows loaded), then its name */}
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {n != null && s.count != null && n !== s.count ? `${n.toLocaleString('en-US')}/${s.count.toLocaleString('en-US')}` : (n ?? s.count)?.toLocaleString('en-US') ?? ''}
+                    </span>
                     <span className="min-w-0 flex-1 truncate">{s.label}{s.local && <span className="text-muted-foreground"> · local</span>}</span>
                     {c?.loading && on && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
                     {c?.error && <TriangleAlert className="size-3 text-destructive" />}
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {n != null && s.count != null && n !== s.count ? `${n}/${s.count}` : n ?? s.count ?? ''}
-                    </span>
                   </label>
                 );
               })}
@@ -531,8 +532,9 @@ function ChipRow({ dim, label, counts, chosen, onToggle }: {
             className={cn('flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
               on ? 'border-sky-400 bg-sky-500/25' : 'hover:bg-accent', !on && !n && 'opacity-50')}>
             {dim === 'format' && <Dot format={v} />}
+            {dim === 'set' && <span className="text-muted-foreground tabular-nums">{n.toLocaleString('en-US')}</span>}
             <span className="truncate">{v || `(no ${label})`}</span>
-            <span className="text-muted-foreground tabular-nums">{n}</span>
+            {dim !== 'set' && <span className="text-muted-foreground tabular-nums">{n}</span>}
           </button>
         );
       })}

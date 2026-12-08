@@ -564,7 +564,7 @@ export default function AggregateSearch({ activeHandleRef, renderer }: {
                     title={`${src.label}: ${src.all.length} datasets, ${shown} shown — click to ${on ? 'hide' : 'show'} them all`}
                     className={`flex items-center gap-1 rounded-full border px-2 py-0.5 ${on ? 'bg-accent' : 'opacity-50'}`}>
                     <Dot color={colorMode === 'provider' && src.provider ? providerColor(src.provider, providerNames) : undefined} dim={!on} />
-                    {src.label} <span className="text-muted-foreground">{shown}/{src.all.length}</span>
+                    <span className="text-muted-foreground tabular-nums">{shown === src.all.length ? src.all.length.toLocaleString('en-US') : `${shown.toLocaleString('en-US')}/${src.all.length.toLocaleString('en-US')}`}</span> {src.label}
                   </button>
                 );
               })}

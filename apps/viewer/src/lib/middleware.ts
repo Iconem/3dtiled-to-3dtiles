@@ -180,6 +180,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Two mosaics: everything Iconem (a machine-local manifest of share links, so only where the
       // server has it — see TopBar's requiresSet filter), and every open or evaluation dataset from
       // outside Iconem. Sub-selections (Angkor, Mes Aynak, one format …) are the picker's job.
+      // No dataset counts in these labels: TopBar prefixes each pill with its set's live count from demo.json.
       { id: 'agg-iconem-all', label: '🧩 Iconem — all formats', type: 'pointcloud', url: agg('set=iconem&nest=geodetic'), requiresSet: 'iconem' },
       // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
       // shown only where the server has it and the full manifest is absent.
@@ -191,8 +192,8 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
-      { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (103: Tokyo, Shizuoka, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
-      { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide (115, ArcGIS Online)', type: 'splat', url: agg('set=splats-world&nest=geodetic') },
+      { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (Tokyo, Shizuoka, Yamanashi, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
+      { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide', type: 'splat', url: agg('set=splats-world&nest=geodetic') },
     ];
   }
   if (p.selectedFormat === 'bing' || p.selectedFormat === 'google') {
