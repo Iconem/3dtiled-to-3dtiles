@@ -114,8 +114,9 @@ test('the cities set hands out the upgrade URL for Lyon 2023 and Luxembourg 2020
   const lyon = 'https://data.grandlyon.com/files/grandlyon/2023/mesh/tileset.json';
   const lux = 'https://acts3.geoportail.lu/3d-data/3d-tiles/mesh3D/mesh3D_2020_v2/Cesium/tileset.json';
   const find = (src) => sel.items.find((it) => it.url.includes(encodeURIComponent(src)) || it.url === src);
-  assert.equal(find(lyon).url, upgradeUrlFor(lyon, 'http://localhost:3001'));
-  assert.equal(find(lux).url, upgradeUrlFor(lux, 'http://localhost:3001'));
+  // `&r=`: the baked radius, for the GE cap (tileset-health.js)
+  assert.equal(find(lyon).url.replace(/&r=\d+$/, ''), upgradeUrlFor(lyon, 'http://localhost:3001'));
+  assert.equal(find(lux).url.replace(/&r=\d+$/, ''), upgradeUrlFor(lux, 'http://localhost:3001'));
   assert.ok(!/3dtiles-tools/.test(byName.get('Helsinki photomesh 2024')));
   // the id (what &hide= names) stays the one of the source URL
   assert.equal(find(lyon).id, agg.selectChildren(req, new URL(`http://localhost:3001/aggregate/tileset.json?url=${encodeURIComponent(lyon)}`), sets).items[0].id);

@@ -106,23 +106,48 @@ export function proxyPathSource(u) {
   return `${m[1]}://${m[2]}${m[3] || '/'}${q ? `?${q}` : ''}`;
 }
 
-function rewriteTree(node, srcUrl) {
+/**
+ * `/proxy/d/<r>/<scheme>/<host>/<path>`: a dataset whose host sends CORS, of which only the tileset JSON needs us (the
+ * repairs and the GE cap of tileset-health.js). Its tiles keep their own address on their own host (no tile traffic
+ * through this server); a nested tileset comes back the same way, with the same `r` (the dataset's radius). Path only,
+ * no query of ours: CesiumJS copies a tileset's query onto every child request, which would reach the tiles' host.
+ */
+export const PROXY_DIRECT_PREFIX = '/proxy/d/';
+export function proxyDirectPath(abs, r) {
+  const m = /^(https?):\/\/([^/?#]+)([^?#]*)$/i.exec(String(abs));
+  return m ? `${PROXY_DIRECT_PREFIX}${r > 0 ? Math.round(r) : 0}/${m[1].toLowerCase()}/${m[2]}${m[3] || '/'}` : null;
+}
+/** { url, r } for a /proxy/d/ path, or null. */
+export function proxyDirectSource(u) {
+  if (!u.pathname.startsWith(PROXY_DIRECT_PREFIX)) return null;
+  const m = /^(\d+)\/(https?)\/([^/]+)(\/.*)?$/i.exec(u.pathname.slice(PROXY_DIRECT_PREFIX.length));
+  return m ? { url: `${m[2]}://${m[3]}${m[4] || '/'}`, r: Number(m[1]) } : null;
+}
+
+function rewriteTree(node, srcUrl, capR = null, direct = false) {
   if (!node || typeof node !== 'object') return;
   const content = node.content;
   if (content && typeof content === 'object') {
     const uri = content.uri ?? content.url;
-    if (typeof uri === 'string') {
+    if (typeof uri === 'string' && direct) {
+      // /proxy/d/: a nested tileset through it again, a tile at its own address
+      const abs = resolveUri(uri, srcUrl);
+      const nested = /\.json$/i.test(abs.split(/[?#]/)[0]);
+      const rewritten = !nested ? abs : proxyDirectPath(abs, capR) ?? withCap(proxyTemplate(withoutKey(abs)), capR);
+      if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
+    } else if (typeof uri === 'string') {
       const abs = withoutKey(resolveUri(uri, srcUrl));
       // As a path, every one (proxyTemplate): the source's own path, so its extension, stays the end of the URL's path.
       // 3DTilesRendererJS picks a tile's loader by that extension (`/proxy?url=…b3dm` failed: "Cannot read properties
       // of null (reading 'toLowerCase')"), and an implicit template's placeholders must survive.
-      const rewritten = proxyTemplate(abs);
+      // a nested tileset is capped with the DATASET's radius (`r`), not its own root's (Macao's nested roots are 4× larger)
+      const rewritten = withCap(proxyTemplate(abs), /\.json$/i.test(abs.split(/[?#]/)[0]) ? capR : null);
       if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
     }
   }
   const sub = node.implicitTiling?.subtrees;
-  if (sub && typeof sub.uri === 'string') sub.uri = proxyTemplate(withoutKey(resolveUri(sub.uri, srcUrl)));
-  for (const c of node.children || []) rewriteTree(c, srcUrl);
+  if (sub && typeof sub.uri === 'string') sub.uri = direct ? resolveUri(sub.uri, srcUrl) : proxyTemplate(withoutKey(resolveUri(sub.uri, srcUrl)));
+  for (const c of node.children || []) rewriteTree(c, srcUrl, capR, direct);
 }
 
 /**
@@ -132,14 +157,18 @@ function rewriteTree(node, srcUrl) {
  * Aerometrex previews). A tileset goes through `/proxy/tileset.json`; a tile keeps `/proxy` (its magic bytes say
  * what it is). Both paths answer the same.
  */
+/** `r=<metres>`, the dataset's radius the GE cap uses (tileset-health.js), on a proxied nested tileset's address. */
+export const withCap = (url, r) => (r > 0 ? `${url}${url.includes('?') ? '&' : '?'}r=${Math.round(r)}` : url);
+
 export const PROXY_TILESET_PATH = '/proxy/tileset.json';
 export const PROXY_PATH_PREFIX = '/proxy/p/';
 export const proxyPathFor = (abs) => (/\.json$/i.test(String(abs).split(/[?#]/)[0]) ? PROXY_TILESET_PATH : '/proxy');
 
 export async function handleProxy(req, res, u) {
-  const fromPath = proxyPathSource(u);
-  if (u.pathname !== '/proxy' && u.pathname !== PROXY_TILESET_PATH && !fromPath) return false;
-  const url = fromPath ? withoutKey(fromPath) : u.searchParams.get('url') && withoutKey(u.searchParams.get('url'));
+  const direct = proxyDirectSource(u);
+  const fromPath = direct ? null : proxyPathSource(u);
+  if (u.pathname !== '/proxy' && u.pathname !== PROXY_TILESET_PATH && !fromPath && !direct) return false;
+  const url = direct ? direct.url : fromPath ? withoutKey(fromPath) : u.searchParams.get('url') && withoutKey(u.searchParams.get('url'));
   if (!url) { sendErr(res, 400, 'missing ?url=<source URL>'); return true; }
   if (!/^https?:\/\//i.test(url)) { sendErr(res, 400, 'url must be absolute http(s)'); return true; }
 
@@ -155,13 +184,15 @@ export async function handleProxy(req, res, u) {
         // Every tileset served here is repaired (tileset-health.js; nothing changes on a sound one): a non-finite or
         // MAX_VALUE GE, a planet-sized or NaN volume, a GE-0 parent… The mosaic routes the datasets the bake found
         // broken through here (aggregate-live childUrlFor, `bounds.repair`). What was changed is said in asset.extras.
-        const fixed = repairTileset(json);
+        // `r`: the dataset's radius for the GE cap (the mosaic's bake knows it; a nested tileset gets its parent's)
+        const capR = direct ? direct.r : Number(u.searchParams.get('r'));
+        const fixed = repairTileset(json, { capRadius: capR > 0 ? capR : 'root' });
         if (fixed.repairs.length) {
           json = fixed.tileset;
           json.asset.extras = { ...(json.asset.extras || {}), repaired: summarise(fixed.repairs) };
           console.warn(`[proxy] repaired ${sourceName(url) || 'tileset'}: ${summarise(fixed.repairs)}`);
         }
-        rewriteTree(json.root, url);
+        rewriteTree(json.root, url, fixed.capRadius, !!direct);
         // `&name=` is ours: it is read here and never part of `url`, the only thing the upstream host is asked.
         // Else the upstream tileset's own name, else a readable piece of its address (never a share-link token).
         stampName(json, firstName(nameParam(u.searchParams), tilesetOwnName(json), sourceName(url), formatName()));

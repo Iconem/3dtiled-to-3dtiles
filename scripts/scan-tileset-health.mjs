@@ -103,6 +103,9 @@ async function scan(row) {
   if (r.status !== 200 || !r.body?.root) { out.error = r.status ? `root HTTP ${r.status}` : `root ${r.error}`; return out; }
   add('root', checkTileset(r.body, { maxDepth: DEPTH }));
   out.repairable = repairTileset(r.body, { maxDepth: DEPTH }).repairs.length;
+  // tiles whose GE the cap (16 × the radius) would still bring down in what this URL serves: 0 once the mosaic
+  // hands the dataset out through the repairing /proxy
+  out.capped = repairTileset(r.body, { maxDepth: DEPTH, capRadius: 'root' }).repairs.filter((x) => x.code === 'ge-cap').length;
   const base = r.finalUrl || rootUrl;
   // implicit: the root subtree must exist
   const imp = r.body.root.implicitTiling;
@@ -143,15 +146,17 @@ for (const r of results) for (const code of new Set(r.issues.map((i) => i.code))
 const offenders = results.filter((r) => r.issues.length);
 const blockingOf = (r) => r.issues.filter((i) => i.code === 'external-unreadable' || isBlocking(i));
 const blocked = results.filter((r) => blockingOf(r).length);
+const capped = results.filter((r) => r.capped > 0);
 const md = [
   `# Tileset health scan — ${new Date().toISOString()}`, '',
-  `Server ${SERVER}, sets ${SETS.join(', ')}, depth ${DEPTH}. ${results.length} datasets, ${offenders.length} with at least one defect, ${blocked.length} with a defect that stops finer tiles from loading (blocking), ${results.filter((r) => r.error).length} unreadable.`, '',
+  `Server ${SERVER}, sets ${SETS.join(', ')}, depth ${DEPTH}. ${results.length} datasets, ${offenders.length} with at least one defect, ${blocked.length} with a defect that stops finer tiles from loading (blocking), ${results.filter((r) => r.error).length} unreadable. ${capped.length} served with tiles whose GE is above 16 × the radius (uncapped).`, '',
   '## Patterns', '', '| pattern | blocking | datasets | examples |', '|---|---|---:|---|',
   ...[...byCode.entries()].sort((a, b) => b[1].datasets - a[1].datasets).map(([c, e]) => `| ${c} | ${['ge-child-above', 'ge-root-below', 'replace-empty-root'].includes(c) ? 'no' : c === 'ge-huge' ? 'when it overflows' : c === 'ge-nonfinite' ? 'at a tile' : 'yes'} | ${e.datasets} | ${e.names.slice(0, 4).join('; ').replace(/\|/g, '/')} |`), '',
   '## Blocking', '', '| set | format | name | issues |', '|---|---|---|---|',
   ...blocked.map((r) => `| ${r.set} | ${r.format || ''} | ${(r.name || '').replace(/\|/g, '/')} | ${blockingOf(r).map((i) => `${i.where}:${i.path} ${i.code}`).join('; ').replace(/\|/g, '/').slice(0, 400)} |`), '',
   '## All offenders', '', '| set | format | name | issues |', '|---|---|---|---|',
   ...offenders.map((r) => `| ${r.set} | ${r.format || ''} | ${(r.name || '').replace(/\|/g, '/')} | ${r.issues.map((i) => `${i.where}:${i.path} ${i.code}${i.detail !== undefined ? ` (${JSON.stringify(i.detail)})` : ''}`).join('; ').replace(/\|/g, '/').slice(0, 400)} |`),
+  '', '## Served uncapped (GE above 16 × the radius)', '', ...capped.map((r) => `- ${r.name || r.url}: ${r.capped} tiles`),
   '', '## Unreadable', '', ...results.filter((r) => r.error).map((r) => `- ${r.name || r.url}: ${r.error}`), '',
 ].join('\n');
 await fs.writeFile(path.join(OUT, 'summary.md'), md);

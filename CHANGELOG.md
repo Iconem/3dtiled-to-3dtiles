@@ -53,6 +53,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   143 placed wrong (roots inside the planet, no georeference), 85 already vetted out by the earlier import, 44 index
   items over 4°, 43 packages. Scripts and the drop list in `scripts/photomesh-search/esri-catalogue/` (the raw crawl and probes, 17 MB, are not committed).
 
+### Fixed — 2026-12-08 (geometric error cap, Brisbane, starved views)
+- **Geometric errors are capped at 16 × the radius** in the repairing `/proxy` and the glTF 1.0 upgrade route: every
+  tile whose GE is above 16 × min(the dataset's radius, its own) is brought down to it (`ge-cap` in
+  `asset.extras.repaired`). Skyline's `1e30` roots, the Ruhr meshes' 2 200 km and Macao's 1 000 km made CesiumJS load
+  them from anywhere on the planet: Macao tiles were drawn in a view of Brisbane, and the Ruhr and Brandenburg meshes
+  took the requests of Macao's own view. The dataset's radius comes from the bake (`&r=` / the path), so a nested
+  tileset is capped like its parent.
+- **`/proxy/d/<radius>/<scheme>/<host>/<path>`**: only the tileset JSON of a repaired dataset goes through the server
+  (repaired, capped); its tiles keep their own address. The mosaic uses it for a repaired dataset whose host sends CORS
+  and whose address has no query; the others keep the full `/proxy`.
+- **Brisbane draws again in CesiumJS** (24 tiles at 2 km, 0 before). Its ten empty levels end in GE 2 m over 2.4 km
+  leaves, so the leaves only loaded within ~90 m. New pattern `ge-empty-small`: an empty tile with children, and no
+  content above it, whose GE is below radius / 64 is raised to radius / 8 (blocking, repaired by the server, refused
+  by nothing). A sparse octree's empty octants under drawn parents (COPC under `/stream`) are not flagged. 3DTRjs
+  still draws nothing there: its page dies on the 56 MB leaves.
+- **Bake**: `--repairs` re-reads the tree of kept entries and updates only `bounds.repair`; 140 entries re-marked
+  (133 `ge-cap`, 7 `ge-empty-small`: Brisbane, swissTLM3D, Bremen LoD1, Basel 2026, Lucerne, Odaiba, Sabae).
+- **`check-viewer-views`**: CesiumJS's `numberOfTilesWithContentReady` was reported as `failed`; now `contentReady`.
+  `scripts/scan-tileset-health.mjs` also lists datasets still served uncapped.
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.

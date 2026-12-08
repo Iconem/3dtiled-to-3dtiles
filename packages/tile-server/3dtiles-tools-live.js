@@ -232,18 +232,21 @@ async function fetchUpstream(url) {
 }
 
 /** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1, as text. */
-async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
+async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o, capR = null) {
   let obj = await (await fetchUpstream(tilesetUrl)).json();
   if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
   // repaired as /proxy repairs (tileset-health.js): aggregate members needing both go through here only (Macao's
   // MAX_VALUE GE, Helsinki 1915's tiles without a GE)
-  const fixed = obj?.root ? repairTileset(obj) : null;
+  // and its GEs capped at 16 × the dataset's radius (`r`, else its root's), as /proxy does
+  const fixed = obj?.root ? repairTileset(obj, { capRadius: capR > 0 ? capR : 'root' }) : null;
   if (fixed?.repairs.length) {
     obj = fixed.tileset;
     obj.asset = { ...(obj.asset || {}), extras: { ...(obj.asset?.extras || {}), repaired: summarise(fixed.repairs) } };
   }
   if (obj.asset) obj.asset.version = '1.1';
-  const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}`;
+  // a nested tileset is capped with the DATASET's radius, carried as `r` (Macao's nested roots are 4× larger)
+  const r = fixed?.capRadius;
+  const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}${r > 0 ? `&r=${Math.round(r)}` : ''}`;
   rewriteContentUris(obj.root, (uri) => wrap(uri, `tool=upgrade&${baseParam}`));
   return JSON.stringify(finish(obj));
 }
@@ -283,11 +286,12 @@ async function serveUpgradeTileset(u, res, req) {
   if (!dir && !url) { res.writeHead(400, CORS_ERR); res.end(JSON.stringify({ error: 'missing ?dir= or ?url=' })); return; }
   if (url) {
     let ownName = null;
-    await sendUpgradedJson(req, res, `upgrade\nroot\n${url}`, nameParam(u.searchParams), async () => ({
+    const capR = Number(u.searchParams.get('r')) || null;
+    await sendUpgradedJson(req, res, `upgrade\nroot\n${url}\n${capR ?? ''}`, nameParam(u.searchParams), async () => ({
       text: await upgradedTilesetText(url, wrapTileUri, (obj) => {
         ownName = firstName(tilesetOwnName(obj), sourceName(url), formatName());
         return stampName(obj, NAME_SLOT);
-      }),
+      }, capR),
       get name() { return ownName; },
     }));
     return;
@@ -323,7 +327,8 @@ async function serveUpgradeTile(relPathRaw, u, res, req) {
     // transform selected — only the ROOT tileset was ever actually being upgraded.
     if (ext === '.json') {
       const tilesetUrl = resolveTileUri(relPath, url);
-      await sendUpgradedJson(req, res, `upgrade\nnested\n${tilesetUrl}`, null, async () => ({ text: await upgradedTilesetText(tilesetUrl, wrapNestedTileUri), name: null }));
+      const capR = Number(u.searchParams.get('r')) || null;
+      await sendUpgradedJson(req, res, `upgrade\nnested\n${tilesetUrl}\n${capR ?? ''}`, null, async () => ({ text: await upgradedTilesetText(tilesetUrl, wrapNestedTileUri, undefined, capR), name: null }));
       return;
     }
     const tileUrl = resolveTileUri(relPath, url);

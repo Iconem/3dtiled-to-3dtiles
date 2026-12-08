@@ -62,7 +62,7 @@ const EVAL_CESIUM = (settle) => `(async () => {
   const nameOf = (t) => { for (let x = t; x; x = x.parent) { const m = x.metadata; try { if (m && m.class?.id === 'dataset') return (m.getPropertyBySemantic?.('NAME') ?? m.getProperty?.('name')) + ' [' + (m.getProperty?.('format') || '3dtiles') + ']'; } catch {} } return null; };
   const perDataset = {}; let visible = 0;
   for (const ts of sets) for (const t of ts._selectedTiles || []) { visible++; const d = nameOf(t) || '(no dataset)'; perDataset[d] = (perDataset[d] || 0) + 1; }
-  const st = sets.map((ts) => ({ loaded: ts.statistics?.numberOfLoadedTilesTotal, pending: ts.statistics?.numberOfPendingRequests, processing: ts.statistics?.numberOfTilesProcessing, selected: ts._selectedTiles?.length, failed: ts.statistics?.numberOfTilesWithContentReady }));
+  const st = sets.map((ts) => ({ loaded: ts.statistics?.numberOfLoadedTilesTotal, pending: ts.statistics?.numberOfPendingRequests, processing: ts.statistics?.numberOfTilesProcessing, selected: ts._selectedTiles?.length, contentReady: ts.statistics?.numberOfTilesWithContentReady }));
   return JSON.stringify({ renderer: 'cesium', visible, perDataset, stats: st, loadErrors: errors.slice(0, 40), loadErrorCount: errors.length, href: location.href });
 })()`;
 
