@@ -34,7 +34,7 @@ import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
-import { PROXY_TILESET_PATH } from './proxy-live.js';
+import { PROXY_TILESET_PATH, proxyDirectPath } from './proxy-live.js';
 import { repairTileset, isBlocking, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
@@ -303,7 +303,9 @@ const childInfo = ttlCache(async (url) => {
   // are looked at (one for /stream's depth=0). `repair` lists what was changed: the dataset is then handed out through
   // the repairing /proxy (childUrlFor), so the renderer reads the repaired tree too, not only the mosaic leaf. Only the
   // defects that stop finer tiles from loading count (isBlocking): Skyline's 1e30 roots stay direct.
-  const { tileset: ts, repairs, unrepaired } = repairTileset(raw, { maxDepth: 2 });
+  // `ge-cap` (16 × the radius, tileset-health.js) counts too: Skyline's 1e30 roots and the Ruhr meshes' 2 200 km GEs
+  // made CesiumJS load them from anywhere on the planet, which starved the views around them (NRW).
+  const { tileset: ts, repairs, unrepaired } = repairTileset(raw, { maxDepth: 2, capRadius: 'root' });
   const root = ts.root || {};
   const sphere = sphereToParent(sphereOfVolume(root.boundingVolume || {}), root.transform, !!root.boundingVolume?.region);
   // The reference tile's GE gates when the renderer LOADS the child tileset, so it has to mean "the
@@ -318,7 +320,7 @@ const childInfo = ttlCache(async (url) => {
   const ground = groundOfVolume(root.boundingVolume, root.transform);
   const codes = (list) => [...new Set(list.map((i) => i.code))];
   return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
-    ...(repairs.some(isBlocking) ? { repair: codes(repairs.filter(isBlocking)) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
+    ...(repairs.some(servedRepaired) ? { repair: codes(repairs.filter(servedRepaired)) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
 // ── &native=1: leaves a renderer may load in their SOURCE format ─────────────────────────────────
@@ -953,7 +955,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
     const fixes = [...(repair || [])];
     const num = (v) => (!Number.isFinite(v) ? String(v ?? null) : Math.abs(v) >= 1e6 ? v.toExponential(2) : String(+v.toFixed(2)));
     if (leafGe !== geometricError) fixes.push(`leaf GE ${num(geometricError)} → ${num(leafGe)}`);
-    if (fixes.length) repaired.push({ url: urls[i], repairs: fixes, ...(repair?.length ? { servedRepaired: /\/(proxy|3dtiles-tools)\/tileset\.json\?/.test(urls[i]) } : {}) });
+    if (fixes.length) repaired.push({ url: urls[i], repairs: fixes, ...(repair?.length ? { servedRepaired: /\/(proxy|3dtiles-tools)\/tileset\.json\?|\/proxy\/d\//.test(urls[i]) } : {}) });
     const props = metadataProperties(labels[urls[i]]);
     children.push({
       boundingVolume: { sphere },
@@ -1357,6 +1359,9 @@ async function loadLocalSets() {
  * a .copc.laz) are not 3D Tiles, so they are wrapped through THIS server's /stream — absolute, since
  * the child URI is resolved by the client, not by us.
  */
+/** A repair the mosaic hands a dataset out through /proxy for: one that stops finer tiles from loading, or the GE cap. */
+const servedRepaired = (r) => isBlocking(r) || r.code === 'ge-cap';
+
 function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   const fmt = entry.format || '3dtiles';
   // `proxy`: a host that sends no CORS (Aerometrex). /proxy is tileset-aware — it rewrites every child
@@ -1364,12 +1369,17 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   // `upgrade`: tiles in glTF 1.0, which cesium-native refuses ("Only binary glTF version 2 is supported"): handed out
   // through /3dtiles-tools?tool=upgrade, which serves them as glTF 2.0. It fetches as /proxy does (key, Referer) and
   // answers with open CORS, so it takes the source URL even for a proxied entry. scripts/aggregate-probe-gltf.mjs sets it.
-  if (fmt === '3dtiles' && entry.upgrade) return upgradeUrlFor(entry.url, origin);
+  // `r`: the dataset's radius from the bake, for the GE cap both routes apply (tileset-health.js repairTileset)
+  const capR = entry.bounds?.sphere?.[3] > 0 ? Math.round(entry.bounds.sphere[3]) : null;
+  if (fmt === '3dtiles' && entry.upgrade) return upgradeUrlFor(entry.url, origin, capR);
   // A tileset whose address has no `.json` path (an OGC API `…/3dtiles?f=json`) goes through it too: 3DTilesRendererJS
   // recognises an external tileset by that extension only, and fetched it as a binary tile.
   // `bounds.repair`: the bake found defects in the dataset's own tree (tileset-health.js) that stop a renderer from loading
   // finer tiles: the repairing /proxy serves it, so what the renderer reads is the repaired tree.
-  if (fmt === '3dtiles') return entry.proxy || entry.bounds?.repair?.length || !hasJsonPath(entry.url) ? `${origin}${PROXY_TILESET_PATH}?url=${encodeURIComponent(entry.url)}` : entry.url;
+  // A repaired dataset whose host sends CORS and whose address has no query of its own: only its tileset JSON comes
+  // through /proxy/d/ (repaired, capped); its tiles stay on their host (proxyDirectPath).
+  if (fmt === '3dtiles' && entry.bounds?.repair?.length && !entry.proxy && hasJsonPath(entry.url) && !/[?#]/.test(entry.url)) return `${origin}${proxyDirectPath(entry.url, capR)}`;
+  if (fmt === '3dtiles') return entry.proxy || entry.bounds?.repair?.length || !hasJsonPath(entry.url) ? `${origin}${PROXY_TILESET_PATH}?url=${encodeURIComponent(entry.url)}${capR ? `&r=${capR}` : ''}` : entry.url;
   // `crs`: for point clouds whose file declares none (flai's COPC overviews).
   // `lon`/`lat` (+ `alt`, `heading`): placement for clouds in a LOCAL frame (Open Heritage 3D's TLS
   // scans) — /stream's own &lon=&lat= placement, which a real georeference always overrides.
@@ -1385,8 +1395,8 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
 const hasJsonPath = (url) => { try { return /\.json$/i.test(new URL(url).pathname); } catch { return true; } };
 
 /** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
-export function upgradeUrlFor(url, origin) {
-  return `${origin}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(url)}`;
+export function upgradeUrlFor(url, origin, capR = null) {
+  return `${origin}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(url)}${capR ? `&r=${capR}` : ''}`;
 }
 
 /** Source format of an ad-hoc ?url= child: this server's /stream URLs say so; anything else is 3D Tiles. */

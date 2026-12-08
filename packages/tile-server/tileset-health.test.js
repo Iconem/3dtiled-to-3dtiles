@@ -218,7 +218,11 @@ test('mosaic: a dataset whose bake found defects is handed out through the repai
   const o = 'http://h';
   const src = 'https://x.example/t/tileset.json';
   assert.equal(__test.childUrlFor({ format: '3dtiles', url: src, bounds: { sphere: [1, 2, 3, 4] } }, o), src);
-  assert.equal(__test.childUrlFor({ format: '3dtiles', url: src, bounds: { sphere: [1, 2, 3, 4], repair: ['ge-huge'] } }, o), `${o}/proxy/tileset.json?url=${encodeURIComponent(src)}`);
+  // a host with CORS, an address without a query: only the JSON through /proxy/d/<radius>/ (the tiles stay on their host)
+  assert.equal(__test.childUrlFor({ format: '3dtiles', url: src, bounds: { sphere: [1, 2, 3, 4], repair: ['ge-huge'] } }, o), `${o}/proxy/d/4/https/x.example/t/tileset.json`);
+  // a host without CORS (`proxy`), or a query of its own: the whole tree through /proxy, with the radius as `r`
+  assert.equal(__test.childUrlFor({ format: '3dtiles', url: src, proxy: true, bounds: { sphere: [1, 2, 3, 4], repair: ['ge-cap'] } }, o), `${o}/proxy/tileset.json?url=${encodeURIComponent(src)}&r=4`);
+  assert.equal(__test.childUrlFor({ format: '3dtiles', url: `${src}?v=2`, bounds: { sphere: [1, 2, 3, 4], repair: ['ge-cap'] } }, o), `${o}/proxy/tileset.json?url=${encodeURIComponent(`${src}?v=2`)}&r=4`);
 });
 
 /** Run `fn` with fetch answering `body` (JSON) for every URL. */
@@ -250,6 +254,26 @@ test('proxy: a tileset served through /proxy is repaired, and says so in asset.e
   assert.match(out.asset.extras.repaired, /ge-nonfinite/);
   assert.match(out.asset.extras.repaired, /ge-zero-nonleaf/);
   assert.equal(out.root.children[0].children[0].content.uri, '/proxy/p/https/src.example/t/a.glb');   // the extension ends the path (3DTRjs)
+});
+
+test('proxy /proxy/d/: the JSON repaired and capped with the dataset radius, tiles at their own address, nested tilesets back through it', async () => {
+  const src = ts(tile(sphere(300), 1e30, [
+    tile(sphere(150), 20, undefined, { content: { uri: 'sub/tileset.json' } }),
+    tile(sphere(70), 5, undefined, { content: { uri: 'a.glb?v=1' } }),
+  ]), 1e30);
+  const res = { status: 0, headers: null, body: '', writeHead(s, h) { this.status = s; this.headers = h; }, end(b) { this.body = String(b); } };
+  // the mosaic's own query (CesiumJS copies it) is not read as anything
+  const u = new URL('http://h/proxy/d/100/https/src.example/t/tileset.json?set=world&url=https%3A%2F%2Fevil.example%2F');
+  let asked = null;
+  const real = globalThis.fetch;
+  globalThis.fetch = async (x) => { asked = String(x); return new Response(JSON.stringify(src), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try { await handleProxy({ headers: {} }, res, u); } finally { globalThis.fetch = real; }
+  assert.equal(asked, 'https://src.example/t/tileset.json');
+  const out = JSON.parse(res.body);
+  assert.equal(out.root.geometricError, 16 * 100);                       // capped with r = 100, not the root's 300
+  assert.match(out.asset.extras.repaired, /ge-cap/);
+  assert.equal(out.root.children[0].content.uri, '/proxy/d/100/https/src.example/t/sub/tileset.json');
+  assert.equal(out.root.children[1].content.uri, 'https://src.example/t/a.glb?v=1');   // a tile: straight to its host
 });
 
 test('upgrade route: a tileset upgraded from glTF 1.0 is repaired too (Macao, Helsinki 1915 go through it)', async (t) => {
@@ -352,4 +376,38 @@ test('glTF 1.0 primitive with a textured material but no UVs (Macao): it gets th
   assert.equal(withUv.material, 'm');                                   // the textured primitive keeps its material
   assert.equal(json.materials.m.values.diffuse, 't');
   assert.equal(dropTexturesWithoutUvs({ meshes: {} }), false);
+});
+
+test('GE cap (Macao 1e6 m on 21 km, Skyline 1e30): every tile above 16 × min(dataset radius, its own) is brought down', () => {
+  const sph = (r) => ({ sphere: [0, 0, 6378137, r] });
+  const ts = { asset: { version: '1.0' }, geometricError: 1e30, root: { boundingVolume: sph(20000), geometricError: 1e30, refine: 'REPLACE', children: [
+    { boundingVolume: sph(2000), geometricError: 9.2e5, content: { uri: 'a.b3dm' }, children: [{ boundingVolume: sph(100), geometricError: 3.5, content: { uri: 'b.b3dm' } }] },
+  ] } };
+  const { tileset, repairs } = repairTileset(ts, { capRadius: 'root' });
+  assert.equal(tileset.root.geometricError, 16 * 20000);
+  assert.equal(tileset.root.children[0].geometricError, 16 * 2000);          // its own radius: the levels stay apart
+  assert.equal(tileset.root.children[0].children[0].geometricError, 3.5);    // a sane GE is left alone
+  assert.equal(tileset.geometricError, 16 * 20000);
+  assert.ok(repairs.some((r) => r.code === 'ge-cap' && r.path === 'root/children/0'));
+  assert.equal(isBlocking({ code: 'ge-cap' }), false);
+  // the dataset's radius from the bake (`r`) wins over a nested root's own, larger one
+  assert.equal(repairTileset(ts, { capRadius: 5000 }).tileset.root.geometricError, 16 * 5000);
+  // no cap asked: as before
+  assert.equal(repairTileset(ts).tileset.root.children[0].geometricError, 9.2e5);
+});
+
+test('empty tiles with a GE far below their size (Brisbane: GE 2 m over 2.4 km leaves) are raised to radius / 8', () => {
+  const sph = (r) => ({ sphere: [0, 0, 6378137, r] });
+  const leaf = (r) => ({ boundingVolume: sph(r), geometricError: 0, content: { uri: 'x.b3dm' } });
+  const ts = { asset: { version: '1.0' }, geometricError: 4, root: { boundingVolume: sph(8000), geometricError: 4, refine: 'REPLACE', children: [
+    { boundingVolume: sph(3000), geometricError: 2, children: [leaf(1500), leaf(1500)] },
+  ] } };
+  assert.ok(checkTileset(ts).some((i) => i.code === 'ge-empty-small' && isBlocking(i)));
+  const { tileset, unrepaired } = repairTileset(ts);
+  assert.equal(tileset.root.children[0].geometricError, 3000 / 8);
+  assert.equal(tileset.root.geometricError, 8000 / 8);
+  assert.equal(unrepaired.length, 0);
+  // a tile WITH content keeps its small GE (it draws something meanwhile)
+  const withContent = structuredClone(ts); withContent.root.children[0].content = { uri: 'p.b3dm' };
+  assert.equal(repairTileset(withContent).tileset.root.children[0].geometricError, 2);
 });

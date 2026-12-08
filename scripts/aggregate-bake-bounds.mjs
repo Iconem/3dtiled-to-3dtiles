@@ -14,6 +14,8 @@
  *                                        `geometry` (the vertices of the topmost tiles with content), or `auto`
  *                                        (the default: tiles, and geometry where the tree gives only spheres or
  *                                        nothing believable). An entry's own `footprintFrom: "geometry"` wins.
+ *     [--repairs]                        re-read the tree of entries whose bounds are kept and update only their
+ *                                        `repair` (what the mosaic serves through the repairing /proxy), nothing else
  *     [--only=<regex>]                   only the entries whose name matches
  *     [--format=<regex>]                 only the entries whose format matches (3dtiles when it has none)
  *     [--dry-run]                        report, write nothing
@@ -55,7 +57,7 @@ import { EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS, MAX_RADIUS } from
 const argv = process.argv.slice(2);
 const file = argv.find((a) => !a.startsWith('--'));
 const opt = (n, d) => { const a = argv.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; };
-const fresh = argv.includes('--fresh'), dry = argv.includes('--dry-run');
+const fresh = argv.includes('--fresh'), dry = argv.includes('--dry-run'), repairsOnly = argv.includes('--repairs');
 const refoot = argv.includes('--footprints') ? 'all' : opt('footprints', null);   // 'missing': only entries without one
 const only = opt('only', null) ? new RegExp(opt('only'), 'i') : null;
 const onlyFormat = opt('format', null) ? new RegExp(`^(${opt('format')})$`, 'i') : null;
@@ -201,6 +203,16 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     const e = todo[next++];
     if (!fresh && e.bounds?.sphere) {
       kept++;
+      if (repairsOnly && (e.format || '3dtiles') === '3dtiles') {
+        // only `repair` changes: the sphere, GE, footprint and heights baked before stay as they are
+        const info = await probeEntryBounds(e, server, { fresh: true }).catch((err) => { console.warn(`  failed  ${entryLabel(e)}: ${err.message}`); return null; });
+        if (info) {
+          const was = (e.bounds.repair ?? []).join(', ');
+          if (info.repair?.length) e.bounds.repair = info.repair; else delete e.bounds.repair;
+          const now = (e.bounds.repair ?? []).join(', ');
+          if (now !== was) { repairedN++; console.warn(`  repair  ${entryLabel(e)}: ${was || '(none)'} -> ${now || '(none)'}`); }
+        }
+      }
       // bounds baked before the gate existed: said, not silently kept (re-bake them with --fresh --only=<name>)
       const [bx, by, bz, br] = e.bounds.sphere, d = Math.hypot(bx, by, bz);
       if (![bx, by, bz, br].every(Number.isFinite) || br > MAX_RADIUS || (d > LOCAL_FRAME_RADIUS && d + br < UNDERGROUND_RADIUS))
@@ -245,8 +257,9 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
 }));
 
 // nothing new (every probe failed, as for a set whose key is not on this machine): the file is left as it was
-const changed = baked > 0 || outlined > 0 || rejected > 0 || reheighted > 0 || refused > 0;
-if (changed) manifest[refoot && !baked ? 'footprintsBakedAt' : 'boundsBakedAt'] = new Date().toISOString();
+const boundsChanged = baked > 0 || outlined > 0 || rejected > 0 || reheighted > 0 || refused > 0;
+const changed = boundsChanged || (repairsOnly && repairedN > 0);   // --repairs: `repair` only, no new bake date
+if (boundsChanged) manifest[refoot && !baked ? 'footprintsBakedAt' : 'boundsBakedAt'] = new Date().toISOString();
 if (!dry && changed) await fs.writeFile(file, serialise(manifest));
 console.log(`${todo.length} entries · baked ${baked} · kept ${kept} · failed ${failed} · without georeference ${unplaced} · outlined ${outlined} · outlines rejected ${rejected} · spheres replaced ${resphered} · from geometry ${fromGeometry} · heights fixed ${reheighted} · repaired ${repairedN} · refused ${refused}`
   + ` · ${((performance.now() - t0) / 1000).toFixed(1)} s${dry ? ' (dry run, nothing written)' : changed ? ` → ${file}` : ' (nothing new, file left as it was)'}`);

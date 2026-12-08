@@ -5,6 +5,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 (geometric error cap, Brisbane, starved views)
+- **Geometric errors are capped at 16 × the radius** in the repairing `/proxy` and the glTF 1.0 upgrade route: every
+  tile whose GE is above 16 × min(the dataset's radius, its own) is brought down to it (`ge-cap` in
+  `asset.extras.repaired`). Skyline's `1e30` roots, the Ruhr meshes' 2 200 km and Macao's 1 000 km made CesiumJS load
+  them from anywhere on the planet: Macao tiles were drawn in a view of Brisbane, and the Ruhr and Brandenburg meshes
+  took the requests of Macao's own view. The dataset's radius comes from the bake (`&r=` / the path), so a nested
+  tileset is capped like its parent.
+- **`/proxy/d/<radius>/<scheme>/<host>/<path>`**: only the tileset JSON of a repaired dataset goes through the server
+  (repaired, capped); its tiles keep their own address. The mosaic uses it for a repaired dataset whose host sends CORS
+  and whose address has no query; the others keep the full `/proxy`.
+- **Brisbane draws again.** Its ten empty levels end in GE 2 m over 2.4 km leaves, so the leaves only loaded within
+  ~90 m. New pattern `ge-empty-small`: an empty tile with children whose GE is below radius / 64 is raised to
+  radius / 8 (blocking, repaired by the server, refused by nothing).
+- **Bake**: `--repairs` re-reads the tree of kept entries and updates only `bounds.repair`; 140 entries re-marked
+  (133 `ge-cap`, 7 `ge-empty-small`: Brisbane, swissTLM3D, Bremen LoD1, Basel 2026, Lucerne, Odaiba, Sabae).
+  `scripts/scan-tileset-health.mjs` also lists datasets still served uncapped.
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.
