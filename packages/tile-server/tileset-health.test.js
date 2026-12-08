@@ -311,3 +311,45 @@ test('glTF 1.0 with textures next to the tile (Macao): its external uris are inl
   const plain = Buffer.from(b3dm); plain.writeUInt32LE(2, 32);
   assert.equal(await inlineGltf1Resources(plain, 'https://h.example/x.b3dm', fetcher), plain);
 });
+
+test('glTF 1.0 with UVs packed in one float (Macao): decoded to VEC2 floats with the material centre/extent', async () => {
+  const { unpackAttributes } = await import('./gltf1-inline.js');
+  const vs = 'attribute float a_texcoord0;\nuniform vec4 u_v4TCen_Ext;\nconst float fHALF_SCALAR = 4096.0;\nvoid main(){ v_texcoord0 = DecodeTexCoord(a_texcoord0, u_v4TCen_Ext); }';
+  const body = Buffer.alloc(8);
+  body.writeFloatLE(2048 + 0.5, 0);                // x 0.5, y 0.5 → the centre
+  body.writeFloatLE(4096 * 0.75 + 0.25, 4);        // x 0.75, y 0.25
+  const json = {
+    buffers: { binary_glTF: { byteLength: 8 } },
+    bufferViews: { v: { buffer: 'binary_glTF', byteOffset: 0, byteLength: 8 } },
+    accessors: { t: { bufferView: 'v', byteOffset: 0, byteStride: 4, componentType: 5126, count: 2, type: 'SCALAR' } },
+    shaders: { vs: { type: 35633, uri: `data:text/plain;base64,${Buffer.from(vs).toString('base64')}` } },
+    programs: { p: { vertexShader: 'vs' } },
+    techniques: { k: { program: 'p', attributes: { a_texcoord0: 'tc' }, parameters: { tc: { semantic: 'TEXCOORD_0', type: 5126 }, ce: { type: 35666 } }, uniforms: { u_v4TCen_Ext: 'ce' } } },
+    materials: { m: { technique: 'k', values: { ce: [0.5, 0.5, 0.5, 0.5] } } },
+    meshes: { a: { primitives: [{ attributes: { TEXCOORD_0: 't' }, material: 'm' }] } },
+  };
+  const out = unpackAttributes(json, body);
+  const acc = json.accessors[json.meshes.a.primitives[0].attributes.TEXCOORD_0];
+  assert.equal(acc.type, 'VEC2');
+  const view = json.bufferViews[acc.bufferView];
+  const uv = [0, 1, 2, 3].map((i) => +out.readFloatLE(view.byteOffset + i * 4).toFixed(4));
+  assert.deepEqual(uv, [0.5, 0.5, 0.75, 0.25]);
+  assert.equal(json.buffers.binary_glTF.byteLength, out.length);
+  // no decoder in the shader: left alone
+  assert.equal(unpackAttributes({ ...json, shaders: { vs: { uri: 'data:,void main(){}' } } }, body), null);
+});
+
+test('glTF 1.0 primitive with a textured material but no UVs (Macao): it gets the material without its texture', async () => {
+  const { dropTexturesWithoutUvs } = await import('./gltf1-inline.js');
+  const json = {
+    textures: { t: {} }, techniques: { k: { attributes: { a_normal: 'n' } } },
+    materials: { m: { technique: 'k', values: { diffuse: 't', diffusecolor: [1, 1, 1, 1] } } },
+    meshes: { a: { primitives: [{ attributes: { POSITION: 'p', NORMAL: 'n' }, material: 'm' }, { attributes: { POSITION: 'p', TEXCOORD_0: 'u' }, material: 'm' }] } },
+  };
+  assert.equal(dropTexturesWithoutUvs(json), true);
+  const [noUv, withUv] = json.meshes.a.primitives;
+  assert.deepEqual(json.materials[noUv.material].values, { diffusecolor: [1, 1, 1, 1] });
+  assert.equal(withUv.material, 'm');                                   // the textured primitive keeps its material
+  assert.equal(json.materials.m.values.diffuse, 't');
+  assert.equal(dropTexturesWithoutUvs({ meshes: {} }), false);
+});
