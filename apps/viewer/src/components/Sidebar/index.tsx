@@ -8,6 +8,7 @@ import BasemapSection from './BasemapSection';
 import CameraSection from './CameraSection';
 import TilesetLodSection from './TilesetLodSection';
 import MaterialSection from './MaterialSection';
+import ImageSection from './ImageSection';
 import CropExtractSection from './CropExtractSection';
 import LocalFrameSection from './LocalFrameSection';
 import type { ViewerHandle } from '@/lib/viewer-handle';
@@ -62,6 +63,7 @@ export default function Sidebar({ activeHandleRef }: { activeHandleRef: React.Re
           <CameraSection activeHandleRef={activeHandleRef} />
           <TilesetLodSection activeHandleRef={activeHandleRef} />
           <MaterialSection activeHandleRef={activeHandleRef} />
+          <ImageSection />
           <CropExtractSection activeHandleRef={activeHandleRef} />
           <LocalFrameSection activeHandleRef={activeHandleRef} />
         </div>

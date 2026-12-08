@@ -126,7 +126,7 @@ export default function MaterialSection({ activeHandleRef }: { activeHandleRef: 
             Shadeless (unlit)
           </Label>
           <div className="flex items-center justify-between">
-            <Label className="text-xs">Brightness</Label>
+            <Label className="text-xs" title="Gain on the tileset's own colours (a CustomShader, linear light); 1 = as the tiles carry them. The Image section adjusts the whole view, in both renderers.">Brightness</Label>
             <Input type="number" step={0.1} className="h-7 w-20" value={s.brightness}
               onChange={(e) => { const v = Number(e.target.value) || 1; s.setBrightness(v); h()?.applyShading(s.shadeless, v); }} />
           </div>

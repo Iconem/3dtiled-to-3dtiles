@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (viewer image controls, live set counts)
+- **Image controls** in the viewer's side panel (*Image*, folded by default): exposure, brightness, contrast,
+  saturation and gamma, with a *Reset* button, the same maths in both renderers (3DTRjs: a full-screen pass over the
+  frame; CesiumJS: a post-process stage). Nothing runs at the defaults, so the view is unchanged until a slider moves;
+  CesiumJS's own tileset *Brightness* (1) is separate and unchanged. Kept in the link as `iexp= ibri= icon= isat= igam=`.
+- **Dataset counts lead the aggregate set pills**: `3,372 · World …`, `146 · Gaussian-splat tilesets worldwide`, read
+  live from the tile server's `/aggregate/demo.json` (no prefix while it is unknown). The counts once written into two
+  labels (Japan 103, splats 115, both stale) are gone. The builder's library sources and set chips, and a mosaic's
+  source pills in the search card, show their count first too.
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.

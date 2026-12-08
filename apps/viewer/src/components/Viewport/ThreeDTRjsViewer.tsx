@@ -18,6 +18,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // missing from this package's .d.ts — imported via the namespace + cast to dodge the stale types.
 import * as ThreeTilesPlugins from '3d-tiles-renderer/plugins';
 import { PointCloudEffectsPlugin } from '3d-tiles-renderer/plugins';
+import ThreeImageAdjust from './ThreeImageAdjust';
+import { isIdentityAdjust } from '@/lib/imageAdjust';
 const GeneratedSurfacePlugin = (ThreeTilesPlugins as any).GeneratedSurfacePlugin;
 const TerrariumMeshPlugin = (ThreeTilesPlugins as any).TerrariumMeshPlugin;
 import { WGS84_ELLIPSOID, type TilesRenderer as TilesRendererImpl } from '3d-tiles-renderer';
@@ -824,6 +826,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const imageAdjusting = useViewerStore((s) => !isIdentityAdjust(s.imageAdjust));
   const ktxLoader = useMemo(() => {
     const loader = new KTX2Loader();
     loader.setTranscoderPath(KTX2_TRANSCODER_PATH);
@@ -2528,7 +2531,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       )}
       <CropGizmo tilesRef={tilesRef} pickScene={pickScene} />
       <TilesetGizmo tilesRef={tilesRef} pickScene={pickScene} />
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
+      {/* renderPriority 1 makes drei's Hud draw the scene itself first; while the image pass (ThreeImageAdjust) draws
+          it, the compass waits for that pass (2) and only adds itself on top. */}
+      <GizmoHelper alignment="bottom-right" margin={[60, 60]} renderPriority={imageAdjusting ? 2 : 1}>
         <GizmoViewport />
       </GizmoHelper>
     </>
@@ -2612,6 +2617,7 @@ const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsView
           "hidden brightness multiplier" affecting potree/COPC/mesh content alike. */}
       <Canvas frameloop="demand" flat camera={{ fov: 60, near: 0.1, far: 1e8, position: [0, 0, 1e7] }} gl={{ logarithmicDepthBuffer: true }}>
         <Scene ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} />
+        <ThreeImageAdjust />
       </Canvas>
       <DatasetTooltip channel={tooltipRef} visible={visible} />
     </div>

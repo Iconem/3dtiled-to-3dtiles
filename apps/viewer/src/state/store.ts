@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { AssetType } from '@/lib/formats';
 import { DEFAULT_BASEMAP, type BasemapId } from '@/lib/basemaps';
 import type { TerrainMode } from '@/lib/terrainModes';
+import { IMAGE_IDENTITY, type ImageAdjust } from '@/lib/imageAdjust';
 
 export interface CropBbox {
   w: number; s: number; minH: number; e: number; n: number; maxH: number;
@@ -66,6 +67,8 @@ interface ViewerStore {
   debugMode: 'off' | 'cells' | 'cells-only' | 'tiles';
   shadeless: boolean;
   brightness: number;
+  /** Manual image controls, both renderers (lib/imageAdjust.ts); IMAGE_IDENTITY = no pass at all. */
+  imageAdjust: ImageAdjust;
   fov: number;
   controlMode: 'auto' | 'globe' | 'orbit' | 'env' | 'trackball' | 'fly'; // 3DTRJS only
   // 3DTRJS globe/env controls: roll the camera back to north-up whenever the user is not rotating.
@@ -105,6 +108,7 @@ interface ViewerStore {
   setEdlStrength: (v: number) => void;
   setShadeless: (v: boolean) => void;
   setBrightness: (v: number) => void;
+  setImageAdjust: (patch: Partial<ImageAdjust>) => void;
   setFov: (v: number) => void;
   setControlMode: (v: ViewerStore['controlMode']) => void;
   setTerrainBehind: (v: boolean) => void;
@@ -238,6 +242,7 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   // drew every mesh and cloud 1.6× brighter in linear light (×1.23 on screen), the washed-out Les Invalides of
   // 2026-12-08, measured at a constant 0.81 ratio against 3DTRjs over the whole brightness range.
   brightness: 1,
+  imageAdjust: IMAGE_IDENTITY,
   fov: 60,
   controlMode: 'auto',
   terrainBehind: true,
@@ -252,6 +257,7 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   setEdlStrength: (v) => set({ edlStrength: v }),
   setShadeless: (v) => set({ shadeless: v }),
   setBrightness: (v) => set({ brightness: v }),
+  setImageAdjust: (patch) => set((s) => ({ imageAdjust: { ...s.imageAdjust, ...patch } })),
   setFov: (v) => set({ fov: v }),
   setControlMode: (v) => set({ controlMode: v }),
   setTerrainBehind: (v) => set({ terrainBehind: v }),
