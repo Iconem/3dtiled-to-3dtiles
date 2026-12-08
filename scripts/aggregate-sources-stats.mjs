@@ -124,8 +124,11 @@ function licenceClass(t) {
 
 // ── viewer link ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // The URL the aggregate gives the dataset as a child (aggregate-live.js childUrlFor), on the public middleware.
+/** A Pix4D, DroneDeploy or iTwin share entry (`share`) through a tile server's /vendor route (vendor-share-live.js). */
+const shareUrl = (origin, e) => `${origin}/vendor/${e.share.vendor}/${encodeURIComponent(e.share.id)}/${String(e.share.path).split('/').map(encodeURIComponent).join('/')}`;
 function childUrl(e) {
   const fmt = e.format || '3dtiles';
+  if (fmt === '3dtiles' && e.share) return shareUrl(MIDDLEWARE, e);
   if (fmt === '3dtiles') return e.proxy ? `${MIDDLEWARE}/proxy?url=${encodeURIComponent(e.url)}` : e.url;
   const place = Number.isFinite(e.lon) && Number.isFinite(e.lat)
     ? `&lon=${e.lon}&lat=${e.lat}` + (e.alt != null ? `&alt=${e.alt}` : '') + (e.heading != null ? `&heading=${e.heading}` : '') : '';
@@ -573,13 +576,15 @@ async function crawl(e) {
   const t0 = Date.now();
   if (KEY_HOSTS.has(host)) return { at: new Date().toISOString(), ok: false, skipped: 'needs an API key (server environment)' };
   if (REFERER_HOSTS.has(host) && !TILE_SERVER) return { at: new Date().toISOString(), ok: false, skipped: 'referer-only host: run with --tile-server' };
+  // a vendor share: readable only through a tile server that holds its token (VENDOR_SHARES_FILE)
+  if (e.share && !TILE_SERVER) return { at: new Date().toISOString(), ok: false, skipped: 'vendor share: run with --tile-server' };
   const fn = { '3dtiles': stats3dtiles, i3s: statsI3s, potree: statsPotree, copc: statsCopc, ept: statsEpt, sog: statsSog }[e.format];
   if (!fn) return { at: new Date().toISOString(), ok: false, skipped: `format ${e.format}` };
   try {
     let timer;
     const cap = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out after 180 s')), 180_000); });
-    const s = await Promise.race([fn(e.url), cap]).finally(() => clearTimeout(timer));
-    return { at: new Date().toISOString(), ok: true, ms: Date.now() - t0, via: REFERER_HOSTS.has(host) ? 'tile server /proxy' : undefined, ...s };
+    const s = await Promise.race([fn(e.share ? shareUrl(TILE_SERVER, e) : e.url), cap]).finally(() => clearTimeout(timer));
+    return { at: new Date().toISOString(), ok: true, ms: Date.now() - t0, via: e.share ? 'tile server /vendor' : REFERER_HOSTS.has(host) ? 'tile server /proxy' : undefined, ...s };
   } catch (err) {
     return { at: new Date().toISOString(), ok: false, ms: Date.now() - t0, error: short(err) };
   }
@@ -620,7 +625,7 @@ for (const { key, j } of sets) {
 }
 
 const stale = (r) => !r.s || REFRESH || (RETRY_ERRORS && !r.s.ok && !r.s.skipped) || (Date.now() - Date.parse(r.s.at)) > MAX_AGE
-  || (r.s.skipped && TILE_SERVER && REFERER_HOSTS.has(new URL(r._e.url).hostname));
+  || (r.s.skipped && TILE_SERVER && (REFERER_HOSTS.has(new URL(r._e.url).hostname) || r._e.share));
 // datasets read through the local /proxy last: they are slow, and would hold every worker
 const slow = (r) => REFERER_HOSTS.has(new URL(r._e.url).hostname);
 const todo = OFFLINE ? [] : rows.filter((r) => (!ONLY || ONLY.has(r.set)) && stale(r))

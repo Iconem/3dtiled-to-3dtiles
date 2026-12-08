@@ -55,7 +55,7 @@ const MODULES = {
   tools: () => import('./3dtiles-tools-live.js'), gltf: () => import('./gltf-live.js'), bing: () => import('./bing-live.js'),
   extract: () => import('./extract-live.js'), proxy: () => import('./proxy-live.js'), exportLive: () => import('./export-live.js'),
   aggregate: () => import('./aggregate-live.js'), stats: () => import('./stats-live.js'), tilers: () => import('./tilers-live.js'),
-  buildings: () => import('./buildings-live.js'),
+  buildings: () => import('./buildings-live.js'), vendor: () => import('./vendor-share-live.js'),
 };
 const handleStream = lazy(MODULES.stream, 'handleStream');
 const handleConvert = lazy(MODULES.convert, 'handleConvert');
@@ -70,6 +70,7 @@ const handleAggregate = lazy(MODULES.aggregate, 'handleAggregate');
 const handleStats = lazy(MODULES.stats, 'handleStats');
 const handleTilers = lazy(MODULES.tilers, 'handleTilers');
 const handleBuildings = lazy(MODULES.buildings, 'handleBuildings');
+const handleVendorShare = lazy(MODULES.vendor, 'handleVendorShare');
 
 // Port resolution order: --port <n> (CLI, wins) → TILE_PORT → PORT → 3001. The CLI/TILE_PORT escape
 // hatches matter under dev harnesses that inject PORT=<vite port> into the whole `pnpm run dev` process
@@ -161,6 +162,7 @@ http.createServer(async (req, res) => {
     if (await handleBuildings(req, res, u)) return;       // /buildings — Overture Maps footprints (or &source=, any vector tiles) → 3D Tiles, made on request
     if (await handleExtract(req, res, u)) return;         // /extract/las — bbox crop of a point cloud → LAS
     if (await handleProxy(req, res, u)) return;            // /proxy?url= — generic CORS-open passthrough for public sources
+    if (u.pathname.startsWith('/vendor/') && await handleVendorShare(req, res, u)) return;   // /vendor/<vendor>/<id>/<path> — Pix4D, DroneDeploy, iTwin shares
     if (await handleAggregate(req, res, u)) return;
     if (await handleExport(req, res, u)) return;           // /export — materialise a tileset to a local folder (opt-in, loopback)        // /aggregate?urls= — meta-tileset over N child tilesets
     if (await handleTilers(req, res, u)) return;           // /tilers — the one-stop tiler's tools and where they are (opt-in, loopback)
