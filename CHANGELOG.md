@@ -6,6 +6,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed — 2026-12-08 (night)
+- **Macao draws again.** Its b3dm tiles are glTF 1.0 with textures in a folder next to them; the upgrade route answered
+  500 because the converter could not reach them. The route now inlines those files before converting (a missing
+  texture becomes a grey pixel), in `packages/tile-server/gltf1-inline.js`.
 - **Tileset defects that stop finer tiles from loading are now caught in three places.** One list of patterns
   (`packages/tile-server/tileset-health.js`): a non-finite, negative or overflowing GE (Macao's `Number.MAX_VALUE`), GE 0
   on a tile with children, a child GE far above its parent's, missing, NaN, degenerate, planet-sized, underground,

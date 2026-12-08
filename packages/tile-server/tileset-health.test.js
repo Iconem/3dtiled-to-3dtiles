@@ -286,3 +286,28 @@ test('upgrade route: a nested uri with its own query keeps its extension at the 
   assert.equal(keyOfTile(plainKey), 'a!b.b3dm');
   assert.match(plainKey, /\.b3dm$/);
 });
+
+test('glTF 1.0 with textures next to the tile (Macao): its external uris are inlined before the upgrade', async () => {
+  const { inlineGltf1Resources } = await import('./gltf1-inline.js');
+  const json = Buffer.from(JSON.stringify({ extensionsUsed: ['KHR_binary_glTF'], buffers: { binary_glTF: { uri: 'data:,', byteLength: 4 } },
+    images: { a: { uri: '../images/t/a.jpg' }, b: { uri: '../images/t/a.jpg' }, gone: { uri: '../missing.png' } }, shaders: { s: { uri: 'data:text/plain;base64,AA==' } } }) + '  ');
+  const body = Buffer.from([1, 2, 3, 4]);
+  const gh = Buffer.alloc(20); gh.write('glTF', 0, 'latin1'); gh.writeUInt32LE(1, 4); gh.writeUInt32LE(20 + json.length + body.length, 8); gh.writeUInt32LE(json.length, 12);
+  const bh = Buffer.alloc(28); bh.write('b3dm', 0, 'latin1'); bh.writeUInt32LE(1, 4);
+  const b3dm = Buffer.concat([bh, gh, json, body]); b3dm.writeUInt32LE(b3dm.length, 8);
+  const asked = [];
+  const fetcher = async (u) => { asked.push(u); return /missing/.test(u) ? new Response('', { status: 404 }) : new Response(Buffer.from('JPEG'), { headers: { 'content-type': 'image/jpeg' } }); };
+  const out = await inlineGltf1Resources(b3dm, 'https://h.example/ds/tiles/x.b3dm', fetcher);
+  assert.equal(out.readUInt32LE(8), out.length);
+  const glb = out.subarray(28);
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const j = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  assert.equal(j.images.a.uri, `data:image/jpeg;base64,${Buffer.from('JPEG').toString('base64')}`);
+  assert.equal(j.images.b.uri, j.images.a.uri);
+  assert.match(j.images.gone.uri, /^data:image\/png;base64,/);              // a missing texture: a grey pixel, not a 500
+  assert.deepEqual(glb.subarray(20 + glb.readUInt32LE(12)), body);        // the binary body is left as it was
+  assert.ok(asked.includes('https://h.example/ds/images/t/a.jpg'));
+  // a glTF 2.0, or nothing external: unchanged
+  const plain = Buffer.from(b3dm); plain.writeUInt32LE(2, 32);
+  assert.equal(await inlineGltf1Resources(plain, 'https://h.example/x.b3dm', fetcher), plain);
+});

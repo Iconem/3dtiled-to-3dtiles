@@ -42,6 +42,7 @@ import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, b3dmUpgrade, upgradeTilesetReal }
 import { CACHED, tilesetJson, keepTilesetJson, keptTilesetJson, sendTilesetJson } from './tileset-json-cache.js';
 import { upstreamFetch } from './proxy-live.js';
 import { repairTileset, summarise } from './tileset-health.js';
+import { inlineGltf1Resources } from './gltf1-inline.js';
 import { resolveTileUri } from './gltf-version.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT } from './tileset-name.js';
@@ -250,7 +251,8 @@ async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
 /** A remote tile, converted for a glTF 2.0 client: b3dm (glTF 1.0 upgraded, tables as glTF metadata), pnts → glb, the rest as it is. */
 async function upgradedTile(tileUrl, ext) {
   const buf = Buffer.from(await (await fetchUpstream(tileUrl)).arrayBuffer());
-  if (ext === '.b3dm') return { body: (await b3dmUpgrade(buf)).body, type: 'model/gltf-binary' };
+  // a glTF 1.0 whose textures sit next to the tile (Macao) is made self-contained first: the converter takes no other
+  if (ext === '.b3dm') return { body: (await b3dmUpgrade(await inlineGltf1Resources(buf, tileUrl, upstreamFetch))).body, type: 'model/gltf-binary' };
   if (ext === '.pnts') return { body: pntsToGlb(buf), type: 'model/gltf-binary' };
   return { body: buf, type: 'model/gltf-binary' };
 }
