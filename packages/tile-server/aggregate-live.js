@@ -35,6 +35,7 @@ import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
 import { PROXY_TILESET_PATH } from './proxy-live.js';
+import { shareAvailable, vendorShareUrlFor } from './vendor-share-live.js';
 import { repairTileset, isBlocking, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { placementOf, placementTransform } from './aggregate-placement.js';
@@ -1309,7 +1310,8 @@ async function readSetsDir(dir, local) {
       // a set that needs a secret (VEXCEL_API_KEY …) only exists where that secret is configured
       if (m.requiresEnv && !process.env[m.requiresEnv]) continue;
       // `title`: the label the manifest states, never the file name (that of an unlisted set is its secret)
-      if (Array.isArray(m.entries)) sets[f.replace(/\.json$/, '')] = { label: m.label ?? f, ...setTitle(m), entries: m.entries, manifest: true, local,
+      // an entry streamed through a vendor share (`share`) only where VENDOR_SHARES_FILE holds its token (vendor-share-live.js)
+      if (Array.isArray(m.entries)) sets[f.replace(/\.json$/, '')] = { label: m.label ?? f, ...setTitle(m), entries: m.entries.filter(shareAvailable), manifest: true, local,
         provider: m.provider ?? null, attribution: m.attribution ?? null, ...(m.unlisted ? { unlisted: true } : {}) };
     } catch (e) { console.warn(`[aggregate] ignoring unreadable set ${f}: ${e.message}`); }
   }
@@ -1365,6 +1367,9 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
   // through /3dtiles-tools?tool=upgrade, which serves them as glTF 2.0. It fetches as /proxy does (key, Referer) and
   // answers with open CORS, so it takes the source URL even for a proxied entry. scripts/aggregate-probe-gltf.mjs sets it.
   if (fmt === '3dtiles' && entry.upgrade) return upgradeUrlFor(entry.url, origin);
+  // `share`: a Pix4D, DroneDeploy or iTwin public share, whose short-lived key this server fetches (/vendor/…). `url` is
+  // the dataset's own address, for reference: it cannot be read without that key.
+  if (fmt === '3dtiles' && entry.share) return vendorShareUrlFor(entry.share, origin);
   // A tileset whose address has no `.json` path (an OGC API `…/3dtiles?f=json`) goes through it too: 3DTilesRendererJS
   // recognises an external tileset by that extension only, and fetched it as a binary tile.
   // `bounds.repair`: the bake found defects in the dataset's own tree (tileset-health.js) that stop a renderer from loading
@@ -2214,5 +2219,5 @@ export async function probeEntryBounds(entry, origin, { fresh = false } = {}) {
 
 /** The URL a manifest entry is read at for its bounds: the tileset itself, or this server's /stream (and /proxy) of it. */
 export function entryProbeUrl(entry, origin) {
-  return infoKey((entry.format || '3dtiles') === '3dtiles' && !entry.proxy ? entry.url : childUrlFor(entry, origin));
+  return infoKey((entry.format || '3dtiles') === '3dtiles' && !entry.proxy && !entry.share ? entry.url : childUrlFor(entry, origin));
 }

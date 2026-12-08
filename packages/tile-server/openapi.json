@@ -1867,6 +1867,76 @@
         }
       }
     },
+    "/vendor/{vendor}/{id}/{path}": {
+      "get": {
+        "tags": [
+          "misc"
+        ],
+        "summary": "GET /vendor/{vendor}/{id}/{path} — 3D Tiles behind a Pix4D, DroneDeploy or iTwin public share",
+        "description": "Fetches the short-lived key the vendor's own share page fetches (Pix4D: STS keys, each S3 GET SigV4-signed; DroneDeploy: the plan API's tiles JWT; iTwin: the readaccess SAS, with an iTwin share key or one's own service app), caches it until shortly before expiry, and serves the dataset with open CORS. The path mirrors the dataset's tree, so relative content URIs resolve and tile keys keep their extension. The share tokens come from the private file named by VENDOR_SHARES_FILE; without it, 404. Upstream timeouts (15 s key, 30 s tile → 504), 16 requests in flight per vendor and a queue of 256 (beyond: 503).",
+        "parameters": [
+          {
+            "name": "vendor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pix4d",
+                "dronedeploy",
+                "itwin"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Pix4D project id, DroneDeploy map (plan) id, or iTwin reality data id: a record of VENDOR_SHARES_FILE."
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Path inside the dataset, slashes kept (e.g. `tiled_mesh/mesh.json`, `mesh_tileset/tileset.json`)."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Name stamped on a tileset JSON (never sent upstream)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tileset JSON (repaired, named) or the tile bytes."
+          },
+          "400": {
+            "description": "Bad path or id."
+          },
+          "404": {
+            "description": "Unknown vendor or share, or VENDOR_SHARES_FILE not set."
+          },
+          "502": {
+            "description": "The vendor key could not be fetched."
+          },
+          "503": {
+            "description": "Too many requests waiting for this vendor."
+          },
+          "504": {
+            "description": "The vendor did not answer in time."
+          }
+        }
+      }
+    },
     "/progress": {
       "get": {
         "tags": [

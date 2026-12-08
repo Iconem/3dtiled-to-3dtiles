@@ -5,6 +5,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (vendor shares: Pix4D, DroneDeploy)
+- **`/vendor/<pix4d|dronedeploy|itwin>/<id>/<path>`** streams 3D Tiles that sit behind a vendor's public share link.
+  The server fetches the short-lived key the vendor's own share page fetches, keeps it until shortly before it
+  expires, and signs or rewrites every tile request: AWS STS keys and SigV4 for PIX4Dcloud, the plan API's tiles JWT
+  for DroneDeploy, the readaccess SAS for an iTwin share key. Timeouts, a bounded queue per vendor and a one-minute
+  memory of failures keep a slow vendor from stalling the server. No token is in the repo: they are read from a
+  private file named by `VENDOR_SHARES_FILE`, and a set entry (`share: { vendor, id, path }`) is left out where its
+  token is absent.
+- **22 datasets added through it** (found by `scripts/photomesh-search/search5`): 10 PIX4Dcloud meshes (eight Pix4D
+  demo projects, Zuchwil's 6.5 km² WingtraOne flight among them, and two owners' shares, Laguna Beach and Kearny) and
+  a DroneDeploy staff capture (mesh and point cloud) in `vendor-meshes` (now 620); GLOBHE's five CC BY humanitarian
+  drone surveys (Zomba after storm Chalane, three Nepal earthquake sites, the Cantua Creek flood) as meshes in
+  `photomeshes-world` (now 1,426) and as point clouds in `pointclouds-world` (now 422). Bounds and footprints baked
+  from their geometry.
+- The eight iTwin datasets of that search are not added: they were reachable only through other parties' keys (the
+  CesiumJS Sandcastle's share keys, the iTwin.js sandbox's demo token). They need an iTwin share key from their owner.
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.

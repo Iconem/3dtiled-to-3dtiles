@@ -132,8 +132,8 @@ this server and placed on the globe before it went in.
 
 | Set | In | Entries | Formats | What |
 |---|---|---|---|---|
-| `photomeshes-world` | open | 1,421 | 1,192 I3S, 222 3D Tiles, 7 point clouds | City and regional photomeshes from 67 countries, by public bodies and cities: Japan, Germany, Australia, the USA, France, Poland (Łódź, Gdańsk, Wrocław …), Madrid, Vienna, Hamburg, Riga, Karlsruhe, Köln, Dijon, Auckland, Macao, Ulaanbaatar, Hualien … |
-| `pointclouds-world` | open | 417 | 348 I3S, 45 Potree, 15 EPT, 8 3D Tiles, 1 COPC | Colour point clouds from 41 countries: Slovenia's national LiDAR (9 EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Sonoma, Connecticut statewide, Polish cities, Cantabria, Auckland, Christchurch, FEMA flights … |
+| `photomeshes-world` | open | 1,426 | 1,192 I3S, 227 3D Tiles, 7 point clouds | City and regional photomeshes from 69 countries, by public bodies and cities: Japan, Germany, Australia, the USA, France, Poland (Łódź, Gdańsk, Wrocław …), Madrid, Vienna, Hamburg, Riga, Karlsruhe, Köln, Dijon, Auckland, Macao, Ulaanbaatar, Hualien, and GLOBHE's humanitarian drone surveys (Malawi, Nepal, California) through [vendor shares](#vendor-shares-pix4d-dronedeploy-itwin) … |
+| `pointclouds-world` | open | 422 | 348 I3S, 45 Potree, 15 EPT, 13 3D Tiles, 1 COPC | Colour point clouds from 43 countries: Slovenia's national LiDAR (9 EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Sonoma, Connecticut statewide, Polish cities, Cantabria, Auckland, Christchurch, FEMA flights, GLOBHE's drone surveys (vendor shares) … |
 | `openheritage3d` | open | 441 | Potree | Open Heritage 3D's heritage point clouds |
 | `splats-world` | open | 146 | 3D Tiles (glTF + SPZ splats) | Gaussian-splat tilesets from 34 countries: Stuttgart, Phoenix, Milano, Aruba, Zürich, downtown Dubai, Graz, Burghausen … (most state no licence) |
 | `flai` | world-all | 113 | COPC | National LiDAR overviews (in neither `open` nor `world` since 2026-12-08) |
@@ -142,12 +142,12 @@ this server and placed on the globe before it went in.
 | `buildings-3d` | open | 46 | 38 3D Tiles, 8 I3S | LoD1/LoD2/LoD3 buildings |
 | `heritage-meshes` | open | 35 | 30 I3S, 5 3D Tiles | Heritage sites, Palmyra 3D |
 | `esri-3d`, `funes`, `opendata` | open | 22 | 3D Tiles, I3S, SOG | Esri Living Atlas meshes, funes.world splats, RESOURCES.md |
-| `vendor-meshes` | world | 608 | 271 3D Tiles, 337 I3S | Vendor demos from 63 countries: Skyline demo servers, Vantor satellite meshes (Lisbon, Athens, Cape Town, Cusco …), Esri staff demos, Nearmap, NV5 |
+| `vendor-meshes` | world | 620 | 283 3D Tiles, 337 I3S | Vendor demos from 63 countries: Skyline demo servers, Vantor satellite meshes (Lisbon, Athens, Cape Town, Cusco …), Esri staff demos, Nearmap, NV5, Pix4D and DroneDeploy shares |
 | `restricted-meshes` | world | 58 | 38 3D Tiles, 20 I3S | Digital Twin Victoria, Queensland SISP, Mesa, Nottingham, Fullerton: public to stream, terms restrict use |
 | `aerometrex`, `vexcel` | world | 22 | 3D Tiles | Sales previews; Vexcel needs a key on the server |
 
-In all, `open` holds 2,695 datasets, `world` 3,372 and `world-all` (`world` + `flai`) 3,485 (2026-12-08, Vexcel's 10
-not counted: they need a key). Every one of them is listed, with filters and what was read from its root and first
+In all, `open` holds 2,705 datasets, `world` 3,394 and `world-all` (`world` + `flai`) 3,507 (2026-12-08, Vexcel's 10
+not counted: they need a key; the 22 vendor shares counted, which exist only where the server has their tokens). Every one of them is listed, with filters and what was read from its root and first
 leaf, in [Aggregate sources](/docs/guide/aggregate-sources).
 
 **Size split.** Like a terrain viewer's coverage layers, the world can be opened as two mosaics: the small datasets
@@ -158,11 +158,11 @@ bounds, not copies of entries, so a re-bake moves a dataset from one half to the
 
 | `set=` | Rule | Entries (2026-12-08) |
 |---|---|---|
-| `world-small` | `world`, extent under 50 km; datasets of unknown size (the ten RESOURCES.md cities, no baked bounds) go here | 3,270 |
+| `world-small` | `world`, extent under 50 km; datasets of unknown size (the ten RESOURCES.md cities, no baked bounds) go here | 3,292 |
 | `world-large` | `world`, extent of 50 km or more | 102 |
-| `photomeshes-world-small` | `photomeshes-world`, under 50 km | 1,404 |
+| `photomeshes-world-small` | `photomeshes-world`, under 50 km | 1,409 |
 | `photomeshes-world-large` | `photomeshes-world`, 50 km or more | 17 |
-| `world-all` | `world` + `flai`, no size rule | 3,485 |
+| `world-all` | `world` + `flai`, no size rule | 3,507 |
 
 Any mosaic takes the same rule by query: `&min_km=<km>` keeps datasets at least that wide, `&max_km=<km>` at most that
 wide, both on `tileset.json`, `index.json`, `index.geojson` and `footprints.geojson`. A query leaves out the datasets of
@@ -173,9 +173,9 @@ unknown size (`set=world&max_km=50` gives 3,259: `world-small` without the ten R
 | `opendata` | The ten open datasets from 3D Tiles' own [RESOURCES.md](https://github.com/CesiumGS/3d-tiles/blob/main/RESOURCES.md#open-data) — Strasbourg, Clermont-Ferrand, Saint-Étienne, Lille, Planet's Angkor Wat SkySat, Utrecht, Soest, Aarhus, AGI HQ, Tokyo Minato-ku. Four continents, and all three bounding-volume kinds (`region`, `box`, `sphere`). |
 | `open` | **Every open dataset** except `flai`: `opendata` + `cities` + `photomeshes-world` + `buildings-3d` + `esri-3d` + `heritage-meshes` + `openheritage3d` + `funes` + `splats-world` + `japan-pointclouds` + `pointclouds-world`. Open licences, and public data whose source states no restriction (each entry says what its source says). The demo app's *Open data* pill. |
 | `cities` | **Open city and national photomeshes** published by public bodies, 58 (23 of them I3S layers added on 2026-12-05, listed below the table): Spain's PNOA true-orthophoto 3D of 31 urban cores (IGN España, CC BY 4.0), Hong Kong (Lands Department), Luxembourg 2020 (whole country, CC0), Brandenburg (25 towns), Hamburg 2022, Lyon 2023, Lille 2016 and 2020, Strasbourg 2022, Rotterdam (5 parts), Vienna 2020 (through `/proxy`: no CORS), Düsseldorf 2025, Soest 2023, Aarhus, Køge, Helsinki 2024, 12 CRAIG meshes (Auvergne-Rhône-Alpes), and three I3S meshes through `/stream?format=i3s`: Grand Nancy (Vandœuvre) 2024, Kraków 2023 (WSL1), Merri-bek 2025. Licences differ and several are not stated: each entry says what was found. |
-| `photomeshes-world` | **City photomeshes worldwide**, 1,421 from 67 countries, by public bodies and cities, found between 2026-12-05 and 2026-12-08 (ArcGIS Online scan, the Esri integrated meshes of terrain-viewer's coverage layer that no set held yet, national and city portals in their languages, GitHub, VC Map instances, Asia-Pacific ArcGIS boxes): Japan, Germany (Bavaria, Essen, Frankfurt, Nürnberg, Wuppertal, the Ruhr …), Australia (NSW's Sydney and Newcastle meshes), the USA, France, Brazil, New Zealand, Israel, Taiwan, Switzerland … 1,192 I3S layers, 222 3D Tiles, 7 colour point clouds. Most state no licence. Vendor demos found by the same scan are in `vendor-meshes`. How it was found: [Finding public photomeshes](/docs/guide/photomesh-search). |
-| `pointclouds-world` | **Colour point clouds worldwide**, 417 from 41 countries, found on 2026-12-06 and 2026-12-07: Slovenia's national LiDAR as 9 EPT (about 800 billion points), São Paulo (31.7 billion points, EPT), NOAA's Portland, Sonoma, Tri-Cities and San Luis Obispo clouds, Connecticut statewide (Sanborn), Polish city clouds as Potree, Cantabria, Bizkaia, Geneva, Auckland, Christchurch, Chicago, Fairfax County, FEMA flights … 326 I3S, 51 Potree, 15 EPT, 8 3D Tiles, 1 COPC. For most I3S layers only the RGB attribute was checked, not the colours. In `open`. |
-| `vendor-meshes` | **Vendor demo meshes**, 608 from 63 countries (271 3D Tiles, 337 I3S): public Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong, Vienna, Rome, Dubai), Vantor (former Maxar) satellite reality meshes posted by Esri staff (Lisbon, Athens, Cape Town, Cusco, Santiago, Paris …), other Esri staff, Nearmap and NV5 demos, Hexagon/Luciad, Planet SkySat, Aerowest and WhereGroup samples, survey and engineering firms' project meshes (Portcoast in Vietnam, APEM, WGI …). None is declared open data; each says so, and any may disappear. In `world`. |
+| `photomeshes-world` | **City photomeshes worldwide**, 1,426 from 69 countries, by public bodies and cities, found between 2026-12-05 and 2026-12-08 (ArcGIS Online scan, the Esri integrated meshes of terrain-viewer's coverage layer that no set held yet, national and city portals in their languages, GitHub, VC Map instances, Asia-Pacific ArcGIS boxes): Japan, Germany (Bavaria, Essen, Frankfurt, Nürnberg, Wuppertal, the Ruhr …), Australia (NSW's Sydney and Newcastle meshes), the USA, France, Brazil, New Zealand, Israel, Taiwan, Switzerland … 1,192 I3S layers, 227 3D Tiles, 7 colour point clouds. Five are GLOBHE's CC BY drone surveys after storm Chalane in Zomba (Malawi, 2021), the 2022 earthquakes in Doti and Achham (Nepal) and the Cantua Creek flood (California, 2023), shared on DroneDeploy and streamed through [vendor shares](#vendor-shares-pix4d-dronedeploy-itwin). Most state no licence. Vendor demos found by the same scan are in `vendor-meshes`. How it was found: [Finding public photomeshes](/docs/guide/photomesh-search). |
+| `pointclouds-world` | **Colour point clouds worldwide**, 422 from 43 countries, found on 2026-12-06 and 2026-12-07: Slovenia's national LiDAR as 9 EPT (about 800 billion points), São Paulo (31.7 billion points, EPT), NOAA's Portland, Sonoma, Tri-Cities and San Luis Obispo clouds, Connecticut statewide (Sanborn), Polish city clouds as Potree, Cantabria, Bizkaia, Geneva, Auckland, Christchurch, Chicago, Fairfax County, FEMA flights, and the point clouds of GLOBHE's five DroneDeploy surveys (vendor shares) … 326 I3S, 51 Potree, 15 EPT, 13 3D Tiles, 1 COPC. For most I3S layers only the RGB attribute was checked, not the colours. In `open`. |
+| `vendor-meshes` | **Vendor demo meshes**, 620 from 63 countries (283 3D Tiles, 337 I3S): public Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong, Vienna, Rome, Dubai), Vantor (former Maxar) satellite reality meshes posted by Esri staff (Lisbon, Athens, Cape Town, Cusco, Santiago, Paris …), other Esri staff, Nearmap and NV5 demos, Hexagon/Luciad, Planet SkySat, Aerowest and WhereGroup samples, survey and engineering firms' project meshes (Portcoast in Vietnam, APEM, WGI …), and 12 through [vendor shares](#vendor-shares-pix4d-dronedeploy-itwin): ten PIX4Dcloud meshes (eight Pix4D demo projects, among them Zuchwil's 6.5 km² WingtraOne flight, and two owners' public shares, Laguna Beach and Kearny) and a DroneDeploy staff test capture (mesh and point cloud). None is declared open data; each says so, and any may disappear. In `world`. |
 | `buildings-3d` | **Open city and national 3D buildings** (LoD1, LoD2, some textured), split from `cities` on 2026-12-04, 46: swisstopo swissBUILDINGS3D / swissTLM3D (all Switzerland), 3D BAG LoD2.2 and PDOK (all the Netherlands), PLATEAU LOD1 (all Japan), Denmark (whole country), North Rhine-Westphalia LoD2 (whole state, DL-DE Zero), Luxembourg LoD2 (CC0), Hamburg LoD2, Bremen LoD1, Rotterdam and Düsseldorf LoD2 textured, Wiesbaden textured (through `/proxy`), Taiwan's NLSC buildings (22 counties and cities), Hong Kong's buildings and infrastructure, and as I3S Vilnius, Dresden LoD2, Antwerpen and Ottawa (East). Taiwan's bounds come from each county's children: some roots carry an outlier sphere thousands of km wide. |
 | `esri-3d` | Esri Living Atlas **integrated meshes as 3D Tiles** (Utrecht, Zürich, Vienna, Munich, Stuttgart, Boston, Jena, Linz, Cambridge MA) and Frankfurt's buildings as an I3S scene layer through `/stream?format=i3s` (Girona's ICGC mesh, a legacy I3S layer without node pages, is not listed). Public items, but each carries its owner's terms (Wingtra, AVT, Hexagon …) — showcase data rather than open data. ArcGIS Online search `typeKeywords:"IntegratedMesh"` lists ~10 900 such public services. |
 | `openheritage3d` | [Open Heritage 3D](https://openheritage3d.org) terrestrial LiDAR of heritage sites (Pompeii, Chichén Itzá, Florence Baptistery, Maeshowe …) as **Potree 2.0** (BROTLI), streamed. Licences per dataset (CC BY / CC BY-NC-SA 4.0), carried on each entry. No catalog API: the entries come from each project's viewer `config.js`. The scans are in **local frames** (no projection in `metadata.json`), so each entry carries an approximate site `lon`/`lat`/`alt` that `/stream`'s placement applies — manifest entries can now carry `lon`, `lat`, `alt`, `heading` for any local-frame cloud. |
@@ -1078,6 +1078,53 @@ it:
   of `world`, only exist where the key does.
 
 Checked: neither the `world` tileset nor any proxied Vexcel response contains the key.
+
+## Vendor shares: Pix4D, DroneDeploy, iTwin
+
+PIX4Dcloud, DroneDeploy and Bentley's iTwin Platform serve no tile anonymously, but each hands any visitor of a public
+share a short-lived key, fetched by its own share page. `/vendor` does the same on the server, then signs or rewrites
+each tile request (`vendor-share-live.js`):
+
+```
+GET /vendor/<pix4d|dronedeploy|itwin>/<id>/<path inside the dataset>
+```
+
+| Vendor | `id` | Key fetched with the share token | Lifetime | Each request |
+|---|---|---|---|---|
+| `pix4d` | project id | AWS STS keys, `cloud.pix4d.com/project/api/v3/projects/<id>/s3_credentials/?shareToken=` | 12 h | SigV4-signed S3 GET |
+| `dronedeploy` | map (plan) id | the tiles JWT in `www.dronedeploy.com/api/v1/plan/<id>`, asked with `x-dd-public-token: <share JWT>` | 4 days | `accept: */*;access_token=<JWT>` |
+| `itwin` | reality data id | the SAS container URL of `/reality-management/reality-data/<id>/readaccess`, asked with an iTwin share key (`Authorization: Basic`) or one's own service app's client credentials | to the end of the next day | SAS query appended |
+
+- **The path mirrors the dataset.** The dataset's relative URIs resolve against it as against the original, and every
+  tile key ends with the tile's own extension, which 3DTilesRendererJS picks its loader by. A tileset JSON is repaired
+  and named like `/proxy`'s; absolute URIs into the dataset are rewritten to the route.
+- **A key is fetched once** per share, renewed a tenth of its lifetime before it expires (1 to 30 minutes), and fetched
+  again once if the vendor answers 401 or 403.
+- **A slow vendor cannot stall the server.** Key fetches time out after 15 s, tiles after 30 s (504). Each vendor has
+  16 requests in flight and a queue of 256; beyond that the answer is 503 at once. A failed key fetch is answered 502
+  for a minute without asking the vendor again.
+- **No secret is in the repo or reaches a browser.** A set entry names its share with `share: { vendor, id, path }`,
+  and `url` is the dataset's own address, for reference only. The tokens are in a private JSON file named by
+  `VENDOR_SHARES_FILE` (an environment variable, or a line of `.local/tile-server.env`):
+
+  ```json
+  { "pix4d": { "<projectId>": { "shareToken": "…" } },
+    "dronedeploy": { "<mapId>": { "shareJwt": "…" } },
+    "itwin": { "<realityDataId>": { "iTwinId": "…", "shareKey": "…" } } }
+  ```
+
+  An iTwin record may give `clientId` and `clientSecret` (one's own iTwin service app) instead of `shareKey`. The
+  file is read again when it changes. An entry whose record is absent, or every share entry where the variable is
+  unset, is left out of the mosaic, as a `requiresEnv` set is.
+- **In the sets (2026-12-08):** 10 Pix4D meshes and a DroneDeploy staff capture (mesh and point cloud) in
+  `vendor-meshes`, GLOBHE's five CC BY surveys as meshes in `photomeshes-world` and as point clouds in
+  `pointclouds-world`. They were found by `scripts/photomesh-search/search5`.
+- **iTwin: none yet.** The eight iTwin datasets that search found (Philadelphia 2015, Exton campus, Singapore meshes and
+  point clouds, Carro, a splat set) were reached only through keys that belong to others: the CesiumJS Sandcastle's
+  share keys, and the undocumented demo-user token of Bentley's iTwin.js code sandbox. Neither is used. Bentley's
+  documented anonymous access is an [iTwin share](https://developer.bentley.com/apis/access-control-v2/operations/create-itwin-share/),
+  which only an admin of that iTwin can create. Those datasets need a share key from their owner, or a copy in an
+  iTwin of one's own.
 
 ## Hosts with a referer or cookie lock
 
