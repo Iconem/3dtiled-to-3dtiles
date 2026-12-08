@@ -52,7 +52,9 @@ const finite = (a) => Array.isArray(a) && a.every(Number.isFinite);
 /** A GE this large overflows to Infinity as soon as anything doubles or sums it (Macao's MAX_VALUE under the mosaic). */
 export const GE_OVERFLOW = 1e300;
 /** An EMPTY tile (children, no content) whose GE is below its radius / this only refines with the camera nearly inside
- * it: Brisbane's ten empty levels end in GE 2 m over 2.4 km leaves, so nothing ever showed. Raised to radius / EMPTY_GE_TO. */
+ * it: Brisbane's ten empty levels end in GE 2 m over 2.4 km leaves, so nothing ever showed. Raised to radius / EMPTY_GE_TO.
+ * Only when no tile above it has content either: a sparse octree's empty octants (a COPC's, under /stream) sit under
+ * drawn parents whose GE halves level by level, which is sound. */
 export const EMPTY_GE_BELOW = 64;
 export const EMPTY_GE_TO = 8;
 const hasContent = (t) => !!(t.content || t.contents?.length);
@@ -189,7 +191,7 @@ export function checkTileset(ts, { maxDepth = Infinity, frame = null } = {}) {
     else if (ge < 0) issues.push(issue(path, 'ge-negative', ge));
     else {
       if (ge === 0 && !leaf) issues.push(issue(path, 'ge-zero-nonleaf'));
-      else if (!leaf && !t.implicitTiling && !hasContent(t) && r > 0 && ge < r / EMPTY_GE_BELOW) issues.push(issue(path, 'ge-empty-small', { ge, radius: Math.round(r) }));
+      else if (!leaf && !t.implicitTiling && !hasContent(t) && !parent?.drawn && r > 0 && ge < r / EMPTY_GE_BELOW) issues.push(issue(path, 'ge-empty-small', { ge, radius: Math.round(r) }));
       if (hugeGe(ge, r)) issues.push(issue(path, 'ge-huge', ge));
       // (a huge child is its own defect above, not its parent's)
       else if (parent && Number.isFinite(parent.ge) && parent.ge > 0 && ge > Math.max(parent.ge * CHILD_GE_FACTOR, 1e-3)) issues.push(issue(path, 'ge-child-above', { parent: parent.ge, child: ge }));
@@ -198,7 +200,7 @@ export function checkTileset(ts, { maxDepth = Infinity, frame = null } = {}) {
       issues.push(issue(path, 'replace-empty-root', ge));
     if (t.implicitTiling && typeof t.implicitTiling.subtrees?.uri !== 'string') issues.push(issue(path, 'implicit-no-subtree'));
     if (depth >= maxDepth) return;
-    kids.forEach((c, i) => walk(c, `${path}/children/${i}`, depth + 1, M, { ge, world }));
+    kids.forEach((c, i) => walk(c, `${path}/children/${i}`, depth + 1, M, { ge, world, drawn: !!parent?.drawn || hasContent(t) }));
   };
   walk(ts.root, 'root', 0, frame, null);
   return issues;
@@ -215,7 +217,8 @@ export const UNREPAIRABLE = new Set(['no-root', 'bv-underground', 'tf-nonfinite'
  *     (same frame: the tile has no transform of its own); an inverted region is put the right way round;
  *   • a non-finite, negative or huge GE becomes GE_PER_RADIUS × the tile's radius, capped by the parent's (a leaf:
  *     half its parent's); a zero GE on a tile with children becomes twice its children's largest (or radius / 16);
- *   • an empty tile with children whose GE is below radius / EMPTY_GE_BELOW is raised to radius / EMPTY_GE_TO;
+ *   • an empty tile with children and nothing drawn above it, whose GE is below radius / EMPTY_GE_BELOW, is raised to
+ *     radius / EMPTY_GE_TO;
  *   • a parent below its child (×CHILD_GE_FACTOR) is raised to twice the child: refinement is monotonic again;
  *   • the tileset's GE at least its root's;
  *   • with `capRadius` (the dataset's radius: a number, or 'root' for the root's own sphere), every GE above
@@ -231,7 +234,7 @@ export function repairTileset(input, { maxDepth = Infinity, capRadius = null } =
   const note = (path, code, from, to) => repairs.push({ path, code, from, to });
   if (!ts?.root) return { tileset: ts, repairs, unrepaired: [issue('', 'no-root')] };
   let datasetR = null;                               // the cap's radius, once the root's volume is repaired
-  const fix = (t, path, depth, T, parentBv, parentWorld) => {
+  const fix = (t, path, depth, T, parentBv, parentWorld, drawnAbove = false) => {
     const own = transformDefect(t.transform) ? null : t.transform;
     const M = own ? (T ? mul(T, own) : own) : T;
     const kids = Array.isArray(t.children) ? t.children : [];
@@ -262,7 +265,7 @@ export function repairTileset(input, { maxDepth = Infinity, capRadius = null } =
       if (next) { note(path, code, t.boundingVolume ?? null, next); t.boundingVolume = next; world = worldOf(next); }
     }
     if (depth === 0 && capRadius != null) datasetR = capRadius === 'root' ? (world?.[3] > 0 ? world[3] : null) : (capRadius > 0 ? capRadius : null);
-    if (depth < maxDepth) kids.forEach((c, i) => fix(c, `${path}/children/${i}`, depth + 1, M, own ? null : t.boundingVolume, world));
+    if (depth < maxDepth) kids.forEach((c, i) => fix(c, `${path}/children/${i}`, depth + 1, M, own ? null : t.boundingVolume, world, drawnAbove || hasContent(t)));
     // the GE, once the children are done
     const r = world?.[3] > 0 ? world[3] : null;
     // the children's largest sane GE (a huge one, left as it is, must not drag its parent up with it)
@@ -276,7 +279,7 @@ export function repairTileset(input, { maxDepth = Infinity, capRadius = null } =
     } else if (ge === 0 && (kids.length || t.implicitTiling)) {
       const to = childMax > 0 ? childMax * 2 : r ? r / 16 : 1;
       note(path, 'ge-zero-nonleaf', 0, to); t.geometricError = to;
-    } else if (kids.length && !t.implicitTiling && !hasContent(t) && r && ge < r / EMPTY_GE_BELOW) {
+    } else if (kids.length && !t.implicitTiling && !hasContent(t) && !drawnAbove && r && ge < r / EMPTY_GE_BELOW) {
       const to = Math.max(r / EMPTY_GE_TO, childMax > -Infinity ? childMax * 2 : 0);
       note(path, 'ge-empty-small', ge, to); t.geometricError = to;
     } else if (!hugeGe(ge, r) && ge > 0 && childMax > -Infinity && childMax > Math.max(ge * CHILD_GE_FACTOR, 1e-3)) {

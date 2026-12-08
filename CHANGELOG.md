@@ -15,11 +15,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`/proxy/d/<radius>/<scheme>/<host>/<path>`**: only the tileset JSON of a repaired dataset goes through the server
   (repaired, capped); its tiles keep their own address. The mosaic uses it for a repaired dataset whose host sends CORS
   and whose address has no query; the others keep the full `/proxy`.
-- **Brisbane draws again.** Its ten empty levels end in GE 2 m over 2.4 km leaves, so the leaves only loaded within
-  ~90 m. New pattern `ge-empty-small`: an empty tile with children whose GE is below radius / 64 is raised to
-  radius / 8 (blocking, repaired by the server, refused by nothing).
+- **Brisbane draws again in CesiumJS** (24 tiles at 2 km, 0 before). Its ten empty levels end in GE 2 m over 2.4 km
+  leaves, so the leaves only loaded within ~90 m. New pattern `ge-empty-small`: an empty tile with children, and no
+  content above it, whose GE is below radius / 64 is raised to radius / 8 (blocking, repaired by the server, refused
+  by nothing). A sparse octree's empty octants under drawn parents (COPC under `/stream`) are not flagged. 3DTRjs
+  still draws nothing there: its page dies on the 56 MB leaves.
 - **Bake**: `--repairs` re-reads the tree of kept entries and updates only `bounds.repair`; 140 entries re-marked
   (133 `ge-cap`, 7 `ge-empty-small`: Brisbane, swissTLM3D, Bremen LoD1, Basel 2026, Lucerne, Odaiba, Sabae).
+- **`check-viewer-views`**: CesiumJS's `numberOfTilesWithContentReady` was reported as `failed`; now `contentReady`.
   `scripts/scan-tileset-health.mjs` also lists datasets still served uncapped.
 
 ### Changed — 2026-12-08 (Iconem public set renamed)

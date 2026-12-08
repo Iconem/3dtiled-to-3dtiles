@@ -410,4 +410,8 @@ test('empty tiles with a GE far below their size (Brisbane: GE 2 m over 2.4 km l
   // a tile WITH content keeps its small GE (it draws something meanwhile)
   const withContent = structuredClone(ts); withContent.root.children[0].content = { uri: 'p.b3dm' };
   assert.equal(repairTileset(withContent).tileset.root.children[0].geometricError, 2);
+  // a sparse octree's empty octant under a drawn parent (a COPC under /stream: GE halving level by level) is sound
+  const sparse = structuredClone(ts); sparse.root.content = { uri: 'root.pnts' };
+  assert.ok(!checkTileset(sparse).some((i) => i.code === 'ge-empty-small'));
+  assert.equal(repairTileset(sparse).tileset.root.children[0].geometricError, 2);
 });
