@@ -267,3 +267,22 @@ test('upgrade route: a tileset upgraded from glTF 1.0 is repaired too (Macao, He
   assert.match(out.asset.extras.repaired, /ge-huge/);
   assert.match(out.asset.extras.repaired, /ge-nonfinite/);
 });
+
+test('upgrade route: a nested uri with its own query keeps its extension at the end of the tile key (3d.ruhr, Kreis Unna)', async (t) => {
+  const http = await import('node:http');
+  const { once } = await import('node:events');
+  const { handle3dtilesTools, forgetUpgradeCaches, keyOfTile } = await import('./3dtiles-tools-live.js');
+  forgetUpgradeCaches();
+  const root = ts(tile(sphere(300), 300, [tile(sphere(150), 40, undefined, { content: { uri: 'sub/tileset.json?id=679' } }), tile(sphere(150), 40, undefined, { content: { uri: 'a!b.b3dm' } })]));
+  const up = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(root)); });
+  const me = http.createServer(async (req, res) => { if (!(await handle3dtilesTools(req, res, new URL(req.url, 'http://localhost')))) { res.writeHead(404); res.end(); } });
+  for (const s of [up, me]) { s.listen(0); await once(s, 'listening'); t.after(() => s.close()); }
+  const out = await (await fetch(`http://127.0.0.1:${me.address().port}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(`http://127.0.0.1:${up.address().port}/m/tileset.json`)}`)).json();
+  const [nested, plain] = out.root.children.map((c) => c.content.uri);
+  const key = new URL(nested, 'http://x/3dtiles-tools/').pathname.split('/').pop();
+  assert.match(key, /\.json$/);                                   // what 3DTilesRendererJS reads as the content type
+  assert.equal(keyOfTile(key), 'sub/tileset.json?id=679');
+  const plainKey = new URL(plain, 'http://x/3dtiles-tools/').pathname.split('/').pop();
+  assert.equal(keyOfTile(plainKey), 'a!b.b3dm');
+  assert.match(plainKey, /\.b3dm$/);
+});
