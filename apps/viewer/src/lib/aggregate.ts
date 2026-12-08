@@ -199,19 +199,25 @@ export async function fetchAggregateIndex(tilesetUrl: string, signal?: AbortSign
 //
 // Machine-local sets (the Iconem share-link manifest) only exist where that manifest was generated,
 // so their pills must be hidden elsewhere rather than shown and left to fail with "unknown set".
-// Fetched once per page; every TopBar render shares the same promise.
-let setsPromise: Promise<Set<string>> | null = null;
-function loadAvailableSets(): Promise<Set<string>> {
+// Fetched once per page; every TopBar render shares the same promise. Each set maps to its dataset
+// count as demo.json lists it (undefined when the server gives none), so pills can show it live.
+let setsPromise: Promise<Map<string, number | undefined>> | null = null;
+function loadAvailableSets(): Promise<Map<string, number | undefined>> {
   setsPromise ??= fetch(`${MW}/aggregate/demo.json`)
     .then((r) => (r.ok ? r.json() : {}))
-    .then((j) => new Set(Object.keys(j)))
-    .catch(() => new Set<string>());
+    .then((j: Record<string, { count?: unknown }>) => new Map(Object.entries(j).map(([k, v]) => [k, typeof v?.count === 'number' ? v.count : undefined])))
+    .catch(() => new Map<string, number | undefined>());
   return setsPromise;
 }
 
-/** `null` while loading — callers should treat that as "not available yet". */
-export function useAvailableSets(): Set<string> | null {
-  const [sets, setSets] = useState<Set<string> | null>(null);
+/** The `set=` an /aggregate preset URL names, or null. */
+export function aggregateSetOf(url: string): string | null {
+  try { return new URL(url, location.href).searchParams.get('set'); } catch { return null; }
+}
+
+/** `null` while loading — callers should treat that as "not available yet". Values are dataset counts. */
+export function useAvailableSets(): Map<string, number | undefined> | null {
+  const [sets, setSets] = useState<Map<string, number | undefined> | null>(null);
   useEffect(() => {
     let alive = true;
     loadAvailableSets().then((s) => { if (alive) setSets(s); });
