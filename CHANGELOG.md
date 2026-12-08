@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (Esri integrated meshes)
+- **405 more ArcGIS integrated meshes** in the aggregate sets, from the 914 Esri meshes that terrain-viewer's coverage
+  layer listed and no set held: 254 in `photomeshes-world` (now 1,421: Dijon's 22 communes, Köln, Cottbus, Riga's LGIA
+  tiles, Auckland's coastal cliffs, Sunshine Coast, Landkreis Cham, Montgomery County, FEMA's Dixie Fire captures,
+  historic Japanese cities …), 147 in `vendor-meshes` (now 608: Esri staff demos, Portcoast's Vietnamese sites, APEM,
+  Nearmap, Pix4D …) and 4 Queensland SISP meshes in `restricted-meshes` (now 58). Each was probed (item licence, layer,
+  root node page, one geometry) and baked; all 405 are placed in `world`. Licence: the item's own, else "not stated".
+- 509 dropped, each with its reason in `scripts/photomesh-search/esri-only/drops.jsonl`: Lithuania's 408 layers are
+  Esri's automated publishing test (two clips near Anykščiai, republished weekly), not a national mesh; 34 twins, 37
+  tests, junk names and processing variants, 20 placed wrong (roots inside the planet, no georeference, on the
+  equator), 10 already listed or behind a token. Scripts and the candidate list in `scripts/photomesh-search/esri-only/`.
+
 ### Changed — 2026-12-08
 - **Footprints from the root tile's geometry.** Where a dataset's tree has only spheres (all 11 Aerometrex cities, the
   Taiwan building sets, Lille's 2020 photomesh) or gives no believable outline, the bake reads the topmost tiles with

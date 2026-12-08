@@ -9,13 +9,13 @@ without a login. Each one was opened through this server before it went into a s
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 1,167 | City and regional photomeshes by public bodies and cities, from 61 countries: 938 I3S, 222 3D Tiles, 7 colour point clouds. |
+| `photomeshes-world` | 1,421 | City and regional photomeshes by public bodies and cities, from 67 countries: 1,192 I3S, 222 3D Tiles, 7 colour point clouds. |
 | `pointclouds-world` | 417 | Colour point clouds from 41 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
-| `vendor-meshes` | 461 | Vendor demos from 56 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
+| `vendor-meshes` | 608 | Vendor demos from 63 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
 | `splats-world` | 146 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ): the 115 of 1 GB or more on ArcGIS Online, out of 444 found, plus city splats from Skyline, Construkted and PropVR. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
-| `restricted-meshes` | 54 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
+| `restricted-meshes` | 58 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
 
 `open` holds the open sets (`photomeshes-world`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the
 older ones); `world` is `open` plus `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel.
@@ -202,6 +202,23 @@ China, Korea (V-World answers nothing abroad), India and South-East Asia. Some h
 
 Every failed source was looked at again: moved (Salzburg), back online, replaced by a streamed copy, or still locked,
 with the reason. The ones a server can open without a login (Tokyo's referer, NSW's cookies) are now in.
+
+### 6. Esri integrated meshes no set held (2026-12-08, `scripts/photomesh-search/esri-only/`)
+
+terrain-viewer's Esri coverage layer listed 914 integrated meshes that were in no set. After deduping (10, one of them behind a token),
+a probe of each (item, layer, root node page, one geometry), classification and a bake, **405 went in**: 254 to
+`photomeshes-world` (Dijon's 22 communes, Köln, Cottbus, Riga's LGIA tiles, Auckland's coastal cliffs, Sunshine Coast,
+Landkreis Cham, Montgomery County's Flash corridors, FEMA's Dixie Fire captures, kiri_gis's historic Japanese cities …),
+147 to `vendor-meshes` (Esri staff demos, Portcoast's 25 Vietnamese sites, APEM, Nearmap, Pix4D …) and 4 to
+`restricted-meshes` (Queensland SISP). This pass used looser rules than the first one (a size floor of 0.01 km², no
+list of non-city words), so a few site meshes (a golf course, a bridge) are in.
+
+Dropped, each with its reason in `drops.jsonl`: Lithuania's 408 layers, all Esri's automated publishing test (the same
+two clips near Anykščiai republished every week since 2024-10, not a national mesh); 33 spatial twins (the same mesh
+published twice: a Frankfurt mesh four times, Queensland's Sunshine Coast blocks under both the council and SISP);
+37 test uploads, junk or generic names (`1` … `6`, `Scene_WSL1`, `Mesh`) and processing variants; 20 placed wrong
+(18 found by the bake: a root sphere 56 to 6,000 km inside the planet, or no georeference; 2 on the equator, Sioux
+Falls among them); 1 that fails to load.
 
 ## Running it again
 

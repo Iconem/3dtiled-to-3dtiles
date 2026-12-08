@@ -1,0 +1,2696 @@
+{
+ "25.088,55.525": {
+  "cc": "LTU",
+  "city": "Anykščių seniūnija",
+  "region": "Utenos apskritis",
+  "district": "Anykščiai"
+ },
+ "25.111,55.521": {
+  "cc": "LTU",
+  "city": "Anykščių seniūnija",
+  "region": "Utenos apskritis",
+  "district": "Anykščiai"
+ },
+ "174.621,-37.169": {
+  "cc": "NZL",
+  "city": "Pollok",
+  "region": "Auckland",
+  "district": null
+ },
+ "174.946,-36.811": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Motuihe Island"
+ },
+ "174.914,-36.763": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Motutapu Island"
+ },
+ "174.866,-36.786": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Rangitoto Island"
+ },
+ "174.887,-36.875": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Ōtāhuhu"
+ },
+ "174.670,-36.816": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "175.094,-36.794": {
+  "cc": "NZL",
+  "city": "Waiheke Island",
+  "region": "Auckland",
+  "district": "Waiheke Island"
+ },
+ "174.332,-36.441": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "174.339,-36.746": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "174.849,-36.421": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "174.822,-36.998": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Wiri"
+ },
+ "175.434,-36.157": {
+  "cc": "NZL",
+  "city": "Great Barrier Island",
+  "region": "Auckland",
+  "district": null
+ },
+ "175.421,-36.207": {
+  "cc": "NZL",
+  "city": "Great Barrier Island",
+  "region": "Auckland",
+  "district": "Great Barrier Island"
+ },
+ "174.638,-36.984": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "174.745,-37.113": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": null
+ },
+ "-79.056,37.411": {
+  "cc": "USA",
+  "city": "Lynchburg",
+  "region": "Virginia",
+  "district": null
+ },
+ "126.918,37.182": {
+  "cc": "KOR",
+  "city": "Hwaseong-si",
+  "region": "Gyeonggi-do",
+  "district": "Manse-gu"
+ },
+ "-49.235,-25.448": {
+  "cc": "BRA",
+  "city": "Curitiba",
+  "region": "Paraná",
+  "district": "Jardim das Américas"
+ },
+ "-122.201,47.618": {
+  "cc": "USA",
+  "city": "Bellevue",
+  "region": "Washington",
+  "district": null
+ },
+ "-113.297,37.248": {
+  "cc": "USA",
+  "city": "Toquerville",
+  "region": "Utah",
+  "district": null
+ },
+ "15.979,45.806": {
+  "cc": "HRV",
+  "city": "Zagreb",
+  "region": "Zagreb",
+  "district": "Donji Grad"
+ },
+ "-81.829,28.115": {
+  "cc": "USA",
+  "city": "Auburndale",
+  "region": "Florida",
+  "district": null
+ },
+ "35.271,39.375": {
+  "cc": "TUR",
+  "city": "Pınarkaya",
+  "region": "Yozgat",
+  "district": null
+ },
+ "11.553,48.122": {
+  "cc": "DEU",
+  "city": "München",
+  "region": "Bayern",
+  "district": "Sendling"
+ },
+ "34.715,24.853": {
+  "cc": "EGY",
+  "city": "Qesm Marsa Alam",
+  "region": "Red Sea",
+  "district": "Marsa Alam"
+ },
+ "8.678,50.108": {
+  "cc": "DEU",
+  "city": "Frankfurt am Main",
+  "region": "Hessen",
+  "district": "Altstadt"
+ },
+ "-4.123,40.944": {
+  "cc": "ESP",
+  "city": "Segovia",
+  "region": "Castilla y León",
+  "district": null
+ },
+ "-4.418,36.715": {
+  "cc": "ESP",
+  "city": "Málaga",
+  "region": "Andalucía",
+  "district": "Puerto"
+ },
+ "-4.435,36.712": {
+  "cc": "ESP",
+  "city": "Málaga",
+  "region": "Andalucía",
+  "district": null
+ },
+ "1.405,49.241": {
+  "cc": "FRA",
+  "city": "Les Andelys",
+  "region": "Normandie",
+  "district": null
+ },
+ "-80.549,24.990": {
+  "cc": "USA",
+  "city": "Tavernier",
+  "region": "Florida",
+  "district": null
+ },
+ "127.108,37.505": {
+  "cc": "KOR",
+  "city": "Songpa-gu",
+  "region": "Seoul",
+  "district": "Songpa-dong"
+ },
+ "-76.876,34.955": {
+  "cc": "USA",
+  "city": "Havelock",
+  "region": "North Carolina",
+  "district": null
+ },
+ "13.060,52.388": {
+  "cc": "DEU",
+  "city": "Potsdam",
+  "region": "Brandenburg",
+  "district": "Potsdam"
+ },
+ "153.033,-27.474": {
+  "cc": "AUS",
+  "city": "Brisbane",
+  "region": "Queensland",
+  "district": "East Brisbane"
+ },
+ "-117.491,33.967": {
+  "cc": "USA",
+  "city": "Riverside",
+  "region": "California",
+  "district": null
+ },
+ "175.354,-37.867": {
+  "cc": "NZL",
+  "city": "Tamahere",
+  "region": "Waikato",
+  "district": null
+ },
+ "103.433,4.739": {
+  "cc": null,
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "-2.317,43.143": {
+  "cc": "ESP",
+  "city": "Azkoitia",
+  "region": "País Vasco",
+  "district": "San Martín"
+ },
+ "153.019,-27.228": {
+  "cc": "AUS",
+  "city": "Brisbane",
+  "region": "Queensland",
+  "district": "North Lakes"
+ },
+ "-78.650,-1.670": {
+  "cc": "ECU",
+  "city": "Riobamba",
+  "region": "Chimborazo",
+  "district": null
+ },
+ "153.098,-26.668": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Alexandra Headland"
+ },
+ "8.679,50.111": {
+  "cc": "DEU",
+  "city": "Frankfurt am Main",
+  "region": "Hessen",
+  "district": "Altstadt"
+ },
+ "-117.628,33.746": {
+  "cc": "USA",
+  "city": "Silverado",
+  "region": "California",
+  "district": null
+ },
+ "112.795,-7.284": {
+  "cc": "IDN",
+  "city": "Sukolilo",
+  "region": "Jawa Timur",
+  "district": "Keputih"
+ },
+ "136.625,36.576": {
+  "cc": "JPN",
+  "city": "Ishikawa",
+  "region": "Ishikawa",
+  "district": "Izumomachi"
+ },
+ "-141.309,59.912": {
+  "cc": "USA",
+  "city": "Cordova",
+  "region": "Alaska",
+  "district": null
+ },
+ "13.406,48.576": {
+  "cc": "DEU",
+  "city": "Passau",
+  "region": "Bayern",
+  "district": "Neustift"
+ },
+ "-104.817,38.151": {
+  "cc": "USA",
+  "city": "Pueblo",
+  "region": "Colorado",
+  "district": "Regency"
+ },
+ "10.910,50.293": {
+  "cc": "DEU",
+  "city": "Meeder",
+  "region": "Bayern",
+  "district": null
+ },
+ "12.700,49.250": {
+  "cc": "DEU",
+  "city": "Willmering",
+  "region": "Bayern",
+  "district": null
+ },
+ "8.101,51.571": {
+  "cc": "DEU",
+  "city": "Soest",
+  "region": "Nordrhein-Westfalen",
+  "district": null
+ },
+ "-80.313,43.433": {
+  "cc": "CAN",
+  "city": "Cambridge",
+  "region": "Ontario",
+  "district": "Silver Heights"
+ },
+ "70.805,48.025": {
+  "cc": "KAZ",
+  "city": "Qarazhal qalalyq äkimdik",
+  "region": "Ulytau Region",
+  "district": null
+ },
+ "-122.407,45.608": {
+  "cc": "USA",
+  "city": "Camas",
+  "region": "Washington",
+  "district": null
+ },
+ "136.724,34.490": {
+  "cc": "JPN",
+  "city": "Mie",
+  "region": "Mie",
+  "district": "Kodakujimotocho"
+ },
+ "14.448,51.809": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Merzdorf"
+ },
+ "135.208,34.694": {
+  "cc": "JPN",
+  "city": "Chuo",
+  "region": "Hyogo",
+  "district": "Wakinohama Kaigandori"
+ },
+ "135.205,34.707": {
+  "cc": "JPN",
+  "city": "Chuo",
+  "region": "Hyogo",
+  "district": "Kamitsutsuidori"
+ },
+ "139.706,35.691": {
+  "cc": "JPN",
+  "city": "Tokyo",
+  "region": "Tokyo",
+  "district": "Shinjuku"
+ },
+ "139.048,37.920": {
+  "cc": "JPN",
+  "city": "Chuo",
+  "region": "Niigata",
+  "district": "Kamiokawamaedori"
+ },
+ "6.557,44.943": {
+  "cc": "FRA",
+  "city": "La Salle-les-Alpes",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": null
+ },
+ "135.869,35.008": {
+  "cc": "JPN",
+  "city": "Shiga",
+  "region": "Shiga",
+  "district": "Shimanoseki"
+ },
+ "-100.537,30.923": {
+  "cc": "USA",
+  "city": "Eldorado",
+  "region": "Texas",
+  "district": null
+ },
+ "139.745,35.664": {
+  "cc": "JPN",
+  "city": "Tokyo",
+  "region": "Tokyo",
+  "district": "Toranomon"
+ },
+ "-113.061,37.752": {
+  "cc": "USA",
+  "city": "Enoch",
+  "region": "Utah",
+  "district": null
+ },
+ "-73.954,6.317": {
+  "cc": "COL",
+  "city": "Cimitarra",
+  "region": "Santander",
+  "district": null
+ },
+ "22.681,40.692": {
+  "cc": "GRC",
+  "city": "Chalkidona",
+  "region": "Central Macedonia",
+  "district": "Chalkidona"
+ },
+ "6.634,52.380": {
+  "cc": "NLD",
+  "city": "Almelo",
+  "region": "Overijssel",
+  "district": null
+ },
+ "7.602,52.089": {
+  "cc": "DEU",
+  "city": "Greven",
+  "region": "Nordrhein-Westfalen",
+  "district": null
+ },
+ "51.295,35.683": {
+  "cc": "IRN",
+  "city": "Tehran",
+  "region": "Tehran",
+  "district": null
+ },
+ "-77.263,39.228": {
+  "cc": "USA",
+  "city": "Clarksburg",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.068,39.111": {
+  "cc": "USA",
+  "city": "Silver Spring",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.045,39.030": {
+  "cc": "USA",
+  "city": "Silver Spring",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.132,39.070": {
+  "cc": "USA",
+  "city": "Rockville",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.243,39.189": {
+  "cc": "USA",
+  "city": "Germantown",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.173,39.117": {
+  "cc": "USA",
+  "city": "Rockville",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.026,39.067": {
+  "cc": "USA",
+  "city": "Silver Spring",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.213,39.152": {
+  "cc": "USA",
+  "city": "Gaithersburg",
+  "region": "Maryland",
+  "district": null
+ },
+ "-76.997,39.027": {
+  "cc": "USA",
+  "city": "Silver Spring",
+  "region": "Maryland",
+  "district": null
+ },
+ "-77.102,39.013": {
+  "cc": "USA",
+  "city": "Bethesda",
+  "region": "Maryland",
+  "district": null
+ },
+ "20.860,39.534": {
+  "cc": "GRC",
+  "city": "Agia Kyriaki",
+  "region": "Epirus",
+  "district": "Agios Dimitrios"
+ },
+ "-76.982,39.069": {
+  "cc": "USA",
+  "city": "Silver Spring",
+  "region": "Maryland",
+  "district": null
+ },
+ "-8.194,54.583": {
+  "cc": "IRL",
+  "city": "Ballintra",
+  "region": "Donegal",
+  "district": "Inishfad"
+ },
+ "-76.946,39.089": {
+  "cc": "USA",
+  "city": "Burtonsville",
+  "region": "Maryland",
+  "district": null
+ },
+ "104.157,49.043": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "-82.579,8.836": {
+  "cc": "PAN",
+  "city": "Cerro Punta",
+  "region": "Chiriquí",
+  "district": null
+ },
+ "-77.098,39.059": {
+  "cc": "USA",
+  "city": "Derwood",
+  "region": "Maryland",
+  "district": null
+ },
+ "-105.109,39.908": {
+  "cc": "USA",
+  "city": "Broomfield",
+  "region": "Colorado",
+  "district": null
+ },
+ "-112.062,33.494": {
+  "cc": "USA",
+  "city": "Phoenix",
+  "region": "Arizona",
+  "district": null
+ },
+ "-0.414,54.234": {
+  "cc": "GBR",
+  "city": "Scarborough",
+  "region": "England",
+  "district": "Seamer"
+ },
+ "104.159,49.067": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "-90.684,43.534": {
+  "cc": "USA",
+  "city": "Viola",
+  "region": "Wisconsin",
+  "district": null
+ },
+ "104.153,49.069": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.164,49.017": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "-71.111,42.377": {
+  "cc": "USA",
+  "city": "Cambridge",
+  "region": "Massachusetts",
+  "district": null
+ },
+ "-117.154,32.703": {
+  "cc": "USA",
+  "city": "San Diego",
+  "region": "California",
+  "district": "Barrio Logan"
+ },
+ "104.121,49.024": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.122,49.002": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.130,49.091": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.087,49.113": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.151,49.073": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "-90.686,43.533": {
+  "cc": "USA",
+  "city": "Viola",
+  "region": "Wisconsin",
+  "district": null
+ },
+ "-83.065,35.762": {
+  "cc": "USA",
+  "city": "Clyde",
+  "region": "North Carolina",
+  "district": null
+ },
+ "104.147,49.081": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "18.104,59.306": {
+  "cc": "SWE",
+  "city": "Stockholm",
+  "region": "Stockholms län",
+  "district": "Stockholms Sofia"
+ },
+ "-71.100,42.350": {
+  "cc": "USA",
+  "city": "Boston",
+  "region": "Massachusetts",
+  "district": null
+ },
+ "104.110,49.104": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.072,49.124": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "8.546,47.382": {
+  "cc": "CHE",
+  "city": "Zürich",
+  "region": "Zürich",
+  "district": null
+ },
+ "8.677,50.109": {
+  "cc": "DEU",
+  "city": "Frankfurt am Main",
+  "region": "Hessen",
+  "district": "Altstadt"
+ },
+ "-77.660,0.317": {
+  "cc": "ECU",
+  "city": "La Sofía",
+  "region": "Sucumbíos",
+  "district": null
+ },
+ "-77.058,38.926": {
+  "cc": "USA",
+  "city": "Washington",
+  "region": "District of Columbia",
+  "district": null
+ },
+ "-119.612,37.731": {
+  "cc": "USA",
+  "city": "Yosemite National Park",
+  "region": "California",
+  "district": null
+ },
+ "8.532,47.377": {
+  "cc": "CHE",
+  "city": "Zürich",
+  "region": "Zürich",
+  "district": null
+ },
+ "-119.611,37.717": {
+  "cc": "USA",
+  "city": "Yosemite National Park",
+  "region": "California",
+  "district": null
+ },
+ "-57.564,-25.284": {
+  "cc": "PRY",
+  "city": "Asunción",
+  "region": "Distrito Capital",
+  "district": null
+ },
+ "8.538,47.371": {
+  "cc": "CHE",
+  "city": "Zürich",
+  "region": "Zürich",
+  "district": null
+ },
+ "-0.423,54.307": {
+  "cc": "GBR",
+  "city": "Scarborough",
+  "region": "England",
+  "district": "Broxa-cum-Troutsdale"
+ },
+ "-9.442,52.832": {
+  "cc": "IRL",
+  "city": "Quilty",
+  "region": "Clare",
+  "district": "Quilty Holiday Cottages"
+ },
+ "-115.171,36.110": {
+  "cc": "USA",
+  "city": "Las Vegas",
+  "region": "Nevada",
+  "district": null
+ },
+ "4.941,47.304": {
+  "cc": "FRA",
+  "city": "Corcelles-les-Monts",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "15.977,45.813": {
+  "cc": "HRV",
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "4.948,47.338": {
+  "cc": "FRA",
+  "city": "Plombières-lès-Dijon",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.023,47.257": {
+  "cc": "FRA",
+  "city": "Perrigny-lès-Dijon",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "4.991,47.281": {
+  "cc": "FRA",
+  "city": "Marsannay-la-Côte",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "4.977,47.376": {
+  "cc": "FRA",
+  "city": "Hauteville-lès-Dijon",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.093,47.335": {
+  "cc": "FRA",
+  "city": "Saint-Apollinaire",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.113,47.273": {
+  "cc": "FRA",
+  "city": "Neuilly-Crimolois",
+  "region": "Bourgogne-Franche-Comté",
+  "district": "Neuilly-lès-Dijon"
+ },
+ "5.170,47.274": {
+  "cc": "FRA",
+  "city": "Magny-sur-Tille",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.056,47.287": {
+  "cc": "FRA",
+  "city": "Longvic",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.081,47.262": {
+  "cc": "FRA",
+  "city": "Ouges",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.057,47.246": {
+  "cc": "FRA",
+  "city": "Fénay",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.183,47.307": {
+  "cc": "FRA",
+  "city": "Bressey-sur-Tille",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.135,47.297": {
+  "cc": "FRA",
+  "city": "Chevigny-Saint-Sauveur",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "4.919,47.277": {
+  "cc": "FRA",
+  "city": "Flavignerot",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.023,47.373": {
+  "cc": "FRA",
+  "city": "Ahuy",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.001,47.295": {
+  "cc": "FRA",
+  "city": "Chenôve",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.106,47.238": {
+  "cc": "FRA",
+  "city": "Bretenière",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.105,47.291": {
+  "cc": "FRA",
+  "city": "Sennecey-lès-Dijon",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "5.112,47.318": {
+  "cc": "FRA",
+  "city": "Quetigny",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "-83.210,35.364": {
+  "cc": "USA",
+  "city": "Sylva",
+  "region": "North Carolina",
+  "district": null
+ },
+ "-90.691,43.569": {
+  "cc": "USA",
+  "city": "Viola",
+  "region": "Wisconsin",
+  "district": null
+ },
+ "7.417,47.018": {
+  "cc": "CHE",
+  "city": "Münchenbuchsee",
+  "region": "Bern",
+  "district": null
+ },
+ "4.974,47.363": {
+  "cc": "FRA",
+  "city": "Daix",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "9.604,56.191": {
+  "cc": "DNK",
+  "city": "Silkeborg",
+  "region": "Midtjylland",
+  "district": null
+ },
+ "-69.631,-19.948": {
+  "cc": "CHL",
+  "city": "Huara",
+  "region": "Tarapacá",
+  "district": null
+ },
+ "5.024,47.348": {
+  "cc": "FRA",
+  "city": "Fontaine-lès-Dijon",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "14.385,51.706": {
+  "cc": "DEU",
+  "city": "Neuhausen",
+  "region": "Brandenburg",
+  "district": null
+ },
+ "4.996,47.340": {
+  "cc": "FRA",
+  "city": "Talant",
+  "region": "Bourgogne-Franche-Comté",
+  "district": null
+ },
+ "7.913,47.222": {
+  "cc": "CHE",
+  "city": "Pfaffnau",
+  "region": "Luzern",
+  "district": null
+ },
+ "14.384,51.742": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Merzdorf"
+ },
+ "-106.493,37.092": {
+  "cc": "USA",
+  "city": "Antonito",
+  "region": "Colorado",
+  "district": null
+ },
+ "14.311,51.786": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Cottbus"
+ },
+ "14.438,51.710": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Kiekebusch"
+ },
+ "14.456,51.787": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Merzdorf"
+ },
+ "14.312,51.741": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Klein Ströbitz"
+ },
+ "14.447,51.742": {
+  "cc": "DEU",
+  "city": "Neuhausen",
+  "region": "Brandenburg",
+  "district": null
+ },
+ "14.384,51.787": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Merzdorf"
+ },
+ "-3.408,55.795": {
+  "cc": "GBR",
+  "city": "West Linton",
+  "region": "Scotland",
+  "district": null
+ },
+ "-124.177,47.103": {
+  "cc": "USA",
+  "city": "Copalis Beach",
+  "region": "Washington",
+  "district": null
+ },
+ "14.317,51.831": {
+  "cc": "DEU",
+  "city": "Cottbus",
+  "region": "Brandenburg",
+  "district": "Maiberg"
+ },
+ "-83.144,42.489": {
+  "cc": "USA",
+  "city": "Royal Oak",
+  "region": "Michigan",
+  "district": null
+ },
+ "-112.065,33.487": {
+  "cc": "USA",
+  "city": "Phoenix",
+  "region": "Arizona",
+  "district": null
+ },
+ "14.375,51.832": {
+  "cc": "DEU",
+  "city": "Teichland",
+  "region": "Brandenburg",
+  "district": null
+ },
+ "-90.823,42.849": {
+  "cc": "USA",
+  "city": "Bloomington",
+  "region": "Wisconsin",
+  "district": null
+ },
+ "-112.066,33.488": {
+  "cc": "USA",
+  "city": "Phoenix",
+  "region": "Arizona",
+  "district": null
+ },
+ "14.628,68.252": {
+  "cc": "NOR",
+  "city": "Vågan",
+  "region": "Nordland",
+  "district": "Svolvær"
+ },
+ "9.182,48.779": {
+  "cc": "DEU",
+  "city": "Stuttgart",
+  "region": "Baden-Württemberg",
+  "district": "Stuttgart-Mitte"
+ },
+ "-77.322,25.083": {
+  "cc": "BHS",
+  "city": "Nassau",
+  "region": "New Providence",
+  "district": null
+ },
+ "139.735,35.686": {
+  "cc": "JPN",
+  "city": "Tokyo",
+  "region": "Tokyo",
+  "district": "Nibancho"
+ },
+ "-102.016,26.912": {
+  "cc": "MEX",
+  "city": "Cuatro Ciénegas",
+  "region": "Coahuila de Zaragoza",
+  "district": "San Juan, San Juan de Boquillas"
+ },
+ "-4.336,57.684": {
+  "cc": "GBR",
+  "city": "Evanton",
+  "region": "Scotland",
+  "district": null
+ },
+ "9.177,48.779": {
+  "cc": "DEU",
+  "city": "Stuttgart",
+  "region": "Baden-Württemberg",
+  "district": "Stuttgart-Mitte"
+ },
+ "-85.409,29.940": {
+  "cc": "USA",
+  "city": "Bay County",
+  "region": "Florida",
+  "district": null
+ },
+ "-118.321,34.102": {
+  "cc": "USA",
+  "city": "Los Angeles",
+  "region": "California",
+  "district": "Hollywood"
+ },
+ "115.974,-31.948": {
+  "cc": "AUS",
+  "city": "Perth",
+  "region": "Western Australia",
+  "district": "Perth Airport"
+ },
+ "-80.517,27.054": {
+  "cc": "USA",
+  "city": "Indiantown",
+  "region": "Florida",
+  "district": null
+ },
+ "-102.153,26.851": {
+  "cc": "MEX",
+  "city": "Cuatro Ciénegas",
+  "region": "Coahuila de Zaragoza",
+  "district": null
+ },
+ "-80.525,27.059": {
+  "cc": "USA",
+  "city": "Indiantown",
+  "region": "Florida",
+  "district": null
+ },
+ "-77.321,25.083": {
+  "cc": "BHS",
+  "city": "Nassau",
+  "region": "New Providence",
+  "district": null
+ },
+ "-112.083,33.448": {
+  "cc": "USA",
+  "city": "Phoenix",
+  "region": "Arizona",
+  "district": null
+ },
+ "-77.320,25.085": {
+  "cc": "BHS",
+  "city": "Nassau",
+  "region": "New Providence",
+  "district": null
+ },
+ "-80.548,27.075": {
+  "cc": "USA",
+  "city": "Indiantown",
+  "region": "Florida",
+  "district": null
+ },
+ "20.104,50.078": {
+  "cc": "POL",
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "-80.494,27.039": {
+  "cc": "USA",
+  "city": "Indiantown",
+  "region": "Florida",
+  "district": null
+ },
+ "-118.414,33.909": {
+  "cc": "USA",
+  "city": "El Segundo",
+  "region": "California",
+  "district": null
+ },
+ "-96.341,30.610": {
+  "cc": "USA",
+  "city": "College Station",
+  "region": "Texas",
+  "district": null
+ },
+ "-2.009,40.635": {
+  "cc": "ESP",
+  "city": "Poveda de la Sierra",
+  "region": "Castilla-La Mancha",
+  "district": null
+ },
+ "12.424,47.522": {
+  "cc": "AUT",
+  "city": "Sankt Johann in Tirol",
+  "region": "Tirol",
+  "district": null
+ },
+ "113.920,22.314": {
+  "cc": "HKG",
+  "city": "Chek Lap Kok",
+  "region": "New Territories",
+  "district": null
+ },
+ "-120.656,39.362": {
+  "cc": "USA",
+  "city": "Soda Springs",
+  "region": "California",
+  "district": null
+ },
+ "-120.655,38.392": {
+  "cc": "USA",
+  "city": "Pine Grove",
+  "region": "California",
+  "district": null
+ },
+ "-71.112,42.377": {
+  "cc": "USA",
+  "city": "Cambridge",
+  "region": "Massachusetts",
+  "district": "Mid-Cambridge"
+ },
+ "-110.992,32.383": {
+  "cc": "USA",
+  "city": "Tucson",
+  "region": "Arizona",
+  "district": null
+ },
+ "-114.025,52.079": {
+  "cc": "CAN",
+  "city": "Calgary",
+  "region": "Alberta",
+  "district": null
+ },
+ "30.973,-22.741": {
+  "cc": "ZAF",
+  "city": "Collins Chabane",
+  "region": "Limpopo",
+  "district": "Ka-Matiani"
+ },
+ "-110.991,32.383": {
+  "cc": "USA",
+  "city": "Tucson",
+  "region": "Arizona",
+  "district": null
+ },
+ "-114.471,51.188": {
+  "cc": "CAN",
+  "city": "Cochrane",
+  "region": "Alberta",
+  "district": null
+ },
+ "0.141,52.198": {
+  "cc": "GBR",
+  "city": "Cambridge",
+  "region": "England",
+  "district": "Cambridge"
+ },
+ "-0.318,51.536": {
+  "cc": "GBR",
+  "city": "Greenford",
+  "region": "England",
+  "district": "Ealing"
+ },
+ "-96.089,41.296": {
+  "cc": "USA",
+  "city": "Omaha",
+  "region": "Nebraska",
+  "district": null
+ },
+ "1.607,52.230": {
+  "cc": "GBR",
+  "city": "Leiston",
+  "region": "England",
+  "district": "Aldringham"
+ },
+ "145.579,-35.988": {
+  "cc": "AUS",
+  "city": "Moira",
+  "region": "Victoria",
+  "district": "Katunga"
+ },
+ "78.690,17.475": {
+  "cc": "IND",
+  "city": "Ghatkesar",
+  "region": "Telangana",
+  "district": "Kondapur"
+ },
+ "144.343,-36.387": {
+  "cc": "AUS",
+  "city": "Loddon",
+  "region": "Victoria",
+  "district": "Kamarooka North"
+ },
+ "-3.071,55.727": {
+  "cc": "GBR",
+  "city": "Gorebridge",
+  "region": "Scotland",
+  "district": null
+ },
+ "-99.855,32.460": {
+  "cc": "USA",
+  "city": "Abilene",
+  "region": "Texas",
+  "district": null
+ },
+ "151.367,-23.943": {
+  "cc": "AUS",
+  "city": "Tannum Sands - Boyne Island",
+  "region": "Queensland",
+  "district": "Tannum Sands"
+ },
+ "-119.458,49.899": {
+  "cc": "CAN",
+  "city": "Kelowna",
+  "region": "British Columbia",
+  "district": "Glenmore-Clifton Dilworth"
+ },
+ "44.644,40.921": {
+  "cc": "ARM",
+  "city": "Lori",
+  "region": "Lori",
+  "district": null
+ },
+ "13.888,50.967": {
+  "cc": "DEU",
+  "city": "Pirna",
+  "region": "Sachsen",
+  "district": null
+ },
+ "-4.364,48.378": {
+  "cc": "FRA",
+  "city": "Plougastel-Daoulas",
+  "region": "Bretagne",
+  "district": null
+ },
+ "8.539,47.371": {
+  "cc": "CHE",
+  "city": "Zürich",
+  "region": "Zürich",
+  "district": null
+ },
+ "5.118,52.089": {
+  "cc": "NLD",
+  "city": "Utrecht",
+  "region": "Utrecht",
+  "district": "Binnenstad"
+ },
+ "-75.478,40.596": {
+  "cc": "USA",
+  "city": "Allentown",
+  "region": "Pennsylvania",
+  "district": null
+ },
+ "-117.067,33.458": {
+  "cc": "USA",
+  "city": "Temecula",
+  "region": "California",
+  "district": null
+ },
+ "139.771,35.672": {
+  "cc": "JPN",
+  "city": "Tokyo",
+  "region": "Tokyo",
+  "district": "Ginza"
+ },
+ "24.106,56.953": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-71.958,44.514": {
+  "cc": "USA",
+  "city": "Lyndonville",
+  "region": "Vermont",
+  "district": null
+ },
+ "-78.124,38.208": {
+  "cc": "USA",
+  "city": "Orange",
+  "region": "Virginia",
+  "district": null
+ },
+ "121.503,-30.778": {
+  "cc": "AUS",
+  "city": "Kalgoorlie-Boulder",
+  "region": "Western Australia",
+  "district": "Fimiston"
+ },
+ "24.078,56.957": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-72.368,44.510": {
+  "cc": "USA",
+  "city": "Hardwick",
+  "region": "Vermont",
+  "district": null
+ },
+ "-124.433,49.345": {
+  "cc": "CAN",
+  "city": "Qualicum Beach",
+  "region": "British Columbia",
+  "district": null
+ },
+ "145.693,-16.875": {
+  "cc": "AUS",
+  "city": "Cairns",
+  "region": "Queensland",
+  "district": "Kamerunga"
+ },
+ "14.967,38.405": {
+  "cc": "ITA",
+  "city": "Lipari",
+  "region": "Sicilia",
+  "district": null
+ },
+ "-4.122,40.950": {
+  "cc": "ESP",
+  "city": "Segòvia",
+  "region": "Castilla y León",
+  "district": null
+ },
+ "-4.510,48.405": {
+  "cc": "FRA",
+  "city": "Brest",
+  "region": "Bretagne",
+  "district": null
+ },
+ "44.870,41.182": {
+  "cc": "ARM",
+  "city": "Lori",
+  "region": "Lori",
+  "district": null
+ },
+ "44.628,41.076": {
+  "cc": "ARM",
+  "city": "Lori",
+  "region": "Lori",
+  "district": null
+ },
+ "98.968,50.181": {
+  "cc": "MNG",
+  "city": "Bayanzurkh",
+  "region": "Khovsgol",
+  "district": null
+ },
+ "-3.769,50.560": {
+  "cc": "GBR",
+  "city": "Newton Abbot",
+  "region": "England",
+  "district": "Ashburton"
+ },
+ "0.145,52.200": {
+  "cc": "GBR",
+  "city": "Cambridge",
+  "region": "England",
+  "district": "Cambridge"
+ },
+ "-117.150,32.738": {
+  "cc": "USA",
+  "city": "San Diego",
+  "region": "California",
+  "district": "Balboa Park"
+ },
+ "10.838,59.717": {
+  "cc": "NOR",
+  "city": "Nordre Follo",
+  "region": "Akershus",
+  "district": null
+ },
+ "174.792,-36.948": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Māngere Bridge"
+ },
+ "2.064,49.032": {
+  "cc": "FRA",
+  "city": "Cergy",
+  "region": "Île-de-France",
+  "district": null
+ },
+ "174.739,-36.896": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Sandringham"
+ },
+ "-97.938,29.891": {
+  "cc": "USA",
+  "city": "San Marcos",
+  "region": "Texas",
+  "district": "Forest Hills"
+ },
+ "174.764,-36.918": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Hillsborough"
+ },
+ "7.104,44.047": {
+  "cc": "FRA",
+  "city": "Ilonse",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": null
+ },
+ "174.793,-36.987": {
+  "cc": "NZL",
+  "city": "Auckland",
+  "region": "Auckland",
+  "district": "Māngere"
+ },
+ "-97.435,35.485": {
+  "cc": "USA",
+  "city": "Oklahoma City",
+  "region": "Oklahoma",
+  "district": null
+ },
+ "-96.691,32.966": {
+  "cc": "USA",
+  "city": "Richardson",
+  "region": "Texas",
+  "district": null
+ },
+ "-82.438,27.930": {
+  "cc": "USA",
+  "city": "Tampa",
+  "region": "Florida",
+  "district": null
+ },
+ "24.127,56.974": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "52.124,32.692": {
+  "cc": "IRN",
+  "city": "Esfahan",
+  "region": "Esfahan",
+  "district": null
+ },
+ "-69.940,41.792": {
+  "cc": "USA",
+  "city": "Orleans",
+  "region": "Massachusetts",
+  "district": null
+ },
+ "-97.399,27.816": {
+  "cc": "USA",
+  "city": "Corpus Christi",
+  "region": "Texas",
+  "district": null
+ },
+ "-97.555,35.460": {
+  "cc": "USA",
+  "city": "Oklahoma City",
+  "region": "Oklahoma",
+  "district": null
+ },
+ "-97.401,27.809": {
+  "cc": "USA",
+  "city": "Corpus Christi",
+  "region": "Texas",
+  "district": null
+ },
+ "-81.468,28.472": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": "Florida Center"
+ },
+ "7.109,50.863": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Wahnheide"
+ },
+ "6.966,50.990": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Niehl"
+ },
+ "7.090,50.928": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Rath/Heumar"
+ },
+ "7.066,50.990": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Dünnwald"
+ },
+ "6.974,50.864": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Hahnwald"
+ },
+ "6.855,50.927": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Junkersdorf"
+ },
+ "-105.203,39.665": {
+  "cc": "USA",
+  "city": "Golden",
+  "region": "Colorado",
+  "district": null
+ },
+ "6.969,50.925": {
+  "cc": "DEU",
+  "city": "Köln",
+  "region": "Nordrhein-Westfalen",
+  "district": "Altstadt-Süd"
+ },
+ "6.138,52.503": {
+  "cc": "NLD",
+  "city": "Zwolle",
+  "region": "Overijssel",
+  "district": "Herfte"
+ },
+ "6.138,52.467": {
+  "cc": "NLD",
+  "city": "Zwolle",
+  "region": "Overijssel",
+  "district": null
+ },
+ "6.079,52.504": {
+  "cc": "NLD",
+  "city": "Zwolle",
+  "region": "Overijssel",
+  "district": "Midden"
+ },
+ "6.080,52.540": {
+  "cc": "NLD",
+  "city": "Zwolle",
+  "region": "Overijssel",
+  "district": "Vechtlanden"
+ },
+ "0.126,53.587": {
+  "cc": "GBR",
+  "city": "Hull",
+  "region": "England",
+  "district": "Easington"
+ },
+ "-84.144,9.893": {
+  "cc": "CRI",
+  "city": "San Antonio",
+  "region": "San Jose",
+  "district": null
+ },
+ "-123.424,47.597": {
+  "cc": "USA",
+  "city": "Mason County",
+  "region": "Washington",
+  "district": null
+ },
+ "-78.195,37.727": {
+  "cc": "USA",
+  "city": "Columbia",
+  "region": "Virginia",
+  "district": null
+ },
+ "24.005,56.971": {
+  "cc": "LVA",
+  "city": "Babīte",
+  "region": "Mārupes novads",
+  "district": null
+ },
+ "5.405,51.738": {
+  "cc": "NLD",
+  "city": "'s-Hertogenbosch",
+  "region": "Noord-Brabant",
+  "district": null
+ },
+ "23.965,56.985": {
+  "cc": "LVA",
+  "city": "Mežāres",
+  "region": "Mārupes novads",
+  "district": null
+ },
+ "24.072,57.005": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-90.386,38.194": {
+  "cc": "USA",
+  "city": "Festus",
+  "region": "Missouri",
+  "district": null
+ },
+ "24.110,56.951": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.033,56.992": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.070,56.987": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "23.966,56.962": {
+  "cc": "LVA",
+  "city": "Spilve",
+  "region": "Mārupes novads",
+  "district": null
+ },
+ "23.964,57.023": {
+  "cc": null,
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "24.110,56.958": {
+  "cc": "LVA",
+  "city": "Riga",
+  "region": "Rīga",
+  "district": null
+ },
+ "10.835,59.718": {
+  "cc": "NOR",
+  "city": "Nordre Follo",
+  "region": "Akershus",
+  "district": null
+ },
+ "7.095,50.739": {
+  "cc": "DEU",
+  "city": "Bonn",
+  "region": "Nordrhein-Westfalen",
+  "district": "Nordstadt"
+ },
+ "-110.581,37.677": {
+  "cc": "USA",
+  "city": "Hanksville",
+  "region": "Utah",
+  "district": null
+ },
+ "23.330,42.660": {
+  "cc": "BGR",
+  "city": "Sofia",
+  "region": "Sofia-grad",
+  "district": "Rayon Lozenets"
+ },
+ "-81.380,28.539": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": null
+ },
+ "-110.676,37.215": {
+  "cc": "USA",
+  "city": "Lake Powell",
+  "region": "Utah",
+  "district": null
+ },
+ "-111.282,37.075": {
+  "cc": "USA",
+  "city": "Kanab",
+  "region": "Utah",
+  "district": null
+ },
+ "-93.801,41.684": {
+  "cc": "USA",
+  "city": "Grimes",
+  "region": "Iowa",
+  "district": null
+ },
+ "-80.279,36.404": {
+  "cc": "USA",
+  "city": "Danbury",
+  "region": "North Carolina",
+  "district": null
+ },
+ "-117.621,33.623": {
+  "cc": "USA",
+  "city": "Rancho Santa Margarita",
+  "region": "California",
+  "district": null
+ },
+ "107.026,10.507": {
+  "cc": "VNM",
+  "city": "Tân Phước",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "104.139,49.037": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.118,49.009": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.140,49.050": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.156,49.039": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "-90.373,38.172": {
+  "cc": "USA",
+  "city": "Festus",
+  "region": "Missouri",
+  "district": null
+ },
+ "104.125,49.025": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "104.153,49.018": {
+  "cc": "MNG",
+  "city": "Bayan-Undur",
+  "region": "Orkhon",
+  "district": null
+ },
+ "24.149,57.045": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "138.459,-35.230": {
+  "cc": "AUS",
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "9.191,45.465": {
+  "cc": "ITA",
+  "city": "Milano",
+  "region": "Lombardia",
+  "district": "Duomo"
+ },
+ "-136.231,66.970": {
+  "cc": "CAN",
+  "city": "Yukon",
+  "region": "Yukon",
+  "district": null
+ },
+ "-112.118,34.746": {
+  "cc": "USA",
+  "city": "Clarkdale",
+  "region": "Arizona",
+  "district": null
+ },
+ "-138.238,64.581": {
+  "cc": "CAN",
+  "city": "Yukon",
+  "region": "Yukon",
+  "district": null
+ },
+ "-81.381,28.542": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": "Central Business District Orlando"
+ },
+ "24.182,57.044": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-90.056,38.540": {
+  "cc": "USA",
+  "city": "Belleville",
+  "region": "Illinois",
+  "district": null
+ },
+ "-71.073,42.357": {
+  "cc": "USA",
+  "city": "Boston",
+  "region": "Massachusetts",
+  "district": "Beacon Hill"
+ },
+ "106.976,10.489": {
+  "cc": "VNM",
+  "city": "Thạnh An",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "-122.432,37.863": {
+  "cc": "USA",
+  "city": "Belvedere Tiburon",
+  "region": "California",
+  "district": null
+ },
+ "24.062,56.926": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.300,56.882": {
+  "cc": "LVA",
+  "city": "Mežezeri",
+  "region": "Salaspils novads",
+  "district": null
+ },
+ "24.144,56.969": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.169,56.951": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "16.252,48.208": {
+  "cc": "AUT",
+  "city": "Wien",
+  "region": "Wien",
+  "district": "14. Bezirk Penzing"
+ },
+ "-70.276,-33.138": {
+  "cc": "CHL",
+  "city": "Lo Barnechea",
+  "region": "Metropolitana de Santiago",
+  "district": null
+ },
+ "24.024,56.965": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.185,56.922": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-121.515,40.340": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "24.110,57.023": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.144,56.987": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.038,56.975": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "24.113,57.005": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "-9.424,38.698": {
+  "cc": "PRT",
+  "city": "Cascais",
+  "region": "Lisboa",
+  "district": null
+ },
+ "24.209,56.889": {
+  "cc": "LVA",
+  "city": "Rīga",
+  "region": "Rīga",
+  "district": null
+ },
+ "153.033,-27.473": {
+  "cc": "AUS",
+  "city": "Brisbane",
+  "region": "Queensland",
+  "district": "East Brisbane"
+ },
+ "1.911,48.998": {
+  "cc": "FRA",
+  "city": "Les Mureaux",
+  "region": "Île-de-France",
+  "district": null
+ },
+ "1.910,48.984": {
+  "cc": "FRA",
+  "city": "Les Mureaux",
+  "region": "Île-de-France",
+  "district": null
+ },
+ "107.024,10.636": {
+  "cc": "VNM",
+  "city": "Phú Mỹ",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "-81.384,28.544": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": "Callahan"
+ },
+ "151.779,-32.933": {
+  "cc": "AUS",
+  "city": "Newcastle",
+  "region": "New South Wales",
+  "district": "The Hill"
+ },
+ "16.506,57.006": {
+  "cc": "SWE",
+  "city": "Mönsterås",
+  "region": "Kalmar Län",
+  "district": null
+ },
+ "23.988,56.923": {
+  "cc": "LVA",
+  "city": "Lidosta Riga",
+  "region": "Mārupes novads",
+  "district": null
+ },
+ "-122.431,37.862": {
+  "cc": "USA",
+  "city": "Tiburon",
+  "region": "California",
+  "district": null
+ },
+ "-3.072,54.516": {
+  "cc": "GBR",
+  "city": "Keswick",
+  "region": "England",
+  "district": "Keswick"
+ },
+ "9.344,47.424": {
+  "cc": "CHE",
+  "city": "Sankt Gallen",
+  "region": "Sankt Gallen",
+  "district": null
+ },
+ "-122.377,37.621": {
+  "cc": "USA",
+  "city": "San Francisco",
+  "region": "California",
+  "district": null
+ },
+ "-81.382,28.543": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": "Central Business District Orlando"
+ },
+ "-81.382,28.542": {
+  "cc": "USA",
+  "city": "Orlando",
+  "region": "Florida",
+  "district": null
+ },
+ "-74.158,40.693": {
+  "cc": "USA",
+  "city": "Newark",
+  "region": "New Jersey",
+  "district": null
+ },
+ "7.147,43.730": {
+  "cc": "FRA",
+  "city": "La Gaude",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": null
+ },
+ "8.429,47.323": {
+  "cc": "CHE",
+  "city": "Arni",
+  "region": "Aargau",
+  "district": null
+ },
+ "7.317,43.733": {
+  "cc": "FRA",
+  "city": "La Trinité",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": null
+ },
+ "6.976,43.549": {
+  "cc": "FRA",
+  "city": "Cannes",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": null
+ },
+ "-3.687,40.485": {
+  "cc": "ESP",
+  "city": "Madrid",
+  "region": "Comunidad de Madrid",
+  "district": "Valverde"
+ },
+ "-97.439,27.822": {
+  "cc": "USA",
+  "city": "Corpus Christi",
+  "region": "Texas",
+  "district": null
+ },
+ "109.272,13.785": {
+  "cc": "VNM",
+  "city": "Quy Nhơn Đông",
+  "region": "Gia Lai",
+  "district": null
+ },
+ "107.893,12.748": {
+  "cc": "VNM",
+  "city": "Ea Nuôl",
+  "region": "Đắk Lắk",
+  "district": null
+ },
+ "172.638,-43.533": {
+  "cc": "NZL",
+  "city": "Christchurch",
+  "region": "Canterbury",
+  "district": "Christchurch Central"
+ },
+ "-52.695,47.568": {
+  "cc": "CAN",
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "152.966,-26.622": {
+  "cc": "AUS",
+  "city": "Nambour",
+  "region": "Queensland",
+  "district": "Nambour"
+ },
+ "-88.595,30.304": {
+  "cc": "USA",
+  "city": "Jackson County",
+  "region": "Mississippi",
+  "district": null
+ },
+ "153.060,-26.621": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Bli Bli"
+ },
+ "152.974,-26.714": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Hunchy"
+ },
+ "153.089,-26.800": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Caloundra West"
+ },
+ "152.974,-26.800": {
+  "cc": "AUS",
+  "city": "Landsborough",
+  "region": "Queensland",
+  "district": "Landsborough"
+ },
+ "153.085,-26.714": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Buderim"
+ },
+ "153.123,-26.724": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Parrearra"
+ },
+ "153.012,-26.866": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Beerwah"
+ },
+ "153.099,-26.669": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Alexandra Headland"
+ },
+ "153.134,-26.788": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Dicky Beach"
+ },
+ "-121.508,40.350": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "-121.514,40.368": {
+  "cc": "USA",
+  "city": "Mineral",
+  "region": "California",
+  "district": null
+ },
+ "-121.476,40.331": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "-121.499,40.346": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "-121.490,40.343": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "-121.498,40.325": {
+  "cc": "USA",
+  "city": "Mill Creek",
+  "region": "California",
+  "district": null
+ },
+ "-121.478,40.367": {
+  "cc": "USA",
+  "city": "Chester",
+  "region": "California",
+  "district": null
+ },
+ "34.987,31.733": {
+  "cc": "ISR",
+  "city": "Beit Shemesh",
+  "region": "Jerusalem District",
+  "district": null
+ },
+ "-122.081,38.397": {
+  "cc": "USA",
+  "city": "Vacaville",
+  "region": "California",
+  "district": null
+ },
+ "-122.062,38.398": {
+  "cc": "USA",
+  "city": "Vacaville",
+  "region": "California",
+  "district": null
+ },
+ "106.857,10.919": {
+  "cc": "VNM",
+  "city": "Trấn Biên",
+  "region": "Đồng Nai",
+  "district": "An Bình"
+ },
+ "-122.098,38.396": {
+  "cc": "USA",
+  "city": "Vacaville",
+  "region": "California",
+  "district": null
+ },
+ "-103.475,0.021": {
+  "cc": null,
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "106.983,10.896": {
+  "cc": "VNM",
+  "city": "Tam Phước",
+  "region": "Đồng Nai",
+  "district": null
+ },
+ "-96.749,43.545": {
+  "cc": "USA",
+  "city": "Sioux Falls",
+  "region": "South Dakota",
+  "district": null
+ },
+ "106.990,10.632": {
+  "cc": "VNM",
+  "city": "Phước An",
+  "region": "Đồng Nai",
+  "district": null
+ },
+ "107.124,10.467": {
+  "cc": "VNM",
+  "city": "Long Hương",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.185,10.443": {
+  "cc": "VNM",
+  "city": "Phước Thắng",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.115,10.409": {
+  "cc": "VNM",
+  "city": "Rạch Dừa",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "106.981,10.651": {
+  "cc": "VNM",
+  "city": "Phước An",
+  "region": "Đồng Nai",
+  "district": null
+ },
+ "107.083,10.464": {
+  "cc": "VNM",
+  "city": "Long Sơn",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.146,10.454": {
+  "cc": "VNM",
+  "city": "Long Sơn",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.051,10.537": {
+  "cc": "VNM",
+  "city": "Tân Phước",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.153,10.468": {
+  "cc": "VNM",
+  "city": "Long Hương",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.135,10.435": {
+  "cc": "VNM",
+  "city": "Long Sơn",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.091,10.494": {
+  "cc": "VNM",
+  "city": "Tân Hải",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.148,10.486": {
+  "cc": "VNM",
+  "city": "Long Hương",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.069,10.521": {
+  "cc": "VNM",
+  "city": "Tân Phước",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.083,10.451": {
+  "cc": "VNM",
+  "city": "Long Sơn",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.040,10.614": {
+  "cc": "VNM",
+  "city": "Phú Mỹ",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "107.040,10.569": {
+  "cc": "VNM",
+  "city": "Tân Phước",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "9.404,56.453": {
+  "cc": "DNK",
+  "city": "Viborg",
+  "region": "Midtjylland",
+  "district": null
+ },
+ "107.016,10.590": {
+  "cc": "VNM",
+  "city": "Thạnh An",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "-103.474,0.021": {
+  "cc": null,
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "13.490,57.928": {
+  "cc": "SWE",
+  "city": "Blidsberg",
+  "region": "Västra Götalands Län",
+  "district": null
+ },
+ "107.037,10.489": {
+  "cc": "VNM",
+  "city": "Tân Phước",
+  "region": "Hồ Chí Minh",
+  "district": null
+ },
+ "-2.027,40.669": {
+  "cc": "ESP",
+  "city": "Taravilla",
+  "region": "Castilla-La Mancha",
+  "district": null
+ },
+ "8.192,56.657": {
+  "cc": "DNK",
+  "city": "Harboøre",
+  "region": "Midtjylland",
+  "district": null
+ },
+ "8.620,55.998": {
+  "cc": "DNK",
+  "city": "Skjern",
+  "region": "Midtjylland",
+  "district": null
+ },
+ "13.381,57.676": {
+  "cc": "SWE",
+  "city": "Vegby",
+  "region": "Västra Götalands Län",
+  "district": null
+ },
+ "12.471,41.906": {
+  "cc": "ITA",
+  "city": "Roma",
+  "region": "Lazio",
+  "district": "Rione Prati"
+ },
+ "-51.106,71.115": {
+  "cc": "GRL",
+  "city": "Maarmorilik",
+  "region": null,
+  "district": null
+ },
+ "12.464,41.928": {
+  "cc": "ITA",
+  "city": "Rome",
+  "region": "Lazio",
+  "district": "Flaminio"
+ },
+ "12.470,41.895": {
+  "cc": "ITA",
+  "city": "Roma",
+  "region": "Lazio",
+  "district": "Rione Regola"
+ },
+ "-49.269,-25.486": {
+  "cc": "BRA",
+  "city": "Curitiba",
+  "region": "Paraná",
+  "district": "Fanny"
+ },
+ "-17.860,28.654": {
+  "cc": "ESP",
+  "city": "El Paso",
+  "region": "Islas Canarias",
+  "district": null
+ },
+ "13.376,49.736": {
+  "cc": "CZE",
+  "city": "Plzeň",
+  "region": "Plzeňský",
+  "district": "Plzeň 3"
+ },
+ "-71.189,46.846": {
+  "cc": "CAN",
+  "city": null,
+  "region": null,
+  "district": null
+ },
+ "-73.969,40.726": {
+  "cc": "USA",
+  "city": "New York",
+  "region": "New York",
+  "district": "Manhattan"
+ },
+ "16.433,56.971": {
+  "cc": "SWE",
+  "city": "Timmernabben",
+  "region": "Kalmar Län",
+  "district": null
+ },
+ "-122.395,37.770": {
+  "cc": "USA",
+  "city": "San Francisco",
+  "region": "California",
+  "district": null
+ },
+ "-73.410,40.756": {
+  "cc": "USA",
+  "city": "Farmingdale",
+  "region": "New York",
+  "district": null
+ },
+ "-73.552,40.737": {
+  "cc": "USA",
+  "city": "East Meadow",
+  "region": "New York",
+  "district": null
+ },
+ "16.258,57.124": {
+  "cc": "SWE",
+  "city": "Fliseryd",
+  "region": "Kalmar Län",
+  "district": null
+ },
+ "2.810,50.438": {
+  "cc": "FRA",
+  "city": "Lens",
+  "region": "Hauts-de-France",
+  "district": null
+ },
+ "13.286,57.843": {
+  "cc": "SWE",
+  "city": "Hökerum",
+  "region": "Västra Götalands Län",
+  "district": null
+ },
+ "-72.620,42.130": {
+  "cc": "USA",
+  "city": "West Springfield",
+  "region": "Massachusetts",
+  "district": null
+ },
+ "10.354,46.424": {
+  "cc": "ITA",
+  "city": "Valdisotto",
+  "region": "Lombardia",
+  "district": null
+ },
+ "-117.644,33.889": {
+  "cc": "USA",
+  "city": "Corona",
+  "region": "California",
+  "district": null
+ },
+ "55.152,24.961": {
+  "cc": "ARE",
+  "city": "Dubai",
+  "region": "Dubai",
+  "district": "Madinat Al Maktoum"
+ },
+ "-0.436,42.843": {
+  "cc": "FRA",
+  "city": "Laruns",
+  "region": "Nouvelle-Aquitaine",
+  "district": null
+ },
+ "4.479,52.179": {
+  "cc": "NLD",
+  "city": "Leiden",
+  "region": "Zuid-Holland",
+  "district": "Boerhaave"
+ },
+ "-104.998,39.752": {
+  "cc": "USA",
+  "city": "Denver",
+  "region": "Colorado",
+  "district": null
+ },
+ "5.723,53.133": {
+  "cc": "NLD",
+  "city": "Mantgum",
+  "region": "Fryslân",
+  "district": null
+ },
+ "13.436,57.803": {
+  "cc": "SWE",
+  "city": "Ulricehamn",
+  "region": "Västra Götalands län",
+  "district": "Ulricehamn"
+ },
+ "5.724,53.131": {
+  "cc": "NLD",
+  "city": "Mantgum",
+  "region": "Fryslân",
+  "district": null
+ },
+ "5.962,52.204": {
+  "cc": "NLD",
+  "city": "Apeldoorn",
+  "region": "Gelderland",
+  "district": "Zuidwest"
+ },
+ "5.304,43.274": {
+  "cc": "FRA",
+  "city": "Marseille",
+  "region": "Provence-Alpes-Côte d'Azur",
+  "district": "7e Arrondissement"
+ },
+ "8.676,50.108": {
+  "cc": "DEU",
+  "city": "Frankfurt am Main",
+  "region": "Hessen",
+  "district": "Altstadt"
+ },
+ "175.022,-37.555": {
+  "cc": "NZL",
+  "city": "Huntly",
+  "region": "Waikato",
+  "district": "Ruawaro"
+ },
+ "153.061,-26.621": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Bli Bli"
+ },
+ "151.939,-27.552": {
+  "cc": "AUS",
+  "city": "Toowoomba",
+  "region": "Queensland",
+  "district": "Newtown"
+ },
+ "153.013,-26.858": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Coochin Creek"
+ },
+ "9.466,49.096": {
+  "cc": "DEU",
+  "city": "Wüstenrot",
+  "region": "Baden-Württemberg",
+  "district": null
+ },
+ "153.052,-26.521": {
+  "cc": "AUS",
+  "city": "Sunshine Coast",
+  "region": "Queensland",
+  "district": "Coolum Beach"
+ },
+ "7.668,45.975": {
+  "cc": "CHE",
+  "city": "Zermatt",
+  "region": "Wallis",
+  "district": null
+ },
+ "-4.847,43.194": {
+  "cc": "ESP",
+  "city": "Cabrales",
+  "region": "Principado de Asturias",
+  "district": "Bulnes"
+ },
+ "-71.034,42.313": {
+  "cc": "USA",
+  "city": "Dorchester",
+  "region": "Massachusetts",
+  "district": "Dorchester"
+ },
+ "-85.408,29.940": {
+  "cc": "USA",
+  "city": "Mexico Beach",
+  "region": "Florida",
+  "district": null
+ },
+ "-85.330,29.852": {
+  "cc": "USA",
+  "city": "Port St. Joe",
+  "region": "Florida",
+  "district": null
+ },
+ "-85.384,29.925": {
+  "cc": "USA",
+  "city": "Port Saint Joe",
+  "region": "Florida",
+  "district": null
+ },
+ "17.193,54.711": {
+  "cc": "POL",
+  "city": "Smołdzino",
+  "region": "Pomorskie",
+  "district": null
+ },
+ "176.342,-38.119": {
+  "cc": "NZL",
+  "city": "Rotorua",
+  "region": "Bay of Plenty",
+  "district": "Tikitere"
+ },
+ "-85.389,29.920": {
+  "cc": "USA",
+  "city": "Gulf County",
+  "region": "Florida",
+  "district": null
+ },
+ "-4.846,43.174": {
+  "cc": "ESP",
+  "city": "Camaleño",
+  "region": "Cantabria",
+  "district": "Las Ilces"
+ },
+ "13.171,32.889": {
+  "cc": "LBY",
+  "city": "Tripoli",
+  "region": "Tripoli",
+  "district": null
+ }
+}

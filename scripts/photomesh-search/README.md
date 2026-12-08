@@ -8,5 +8,6 @@ The scripts behind the worldwide search for public, streamable photomeshes, spla
 - `arcgis/`: every public ArcGIS Online integrated mesh (harvest, probe, post, geo, cand, select, final, nodes)
 - `3dtiles/`: 3D Tiles outside ArcGIS (GitHub code search, VC Map, Skyline, CKAN, Wayback, probe, merge)
 - `splats/`: walk a Gaussian-splat 3D Tiles set (`crawl.py`)
+- `esri-only/`: the Esri integrated meshes of terrain-viewer's coverage layer that no set held (dedupe, probe, geocode, classify, add, check-bounds; 2026-12-08)
 
 They read public endpoints only, and save no token, cookie or signed URL. Run Python with `-I`.
