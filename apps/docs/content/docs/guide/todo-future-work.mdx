@@ -235,6 +235,30 @@ evaluated before assuming this would be a novel effort.
   package once, serve the result statically from a cache dir).
 
 
+- [ ] **Adaptive point size in Cesium for Unreal** (idea, 2026-12-08). Cesium for Unreal already has point-cloud
+  shading: attenuation by geometric error, a maximum size and eye-dome lighting. What it lacks is Potree's *adaptive*
+  size, where a point's size follows the density actually loaded around it, so sparse areas fill and dense ones stay
+  sharp. How we would do it, as a fork of cesium-unreal and then an upstream PR:
+  - Add a `Mode` (fixed, attenuated, adaptive) to `FCesiumPointCloudShading`, next to the existing attenuation fields.
+  - Per tile, pass the point spacing in metres to the point material: from the tile's geometric error, or from
+    tile metadata when the tileset declares a spacing (our `/stream` output knows it for COPC, Potree and EPT).
+  - Where a tile is only partly refined, do what Potree does: each frame, after tile selection, write a small
+    "visible nodes" texture of the loaded tree. The vertex shader looks up the deepest loaded level at the point's
+    position and uses that level's spacing.
+  - Screen size = spacing × projection scale / depth, clamped to the existing min and max sizes. The shader change goes
+    in the point attenuation vertex factory (`CesiumPointAttenuationVertexFactory.ush`).
+  - Reuse the logic and test scenes of our 3DTilesRendererJS work on point size modes (PR #1792), so the two renderers
+    match.
+
+- [ ] **A Roofer tab in the desktop app** (idea, 2026-12-08). [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft)
+  reconstructs LoD 1.2 to 2.2 buildings from a point cloud and building footprints. The tab would take:
+  - footprints: a vector tileset (our buildings output, OSM or Overture) or a static file (GeoPackage, GeoJSON, Shapefile);
+  - a point cloud: any format we stream (COPC, EPT, Potree, LAS/LAZ), read tile by tile, e.g. 100 m × 100 m, so input
+    size has no limit;
+  - then run Roofer per tile and stream the CityJSON result into 3D Tiles, as the *Tile raw input* tools do.
+  First check: whether Roofer builds natively on Windows (it uses vcpkg) or needs WSL or its Docker image, as some
+  source-only tiler tools already do.
+
 ## `potree-to-copc` (assessed — blocked on a JS LAZ encoder)
 
 Potree and COPC are both octrees, so the hierarchy/metadata is a near 1:1 map and the read side is

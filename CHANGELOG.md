@@ -8,6 +8,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.
+- Future work: two new ideas, adaptive point size in Cesium for Unreal (with how we would build it) and a Roofer tab
+  in the desktop app (LoD2 buildings from a point cloud and footprints, tile by tile).
 
 ### Added — 2026-12-08 (Esri integrated meshes)
 - **405 more ArcGIS integrated meshes** in the aggregate sets, from the 914 Esri meshes that terrain-viewer's coverage
