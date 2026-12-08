@@ -1184,10 +1184,14 @@ try {
  * included). `world` is `open` plus the sets that are not open data: vendor demos, data whose terms restrict use, and
  * sales previews. So `world` always extends `open`, and a set is listed once.
  *
+ * `esri-sites` (ArcGIS integrated meshes under 5 km², single sites) is open on the same terms as photomeshes-world: it
+ * holds only public bodies and personal accounts; the small vendor demos and restricted meshes of the same crawl went to
+ * vendor-meshes and restricted-meshes, so they stay out of `open`.
+ *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world'];
 const NON_OPEN_SETS = ['vendor-meshes', 'restricted-meshes', 'aerometrex', 'vexcel'];
 const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 
@@ -1209,7 +1213,7 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, Gaussian-splat tilesets, colour point clouds (Japan and worldwide), 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan and worldwide), 3D buildings, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,

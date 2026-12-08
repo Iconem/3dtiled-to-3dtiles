@@ -40,6 +40,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   leaves out the glTF 1.0 3D Tiles that the mosaic serves through the upgrade route: with `&format=3dtiles`, only the
   3D Tiles cesium-native loads as they are (asked for the Blender add-on's "3D Tiles only" library entry).
 
+### Added — 2026-12-08 (ArcGIS integrated-mesh catalogue)
+- **6,017 more ArcGIS integrated meshes**, from a crawl of the whole ArcGIS Online catalogue (every public item tagged
+  `IntegratedMesh`, 11,856 items, 11,756 service URLs, no key), not only the meshes over 5 km² that terrain-viewer's
+  coverage layer lists. A new set, **`esri-sites`**: 4,284 single-site meshes under 5 km² from 95 countries (a campus, a
+  park, a bridge, a quarry, a cemetery), from public bodies, universities and personal accounts. It is in `open` and
+  `world`, on the same terms as `photomeshes-world` (each entry carries its item's licence; most state none). 30 larger
+  public meshes went to `photomeshes-world` (now 1,456), 1,681 vendor, survey-firm and Esri or Maxar staff meshes to
+  `vendor-meshes` (now 2,301), and 22 items that say "internal use only", "client data" or "all rights reserved" to
+  `restricted-meshes` (now 80). `open` now holds 7,019 datasets and `world` 9,411.
+- Every new entry was probed (layer, root node, one geometry) and baked; each has a footprint. Dropped, each with its
+  reason in `scripts/photomesh-search/esri-catalogue/drops.jsonl`: 1,492 items of services already held, 1,218 from
+  Esri's test and publisher accounts (`scenelayerpublisher` …) and QA host, 1,336 layers behind a token or gone, 1,100
+  twins (same service, same place and extent, or the same mesh as a held one), 378 tests, junk names and tiny objects,
+  143 placed wrong (roots inside the planet, no georeference), 85 already vetted out by the earlier import, 44 index
+  items over 4°, 43 packages. Scripts and the drop list in `scripts/photomesh-search/esri-catalogue/` (the raw crawl and probes, 17 MB, are not committed).
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.
