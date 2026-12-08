@@ -1931,11 +1931,11 @@
               "type": "string",
               "enum": [
                 "opendata",
-                "iconem-open",
+                "iconem-public",
                 "world"
               ]
             },
-            "description": "Expand a curated demo set of real, public, key-less tilesets: \"opendata\" = the ten open datasets from 3D Tiles' own RESOURCES.md (four continents, all three boundingVolume kinds); \"iconem-open\" = a local Iconem set: the Angkor campaign as 23 individual tilesets, plus Geghard; \"world\" = both (33). Composes with ?url=. GET /aggregate/demo.json lists their contents."
+            "description": "Expand a curated demo set of real, public, key-less tilesets: \"opendata\" = the ten open datasets from 3D Tiles' own RESOURCES.md (four continents, all three boundingVolume kinds); \"iconem-public\" = a machine-local Iconem set: the datasets of the projects public on app.iconem.com; \"world\" = every committed dataset. Composes with ?url=. GET /aggregate/demo.json lists their contents."
           },
           {
             "name": "urls",

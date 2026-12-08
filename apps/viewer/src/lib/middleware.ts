@@ -183,7 +183,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-iconem-all', label: '🧩 Iconem — all formats', type: 'pointcloud', url: agg('set=iconem&nest=geodetic'), requiresSet: 'iconem' },
       // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
       // shown only where the server has it and the full manifest is absent.
-      { id: 'agg-iconem-open', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-open&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-open' },
+      { id: 'agg-iconem-public', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-public&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-public' },
       { id: 'agg-world', label: '🧩 World — every committed dataset (open + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },

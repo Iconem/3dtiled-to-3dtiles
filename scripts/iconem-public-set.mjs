@@ -1,8 +1,8 @@
 /**
- * iconem-public-set.mjs — the `iconem-open` manifest: the datasets of the Iconem share-link manifest (iconem.json, written
+ * iconem-public-set.mjs — the `iconem-public` manifest: the datasets of the Iconem share-link manifest (iconem.json, written
  * by scripts/iconem-share-links.mjs) whose project is PUBLIC on app.iconem.com.
  *
- *   node scripts/iconem-public-set.mjs <iconem.json> <iconem-open.json>
+ *   node scripts/iconem-public-set.mjs <iconem.json> <iconem-public.json>
  *
  * "Public" is what the platform lists to a visitor who is NOT logged in: GET /project?showOwned=false&showLinked=false
  * &showPublic=true with no cookie (24 projects on 2026-12-08). Not the `is_public` field of a logged-in listing: that one
@@ -14,7 +14,7 @@ import fs from 'node:fs/promises';
 
 const API = (process.env.ICONEM_API || 'https://api.iconem.com/api').replace(/\/$/, '');
 const [src, out] = process.argv.slice(2);
-if (!src || !out) { console.error('usage: node scripts/iconem-public-set.mjs <iconem.json> <iconem-open.json>'); process.exit(2); }
+if (!src || !out) { console.error('usage: node scripts/iconem-public-set.mjs <iconem.json> <iconem-public.json>'); process.exit(2); }
 
 const projects = [];
 for (let offset = 0; ; offset += 100) {

@@ -1171,8 +1171,8 @@ try {
   for (const d of OPEN_DATA) if (baked.get(d.url)?.sphere) d.bounds = baked.get(d.url);
 } catch { /* unbaked: probed at first use, as before */ }
 
-// Iconem's own public set (`iconem-open`: the datasets of the projects public on app.iconem.com) is NOT here: its URLs
-// are Iconem share links, which stay out of the repository. It lives as a machine-local manifest (iconem-open.json, beside
+// Iconem's own public set (`iconem-public`: the datasets of the projects public on app.iconem.com) is NOT here: its URLs
+// are Iconem share links, which stay out of the repository. It lives as a machine-local manifest (iconem-public.json, beside
 // iconem.json, the shape scripts/iconem-share-links.mjs writes; scripts/iconem-public-set.mjs derives it) in a sets folder outside the repository (.local/aggregate-sets/
 // or a shared folder), and appears only where that file exists. Everything committed below is open or evaluation data from outside Iconem.
 

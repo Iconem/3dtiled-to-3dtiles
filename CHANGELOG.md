@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (Iconem public set renamed)
+- The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
+  *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.
+
 ### Added — 2026-12-08 (Esri integrated meshes)
 - **405 more ArcGIS integrated meshes** in the aggregate sets, from the 914 Esri meshes that terrain-viewer's coverage
   layer listed and no set held: 254 in `photomeshes-world` (now 1,421: Dijon's 22 communes, Köln, Cottbus, Riga's LGIA

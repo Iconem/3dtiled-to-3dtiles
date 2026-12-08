@@ -13,7 +13,7 @@ error from it, and emits a parent whose children external-reference the child UR
 ```
 GET /aggregate/tileset.json?url=<u1>&url=<u2>&…        # repeated form
 GET /aggregate/tileset.json?urls=<u1>,<u2>,…           # comma form (each URL-encoded)
-GET /aggregate/tileset.json?set=opendata|iconem-open|world|world-small|world-large|world-all|flai|…  # a named set (below)
+GET /aggregate/tileset.json?set=opendata|iconem-public|world|world-small|world-large|world-all|flai|…  # a named set (below)
 GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual point cloud as the set (below)
     [&nest=auto|mercator|geodetic|flat]  [&bv=cell|sphere|region|box]  [&snap=0|1|<terrain>]  [&ttl=<seconds>]
     [&cut=auto|<depth>|0] [&cell=<key>]               # external tilesets past <depth> group levels (below)
@@ -184,7 +184,7 @@ unknown size (`set=world&max_km=50` gives 3,259: `world-small` without the ten R
 | `restricted-meshes` | **Public to stream, restricted by licence**, 58: Digital Twin Victoria's 30 meshes, the Queensland SISP meshes (Brisbane 2018, Ipswich, Sunshine Coast, Toowoomba 1978, Brisbane 1961: SISP members only), Mesa, Arizona (© Nearmap), Nottingham 2018, 2023 and 2025 (Bluesky Metrovista; use outside the council's apps forbidden without consent) and Fullerton (Esri only). For evaluation: read each entry's licence. Not in *Open data* or `world`. |
 | `heritage-meshes` | **Heritage sites and monuments as I3S**, 30, found on ArcGIS Online on 2026-12-05: Segovia's old town (2.5 cm), Kyoto in 1946, 1961, 1987 and 2020 from GSI air photos (Takashi Kirimura), Pompeii Insula I 14, Rapa Nui, the Giza plateau, Trakai, Hohensalzburg, Schloss Münster, Meaux cathedral, the Citadelle de Belfort, Covadonga, the Iron Pagoda of Kaifeng, Hearst Castle and the Castello del Valentino as point clouds, and more. Most items state no licence: each entry says what its item says. Plus **Palmyra 3D** (IIMK RAS with Geoscan, 2016 and 2019 surveys) as five 3D Tiles from Agisoft Cloud, through `/proxy`: the whole site (20 GB), the Great Colonnade, the temples of Bel and Baalshamin, and a piazza. No licence; IIMK RAS says it gives the model "to Syria and to the whole world". |
 | `funes` | [funes.world](https://funes.world) Gaussian splats of built heritage, as **streamed SOG**. Two scenes, the only two the site publishes that way on 2026-11-19: Pompeii (4.6 M splats) and the hanging sculptures of the Mahavira Hall at Xiaoxitian, Linfen (11.2 M splats, an interior). The list is kept by hand: the site's `robots.txt` disallows its API, the only place that names a model's files. CC BY-NC 4.0, so the set is non-commercial. Part of `open` and `world`. Each scene is anchored by the median of its splats (`center=1`) at the SRTM ground height of its site, without its stray splats (`strays=0`: Pompeii's sky box, a 40 km cube, hid the globe). Seen from above in the viewer, Pompeii lies on the modern town's imagery at about metric scale; its heading was not checked against the imagery, and Xiaoxitian's is unknown. |
-| `iconem-open` | *Local, Iconem only.* The Iconem datasets whose project is **public on app.iconem.com** (the projects a visitor sees without logging in: 24 projects, 100 datasets on 2026-12-08), © Iconem. Built from the share-link manifest by `node scripts/iconem-public-set.mjs <iconem.json> <iconem-open.json>`. The *Iconem — public projects* pill where the full manifest is absent. |
+| `iconem-public` | *Local, Iconem only.* The Iconem datasets whose project is **public on app.iconem.com** (the projects a visitor sees without logging in: 24 projects, 100 datasets on 2026-12-08), © Iconem. Built from the share-link manifest by `node scripts/iconem-public-set.mjs <iconem.json> <iconem-public.json>`. The *Iconem — public projects* pill where the full manifest is absent. |
 | `world` | **Every committed dataset**: `open` + the sets that are not open data, `vendor-meshes`, `restricted-meshes`, `aerometrex` and `vexcel` (both through `/proxy`, credited). `world` always extends `open` (both lists are built from the same two arrays in `aggregate-live.js`, `OPEN_SETS` and `NON_OPEN_SETS`), so a set is listed once. Without `VEXCEL_API_KEY` on the server, Vexcel is left out. |
 | `world-small`, `world-large`, `world-all`, `photomeshes-world-small`, `photomeshes-world-large` | `world` and `photomeshes-world` split by size, and `world` + `flai`: see *Size split* above. |
 | `flai` | Not in `open` or `world` (country-wide clouds would bury the sites; in `world-all`). [flai open LiDAR](https://github.com/flai-ai/open-lidar-data): **113 national LiDAR campaigns** (Estonia, UK, Finland, Belgium, Poland, Spain, Denmark, France, Germany, the Netherlands, NOAA …) as one COPC overview each, streamed through `/stream`. |
@@ -208,8 +208,8 @@ in the supported formats.
 
 `opendata`, `open`, `world` and the size-split sets are defined in code; `node scripts/export-aggregate-set.mjs <set>
 <out.json>` writes any of them as one resolved manifest (every entry, baked bounds kept) for a sets folder. A file named
-like a built-in set (`world.json`) in a served folder takes its place there. `iconem-open` uses Iconem share links,
-which are kept out of the repository: it is a machine-local manifest (`iconem-open.json`, in `.local/aggregate-sets/`
+like a built-in set (`world.json`) in a served folder takes its place there. `iconem-public` uses Iconem share links,
+which are kept out of the repository: it is a machine-local manifest (`iconem-public.json`, in `.local/aggregate-sets/`
 or a shared sets folder) and exists only where that file does. `flai` and `aerometrex` are committed manifests
 in `packages/tile-server/aggregate-sets/`, in the same shape as local sets, and any public manifest
 dropped there becomes a set. `flai.json` is generated from the flai README by
@@ -244,8 +244,8 @@ are relative to it (the demo app's URL field needs the absolute form).
 | `/aggregate/tileset.json?set=world-large&nest=geodetic` | the same, datasets of 50 km and more |
 | `/aggregate/tileset.json?set=world-all&nest=geodetic` | `world` + flai |
 | `/aggregate/tileset.json?set=opendata&nest=geodetic` | the 10 RESOURCES.md datasets |
-| `/aggregate/tileset.json?set=iconem-open&nest=geodetic` | Iconem's public projects, **local** (`nest=mercator` to compare seams) |
-| `/aggregate/tileset.json?set=iconem-open&only=Kurdistan` | name filter, **local** |
+| `/aggregate/tileset.json?set=iconem-public&nest=geodetic` | Iconem's public projects, **local** (`nest=mercator` to compare seams) |
+| `/aggregate/tileset.json?set=iconem-public&only=Kurdistan` | name filter, **local** |
 | `/aggregate/tileset.json?set=iconem&nest=geodetic` | every Iconem share link (a **local** set, see below) |
 | `/aggregate/tileset.json?set=iconem&format=3dtiles` | only its 3D Tiles datasets |
 | `/aggregate/tileset.json?set=iconem&format=potree` | only Potree |
@@ -477,7 +477,7 @@ that set in `/aggregate/demo.json`, instead of being shown everywhere and failin
 
 ### What the Angkor set demonstrates
 
-*The measurements below were taken on the 23 Angkor sites, which are part of the local `iconem-open` set (see above).*
+*The measurements below were taken on the 23 Angkor sites, part of the local `iconem` set (see above).*
 
 This is the interesting one, because the sites are **not** uniformly spread: 19 sit inside the Angkor
 park a few km apart, while four PhnomKulen sites are ~30 km north-east. Nothing tells the aggregator
@@ -904,10 +904,10 @@ Overlapping captures are the motivating case. A site re-scanned yearly gives N t
 stacked.
 
 ```
-# on a machine with the local iconem-open set
-…/aggregate/tileset.json?set=iconem-open&only=PhnomKulen        → 4 of 24
-…/aggregate/tileset.json?set=iconem-open&exclude=PhnomKulen     → 20 of 24
-…/aggregate/tileset.json?set=iconem-open&only=Bayon&only=TaProhm → 2 of 24
+# on a machine with the local iconem set (the 24 Angkor and Geghard datasets of the old demo set)
+…/aggregate/tileset.json?set=iconem&only=PhnomKulen        → 4 of 24
+…/aggregate/tileset.json?set=iconem&exclude=PhnomKulen     → 20 of 24
+…/aggregate/tileset.json?set=iconem&only=Bayon&only=TaProhm → 2 of 24
 …/aggregate/tileset.json?set=mysite&only=_d2024            → just the 2024 scan
 ```
 
