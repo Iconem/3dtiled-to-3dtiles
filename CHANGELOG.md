@@ -25,6 +25,26 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   so CesiumJS, which copies the parent's query onto every child request, loads their subtrees again.
 - **CesiumJS colours**: meshes and point clouds are drawn at the colours their tiles carry. The viewer's brightness
   default was 1.6, which made every mesh 1.6× too bright in linear light (Les Invalides looked washed out next to 3DTRjs).
+### Changed — 2026-12-08
+- **Footprints from the root tile's geometry.** Where a dataset's tree has only spheres (all 11 Aerometrex cities, the
+  Taiwan building sets, Lille's 2020 photomesh) or gives no believable outline, the bake reads the topmost tiles with
+  content and takes the convex hull of their vertices (b3dm, pnts and glb; Draco, meshopt and quantized positions are
+  decoded). `aggregate-bake-bounds.mjs --footprint-source=tiles|geometry|auto` (auto by default) and a per-entry
+  `footprintFrom: "geometry"` choose the source; `--format=<regex>` limits a bake to some formats. Aerometrex Denver
+  21.6 → 18.6 km², Taipei buildings 303 → 246 km².
+- **Impossible heights and loose spheres fixed**: root heights below −2 km or above 10 km (the cubes of the Estonia
+  and Spain 25831 COPC roots, up to 7,443 km; Lota House's broken I3S boxes) come from the geometry, or are dropped;
+  37 Estonia/Spain spheres whose centres sat 60–180 km up are re-centred on the data, and PLATEAU LOD1's sphere goes from
+  1,726 to 872 km. Lota House's outline goes from 627 to 8 km².
+- `datasetTopPositions` (packages/core/dataset-ground.js) reads quantized glb accessors and quantized pnts (so the
+  ground offset estimate reads those tiles too), and Draco and meshopt glb where a decoder is set (`setGlbDecoder`;
+  the bake sets gltf-decompress.js).
+- **The built-in `opendata` entries have baked bounds** (sphere, GE, footprint, heights), in
+  `packages/tile-server/opendata-bounds.json`, merged into them by url: terrain viewers read them like the
+  committed sets, and `/aggregate` no longer probes their roots. Re-bake with
+  `node scripts/aggregate-bake-bounds.mjs packages/tile-server/opendata-bounds.json --server=… --fresh`.
+- Every 3D Tiles entry's footprint re-derived (128 now from the geometry, 95 impossible heights fixed); Frankfurt
+  3D-Mesh 2018, Durban phase 0 and Umhlanga, which had none, are outlined. Only Vexcel's entries (no key here) lack one.
 
 ### Changed — 2026-12-07 (night)
 - **Aggregate sources table re-crawled**: all 3,080 datasets, the 305 new ones included (0 failed).

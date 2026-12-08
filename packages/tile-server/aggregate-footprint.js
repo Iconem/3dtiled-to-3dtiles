@@ -22,10 +22,13 @@
  *      more levels shallower than the level read: a COPC whose header bounds were blown up by a few
  *      stray points keeps one shallow node out there, which is not data anyone should see on a map.
  *
- * `dataFootprint` returns `{ rings, nodes, level, requests }`: `rings` are closed [lon, lat] rings,
- * counter-clockwise, largest first; `null` when the tree gives nothing on the globe.
+ * `dataFootprint` returns `{ rings, nodes, level, requests, spheresOnly }`: `rings` are closed [lon, lat] rings,
+ * counter-clockwise, largest first; `spheresOnly` when every tile read had only a sphere (the outline is then
+ * a union of circles: `geometryFootprint`, below, reads the top tile's vertices instead); `null` when the tree
+ * gives nothing on the globe.
  */
 import { ecefToLlh } from '../core/index.js';
+import { datasetTopPositions, setGlbDecoder } from '../core/dataset-ground.js';
 
 const DEG = Math.PI / 180;
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -312,7 +315,8 @@ export async function frontierNodes(rootUrl, { maxNodes = 512, maxRequests = 40,
   const nodes = [];
   for (const n of level) {
     const points = groundPoints(n.tile.boundingVolume, n.T);
-    if (points && points.every((p) => p.every(Number.isFinite))) nodes.push({ points, depth: n.depth, leaf: isLeaf(n.tile), add: n.add });
+    const bv = n.tile.boundingVolume ?? {};
+    if (points && points.every((p) => p.every(Number.isFinite))) nodes.push({ points, depth: n.depth, leaf: isLeaf(n.tile), add: n.add, sphere: !bv.box && !bv.region });
   }
   return { nodes, level: finalDepth, requests };
 }
@@ -531,7 +535,7 @@ export async function dataFootprint(url, opts = {}) {
   let kept = opts.strays ? nodes.filter((n) => !(n.add && n.leaf && deepest - n.depth >= 3)) : nodes;
   if (!kept.length) kept = nodes;
   const rings = kept.length === 1 ? [closeRing(convexHull(kept[0].points))] : unionOutlines(kept.map((n) => n.points), opts);
-  return rings.length ? { rings, nodes: kept.length, level, requests } : null;
+  return rings.length ? { rings, nodes: kept.length, level, requests, spheresOnly: kept.every((n) => n.sphere) } : null;
 }
 
 /** One ring for readers that expect a single one: the ring itself, or the convex hull of several. */
@@ -539,3 +543,53 @@ export function singleRing(rings) {
   if (rings.length === 1) return rings[0];
   return closeRing(convexHull(rings.flatMap((r) => r.slice(0, -1))));
 }
+
+// ── from the top tile's geometry ────────────────────────────────────────────────────────────────
+let decoderSet = false;
+async function ensureGlbDecoder() {
+  if (decoderSet) return;
+  decoderSet = true;
+  const { decompressGlb } = await import('../core/gltf-decompress.js');
+  // geometry only: KTX2 textures stay as they are (their transcode is most of a decode's cost)
+  setGlbDecoder(async (ab) => {
+    const { glb } = await decompressGlb(new Uint8Array(ab), { texFormat: 'ktx2' });
+    return glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+  });
+}
+
+const percentile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
+
+/**
+ * The footprint of a tileset (any URL whose answer is 3D Tiles) from its GEOMETRY: the vertices of the topmost
+ * tiles that have content (the root's, or the first level's; b3dm, pnts, glb, Draco and meshopt included),
+ * the convex hull of their [lon, lat], the 0.1 % most outlying points on either side of each axis left out.
+ * For a tree that gives only spheres, or a root box much larger than its data. `{ rings: [ring], heights:
+ * [min, max], points, files }`, or null when nothing readable was found or when the top level has more than
+ * `maxFiles` (128) files (a hull of part of it would be wrong).
+ */
+export async function geometryFootprint(url, { fetchImpl = fetch, timeoutMs = 60000, budget = 60000, maxFiles = 128, concurrency = 6 } = {}) {
+  await ensureGlbDecoder();
+  const get = async (u) => {
+    const r = await fetchImpl(u, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) throw new Error(`fetch ${String(u).slice(0, 120)} → ${r.status}`);
+    return r;
+  };
+  const pts = await datasetTopPositions(url, { budget, maxFiles, concurrency, fetch: get });
+  if (!pts.complete || pts.length < 9) return null;
+  const llh = [];
+  for (let i = 0; i < pts.length; i += 3) {
+    if (Math.hypot(pts[i], pts[i + 1], pts[i + 2]) < 6e6) continue;          // not on the globe
+    const p = ecefToLlh(pts[i], pts[i + 1], pts[i + 2]);
+    if (p.every(Number.isFinite)) llh.push(p);
+  }
+  if (llh.length < 3) return null;
+  // across the antimeridian: work in 0..360
+  const lons = llh.map((p) => p[0]);
+  if (Math.max(...lons) - Math.min(...lons) > 180) for (const p of llh) if (p[0] < 0) p[0] += 360;
+  const bounds = [0, 1, 2].map((k) => { const v = llh.map((p) => p[k]).sort((a, b) => a - b); return [percentile(v, 0.001), percentile(v, 0.999)]; });
+  const kept = llh.filter((p) => p.every((v, k) => v >= bounds[k][0] && v <= bounds[k][1]));
+  const hull = convexHull((kept.length >= 3 ? kept : llh).map((p) => [p[0], p[1]])).map(([x, y]) => [x > 180 ? x - 360 : x, y]);
+  if (hull.length < 3) return null;
+  return { rings: [closeRing(hull)], heights: [Math.floor(bounds[2][0]), Math.ceil(bounds[2][1])], points: llh.length, files: pts.files };
+}
+
