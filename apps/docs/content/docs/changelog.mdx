@@ -35,6 +35,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   labels (Japan 103, splats 115, both stale) are gone. The builder's library sources and set chips, and a mosaic's
   source pills in the search card, show their count first too.
 
+### Added — 2026-12-08 (`&upgrade=0`)
+- **`&upgrade=0`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`)
+  leaves out the glTF 1.0 3D Tiles that the mosaic serves through the upgrade route: with `&format=3dtiles`, only the
+  3D Tiles cesium-native loads as they are (asked for the Blender add-on's "3D Tiles only" library entry).
+
 ### Changed — 2026-12-08 (Iconem public set renamed)
 - The machine-local Iconem public set is now `iconem-public` (file `iconem-public.json`), not `iconem-open`: the viewer's
   *Iconem — public projects* pill, the docs and `scripts/iconem-public-set.mjs` use the new name.

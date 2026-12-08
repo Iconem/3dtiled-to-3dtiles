@@ -19,6 +19,7 @@ GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual po
     [&cut=auto|<depth>|0] [&cell=<key>]               # external tilesets past <depth> group levels (below)
     [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&latest=1] [&from=…] [&to=…]
     [&min_km=<km>] [&max_km=<km>]                     # only datasets from / up to that wide (see Size split below)
+    [&upgrade=0]                                      # leave out the glTF 1.0 3D Tiles (served upgraded, see below)
 GET /aggregate/snap.ndjson?<same query, with &snap=>  # the snap offsets, one line per dataset as each resolves
 GET /aggregate/index.json?<same query>                 # one row per dataset, for UIs
 GET /aggregate/index.geojson?<same query>              # the same rows as a GeoJSON FeatureCollection of points
@@ -898,6 +899,11 @@ expert permission list, so an expert gets `403`.
 format ("only the 3D Tiles", "only the point clouds") without maintaining a manifest per variant.
 Local-set entries carry their format; an ad-hoc `?url=` child is typed from this server's own
 `/stream`, `/tiles` or `/convert` `format=` parameter, and treated as 3D Tiles otherwise.
+
+`&upgrade=0` leaves out the 3D Tiles whose tiles are glTF 1.0 (entries marked `upgrade: true`, which the mosaic serves
+through `/3dtiles-tools/tileset.json?tool=upgrade`). With `&format=3dtiles` it gives only the 3D Tiles that
+cesium-native loads as they are. `tileset.json`, `index.json`, `index.geojson`, `footprints.geojson` and `demo.json`
+(its counts and entries) all take it.
 
 Overlapping captures are the motivating case. A site re-scanned yearly gives N tilesets covering the
 **same ground** — Mes Aynak has one scan per year — and you usually want to see one, not all of them

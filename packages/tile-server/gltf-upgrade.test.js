@@ -124,6 +124,23 @@ test('the cities set hands out the upgrade URL for Lyon 2023 and Luxembourg 2020
   assert.match(open.items.find((it) => it.name === 'Métropole de Lille (FR)').url, /\/3dtiles-tools\/tileset\.json\?tool=upgrade&url=/);
 });
 
+test('&upgrade=0 leaves out the glTF 1.0 members, in a manifest set, a code set and an added ?url=', () => {
+  const cities = JSON.parse(readFileSync(new URL('./aggregate-sets/cities.json', import.meta.url), 'utf8'));
+  const sets = { cities: { label: cities.label, entries: cities.entries, manifest: true }, opendata: DEMO_SETS.opendata };
+  const req = { headers: { host: 'localhost:3001' } };
+  const sel = (q) => agg.selectChildren(req, new URL(`http://localhost:3001/aggregate/tileset.json?${q}`), sets);
+  const all = sel('set=cities').items, kept = sel('set=cities&upgrade=0').items;
+  const nUpgrade = cities.entries.filter((e) => e.upgrade).length;
+  assert.ok(nUpgrade > 0);
+  assert.equal(kept.length, all.length - nUpgrade);
+  assert.ok(kept.every((it) => !/tool=upgrade/.test(it.url)));
+  assert.ok(!sel('set=opendata&upgrade=0').items.some((it) => it.name === 'Métropole de Lille (FR)'));
+  assert.equal(sel('set=opendata&upgrade=1').items.length, sel('set=opendata').items.length);
+  const lyon = 'https://data.grandlyon.com/files/grandlyon/2023/mesh/tileset.json';
+  const via = encodeURIComponent(upgradeUrlFor(lyon, 'http://localhost:3001'));
+  assert.ok(sel(`url=${via}&upgrade=0`).error, 'nothing left: the only child was an upgrade route');
+});
+
 // ── the upgrade route: caches, query, rewrap ──────────────────────────────────────────────────────
 
 /** An upstream host: tileset.json → pyramid/tileset.json → tiles; every request counted; ?embed=k required. */

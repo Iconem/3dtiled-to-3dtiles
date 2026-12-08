@@ -188,8 +188,9 @@ function infoKey(url) {
  * Every entry a set holds: its own, then those of the sets it includes, kept by the set's size rule (`size`, the
  * size-split sets: see aggregate-size.js). An entry without baked bounds has an unknown size.
  */
-function setMembers(v, sets) {
-  const all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+function setMembers(v, sets, { noUpgrade = false } = {}) {
+  let all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+  if (noUpgrade) all = all.filter((e) => !e.upgrade);
   if (!v.size) return all;
   const keep = sizeTest(v.size);
   return all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null));
@@ -204,8 +205,8 @@ const withoutFootprint = (e) => (e?.bounds?.footprint || e?.bounds?.footprints |
  * the root tileset.json, 0 below the automatic cut's threshold, else null: known once the tree is built
  * (tileset.json and index.json then say).
  */
-function setCounts(v, sets) {
-  const all = setMembers(v, sets);
+function setCounts(v, sets, opts) {
+  const all = setMembers(v, sets, opts);
   const formats = {};
   for (const e of all) { const f = e.format || '3dtiles'; formats[f] = (formats[f] ?? 0) + 1; }
   return { formats: Object.fromEntries(Object.entries(formats).sort(([a], [b]) => a.localeCompare(b))),
@@ -1389,6 +1390,10 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
 
 const hasJsonPath = (url) => { try { return /\.json$/i.test(new URL(url).pathname); } catch { return true; } };
 
+/** A child served through the glTF 1.0 upgrade route, and the query that leaves those out (`&upgrade=0`). */
+const UPGRADE_CHILD = /\/3dtiles-tools\/tileset\.json\?(?:[^#]*&)?tool=upgrade(?:&|$)/;
+const isNoUpgrade = (q) => ['0', 'false', 'no'].includes((q.get('upgrade') ?? '').toLowerCase());
+
 /** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
 export function upgradeUrlFor(url, origin) {
   return `${origin}/3dtiles-tools/tileset.json?tool=upgrade&url=${encodeURIComponent(url)}`;
@@ -1735,12 +1740,15 @@ export async function handleAggregate(req, res, u) {
   // this machine alone (HOST=127.0.0.1), so that its own sets show for a demo. Uploads stay out.
   if (u.pathname === '/aggregate/demo.json') {
     const shown = ([k, v]) => !UPLOAD_NAME.test(k) && (!v.unlisted || (v.local && process.env.AGGREGATE_LIST_UNLISTED === '1'));
+    // &upgrade=0: counts and entries without the glTF 1.0 members (`upgrade: true`), as tileset.json gives them with it
+    const noUpgrade = isNoUpgrade(u.searchParams);
+    const own = (v) => (noUpgrade ? v.entries.filter((e) => !e.upgrade) : v.entries);
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => {
-      const counts = setCounts(v, sets);
+      const counts = setCounts(v, sets, { noUpgrade });
       return [k, v.local
         ? { label: v.label, count: v.entries.length, ...counts, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
-        : { label: v.label, count: counts.externalTilesets.datasets, ...counts, entries: v.entries.map(withoutFootprint), ...(v.include ? { include: v.include } : {}),
+        : { label: v.label, count: counts.externalTilesets.datasets, ...counts, entries: own(v).map(withoutFootprint), ...(v.include ? { include: v.include } : {}),
           ...(v.size ? { size: v.size } : {}) }];
     }))));
     return true;
@@ -2154,6 +2162,9 @@ function selectChildren(req, u, sets) {
   // maintaining a manifest per variant.
   const formats = u.searchParams.getAll('format').flatMap(s => s.split(',')).map(s => s.trim().toLowerCase()).filter(Boolean);
   if (formats.length) items = items.filter(it => formats.includes(it.fmt));
+  // &upgrade=0: leave out the 3D Tiles whose tiles are glTF 1.0 (entries marked `upgrade: true`, served through the
+  // /3dtiles-tools upgrade route): only what cesium-native loads as it is. Also an added ?url= of that route.
+  if (isNoUpgrade(u.searchParams)) items = items.filter((it) => !UPGRADE_CHILD.test(it.url));
   const only = u.searchParams.getAll('only').filter(Boolean).map(s => s.toLowerCase());
   const exclude = u.searchParams.getAll('exclude').filter(Boolean).map(s => s.toLowerCase());
   if (only.length) items = items.filter(it => only.some(s => it.text.toLowerCase().includes(s)));
