@@ -17,6 +17,36 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   tests, junk names and processing variants, 20 placed wrong (roots inside the planet, no georeference, on the
   equator), 10 already listed or behind a token. Scripts and the candidate list in `scripts/photomesh-search/esri-only/`.
 
+### Fixed — 2026-12-08 (night)
+- **Macao draws again.** Its b3dm tiles are glTF 1.0 with textures in a folder next to them; the upgrade route answered
+  500 because the converter could not reach them. The route now inlines those files before converting (a missing
+  texture becomes a grey pixel), in `packages/tile-server/gltf1-inline.js`. The same pass decodes the UVs and normals
+  Macao packs into one float per vertex (its glTF 1.0 shader unpacked them; glTF 2.0 has no shaders), and takes the
+  placeholder texture off its UV-less surfaces: CesiumJS failed to compile both. Macao now draws in both renderers.
+- **Tileset defects that stop finer tiles from loading are now caught in three places.** One list of patterns
+  (`packages/tile-server/tileset-health.js`): a non-finite, negative or overflowing GE (Macao's `Number.MAX_VALUE`), GE 0
+  on a tile with children, a child GE far above its parent's, missing, NaN, degenerate, planet-sized, underground,
+  inverted or wildly-larger-than-parent volumes, NaN or singular transforms, implicit roots without subtrees. Each says
+  whether it blocks loading; Skyline's `1e30` "always refine" roots are reported, not changed.
+  - **Bake** (`scripts/aggregate-bake-bounds.mjs`): bounds that place nothing are refused and said; defects in a dataset's
+    own tree are written as `bounds.repair`, and warns about broken bounds baked earlier.
+  - **Server**: `/proxy` and the glTF 1.0 upgrade route repair every tileset they serve (`asset.extras.repaired` says
+    what); a dataset with `bounds.repair` is handed out through them. The mosaic repairs a probed root before placing it,
+    lists non-finite, underground and broken-transform datasets under `unplaced`, and every repair under a new
+    `asset.extras.repaired`.
+  - **Scan**: `scripts/scan-tileset-health.mjs` reads the root and first two levels of every dataset of a set. On
+    `world-all` (3,079): 225 datasets with a defect, 9 blocking. Re-baked: Jiuquan and Chiba Makuhari (GE 0 on tiles
+    with children), Helsinki 1915 (tiles without a GE), the three Macao meshes, Brisbane textured surface (a child box
+    12× its parent). Point_CMTV_WSL1 (an I3S node 112 km underground) cannot be repaired.
+- **Everything under `/proxy` is proxied as a path** (`/proxy/p/<scheme>/<host>/<path>`): implicit templates keep their
+  placeholders and CesiumJS, which copies the parent's query onto every child request, loads NRW's subtrees again;
+  and tiles keep their extension at the end of the path, which 3DTRjs picks its loader by (`/proxy?url=….b3dm` failed
+  with "Cannot read properties of null (reading 'toLowerCase')": every proxied dataset's tiles, Aerometrex's too).
+- **3d.ruhr meshes in 3DTRjs** (Ruhr 3D Mesh 2020 to 2025, through the glTF 1.0 upgrade route): a nested tileset whose
+  address has its own query (`tileset.json?id=679`) was handed out as `…tileset.json%3Fid%3D679`, which 3DTRjs took for
+  an unknown content type; its 139 Dortmund sub-tilesets never loaded. The tile key now ends in the extension again.
+- **CesiumJS colours**: meshes and point clouds are drawn at the colours their tiles carry. The viewer's brightness
+  default was 1.6, which made every mesh 1.6× too bright in linear light (Les Invalides looked washed out next to 3DTRjs).
 ### Changed — 2026-12-08
 - **Footprints from the root tile's geometry.** Where a dataset's tree has only spheres (all 11 Aerometrex cities, the
   Taiwan building sets, Lille's 2020 photomesh) or gives no believable outline, the bake reads the topmost tiles with

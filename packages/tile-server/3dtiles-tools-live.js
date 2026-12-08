@@ -41,6 +41,8 @@ import { buildExplicitFromUrl, transcodeToExplicit } from 'implicit-to-explicit'
 import { pipeB3dmAsGlb, pntsToGlb, b3dmToGlb2, b3dmUpgrade, upgradeTilesetReal } from '3dtiles-tools';
 import { CACHED, tilesetJson, keepTilesetJson, keptTilesetJson, sendTilesetJson } from './tileset-json-cache.js';
 import { upstreamFetch } from './proxy-live.js';
+import { repairTileset, summarise } from './tileset-health.js';
+import { inlineGltf1Resources } from './gltf1-inline.js';
 import { resolveTileUri } from './gltf-version.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName, NAME_SLOT } from './tileset-name.js';
@@ -81,10 +83,20 @@ const needsConvert = (uri) => /\.(b3dm|pnts)$/i.test(uri.split('?')[0]);
 // tries to load b3dm"). encodeURIComponent the whole original URI into one path segment instead — it
 // can never be reinterpreted as a query boundary — and decode it back in serveI2ETile/serveUpgradeTile.
 // one path segment, a slash written as ~ (path-key.js): prod's proxy refuses %2F, so every nested tile 400'd there
-const wrapTileUri = (uri, toolParams) => `tile/${pathKey(uri)}?${toolParams}`;
+// A uri with its own query (`tileset.json?id=679`, 3d.ruhr) would end in `.json%3Fid%3D679`: 3DTilesRendererJS takes the
+// extension of the path as the content type ("json%3fid%3d679") and refused every nested tileset of Kreis Unna. Such a
+// key gets its extension again after a `!` (`…%3Fid%3D679!.json`), which keyOfTile strips; a literal `!` is %21.
+const tileKey = (uri) => {
+  const key = pathKey(uri).replace(/!/g, '%21');
+  const ext = /\?/.test(uri) ? /\.([A-Za-z0-9]+)$/.exec(uri.split('?')[0])?.[1] : null;
+  return ext ? `${key}!.${ext}` : key;
+};
+/** The content uri a /3dtiles-tools/tile/<key> stands for (tileKey reversed). */
+export const keyOfTile = (raw) => pathOfKey(raw.replace(/!\.[A-Za-z0-9]+$/, ''));
+const wrapTileUri = (uri, toolParams) => `tile/${tileKey(uri)}?${toolParams}`;
 // the same from a NESTED tileset.json, itself served at /3dtiles-tools/tile/<key>: a client resolves its content against
 // /3dtiles-tools/tile/, so a `tile/` prefix there asked for tile/tile/<key> (403, and nothing under it ever loaded)
-const wrapNestedTileUri = (uri, toolParams) => `${pathKey(uri)}?${toolParams}`;
+const wrapNestedTileUri = (uri, toolParams) => `${tileKey(uri)}?${toolParams}`;
 
 // ── implicit-to-explicit ──────────────────────────────────────────────────────
 
@@ -150,7 +162,7 @@ async function serveI2ETile(relPathRaw, u, res) {
   const url = u.searchParams.get('url');
   // relPathRaw is the ORIGINAL content uri as a path key (see wrapTileUri) — decode it back to
   // the real relative path/query before resolving, instead of a raw uri that may carry its OWN `?`.
-  const relPath = pathOfKey(relPathRaw);
+  const relPath = keyOfTile(relPathRaw);
 
   const ext = path.extname(relPath.split('?')[0]).toLowerCase();
 
@@ -221,8 +233,15 @@ async function fetchUpstream(url) {
 
 /** A tileset fetched from `tilesetUrl` with its content re-pointed at our tile route (`wrap`), 1.1, as text. */
 async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
-  const obj = await (await fetchUpstream(tilesetUrl)).json();
+  let obj = await (await fetchUpstream(tilesetUrl)).json();
   if (obj.root?.implicitTiling) throw new Error('tileset has implicitTiling — use tool=implicit-to-explicit first, then upgrade');
+  // repaired as /proxy repairs (tileset-health.js): aggregate members needing both go through here only (Macao's
+  // MAX_VALUE GE, Helsinki 1915's tiles without a GE)
+  const fixed = obj?.root ? repairTileset(obj) : null;
+  if (fixed?.repairs.length) {
+    obj = fixed.tileset;
+    obj.asset = { ...(obj.asset || {}), extras: { ...(obj.asset?.extras || {}), repaired: summarise(fixed.repairs) } };
+  }
   if (obj.asset) obj.asset.version = '1.1';
   const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}`;
   rewriteContentUris(obj.root, (uri) => wrap(uri, `tool=upgrade&${baseParam}`));
@@ -232,7 +251,8 @@ async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o) {
 /** A remote tile, converted for a glTF 2.0 client: b3dm (glTF 1.0 upgraded, tables as glTF metadata), pnts → glb, the rest as it is. */
 async function upgradedTile(tileUrl, ext) {
   const buf = Buffer.from(await (await fetchUpstream(tileUrl)).arrayBuffer());
-  if (ext === '.b3dm') return { body: (await b3dmUpgrade(buf)).body, type: 'model/gltf-binary' };
+  // a glTF 1.0 whose textures sit next to the tile (Macao) is made self-contained first: the converter takes no other
+  if (ext === '.b3dm') return { body: (await b3dmUpgrade(await inlineGltf1Resources(buf, tileUrl, upstreamFetch))).body, type: 'model/gltf-binary' };
   if (ext === '.pnts') return { body: pntsToGlb(buf), type: 'model/gltf-binary' };
   return { body: buf, type: 'model/gltf-binary' };
 }
@@ -291,7 +311,7 @@ async function serveUpgradeTile(relPathRaw, u, res, req) {
   const dir = u.searchParams.get('dir');
   const url = u.searchParams.get('url');
   // See the matching comment in serveI2ETile — relPathRaw is encodeURIComponent'd (wrapTileUri).
-  const relPath = pathOfKey(relPathRaw);
+  const relPath = keyOfTile(relPathRaw);
   const ext = path.extname(relPath.split('?')[0]).toLowerCase();
 
   if (url) {

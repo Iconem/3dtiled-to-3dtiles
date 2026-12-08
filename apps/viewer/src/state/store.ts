@@ -234,7 +234,10 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   edl: true,
   edlStrength: 1,
   shadeless: false,
-  brightness: 1.6,
+  // 1: the colours the tiles carry, as 3DTRjs draws them. It was 1.6 from the first viewer (July 2026): CesiumJS then
+  // drew every mesh and cloud 1.6× brighter in linear light (×1.23 on screen), the washed-out Les Invalides of
+  // 2026-12-08, measured at a constant 0.81 ratio against 3DTRjs over the whole brightness range.
+  brightness: 1,
   fov: 60,
   controlMode: 'auto',
   terrainBehind: true,

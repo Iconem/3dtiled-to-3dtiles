@@ -26,6 +26,7 @@
  */
 import { CORS, sendErr } from '../core/index.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
+import { repairTileset, summarise } from './tileset-health.js';
 
 /**
  * Hosts whose API key is added HERE, from the server's environment, on the way out — the rewritten
@@ -81,17 +82,46 @@ function resolveUri(uri, srcUrl) {
   return dir + relPath + (query ? `?${query}` : '');
 }
 
+const TEMPLATE = /\{level\}|\{x\}|\{y\}|\{z\}/;
+/**
+ * An implicit-tiling template (`…/{level}_{x}_{y}.glb`, a subtrees uri) through the proxy, as a PATH: the
+ * placeholders must survive for the renderer to fill them, which `?url=<encoded>` would not allow. The source's own
+ * query rides in `q`. Every other query parameter is ignored by the handler: CesiumJS copies the parent tileset's
+ * query onto its children (here `url=`, `name=`, the mosaic's `set=` …), and NRW's OGC API answered such a request
+ * without CORS, so the proxied dataset lost all its subtrees in CesiumJS.
+ */
+export function proxyTemplate(abs) {
+  const m = /^(https?):\/\/([^/?#]+)([^?#]*)(?:\?([^#]*))?/i.exec(abs);
+  if (!m) return abs;
+  const path = (m[3] || '/').replace(/%7B(level|x|y|z)%7D/gi, '{$1}');   // URL parsing (withoutKey) encodes the braces
+  return `${PROXY_PATH_PREFIX}${m[1].toLowerCase()}/${m[2]}${path}${m[4] ? `?q=${encodeURIComponent(m[4])}` : ''}`;
+}
+/** The source URL a /proxy/p/… path stands for, or null. */
+export function proxyPathSource(u) {
+  if (!u.pathname.startsWith(PROXY_PATH_PREFIX)) return null;
+  const rest = u.pathname.slice(PROXY_PATH_PREFIX.length);
+  const m = /^(https?)\/([^/]+)(\/.*)?$/i.exec(rest);
+  if (!m) return null;
+  const q = u.searchParams.get('q');
+  return `${m[1]}://${m[2]}${m[3] || '/'}${q ? `?${q}` : ''}`;
+}
+
 function rewriteTree(node, srcUrl) {
   if (!node || typeof node !== 'object') return;
   const content = node.content;
   if (content && typeof content === 'object') {
     const uri = content.uri ?? content.url;
-    if (typeof uri === 'string' && !/\{level\}|\{x\}|\{y\}|\{z\}/.test(uri)) {
+    if (typeof uri === 'string') {
       const abs = withoutKey(resolveUri(uri, srcUrl));
-      const rewritten = `${proxyPathFor(abs)}?url=${encodeURIComponent(abs)}`;
+      // As a path, every one (proxyTemplate): the source's own path, so its extension, stays the end of the URL's path.
+      // 3DTilesRendererJS picks a tile's loader by that extension (`/proxy?url=…b3dm` failed: "Cannot read properties
+      // of null (reading 'toLowerCase')"), and an implicit template's placeholders must survive.
+      const rewritten = proxyTemplate(abs);
       if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
     }
   }
+  const sub = node.implicitTiling?.subtrees;
+  if (sub && typeof sub.uri === 'string') sub.uri = proxyTemplate(withoutKey(resolveUri(sub.uri, srcUrl)));
   for (const c of node.children || []) rewriteTree(c, srcUrl);
 }
 
@@ -103,11 +133,13 @@ function rewriteTree(node, srcUrl) {
  * what it is). Both paths answer the same.
  */
 export const PROXY_TILESET_PATH = '/proxy/tileset.json';
+export const PROXY_PATH_PREFIX = '/proxy/p/';
 export const proxyPathFor = (abs) => (/\.json$/i.test(String(abs).split(/[?#]/)[0]) ? PROXY_TILESET_PATH : '/proxy');
 
 export async function handleProxy(req, res, u) {
-  if (u.pathname !== '/proxy' && u.pathname !== PROXY_TILESET_PATH) return false;
-  const url = u.searchParams.get('url') && withoutKey(u.searchParams.get('url'));
+  const fromPath = proxyPathSource(u);
+  if (u.pathname !== '/proxy' && u.pathname !== PROXY_TILESET_PATH && !fromPath) return false;
+  const url = fromPath ? withoutKey(fromPath) : u.searchParams.get('url') && withoutKey(u.searchParams.get('url'));
   if (!url) { sendErr(res, 400, 'missing ?url=<source URL>'); return true; }
   if (!/^https?:\/\//i.test(url)) { sendErr(res, 400, 'url must be absolute http(s)'); return true; }
 
@@ -120,6 +152,15 @@ export async function handleProxy(req, res, u) {
       let json;
       try { json = JSON.parse(buf.toString('utf8')); } catch { json = null; }
       if (json && json.asset && json.root) {
+        // Every tileset served here is repaired (tileset-health.js; nothing changes on a sound one): a non-finite or
+        // MAX_VALUE GE, a planet-sized or NaN volume, a GE-0 parent… The mosaic routes the datasets the bake found
+        // broken through here (aggregate-live childUrlFor, `bounds.repair`). What was changed is said in asset.extras.
+        const fixed = repairTileset(json);
+        if (fixed.repairs.length) {
+          json = fixed.tileset;
+          json.asset.extras = { ...(json.asset.extras || {}), repaired: summarise(fixed.repairs) };
+          console.warn(`[proxy] repaired ${sourceName(url) || 'tileset'}: ${summarise(fixed.repairs)}`);
+        }
         rewriteTree(json.root, url);
         // `&name=` is ours: it is read here and never part of `url`, the only thing the upstream host is asked.
         // Else the upstream tileset's own name, else a readable piece of its address (never a share-link token).

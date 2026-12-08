@@ -28,6 +28,10 @@ const SETTLE = Number(opt('settle', 45000));
 const TIMEOUT = Number(opt('timeout', 240000));
 const ONLY = opt('only', '').split(',').filter(Boolean);
 const CORS_EXT = args.includes('--cors-extension');
+// --renderer cesium: the views open in CesiumJS (renderer=cesium is added to each URL) and are measured there
+const CESIUM = opt('renderer', '3dtrjs') === 'cesium';
+// --probe-dataset <text>: dump the first levels of that dataset's subtree (3DTRjs): load state, used, visible, active, error
+const PROBE_DS = opt('probe-dataset', null);
 // --probe-url <url>: fetch it from the page and report whether CORS let it through (shows the extension is active)
 const PROBE = opt('probe-url', null);
 let views = JSON.parse(await fs.readFile(viewsFile, 'utf8'));
@@ -46,6 +50,21 @@ const CHROME = await (async () => {
 // extensions set), and a preflight is answered 204. Chrome 137+ ignores --load-extension, so a real one cannot be loaded.
 const CORS_HEADERS = [['Access-Control-Allow-Origin', '*'], ['Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, HEAD, OPTIONS, PATCH'],
   ['Access-Control-Allow-Headers', '*'], ['Access-Control-Expose-Headers', '*']].map(([name, value]) => ({ name, value }));
+
+// CesiumJS (renderer=cesium): the 3D Tiles tilesets among the scene primitives; what each renders, per dataset (the
+// semantic NAME of the nearest tile with class 'dataset' metadata), after `settle` ms of rendering.
+const EVAL_CESIUM = (settle) => `(async () => {
+  const v = window.viewer, errors = [];
+  const sets = []; for (let i = 0; i < v.scene.primitives.length; i++) { const p = v.scene.primitives.get(i); if (p && p.root && p.tileFailed) sets.push(p); }
+  for (const ts of sets) ts.tileFailed.addEventListener((e) => errors.push(String(e.url || '').slice(0, 200) + ' — ' + String(e.message).slice(0, 200)));
+  const t0 = Date.now();
+  while (Date.now() - t0 < ${settle}) { v.scene.requestRender(); await new Promise((r) => setTimeout(r, 250)); }
+  const nameOf = (t) => { for (let x = t; x; x = x.parent) { const m = x.metadata; try { if (m && m.class?.id === 'dataset') return (m.getPropertyBySemantic?.('NAME') ?? m.getProperty?.('name')) + ' [' + (m.getProperty?.('format') || '3dtiles') + ']'; } catch {} } return null; };
+  const perDataset = {}; let visible = 0;
+  for (const ts of sets) for (const t of ts._selectedTiles || []) { visible++; const d = nameOf(t) || '(no dataset)'; perDataset[d] = (perDataset[d] || 0) + 1; }
+  const st = sets.map((ts) => ({ loaded: ts.statistics?.numberOfLoadedTilesTotal, pending: ts.statistics?.numberOfPendingRequests, processing: ts.statistics?.numberOfTilesProcessing, selected: ts._selectedTiles?.length, failed: ts.statistics?.numberOfTilesWithContentReady }));
+  return JSON.stringify({ renderer: 'cesium', visible, perDataset, stats: st, loadErrors: errors.slice(0, 40), loadErrorCount: errors.length, href: location.href });
+})()`;
 
 const EVAL = (settle) => `(async () => {
   const T = window.tiles3dtr, tiles = T.tiles, errors = [];
@@ -81,7 +100,16 @@ const EVAL = (settle) => `(async () => {
       ge: t.geometricError, sphereR: bv.sphere?.[3], region: !!bv.region, box: !!bv.box, children: t.children?.length ?? 0,
       state: t.internal?.loadingState, inFrustum: t.traversal?.inFrustum ?? t.__inFrustum, error: t.traversal?.error ?? t.__error });
   }
-  return JSON.stringify({ probe, camera: [cam.x, cam.y, cam.z].map((v) => Math.round(v)), cameraLen: Math.round(cam.length()), groupMatrix: gm.map((v) => +v.toFixed(3)), usedTiles, cacheTop, cacheStates: states, cacheUsed: used, cacheDatasets: Object.keys(cacheBy).length, stats: tiles.stats, visible: tiles.visibleTiles.size, perDataset, loadErrors: errors.slice(0, 40), loadErrorCount: errors.length,
+  let dsTree = null;
+  if (${JSON.stringify(PROBE_DS)}) {
+    let top = null; tiles.traverse?.((t) => { if (!top && t.metadata?.class === 'dataset' && String(t.metadata.properties?.name).includes(${JSON.stringify(PROBE_DS)})) top = t; return !!top; });
+    if (!top) { const q = [tiles.root]; while (q.length && !top) { const t = q.shift(); if (t.metadata?.class === 'dataset' && String(t.metadata.properties?.name).includes(${JSON.stringify(PROBE_DS)})) top = t; else q.push(...(t.children || [])); } }
+    dsTree = [];
+    (function walk(t, d) { if (dsTree.length > 120) return; const tr = t.traversal || {}, i = t.internal || {};
+      dsTree.push([d, i.loadingState, tr.used ? 'U' : '-', tr.visible ? 'V' : '-', tr.active ? 'A' : '-', tr.inFrustum ? 'F' : '-', tr.allChildrenReady ? 'R' : '-', +(tr.error ?? -1).toFixed(1), +(t.geometricError ?? -1).toFixed(1), t.refine, i.hasRenderableContent ? 'c' : '', (t.children || []).length].join(' '));
+      if (d < 7) for (const c of t.children || []) walk(c, d + 1); })(top, 0);
+  }
+  return JSON.stringify({ dsTree, probe, camera: [cam.x, cam.y, cam.z].map((v) => Math.round(v)), cameraLen: Math.round(cam.length()), groupMatrix: gm.map((v) => +v.toFixed(3)), usedTiles, cacheTop, cacheStates: states, cacheUsed: used, cacheDatasets: Object.keys(cacheBy).length, stats: tiles.stats, visible: tiles.visibleTiles.size, perDataset, loadErrors: errors.slice(0, 40), loadErrorCount: errors.length,
     byHost, status: s.status, error: s.error ?? s.errorMessage ?? null, canvas: !!document.querySelector('canvas'), href: location.href,
     cache: { bytes: tiles.lruCache.cachedBytes, maxBytes: tiles.lruCache.maxBytesSize, items: tiles.lruCache.itemSet?.size, maxItems: tiles.lruCache.maxSize } });
 })()`;
@@ -142,14 +170,15 @@ async function drive(v, chrome) {
   // only what tiles and tilesets load through (fetch, XHR): the page's own documents and scripts are left alone
   if (CORS_EXT) await send('Fetch.enable', { patterns: ['Fetch', 'XHR'].map((resourceType) => ({ urlPattern: '*', resourceType, requestStage: 'Response' })) });
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  const url = v.url || `${VIEWER}/?${v.query}`;
+  let url = v.url || `${VIEWER}/?${v.query}`;
+  if (CESIUM) url = url.replace(/([?&])renderer=[^&]*&?/, '$1').replace(/[?&]$/, '') + (url.includes('?') ? '&' : '?') + 'renderer=cesium';
   await send('Page.navigate', { url });
   let ready = false;
   const t1 = Date.now();
-  while (Date.now() - t1 < TIMEOUT) { if (await evalJs('!!(window.tiles3dtr && window.tiles3dtr.tiles)')) { ready = true; break; } await new Promise((r) => setTimeout(r, 1000)); }
+  while (Date.now() - t1 < TIMEOUT) { if (await evalJs(CESIUM ? "(() => { const v = window.viewer; if (!v) return false; for (let i = 0; i < v.scene.primitives.length; i++) { const p = v.scene.primitives.get(i); if (p && p.root && p.tileFailed) return true; } return false; })()" : '!!(window.tiles3dtr && window.tiles3dtr.tiles)')) { ready = true; break; } await new Promise((r) => setTimeout(r, 1000)); }
   let result = null;
   if (!ready) result = { notReadyEval: JSON.stringify(lastEval).slice(0, 600) };
-  if (ready) { try { result = JSON.parse(await evalJs(EVAL(v.settle ?? SETTLE))); } catch (e) { result = { evalError: String(e) }; } }
+  if (ready) { try { result = JSON.parse(await evalJs((CESIUM ? EVAL_CESIUM : EVAL)(v.settle ?? SETTLE))); } catch (e) { result = { evalError: String(e) }; } }
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   const png = path.join(outDir, `${v.name}.png`);
   if (shot.result?.data) await fs.writeFile(png, Buffer.from(shot.result.data, 'base64'));
