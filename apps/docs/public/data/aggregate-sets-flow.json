@@ -1,0 +1,373 @@
+{
+ "generatedAt": "2026-12-09T20:17:25.915Z",
+ "totals": {
+  "open": 7016,
+  "non-open": 2391,
+  "world": 9407,
+  "world-small": 9304,
+  "world-large": 103,
+  "world-all": 9520
+ },
+ "nodes": [
+  {
+   "id": "esri-sites",
+   "column": 0,
+   "value": 4284,
+   "group": "open"
+  },
+  {
+   "id": "photomeshes-world",
+   "column": 0,
+   "value": 1453,
+   "group": "open"
+  },
+  {
+   "id": "openheritage3d",
+   "column": 0,
+   "value": 441,
+   "group": "open"
+  },
+  {
+   "id": "pointclouds-world",
+   "column": 0,
+   "value": 422,
+   "group": "open"
+  },
+  {
+   "id": "splats-world",
+   "column": 0,
+   "value": 146,
+   "group": "open"
+  },
+  {
+   "id": "japan-pointclouds",
+   "column": 0,
+   "value": 109,
+   "group": "open"
+  },
+  {
+   "id": "cities",
+   "column": 0,
+   "value": 58,
+   "group": "open"
+  },
+  {
+   "id": "buildings-3d",
+   "column": 0,
+   "value": 46,
+   "group": "open"
+  },
+  {
+   "id": "heritage-meshes",
+   "column": 0,
+   "value": 35,
+   "group": "open"
+  },
+  {
+   "id": "opendata",
+   "column": 0,
+   "value": 10,
+   "group": "open",
+   "note": "the RESOURCES.md cities, no set file"
+  },
+  {
+   "id": "esri-3d",
+   "column": 0,
+   "value": 10,
+   "group": "open"
+  },
+  {
+   "id": "funes",
+   "column": 0,
+   "value": 2,
+   "group": "open"
+  },
+  {
+   "id": "vendor-meshes",
+   "column": 0,
+   "value": 2300,
+   "group": "non-open"
+  },
+  {
+   "id": "restricted-meshes",
+   "column": 0,
+   "value": 80,
+   "group": "non-open"
+  },
+  {
+   "id": "aerometrex",
+   "column": 0,
+   "value": 11,
+   "group": "non-open"
+  },
+  {
+   "id": "flai",
+   "column": 0,
+   "value": 113,
+   "group": "extra"
+  },
+  {
+   "id": "open",
+   "column": 1,
+   "value": 7016,
+   "group": "open"
+  },
+  {
+   "id": "non-open",
+   "column": 1,
+   "value": 2391,
+   "group": "non-open",
+   "note": "not a set: the part of world outside open"
+  },
+  {
+   "id": "world",
+   "column": 2,
+   "value": 9407,
+   "group": "world"
+  },
+  {
+   "id": "world-small",
+   "column": 3,
+   "value": 9304,
+   "group": "world",
+   "breakdown": [
+    [
+     "esri-sites",
+     4284
+    ],
+    [
+     "vendor-meshes",
+     2291
+    ],
+    [
+     "photomeshes-world",
+     1435
+    ],
+    [
+     "openheritage3d",
+     441
+    ],
+    [
+     "pointclouds-world",
+     385
+    ],
+    [
+     "splats-world",
+     146
+    ],
+    [
+     "japan-pointclouds",
+     101
+    ],
+    [
+     "restricted-meshes",
+     80
+    ],
+    [
+     "cities",
+     52
+    ],
+    [
+     "heritage-meshes",
+     34
+    ],
+    [
+     "buildings-3d",
+     22
+    ],
+    [
+     "aerometrex",
+     11
+    ],
+    [
+     "opendata",
+     10
+    ],
+    [
+     "esri-3d",
+     10
+    ],
+    [
+     "funes",
+     2
+    ]
+   ]
+  },
+  {
+   "id": "world-large",
+   "column": 3,
+   "value": 103,
+   "group": "world",
+   "breakdown": [
+    [
+     "pointclouds-world",
+     37
+    ],
+    [
+     "buildings-3d",
+     24
+    ],
+    [
+     "photomeshes-world",
+     18
+    ],
+    [
+     "vendor-meshes",
+     9
+    ],
+    [
+     "japan-pointclouds",
+     8
+    ],
+    [
+     "cities",
+     6
+    ],
+    [
+     "heritage-meshes",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "world-all",
+   "column": 4,
+   "value": 9520,
+   "group": "world"
+  }
+ ],
+ "links": [
+  {
+   "source": "opendata",
+   "target": "open",
+   "value": 10,
+   "group": "open"
+  },
+  {
+   "source": "cities",
+   "target": "open",
+   "value": 58,
+   "group": "open"
+  },
+  {
+   "source": "photomeshes-world",
+   "target": "open",
+   "value": 1453,
+   "group": "open"
+  },
+  {
+   "source": "esri-sites",
+   "target": "open",
+   "value": 4284,
+   "group": "open"
+  },
+  {
+   "source": "buildings-3d",
+   "target": "open",
+   "value": 46,
+   "group": "open"
+  },
+  {
+   "source": "esri-3d",
+   "target": "open",
+   "value": 10,
+   "group": "open"
+  },
+  {
+   "source": "heritage-meshes",
+   "target": "open",
+   "value": 35,
+   "group": "open"
+  },
+  {
+   "source": "openheritage3d",
+   "target": "open",
+   "value": 441,
+   "group": "open"
+  },
+  {
+   "source": "funes",
+   "target": "open",
+   "value": 2,
+   "group": "open"
+  },
+  {
+   "source": "splats-world",
+   "target": "open",
+   "value": 146,
+   "group": "open"
+  },
+  {
+   "source": "japan-pointclouds",
+   "target": "open",
+   "value": 109,
+   "group": "open"
+  },
+  {
+   "source": "pointclouds-world",
+   "target": "open",
+   "value": 422,
+   "group": "open"
+  },
+  {
+   "source": "vendor-meshes",
+   "target": "non-open",
+   "value": 2300,
+   "group": "non-open"
+  },
+  {
+   "source": "restricted-meshes",
+   "target": "non-open",
+   "value": 80,
+   "group": "non-open"
+  },
+  {
+   "source": "aerometrex",
+   "target": "non-open",
+   "value": 11,
+   "group": "non-open"
+  },
+  {
+   "source": "open",
+   "target": "world",
+   "value": 7016,
+   "group": "open"
+  },
+  {
+   "source": "non-open",
+   "target": "world",
+   "value": 2391,
+   "group": "non-open"
+  },
+  {
+   "source": "world",
+   "target": "world-small",
+   "value": 9304,
+   "group": "world"
+  },
+  {
+   "source": "world",
+   "target": "world-large",
+   "value": 103,
+   "group": "world"
+  },
+  {
+   "source": "world-small",
+   "target": "world-all",
+   "value": 9304,
+   "group": "world"
+  },
+  {
+   "source": "world-large",
+   "target": "world-all",
+   "value": 103,
+   "group": "world"
+  },
+  {
+   "source": "flai",
+   "target": "world-all",
+   "value": 113,
+   "group": "extra"
+  }
+ ]
+}

@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (docs: which aggregate set holds which)
+- **A Sankey diagram** on the docs' *Aggregate sources* page: the source sets flow into `open` (7,016) or the non-open
+  rest (2,391), which make `world` (9,407), split into `world-small` (9,304) and `world-large` (103); with `flai` (113)
+  they make `world-all` (9,520). Band width is the number of datasets; hover a set or a band for its count, and
+  `world-small` / `world-large` for their make-up. The figures come from the committed set files, resolved as the
+  tile server does, by `scripts/aggregate-sets-flow.mjs` (run at the end of `aggregate-sources-stats.mjs` too), and
+  machine-local sets never appear. Drawn by a small layout of its own: no new dependency.
+
 ### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
 - **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
   (`set=world&direct=browser`: 562 datasets, meshes, splats and point clouds whose tiles all load from their own host),
