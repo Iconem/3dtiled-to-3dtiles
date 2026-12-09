@@ -12,8 +12,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`&direct=1`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`) hands
   out every 3D Tiles member at its producer's own address, nothing of this server in between (no `/proxy`, `/proxy/d/`,
   `/3dtiles-tools`, `/stream`, `/vendor`), for cesium-native readers (asked for the Blender add-on). Left out: other
-  formats, glTF 1.0 members, vendor shares, and hosts the server adds a key or a referring page for. Repaired members
-  are read unrepaired. `photomeshes-world` keeps 195 members, `world` 816.
+  formats, glTF 1.0 members, vendor shares, hosts the server adds a key or a referring page for, and members whose
+  own tree needs a repair to stream properly (`bounds.repair` other than `ge-root-below`, `ge-child-above`,
+  `replace-empty-root`). `photomeshes-world` keeps 167 members, `esri-sites` 38, `world` 679.
+- **Bake: root boxes mostly in the air are tightened around the data.** A root sphere whose centre is higher than a
+  third of its radius is replaced by one around the footprint and heights (when under 80 % of it): Esri's
+  3DTilesServer cubes. Alcobendas ZONA7 was listed 19.5 km up with a 36 km radius over a 22 km strip of mesh, so its
+  framing showed nothing; it is now at 689 m, radius 13 km. 111 entries re-baked (92 `photomeshes-world`, 13
+  `vendor-meshes`, 4 `esri-sites`, 2 `heritage-meshes`), among them the GSI historic air-photo meshes of Japan
+  (radii of 17 to 35 km down to 4 to 12 km, heights of ~38 km down to under 1.2 km). The 49 3D Tiles members of
+  `esri-sites` had their repair check run (11 `ge-cap`).
 
 ### Added — 2026-12-08 (vendor shares: Pix4D, DroneDeploy)
 - **`/vendor/<pix4d|dronedeploy|itwin>/<id>/<path>`** streams 3D Tiles that sit behind a vendor's public share link.

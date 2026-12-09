@@ -1412,10 +1412,13 @@ const isNoUpgrade = (q) => ['0', 'false', 'no'].includes((q.get('upgrade') ?? ''
  * &direct=1: every 3D Tiles member at its producer's own address, nothing of this server in between (no /proxy, /proxy/d/,
  * /3dtiles-tools, /stream or /vendor). For readers that need neither CORS nor a `.json` path (cesium-native). Left out:
  * other formats, glTF 1.0 members (`upgrade`), vendor shares (`share`, a key the server fetches) and hosts this server
- * adds a key or a referring page for. A repaired member (`bounds.repair`) is then read unrepaired.
+ * adds a key or a referring page for, and members whose own tree the bake found defective (`bounds.repair`, tileset-health.js):
+ * read as they are, they load no finer tiles or load from much too far. The codes that do no harm read raw stay in.
  */
 const isDirect = (q) => ['1', 'true', 'yes'].includes((q.get('direct') ?? '').toLowerCase());
-const readableDirect = (e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share && !needsUpstreamHelp(e.url);
+const HARMLESS_RAW = new Set(['ge-root-below', 'ge-child-above', 'replace-empty-root']);
+const readableDirect = (e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share && !needsUpstreamHelp(e.url)
+  && !(e.bounds?.repair ?? []).some((c) => !HARMLESS_RAW.has(c));
 
 /** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
 export function upgradeUrlFor(url, origin, capR = null) {

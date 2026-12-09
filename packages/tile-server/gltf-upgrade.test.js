@@ -152,12 +152,14 @@ test('&direct=1 hands out every 3D Tiles member at its own address, and leaves o
     const r = sel(`set=${name}&direct=1`);
     const entries = sets[name].entries;
     const ok = entries.filter((e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share
-      && !/dtv-catalogue-assets-open|tokyodt-open-catalog|virtual-shizuoka-catalog|api\.vexcelgroup\.com/.test(e.url));
+      && !/dtv-catalogue-assets-open|tokyodt-open-catalog|virtual-shizuoka-catalog|api\.vexcelgroup\.com/.test(e.url)
+      && !(e.bounds?.repair ?? []).some((c) => !['ge-root-below', 'ge-child-above', 'replace-empty-root'].includes(c)));
     if (!ok.length) { assert.ok(r.error, name); continue; }
     assert.equal(r.items.length, ok.length, name);
     const own = new Set(ok.map((e) => e.url));
     assert.ok(r.items.every((it) => own.has(it.url) && !it.url.startsWith('http://localhost:3001')), name);
   }
+  assert.ok(!sel('set=photomeshes-world&direct=1').items.some((it) => it.name === 'Basel 3D-Luftbild 2026'), 'ge-empty-small is out');
   // shares, proxied and repaired members are there without it
   assert.ok(sel('set=vendor-meshes').items.some((it) => /\/vendor\/|\/proxy/.test(it.url)));
 });

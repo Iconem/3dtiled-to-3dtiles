@@ -911,9 +911,12 @@ cesium-native loads as they are. `tileset.json`, `index.json`, `index.geojson`, 
 `&direct=1` hands out every 3D Tiles member at its producer's own address, with nothing of this server in between: no
 `/proxy`, `/proxy/d/`, `/3dtiles-tools`, `/stream` or `/vendor`. It is for readers that need neither CORS nor a `.json`
 path, such as cesium-native (Unreal, Blender). Members that only this server can read are left out: other formats, glTF
-1.0 tiles, vendor shares, and the hosts the server adds a key or a referring page for (Tokyo, Shizuoka, Digital Twin
-Victoria, Vexcel). A member the bake marked as repaired (`bounds.repair`) is then read unrepaired. `photomeshes-world`
-keeps 195 members, `esri-sites` 49 (the rest are I3S), `world` 816. The same routes as `&upgrade=0` take it.
+1.0 tiles, vendor shares, the hosts the server adds a key or a referring page for (Tokyo, Shizuoka, Digital Twin
+Victoria, Vexcel), and every member whose own tree the bake found defective (`bounds.repair`): read raw, it loads no
+finer tiles (`ge-empty-small`, `ge-zero-nonleaf`, a non-finite GE, a broken volume) or loads from much too far
+(`ge-cap`, `bv-above-earth`, `bv-child-larger`). Only the codes that do no harm read raw stay in (`ge-root-below`,
+`ge-child-above`, `replace-empty-root`). `photomeshes-world` keeps 167 members, `esri-sites` 38 (the rest are I3S),
+`world` 679. The same routes as `&upgrade=0` take it.
 
 Overlapping captures are the motivating case. A site re-scanned yearly gives N tilesets covering the
 **same ground** — Mes Aynak has one scan per year — and you usually want to see one, not all of them

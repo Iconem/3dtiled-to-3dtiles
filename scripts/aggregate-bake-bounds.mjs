@@ -166,10 +166,11 @@ async function footprintOf(e, b, rootRing) {
   }
   if (!rings) return;
   // A very loose root sphere (over 750 km: a national root whose box takes in a sea; or a centre far above or
-  // below the ground: the cube of a COPC root) is tightened around the data when that sphere would be under
-  // 80 % of it: groups, the picker and the coverage map size and place from it.
+  // below the ground: the cube of a COPC root; or a centre higher than a third of the radius: a root box mostly in the
+  // air, Esri's 3DTilesServer cubes, Alcobendas ZONA7's 42 km cube over a 22 km strip) is tightened around the data when
+  // that sphere would be under 80 % of it: groups, the picker and the coverage map size and place from it.
   const [, , hc] = ecefToLlh(b.sphere[0], b.sphere[1], b.sphere[2]);
-  if (b.sphere[3] > 7.5e5 || Math.abs(hc) > 20e3 + b.sphere[3] ** 2 / (2 * 6371e3)) {
+  if (b.sphere[3] > 7.5e5 || Math.abs(hc) > 20e3 + b.sphere[3] ** 2 / (2 * 6371e3) || Math.abs(hc) > b.sphere[3] / 3) {
     const [h0, h1] = b.heights ?? [0, 0];
     const corners = rings.flat().flatMap(([lo, la]) => [llhToEcef(lo, la, h0), llhToEcef(lo, la, h1)]);
     const lo = [0, 1, 2].map((k) => Math.min(...corners.map((c) => c[k]))), hi = [0, 1, 2].map((k) => Math.max(...corners.map((c) => c[k])));
