@@ -5,7 +5,7 @@
  *   ICONEM_EMAIL=… ICONEM_PASSWORD=… node scripts/iconem-share-links.mjs            # dry run (default)
  *   ICONEM_EMAIL=… ICONEM_PASSWORD=… node scripts/iconem-share-links.mjs --apply    # create missing links
  *     [--types=pointcloud,tiles]  [--include-copc]  [--name=single-meta-tileset]
- *     [--api=https://api.iconem.com/api]  [--out=.local/aggregate-sets/iconem.json]
+ *     [--api=https://api.iconem.com/api]  [--out=.local/aggregate-sets/iconem-full.json]
  *     [--server=http://localhost:3001]  [--no-bake]  [--create-in=<regex>]  [--include-deleted[=<regex>]]
  *
  * `--create-in=<regex>` limits --apply to assets whose `project / scene / asset` label matches (case-insensitive): links are
@@ -73,7 +73,7 @@ const APPLY = flag('apply');
 const INCLUDE_COPC = flag('include-copc');
 const TYPES = new Set(opt('types', 'pointcloud,tiles').split(',').map((s) => s.trim()).filter(Boolean));
 if (INCLUDE_COPC) TYPES.add('las');
-const OUT = opt('out', '.local/aggregate-sets/iconem.json');
+const OUT = opt('out', '.local/aggregate-sets/iconem-full.json');
 const INCLUDE_DELETED = flag('include-deleted') || opt('include-deleted', null) != null;
 const DELETED_IN = opt('include-deleted', null) ? new RegExp(opt('include-deleted'), 'i') : null;
 const CREATE_IN = opt('create-in', null) ? new RegExp(opt('create-in'), 'i') : null;

@@ -18,7 +18,7 @@ export default function ImageSection() {
   const setAdj = useViewerStore((s) => s.setImageAdjust);
   const identity = isIdentityAdjust(adj);
   return (
-    <SidebarCollapsibleSection title="Image" defaultOpen={false}>
+    <SidebarCollapsibleSection title="Color correction" defaultOpen={false}>
       {KEYS.map((k) => {
         const r = IMAGE_RANGES[k];
         const changed = adj[k] !== IMAGE_IDENTITY[k];

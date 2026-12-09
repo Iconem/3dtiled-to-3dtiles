@@ -181,16 +181,22 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // server has it — see TopBar's requiresSet filter), and every open or evaluation dataset from
       // outside Iconem. Sub-selections (Angkor, Mes Aynak, one format …) are the picker's job.
       // No dataset counts in these labels: TopBar prefixes each pill with its set's live count from demo.json.
-      { id: 'agg-iconem-all', label: '🧩 Iconem — all formats', type: 'pointcloud', url: agg('set=iconem&nest=geodetic'), requiresSet: 'iconem' },
+      { id: 'agg-iconem-all', label: '🧩 Iconem — all formats', type: 'pointcloud', url: agg('set=iconem-full&nest=geodetic'), requiresSet: 'iconem-full' },
       // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
       // shown only where the server has it and the full manifest is absent.
-      { id: 'agg-iconem-public', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-public&nest=geodetic'), unlessSet: 'iconem', requiresSet: 'iconem-public' },
+      { id: 'agg-iconem-public', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-public&nest=geodetic'), requiresSet: 'iconem-public' },
       { id: 'agg-world', label: '🧩 World — every committed dataset (open + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
       { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
+      // Straight from the producers: every 3D Tiles dataset of `world` a web page can read at its own address (open CORS,
+      // a .json path, glTF 2.0 tiles, a sound tree): tiles come from their host, nothing through this server but the root.
+      { id: 'agg-world-direct', label: '🧩 World — straight from the producers (no 3dtiled proxy)', type: 'pointcloud', url: agg('set=world&direct=browser&nest=geodetic') },
+      // Plain 3D Tiles: every 3D Tiles dataset of `world` as it is (no glTF 1.0 upgrade, no point-cloud or I3S conversion).
+      { id: 'agg-world-3dtiles', label: '🧩 World — plain 3D Tiles only (no conversion, no upgrade)', type: 'pointcloud', url: agg('set=world&format=3dtiles&upgrade=0&nest=geodetic') },
+      { id: 'agg-esri-sites', label: '🧩 ArcGIS integrated meshes — single sites under 5 km²', type: 'mesh', url: agg('set=esri-sites&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
       { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (Tokyo, Shizuoka, Yamanashi, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
       { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide', type: 'splat', url: agg('set=splats-world&nest=geodetic') },

@@ -12,7 +12,7 @@ import { formatPose, parsePose, type CameraPose } from '@/lib/cameraPose';
 import { GOOGLE_MAPS_API_KEY } from '@/lib/google';
 import { pendingSwitchLoad, preferredRenderer } from '@/lib/rendererSwitch';
 import { cn } from '@/lib/utils';
-import { aggregateIndexUrl, aggregateSetOf, isAggregateUrl, loadMosaic, forgetUploadedSet, noteUploadedUrl, restoreUploadedSet, uploadManifest, uploadedSetOf, useAvailableSets, useUploadedSets } from '@/lib/aggregate';
+import { aggregateIndexUrl, aggregateSetOf, aggregateVariantOf, isAggregateUrl, loadMosaic, forgetUploadedSet, noteUploadedUrl, restoreUploadedSet, uploadManifest, uploadedSetOf, useAvailableSets, useUploadedSets, useVariantCounts } from '@/lib/aggregate';
 
 // `?load=<tileset URL>[&type=mesh|pointcloud|splat]` — load an arbitrary tileset on start instead of a
 // preset (the Aggregate Builder's "Preview in viewer" uses it for drafts). Read once: the URL itself is
@@ -259,14 +259,20 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   // With the harmonics pill on, the samples that hold none are greyed: they stay clickable, and look the same.
   const harmonicsOn = url.mode === 'stream' && canSh(url.format) && url.sh > 0 && !url.centroids;
   const noHarmonics = (p: { sh?: number; custom?: boolean }) => harmonicsOn && !p.custom && !p.sh;
-  const presets = [...uploadPresets, ...currentPresets({ ...params, toolName: url.tool, tilesetOp: url.tilesetOp as any })
+  const serverPresets = currentPresets({ ...params, toolName: url.tool, tilesetOp: url.tilesetOp as any });
+  // A pill that narrows its set by query (direct=browser, upgrade=0, format=3dtiles) counts from demo.json under that query.
+  const variantOf = (p: Preset) => (url.format === 'aggregate' && p.url ? aggregateVariantOf(p.url) : null);
+  const variantCounts = useVariantCounts(serverPresets.flatMap((p) => { const v = variantOf(p); return v ? [v.query] : []; }));
+  const presets = [...uploadPresets, ...serverPresets
     // Presets backed by a machine-local aggregate set stay hidden until the server confirms it has it.
     .filter((p) => !p.requiresSet || availableSets?.has(p.requiresSet))
     .filter((p) => !p.unlessSet || (availableSets != null && !availableSets.has(p.unlessSet)))
     // Aggregate set pills lead with the set's dataset count, live from demo.json ("🧩 3,372 · World …"); none while unknown.
     .map((p) => {
       const set = url.format === 'aggregate' && p.url ? aggregateSetOf(p.url) : null;
-      const n = set ? availableSets?.get(set) : undefined;
+      const v = set ? variantOf(p) : null;
+      const vc = v ? variantCounts.get(v.query)?.[set!] : undefined;
+      const n = !set ? undefined : v ? (v.format ? vc?.formats?.[v.format] : vc?.count) : availableSets?.get(set);
       if (n == null) return p;
       const m = /^(\p{Extended_Pictographic}️?\s+)?/u.exec(p.label)!;
       return { ...p, label: `${m[0]}${n.toLocaleString('en-US')} · ${p.label.slice(m[0].length)}` };

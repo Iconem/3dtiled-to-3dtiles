@@ -13,7 +13,7 @@
  * One tile per dataset: the tileset.json, then depth-first to the first content (through nested tileset.json), then
  * the first 256 KiB of that tile (b3dm/i3dm/cmpt → the embedded GLB header; .glb; .gltf JSON). Entries that need a
  * secret (vexcel) or a proxy header fail to probe and are left as they are. A local manifest (.local/aggregate-sets/,
- * share links) can be named by path: `node scripts/aggregate-probe-gltf.mjs .local/aggregate-sets/iconem.json --write`.
+ * share links) can be named by path: `node scripts/aggregate-probe-gltf.mjs .local/aggregate-sets/iconem-full.json --write`.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';

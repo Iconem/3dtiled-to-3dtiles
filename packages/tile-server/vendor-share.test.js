@@ -188,7 +188,7 @@ test('the route refuses paths leaving the dataset, unknown vendors, unknown shar
   assert.equal((await get('/vendor/pix4d/1234/a%2F..%2Fb.json')).status, 400, 'an encoded slash inside a segment');
   assert.equal((await get('/vendor/acme/1234/a.json')).status, 404);
   assert.equal((await get('/vendor/pix4d/9999/a.json')).status, 404);
-  delete process.env.VENDOR_SHARES_FILE;
+  process.env.VENDOR_SHARES_FILE = '';
   assert.equal((await get('/vendor/pix4d/1234/a.json')).status, 404);
   assert.equal(f.calls.length, 0, 'nothing reached a vendor');
 });

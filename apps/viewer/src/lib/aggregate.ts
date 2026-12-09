@@ -215,6 +215,45 @@ export function aggregateSetOf(url: string): string | null {
   try { return new URL(url, location.href).searchParams.get('set'); } catch { return null; }
 }
 
+/**
+ * A pill whose mosaic narrows its set by query (`direct=browser`, `upgrade=0`, `format=3dtiles`) counts what that query
+ * keeps: demo.json takes the same `direct` and `upgrade`, and lists the kept entries by format. Returns the demo.json
+ * query and the format to count, or null for a plain set pill.
+ */
+export function aggregateVariantOf(url: string): { query: string; format: string | null } | null {
+  try {
+    const q = new URL(url, location.href).searchParams;
+    const keep = new URLSearchParams();
+    for (const k of ['direct', 'upgrade']) if (q.has(k)) keep.set(k, q.get(k)!);
+    const format = q.get('format');
+    return keep.size || format ? { query: keep.toString(), format } : null;
+  } catch { return null; }
+}
+
+type SetCounts = Record<string, { count?: number; formats?: Record<string, number> }>;
+const variantPromises = new Map<string, Promise<SetCounts>>();
+function loadVariant(query: string): Promise<SetCounts> {
+  let p = variantPromises.get(query);
+  if (!p) {
+    p = fetch(`${MW}/aggregate/demo.json${query ? `?${query}` : ''}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    variantPromises.set(query, p);
+  }
+  return p;
+}
+
+/** The dataset count of `set` under each variant query, keyed by query (see aggregateVariantOf); fetched once per query. */
+export function useVariantCounts(queries: string[]): Map<string, SetCounts> {
+  const key = [...new Set(queries)].sort().join('|');
+  const [counts, setCounts] = useState<Map<string, SetCounts>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    const qs = key ? key.split('|') : [];
+    Promise.all(qs.map((q) => loadVariant(q).then((c) => [q, c] as const))).then((all) => { if (alive) setCounts(new Map(all)); });
+    return () => { alive = false; };
+  }, [key]);
+  return counts;
+}
+
 /** `null` while loading — callers should treat that as "not available yet". Values are dataset counts. */
 export function useAvailableSets(): Map<string, number | undefined> | null {
   const [sets, setSets] = useState<Map<string, number | undefined> | null>(null);

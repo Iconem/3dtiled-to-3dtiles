@@ -20,7 +20,7 @@ GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual po
     [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&latest=1] [&from=…] [&to=…]
     [&min_km=<km>] [&max_km=<km>]                     # only datasets from / up to that wide (see Size split below)
     [&upgrade=0]                                      # leave out the glTF 1.0 3D Tiles (served upgraded, see below)
-    [&direct=1]                                       # every 3D Tiles member at its own address, nothing proxied
+    [&direct=1|browser]                               # every 3D Tiles member at its own address, nothing proxied
 GET /aggregate/snap.ndjson?<same query, with &snap=>  # the snap offsets, one line per dataset as each resolves
 GET /aggregate/index.json?<same query>                 # one row per dataset, for UIs
 GET /aggregate/index.geojson?<same query>              # the same rows as a GeoJSON FeatureCollection of points
@@ -145,7 +145,7 @@ this server and placed on the globe before it went in.
 | `buildings-3d` | open | 46 | 38 3D Tiles, 8 I3S | LoD1/LoD2/LoD3 buildings |
 | `heritage-meshes` | open | 35 | 30 I3S, 5 3D Tiles | Heritage sites, Palmyra 3D |
 | `esri-3d`, `funes`, `opendata` | open | 22 | 3D Tiles, I3S, SOG | Esri Living Atlas meshes, funes.world splats, RESOURCES.md |
-| `vendor-meshes` | world | 2,301 | 323 3D Tiles, 1,978 I3S | Vendor demos from 75 countries: Skyline demo servers, Vantor satellite meshes (Lisbon, Athens, Cape Town, Cusco …), Esri staff demos, Nearmap, NV5, Pix4D and DroneDeploy shares |
+| `vendor-meshes` | world | 2,300 | 322 3D Tiles, 1,978 I3S | Vendor demos from 75 countries: Skyline demo servers, Vantor satellite meshes (Lisbon, Athens, Cape Town, Cusco …), Esri staff demos, Nearmap, NV5, Pix4D and DroneDeploy shares |
 | `restricted-meshes` | world | 80 | 41 3D Tiles, 39 I3S | Digital Twin Victoria, Queensland SISP, Mesa, Nottingham, Fullerton, client and internal-use meshes: public to stream, terms restrict use |
 | `aerometrex`, `vexcel` | world | 22 | 3D Tiles | Sales previews; Vexcel needs a key on the server |
 
@@ -179,7 +179,7 @@ unknown size (`set=world&max_km=50` gives 9,284: `world-small` without the datas
 | `photomeshes-world` | **City photomeshes worldwide**, 1,456 from 67 countries, by public bodies and cities, found between 2026-12-05 and 2026-12-08 (ArcGIS Online scan, the Esri integrated meshes of terrain-viewer's coverage layer that no set held yet, national and city portals in their languages, GitHub, VC Map instances, Asia-Pacific ArcGIS boxes): Japan, Germany (Bavaria, Essen, Frankfurt, Nürnberg, Wuppertal, the Ruhr …), Australia (NSW's Sydney and Newcastle meshes), the USA, France, Brazil, New Zealand, Israel, Taiwan, Switzerland … 1,192 I3S layers, 222 3D Tiles, 7 colour point clouds. Most state no licence. Vendor demos found by the same scan are in `vendor-meshes`. How it was found: [Finding public photomeshes](/docs/guide/photomesh-search). |
 | `esri-sites` | **ArcGIS integrated meshes, single sites**, 4,284 from 95 countries (4,235 I3S, 49 3D Tiles), added on 2026-12-08: every public ArcGIS Online item tagged `IntegratedMesh` (11,856 crawled, no key) that no set held, whose footprint is under 5 km², from public bodies, universities and personal accounts: a campus, a park, a bridge, a quarry, a cemetery, a building site. Each layer was probed (layer, root node, one geometry) and baked; each entry carries its item's licence, most state none. The small vendor demos and restricted meshes of the same crawl are in `vendor-meshes` and `restricted-meshes`, so this set is open on the same terms as `photomeshes-world`. How it was built: `scripts/photomesh-search/esri-catalogue/`. |
 | `pointclouds-world` | **Colour point clouds worldwide**, 422 from 43 countries, found on 2026-12-06 and 2026-12-07: Slovenia's national LiDAR as 9 EPT (about 800 billion points), São Paulo (31.7 billion points, EPT), NOAA's Portland, Sonoma, Tri-Cities and San Luis Obispo clouds, Connecticut statewide (Sanborn), Polish city clouds as Potree, Cantabria, Bizkaia, Geneva, Auckland, Christchurch, Chicago, Fairfax County, FEMA flights, and the point clouds of GLOBHE's five DroneDeploy surveys (vendor shares) … 326 I3S, 51 Potree, 15 EPT, 13 3D Tiles, 1 COPC. For most I3S layers only the RGB attribute was checked, not the colours. In `open`. |
-| `vendor-meshes` | **Vendor demo meshes**, 2,301 from 75 countries (323 3D Tiles, 1,978 I3S; 1,681 added by the 2026-12-08 ArcGIS catalogue crawl: drone, survey, engineering and mining firms' site meshes, Esri and Maxar staff demos, Pix4D): public Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong, Vienna, Rome, Dubai), Vantor (former Maxar) satellite reality meshes posted by Esri staff (Lisbon, Athens, Cape Town, Cusco, Santiago, Paris …), other Esri staff, Nearmap and NV5 demos, Hexagon/Luciad, Planet SkySat, Aerowest and WhereGroup samples, survey and engineering firms' project meshes (Portcoast in Vietnam, APEM, WGI …). None is declared open data; each says so, and any may disappear. In `world`. |
+| `vendor-meshes` | **Vendor demo meshes**, 2,300 from 75 countries (322 3D Tiles, 1,978 I3S; 1,681 added by the 2026-12-08 ArcGIS catalogue crawl: drone, survey, engineering and mining firms' site meshes, Esri and Maxar staff demos, Pix4D): public Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong, Vienna, Rome, Dubai), Vantor (former Maxar) satellite reality meshes posted by Esri staff (Lisbon, Athens, Cape Town, Cusco, Santiago, Paris …), other Esri staff, Nearmap and NV5 demos, Hexagon/Luciad, Planet SkySat, Aerowest and WhereGroup samples, survey and engineering firms' project meshes (Portcoast in Vietnam, APEM, WGI …). None is declared open data; each says so, and any may disappear. In `world`. |
 | `buildings-3d` | **Open city and national 3D buildings** (LoD1, LoD2, some textured), split from `cities` on 2026-12-04, 46: swisstopo swissBUILDINGS3D / swissTLM3D (all Switzerland), 3D BAG LoD2.2 and PDOK (all the Netherlands), PLATEAU LOD1 (all Japan), Denmark (whole country), North Rhine-Westphalia LoD2 (whole state, DL-DE Zero), Luxembourg LoD2 (CC0), Hamburg LoD2, Bremen LoD1, Rotterdam and Düsseldorf LoD2 textured, Wiesbaden textured (through `/proxy`), Taiwan's NLSC buildings (22 counties and cities), Hong Kong's buildings and infrastructure, and as I3S Vilnius, Dresden LoD2, Antwerpen and Ottawa (East). Taiwan's bounds come from each county's children: some roots carry an outlier sphere thousands of km wide. |
 | `esri-3d` | Esri Living Atlas **integrated meshes as 3D Tiles** (Utrecht, Zürich, Vienna, Munich, Stuttgart, Boston, Jena, Linz, Cambridge MA) and Frankfurt's buildings as an I3S scene layer through `/stream?format=i3s` (Girona's ICGC mesh, a legacy I3S layer without node pages, is not listed). Public items, but each carries its owner's terms (Wingtra, AVT, Hexagon …) — showcase data rather than open data. ArcGIS Online search `typeKeywords:"IntegratedMesh"` lists ~10 900 such public services. |
 | `openheritage3d` | [Open Heritage 3D](https://openheritage3d.org) terrestrial LiDAR of heritage sites (Pompeii, Chichén Itzá, Florence Baptistery, Maeshowe …) as **Potree 2.0** (BROTLI), streamed. Licences per dataset (CC BY / CC BY-NC-SA 4.0), carried on each entry. No catalog API: the entries come from each project's viewer `config.js`. The scans are in **local frames** (no projection in `metadata.json`), so each entry carries an approximate site `lon`/`lat`/`alt` that `/stream`'s placement applies — manifest entries can now carry `lon`, `lat`, `alt`, `heading` for any local-frame cloud. |
@@ -250,12 +250,12 @@ are relative to it (the demo app's URL field needs the absolute form).
 | `/aggregate/tileset.json?set=opendata&nest=geodetic` | the 10 RESOURCES.md datasets |
 | `/aggregate/tileset.json?set=iconem-public&nest=geodetic` | Iconem's public projects, **local** (`nest=mercator` to compare seams) |
 | `/aggregate/tileset.json?set=iconem-public&only=Kurdistan` | name filter, **local** |
-| `/aggregate/tileset.json?set=iconem&nest=geodetic` | every Iconem share link (a **local** set, see below) |
-| `/aggregate/tileset.json?set=iconem&format=3dtiles` | only its 3D Tiles datasets |
-| `/aggregate/tileset.json?set=iconem&format=potree` | only Potree |
-| `/aggregate/tileset.json?set=iconem&format=copc` | only COPC |
-| `/aggregate/tileset.json?set=iconem&latest=1` | newest capture per site |
-| `/aggregate/tileset.json?set=iconem&nest=geodetic&bv=region` | same tree, region volumes |
+| `/aggregate/tileset.json?set=iconem-full&nest=geodetic` | every Iconem share link (a **local** set, see below) |
+| `/aggregate/tileset.json?set=iconem-full&format=3dtiles` | only its 3D Tiles datasets |
+| `/aggregate/tileset.json?set=iconem-full&format=potree` | only Potree |
+| `/aggregate/tileset.json?set=iconem-full&format=copc` | only COPC |
+| `/aggregate/tileset.json?set=iconem-full&latest=1` | newest capture per site |
+| `/aggregate/tileset.json?set=iconem-full&nest=geodetic&bv=region` | same tree, region volumes |
 | `/aggregate/tileset.json?set=flai&nest=geodetic` | 113 national LiDAR campaigns |
 | `/aggregate/tileset.json?set=aerometrex` | 12 US cities through `/proxy` |
 | `/stats/tileset.json?url=<encoded aggregate URL>&maxExternal=256` | hierarchy statistics of any of them |
@@ -875,7 +875,7 @@ $env:ICONEM_EMAIL = "…"; $env:ICONEM_PASSWORD = "…"          # env only — 
 node scripts/iconem-share-links.mjs                            # dry run: lists what it would create
 node scripts/iconem-share-links.mjs --apply                    # create missing links, write manifest
 # both then bake the new entries' bounds (start the tile server first for the Potree and COPC ones)
-# → http://localhost:3001/aggregate/tileset.json?set=iconem&nest=geodetic
+# → http://localhost:3001/aggregate/tileset.json?set=iconem-full&nest=geodetic
 ```
 
 It was built from the platform's own source (`iconem/Backend`, `iconem/Frontend`) and tested against
@@ -918,15 +918,20 @@ finer tiles (`ge-empty-small`, `ge-zero-nonleaf`, a non-finite GE, a broken volu
 `ge-child-above`, `replace-empty-root`). `photomeshes-world` keeps 167 members, `esri-sites` 38 (the rest are I3S),
 `world` 679. The same routes as `&upgrade=0` take it.
 
+`&direct=browser` is the same for a web page: it also leaves out the hosts that send no CORS headers and the addresses
+without a `.json` path (3DTilesRendererJS reads those as a binary tile). `world` keeps 562 datasets: meshes, 137
+Gaussian-splat tilesets and 13 point clouds, every tile from its own host. The viewer's *World — straight from the
+producers* pill opens it.
+
 Overlapping captures are the motivating case. A site re-scanned yearly gives N tilesets covering the
 **same ground** — Mes Aynak has one scan per year — and you usually want to see one, not all of them
 stacked.
 
 ```
 # on a machine with the local iconem set (the 24 Angkor and Geghard datasets of the old demo set)
-…/aggregate/tileset.json?set=iconem&only=PhnomKulen        → 4 of 24
-…/aggregate/tileset.json?set=iconem&exclude=PhnomKulen     → 20 of 24
-…/aggregate/tileset.json?set=iconem&only=Bayon&only=TaProhm → 2 of 24
+…/aggregate/tileset.json?set=iconem-full&only=PhnomKulen        → 4 of 24
+…/aggregate/tileset.json?set=iconem-full&exclude=PhnomKulen     → 20 of 24
+…/aggregate/tileset.json?set=iconem-full&only=Bayon&only=TaProhm → 2 of 24
 …/aggregate/tileset.json?set=mysite&only=_d2024            → just the 2024 scan
 ```
 
@@ -958,9 +963,9 @@ These params compose with the ones above and are what the demo app's picker writ
 | `&from=YYYY[-MM[-DD]]` `&to=…` | datasets whose capture date overlaps the range. **Undated datasets are kept**, so a timeline never silently empties a half-undated mosaic. |
 
 ```
-…/aggregate/tileset.json?set=iconem&latest=1               → 625 of 660 placed
-…/aggregate/tileset.json?set=iconem&from=2020&to=2021      → 356 (dated in range + undated)
-…/aggregate/tileset.json?set=iconem&hide=266212bc81        → without Venice "General Airborne"
+…/aggregate/tileset.json?set=iconem-full&latest=1               → 625 of 660 placed
+…/aggregate/tileset.json?set=iconem-full&from=2020&to=2021      → 356 (dated in range + undated)
+…/aggregate/tileset.json?set=iconem-full&hide=266212bc81        → without Venice "General Airborne"
 ```
 
 **What "same ground" means for `latest=1`.** Names are no guide, so the rule is geometric: centres
@@ -1266,7 +1271,7 @@ root. `scripts/debug-aggregate-nesting.mjs` checks that every dataset lies insid
 ancestor volumes (regions, cells and boxes) under both schemes.
 
 ```
-…/aggregate/tileset.json?set=iconem&nest=geodetic&bv=region
+…/aggregate/tileset.json?set=iconem-full&nest=geodetic&bv=region
 ```
 
 `region` is a core 3D Tiles 1.0 bounding volume, not something tied to implicit tiling. Cesium and
@@ -1353,7 +1358,7 @@ are 1.8, all with `.bin` nodes, so every one is readable natively.
    adaptive sizing replaces the viewer's own. Raycasts reach native points, so double-click zoom
    and the controls' pivot work on them.
 
-### Measured (2026-10-23, `set=iconem&nest=geodetic&format=potree`)
+### Measured (2026-10-23, `set=iconem-full&nest=geodetic&format=potree`)
 
 | View | Native | `/stream` |
 |---|---|---|

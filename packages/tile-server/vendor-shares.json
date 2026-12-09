@@ -1,0 +1,56 @@
+{
+  "_about": "Public share tokens, as each vendor's own public share page fetches them (PIX4Dcloud share tokens, DroneDeploy share JWTs). Committed: they are public. The tile server reads this file unless VENDOR_SHARES_FILE names another (an empty VENDOR_SHARES_FILE turns vendor shares off). vendor-share-live.js.",
+  "pix4d": {
+    "1683063": {
+      "shareToken": "84afe5191a7642b88995ead1aac12fee"
+    },
+    "1719328": {
+      "shareToken": "c39e843694104918853f1d440bcf4aca"
+    },
+    "1839636": {
+      "shareToken": "38b01a47d5f04b37803eafc75933e4ab"
+    },
+    "1999804": {
+      "shareToken": "d9aa9518044e4243a226950d310e6a84"
+    },
+    "2064556": {
+      "shareToken": "3e18df6544a24093ae8fedbca49119a6"
+    },
+    "2174211": {
+      "shareToken": "9eba8a678856499ca4ccac167957a201"
+    },
+    "2195809": {
+      "shareToken": "cf40f5342ab64b51bb64fa466d4d134d"
+    },
+    "2309444": {
+      "shareToken": "5f1d1683165046c79c5c0a1f502089e8"
+    },
+    "2315108": {
+      "shareToken": "4120aac2e89c44f1a0bb9dd8b9a9ec15"
+    },
+    "3063684": {
+      "shareToken": "dcc49f7d11c44f999ff4416bf4ef7a10"
+    }
+  },
+  "dronedeploy": {
+    "66b8f825c719dc02218e45e1": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjY2YjhmODM3ZjdlNzBhOWE0NjUxN2YzYyIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.8YC-TtBYbdvsVtZ1nsI_UrFTGSmC0OaMSGaZoEUGZ68Xw3ZD_-tm9OLiGAn2zVpDWHpzFVnh5Mb02MsKJY6RLg"
+    },
+    "6024774f5b0b537fc3409ba6": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjYxOGEyYTIzNmQ0MDVmM2NiMDg3NmI1NSIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.IuOA4zgUuMKKUZNXdRw4lGeHg3dD78EPq5Hu3RtBuFfAGHk7lWU7DUngG6ZMUUC0UW356Ee-CNQdcgQB27AgUA"
+    },
+    "6385caebe09cf295823fd244": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjYzODVjYjM2NTUyYTlmZjdkN2UxNzRiMyIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.zqoMJsTZXhb2iGBVvqbJgWaFEMfFJiSsdAM2B_SjKVrrmYJ7ecpa_zGXF-CbK9RNlvhnI1F1vk-IFCkam5eMvg"
+    },
+    "6384b6c6bba4370a95c814c0": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjYzODRiNmYyYjlmMjk1OWM0ZmYyZTljZCIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.RulEgWTEi59ckEjoPYjuFkl_lNBH0YMKa2ZphxKwkoBSDneuz_t3EqRaGNyN7gyN5hnFQuPlqstBKimz0WicTw"
+    },
+    "6386be28e758cd766b953625": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjYzODZiZjFkMGNkNzk5MzY5NGM3OTllNyIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.16zMWz5kTW0NA7ms90Ul_KT3Hy-hs8rvwqPAmcQDyccBKmpzuAWmEuWfmiFtSgKrAYTL9azCRV61H0NP8rxX_g"
+    },
+    "63cd33b4b41a8d795f906729": {
+      "shareJwt": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpZCI6IjYzY2QzM2M4MWU5N2FiNmQ1OGI3NGI3NiIsInR5cGUiOiJQdWJsaWNTaGFyZVYyIiwiYWNjZXNzX3R5cGUiOiJwbGFuIn0.Kq3q6Xn1p8zB9ph5VB9UNBs_fLLMeUs695N7s2Y0TN1CMkyYJrwdK155mRf4JJBKgmalo2JEOrQckYMi5hsUWg"
+    }
+  },
+  "itwin": {}
+}

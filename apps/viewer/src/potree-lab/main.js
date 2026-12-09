@@ -35,7 +35,7 @@
  *
  * Dataset list = built-in public samples + the manifests uploaded in the viewer (Aggregate row, kept in
  * this browser's localStorage) + (dev server only) the Iconem share-link manifest at
- * .local/aggregate-sets/iconem.json, served loopback-only by vite.config.ts.
+ * .local/aggregate-sets/iconem-full.json, served loopback-only by vite.config.ts.
  */
 import { Scene, WebGLRenderer, PerspectiveCamera, Box3, Sphere, Vector2, Vector3, Raycaster } from 'three';
 import { PivotPointMesh } from '3d-tiles-renderer/src/three/renderer/controls/PivotPointMesh.js';
@@ -536,7 +536,7 @@ function listUploadedManifests() {
 if (listUploadedManifests()) listDatasets();
 
 // Iconem datasets: dev-only manifest of share links (see file header). Absent in production builds.
-fetch('/local-sets/iconem.json')
+fetch('/local-sets/iconem-full.json')
   .then((r) => (r.ok ? r.json() : null))
   .then((m) => {
     if (!m?.entries) return;

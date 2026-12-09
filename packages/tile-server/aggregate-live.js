@@ -191,7 +191,7 @@ function infoKey(url) {
 function setMembers(v, sets, { noUpgrade = false, direct = false } = {}) {
   let all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
   if (noUpgrade) all = all.filter((e) => !e.upgrade);
-  if (direct) all = all.filter(readableDirect);
+  if (direct) all = all.filter((e) => readableDirect(e, direct));
   if (!v.size) return all;
   const keep = sizeTest(v.size);
   return all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null));
@@ -1281,7 +1281,7 @@ const aggregateCached = ttlCache(async (key) => {
 //
 // Machine-local mosaics, read from `.local/aggregate-sets/<name>.json` (gitignored; override the
 // directory with AGGREGATE_SETS_DIR). This is where `scripts/iconem-share-links.mjs` writes its
-// manifest, so `?set=iconem` becomes "every Iconem dataset with a single-meta-tileset share link".
+// manifest (iconem-full.json), so `?set=iconem-full` becomes "every Iconem dataset with a single-meta-tileset share link".
 //
 // They live on disk rather than in DEMO_SETS because their URLs are share links — bearer credentials
 // that must never be committed — and because hundreds of them could not travel in a query string
@@ -1359,7 +1359,11 @@ export async function resolveCommittedSet(name) {
 async function loadLocalSets() {
   const extra = {};
   for (const dir of await extraSetsDirs()) Object.assign(extra, await readSetsDir(dir, true));
-  return { ...(await readSetsDir(PUBLIC_SETS_DIR, false)), ...extra, ...(await readSetsDir(LOCAL_SETS_DIR, true)) };
+  const sets = { ...(await readSetsDir(PUBLIC_SETS_DIR, false)), ...extra, ...(await readSetsDir(LOCAL_SETS_DIR, true)) };
+  // The full Iconem manifest was iconem.json (set `iconem`) until 2026-12-09, now iconem-full.json: old links and the Blender
+  // add-on's `set=iconem` still open it (unlisted, so demo.json lists the set once).
+  if (sets['iconem-full'] && !sets.iconem) sets.iconem = { ...sets['iconem-full'], unlisted: true };
+  return sets;
 }
 
 /**
@@ -1414,11 +1418,14 @@ const isNoUpgrade = (q) => ['0', 'false', 'no'].includes((q.get('upgrade') ?? ''
  * other formats, glTF 1.0 members (`upgrade`), vendor shares (`share`, a key the server fetches) and hosts this server
  * adds a key or a referring page for, and members whose own tree the bake found defective (`bounds.repair`, tileset-health.js):
  * read as they are, they load no finer tiles or load from much too far. The codes that do no harm read raw stay in.
+ * &direct=browser: the same, for a web page (3DTilesRendererJS, CesiumJS): also leaves out the hosts that send no CORS
+ * (`proxy`) and the addresses without a `.json` path (3DTilesRendererJS takes them for a binary tile).
  */
-const isDirect = (q) => ['1', 'true', 'yes'].includes((q.get('direct') ?? '').toLowerCase());
+const isDirect = (q) => { const v = (q.get('direct') ?? '').toLowerCase(); return v === 'browser' ? 'browser' : ['1', 'true', 'yes'].includes(v) ? 'any' : false; };
 const HARMLESS_RAW = new Set(['ge-root-below', 'ge-child-above', 'replace-empty-root']);
-const readableDirect = (e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share && !needsUpstreamHelp(e.url)
-  && !(e.bounds?.repair ?? []).some((c) => !HARMLESS_RAW.has(c));
+const readableDirect = (e, mode = 'any') => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share && !needsUpstreamHelp(e.url)
+  && !(e.bounds?.repair ?? []).some((c) => !HARMLESS_RAW.has(c))
+  && (mode !== 'browser' || (!e.proxy && hasJsonPath(e.url)));
 
 /** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
 export function upgradeUrlFor(url, origin, capR = null) {
@@ -1768,7 +1775,7 @@ export async function handleAggregate(req, res, u) {
     const shown = ([k, v]) => !UPLOAD_NAME.test(k) && (!v.unlisted || (v.local && process.env.AGGREGATE_LIST_UNLISTED === '1'));
     // &upgrade=0: counts and entries without the glTF 1.0 members (`upgrade: true`), as tileset.json gives them with it
     const noUpgrade = isNoUpgrade(u.searchParams), direct = isDirect(u.searchParams);
-    const own = (v) => v.entries.filter((e) => (!noUpgrade || !e.upgrade) && (!direct || readableDirect(e)));
+    const own = (v) => v.entries.filter((e) => (!noUpgrade || !e.upgrade) && (!direct || readableDirect(e, direct)));
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => {
       const counts = setCounts(v, sets, { noUpgrade, direct });
@@ -2134,7 +2141,7 @@ function selectChildren(req, u, sets) {
   const prefetchQ = u.searchParams.has('prefetch') ? Math.trunc(Number(u.searchParams.get('prefetch')) || 0) : null;
   // &direct=1: a member readable at its own address is handed out there; any other is marked and left out below
   const direct = isDirect(u.searchParams);
-  const childUrl = (e) => (direct ? (readableDirect(e) ? e.url : null)
+  const childUrl = (e) => (direct ? (readableDirect(e, direct) ? e.url : null)
     : wantsHierarchy ? childUrlFor(e, origin, 'refine') : childUrlFor(e, origin, 'none', prefetchQ));
   // `bounds` ({ sphere, geometricError, native? }) baked into a manifest entry: the mosaic places the
   // dataset without fetching its root (scripts/aggregate-bake-bounds.mjs writes them).

@@ -4,7 +4,7 @@
  * /aggregate builds the mosaic (and index.json, i.e. the picker's circles) without fetching a single
  * child root.
  *
- *   node scripts/aggregate-bake-bounds.mjs .local/aggregate-sets/iconem.json
+ *   node scripts/aggregate-bake-bounds.mjs .local/aggregate-sets/iconem-full.json
  *     [--server=http://localhost:3001]   a running tile server: /stream wraps the I3S/Potree/COPC/EPT entries
  *     [--fresh]                          re-probe every entry (default: reuse baked bounds and the
  *                                        server's persisted child-root cache, .local/aggregate-cache/)

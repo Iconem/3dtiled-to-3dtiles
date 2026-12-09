@@ -5,6 +5,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
+- **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
+  (`set=world&direct=browser`: 562 datasets, meshes, splats and point clouds whose tiles all load from their own host),
+  *World — plain 3D Tiles only (no conversion, no upgrade)* (`set=world&format=3dtiles&upgrade=0`: 974) and *ArcGIS
+  integrated meshes — single sites under 5 km²* (`set=esri-sites`: 4,284). A pill that narrows its set by query counts
+  what that query keeps (`demo.json?direct=…&upgrade=…`, by format).
+- **`&direct=browser`** on `/aggregate`: `&direct=1` for a web page, also leaving out hosts without CORS and addresses
+  without a `.json` path.
+- **The vendor share tokens are committed** (`packages/tile-server/vendor-shares.json`): they are public, fetched by each
+  vendor's own share page. The server reads that file unless `VENDOR_SHARES_FILE` names another (empty turns shares off),
+  so the 22 Pix4D and DroneDeploy datasets now load on every deployment. The search notes and probe scripts behind
+  them are merged (`scripts/photomesh-search/search5/`).
+
+### Changed — 2026-12-09 (Color correction, iconem-full)
+- The viewer's *Image* panel is now *Color correction*.
+- The full Iconem manifest is now `iconem-full.json` (set `iconem-full`), not `iconem.json`: the viewer's *Iconem — all
+  formats* pill, the scripts and the docs use the new name. `set=iconem` still opens it, unlisted. The *Iconem — public
+  projects* pill now shows wherever the server has `iconem-public`, beside the full set too.
+
+### Removed — 2026-12-09
+- Brisbane textured surface (pelican bucket) from `vendor-meshes` (now 2,300): leaves of 56 MB unpacked each stall
+  3DTilesRendererJS, and its tree needed a repair to show at all. `world` is now 9,410.
+
 ### Added — 2026-12-09 (`&direct=1`)
 - **`&direct=1`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`) hands
   out every 3D Tiles member at its producer's own address, nothing of this server in between (no `/proxy`, `/proxy/d/`,

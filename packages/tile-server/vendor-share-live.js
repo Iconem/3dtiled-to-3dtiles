@@ -20,7 +20,8 @@
  * tileset JSON is repaired (tileset-health.js) and named like /proxy's; absolute URIs into the dataset are rewritten to
  * this route. Nothing secret reaches the browser: keys, signatures and SAS queries are added here, on the way out.
  *
- * The share tokens are not in the repo. They are read from a private JSON file named by VENDOR_SHARES_FILE:
+ * The share tokens are public (each vendor's own share page fetches them) and committed in vendor-shares.json beside this
+ * file, read unless VENDOR_SHARES_FILE names another (an empty VENDOR_SHARES_FILE turns vendor shares off):
  *
  *   { "pix4d": { "<projectId>": { "shareToken": "…" } },
  *     "dronedeploy": { "<mapId>": { "shareJwt": "…" } },
@@ -35,6 +36,7 @@
  */
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { CORS, sendErr } from '../core/index.js';
 import { nameParam, tilesetOwnName, firstName, stampName } from './tileset-name.js';
 import { repairTileset, summarise } from './tileset-health.js';
@@ -54,10 +56,11 @@ const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 // ── the private file ─────────────────────────────────────────────────────────────────────────────
 
+const COMMITTED_SHARES = fileURLToPath(new URL('./vendor-shares.json', import.meta.url));
 let filed = { path: null, mtimeMs: -1, checkedAt: 0, data: null };
 /** The parsed VENDOR_SHARES_FILE, re-read when it changes (checked at most every 5 s); null when unset or unreadable. */
 export function vendorShares() {
-  const file = process.env.VENDOR_SHARES_FILE;
+  const file = process.env.VENDOR_SHARES_FILE ?? COMMITTED_SHARES;
   if (!file) return null;
   const now = Date.now();
   if (filed.path === file && now - filed.checkedAt < 5000) return filed.data;

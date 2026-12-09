@@ -160,6 +160,11 @@ test('&direct=1 hands out every 3D Tiles member at its own address, and leaves o
     assert.ok(r.items.every((it) => own.has(it.url) && !it.url.startsWith('http://localhost:3001')), name);
   }
   assert.ok(!sel('set=photomeshes-world&direct=1').items.some((it) => it.name === 'Basel 3D-Luftbild 2026'), 'ge-empty-small is out');
+  // direct=browser: also no host without CORS, no address without a .json path
+  const browser = sel('set=photomeshes-world&direct=browser').items;
+  const noCors = new Set(sets['photomeshes-world'].entries.filter((e) => e.proxy).map((e) => e.url));
+  assert.ok(browser.length > 0 && browser.length < sel('set=photomeshes-world&direct=1').items.length);
+  assert.ok(browser.every((it) => !noCors.has(it.url) && /\.json$/i.test(new URL(it.url).pathname)));
   // shares, proxied and repaired members are there without it
   assert.ok(sel('set=vendor-meshes').items.some((it) => /\/vendor\/|\/proxy/.test(it.url)));
 });
