@@ -19,6 +19,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `world-small` / `world-large` for their make-up. The figures come from the committed set files, resolved as the
   tile server does, by `scripts/aggregate-sets-flow.mjs` (run at the end of `aggregate-sources-stats.mjs` too), and
   machine-local sets never appear. Drawn by a small layout of its own: no new dependency.
+
 ### Added — 2026-12-09 (Roofer buildings, beta)
 - **Roofer building reconstruction in the desktop app, behind Settings → Beta features → Roofer buildings (beta)**
   (off by default). *Tile raw input* then offers [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) for a LAS,
@@ -30,6 +31,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   step may run in a folder of its own (`cwd`), and a tool may be `beta`. A proof of concept: no coarser levels, no
   streamed point cloud or vector-tile footprints yet. Tests: `packages/tilers/test/cityjson.test.js`, and a Roofer
   case in `tilers.test.js`.
+
+### Added — 2026-12-09 (local-frame Iconem datasets placed from the platform API)
+- **`scripts/iconem-share-links.mjs` places datasets in a local frame.** Before, a scene whose CRS is `local` gave
+  datasets centred on the Earth's core, which `/aggregate` left out. Each entry now carries the asset's rectangle
+  from the API (`asset.location`, EWKB in EPSG:4326, as `apiRectangle`). Local scenes also carry the scene's pin
+  (`scenePoint`) and the cloud's box (`nativeBox`). From these, `scripts/lib/iconem-local-placement.mjs` writes the
+  `lon`/`lat`/`alt` that `/stream` already applies: the box centre on the rectangle's centre or the pin, its bottom on
+  the Mapterhorn terrain. A box nested inside another dataset's box, away from the origin, shares that dataset's
+  frame. A COPC converted from a Potree cloud of the same scene is aligned on that cloud. `placement` says which rule
+  placed it (`api-rectangle`, `api-scene-point`, `api-shared-frame`). `--no-place` skips this step.
+- **`/aggregate/index.json` and `footprints.geojson` carry `placement`** for such entries, so a client can tell that
+  the place is approximate.
+- **`scripts/aggregate-bake-bounds.mjs` falls back to `apiRectangle`** when it can read no outline from the data
+  (`bounds.footprintFrom: "api-rectangle"`). The placed entries ask for `footprintFrom: "geometry"`, the hull of their
+  topmost points.
+- `scripts/iconem-public-set.mjs` leaves entries with a `placement` out of the public set.
+- The platform script keeps a hand-set `crs` from the previous manifest, and drops bounds baked in a local frame.
 
 ### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
 - **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
@@ -217,6 +235,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   an unknown content type; its 139 Dortmund sub-tilesets never loaded. The tile key now ends in the extension again.
 - **CesiumJS colours**: meshes and point clouds are drawn at the colours their tiles carry. The viewer's brightness
   default was 1.6, which made every mesh 1.6× too bright in linear light (Les Invalides looked washed out next to 3DTRjs).
+
 ### Changed — 2026-12-08
 - **Footprints from the root tile's geometry.** Where a dataset's tree has only spheres (all 11 Aerometrex cities, the
   Taiwan building sets, Lille's 2020 photomesh) or gives no believable outline, the bake reads the topmost tiles with
@@ -450,6 +469,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **I3S: normals of geographic layers.** They are stored in Earth-centred axes and were read as east-north-up, so
   Dresden's LOD3 roofs were shaded as if tilted by 90° minus the latitude (39°). Rotated into the tile's frame, they
   now match the geometry; fixed in `/stream` and in the offline converter.
+
 ### Added — 2026-12-06 (night)
 - **Potree clouds are placed three ways, as COPC is: `&placement=none|frame|curved`.** `none` leaves the points in
   source coordinates with no root transform (a `&lon=&lat=` placement still applies). `frame` is the old behaviour:
@@ -1961,6 +1981,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   without a box kept) and the serving (a root of child items and links parsed to nested entries with bounds;
   a split set served through `/stream` from the root file alone, the leaf its child's mosaic, the child read
   once, `index.json` listing `vpc` rows).
+
 ### Changed — 2026-11-11 (SOG v3: splat-transform 3.11, opacity above 1, mixed-version streamed SOG)
 - **SOG v3 is read**, live and offline, next to v2: `@playcanvas/splat-transform` ^3.11.1 (was 3.10.3) in
   `sog-to-3dtiles` and `tile-server`. Version 3 ([#370](https://github.com/playcanvas/splat-transform/pull/370),
@@ -1988,6 +2009,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   516 leaves) in 0.7 s, a 125-splat leaf GLB in 12.7 s with its chunk decoded cold, SPZ v2 payload and GLB chunk
   lengths as expected. The tile-server and core suites stay at 194 passing (one lcc2 expectation updated: a SOG
   written by 3.11 has no `quats.webp`); the viewer type-checks.
+
 ### Changed — 2026-11-11 (range reads of Potree 2.0, LCC, LCC2 and Nexus coalesced, one getter per source URL)
 - **The Potree 2.0, LCC, LCC2 and Nexus live adapters read through the coalescing range getter** that COPC has used
   since 2026-10-29 (`packages/tile-server/range-getter.js`): reads of one file issued in the same tick are sorted by
@@ -2079,6 +2101,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   both mappings, the cap on paths and the fallback for a DAG that is not layered, a textured and an untextured node's GLB, the live
   route on a host that answers `Range`, on a local file, a missing file and a `DEEPZOOM` file, and the offline
   converter. Tile-server suite 187/187, viewer typecheck clean.
+
 ### Added — 2026-11-10 (OSGB datasets measured: scripts/osgb-stats.mjs)
 - **`scripts/osgb-stats.mjs <metadata.xml | root.osgb URL | folder>`** crawls an OSGB dataset as a client does, from
   the top tiles the tile-server finds (`--server=`, default `http://localhost:3016`; a local folder or one root
@@ -2096,6 +2119,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   339 s each, 1 196 s in all at about 650 KB/s; from the cache 0.1 to 0.5 s.
 - 3 tests on the synthetic OSGB fixture: a file's counts and a shared image counted once, a local folder, and a
   dataset on a host with the roots from the tile-server, cached once and re-read from the cache.
+
 ### Added — 2026-11-10 (every public LCC2 dataset, and the `.spz` / `.ply` chunks two of them use)
 - **Seven more LCC2 scenes and four LCC v1 scenes found and tested**, all on one public Google Cloud Storage bucket,
   the sample data of Spark's radix viewer (World Labs), which answers Range. Two are XGRIDS' own, from the
@@ -2120,6 +2144,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - Found and noted, not usable: XGRIDS' sample page (Stanford, 60.7 M splats, login and testing-only terms),
   `lcc-pub` on CloudFront (LCC v1 only, already in the library), SuperSplat's "LCC Studio" scenes (streamed SOG).
   Radix's converted scenes keep splats outside their node boxes (up to 400 m in Sutro), which XGRIDS' own do not.
+
 ### Added — 2026-11-10 (whole-country VPCs: Luxembourg, IGN LiDAR HD, and a depth cut for the mosaic root)
 - **Luxembourg 2019, complete**: `packages/tile-server/samples/luxembourg-2019.vpc.gz`, every one of the 10 906
   500 m COPC tiles of flai's mirror of the national LiDAR (CC0), 80.35 G points, each item with `proj:bbox`,
@@ -2176,6 +2201,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - Not read: `.spz` chunks (refused with a message, no sample to check against), the environment chunk, the
   collision meshes. No georeferenced LCC2 sample was found, so placement from `epsg` is LCC's code, unchecked here.
 - Docs: a reference page on LCC2 as the sample has it, and where it differs from the whitepaper.
+
 ### Added — 2026-11-09 (VPC: a PDAL / QGIS virtual point cloud as one tileset)
 - **`/stream/tileset.json?format=vpc&url=<….vpc>`** serves a virtual point cloud, the STAC ItemCollection PDAL
   and QGIS write to treat a folder of LAS/LAZ/COPC tiles as one dataset, as a single mosaic whose leaves are the
@@ -2204,6 +2230,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - Viewer: a **VPC** format with AHN5 Amsterdam, QGIS's Sunshine Coast test set and the Dublin sample. Docs: a
   VPC page under references, and sections in the formats and meta-tilesets guides. Not done: offline
   conversion of a whole VPC (refused with a message), plain LAS/LAZ and EPT items, local paths.
+
 ### Added — 2026-11-09 (OSGB: OpenSceneGraph tiled meshes, streamed)
 - **A new input format, OSGB**, what ContextCapture / iTwin Capture, DJI Terra and Smart3D write as an
   "OpenSceneGraph" tiled model: `GET /stream/tileset.json?format=osgb&url=<…/metadata.xml | folder | root .osgb>`,
@@ -2276,6 +2303,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   Rust crate and ffsplat; the glTF-Transform patch explained; where LEPCC decoders exist; what a reading of
   Electrobun 2.0.6's updater says about the hang, and how to test the next attempt locally
   (`DESKTOP_UPDATE_BASE`).
+
 ### Changed — 2026-11-07 (.3dtiles packages out of the box)
 - **`better-sqlite3` is a root dependency** (v13, with prebuilt binaries for Node 22 and 24, no compiler needed), so
   `.3dtiles` SQLite packages are served by `/3dtiles-self-contained` and written by `--pack` / `POST /export` on every

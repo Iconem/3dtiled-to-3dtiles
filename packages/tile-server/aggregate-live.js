@@ -1921,7 +1921,7 @@ export async function handleAggregate(req, res, u) {
         const it = byUrl.get(t.content.uri) || {};
         if (t.extras?.footprint) outlines.push({ type: 'Feature', id: it.id ?? idOf(t.content.uri), geometry: t.extras.footprint, properties: {
           id: it.id ?? idOf(t.content.uri), name: it.name || readableNameFromUrl(t.content.uri), format: it.fmt || '3dtiles', url: t.content.uri,
-          ...(t.extras.heights ? { heights: t.extras.heights } : {}),
+          ...(t.extras.heights ? { heights: t.extras.heights } : {}), ...(it.approx ? { placement: it.approx } : {}),
         } });
       } else if (t.content?.uri) {
         const [x, y, z, r] = t.boundingVolume.sphere;
@@ -1940,6 +1940,7 @@ export async function handleAggregate(req, res, u) {
           // where the dataset's external root sits in the mosaic: its quadtree cell, and its depth
           ...(t.extras?.cell ? { cell: t.extras.cell } : {}), depth,
           ...(t.extras?.snap ? { snap: t.extras.snap } : {}),
+          ...(it.approx ? { placement: it.approx } : {}),
           format: it.fmt || '3dtiles', url: t.content.uri,
           lon: +lon.toFixed(6), lat: +lat.toFixed(6), height: +height.toFixed(1), radius: +r.toFixed(1),
         });
@@ -2150,6 +2151,9 @@ function selectChildren(req, u, sets) {
   // `bounds` ({ sphere, geometricError, native? }) baked into a manifest entry: the mosaic places the
   // dataset without fetching its root (scripts/aggregate-bake-bounds.mjs writes them).
   const boundsOf = (e) => (e.bounds && Array.isArray(e.bounds.sphere) && e.bounds.sphere.length === 4 ? e.bounds : null);
+  // `placement` on an entry (api-rectangle | api-scene-point | api-shared-frame): a local-frame dataset put on the globe
+  // from its platform's rectangle or pin (scripts/lib/iconem-local-placement.mjs), approximate: said in index.json
+  const approxOf = (e) => (typeof e.placement === 'string' && e.placement ? e.placement : null);
 
   // Each child carries the text filters match against. For share links that must include the dataset
   // NAME: a share URL is an opaque token (/s/<token>/cloud.js), so `only=_d2024` could never match it.
@@ -2157,13 +2161,13 @@ function selectChildren(req, u, sets) {
   // and a display NAME for the index.
   const set = setName ? sets[setName] : null;
   const labelByUrl = new Map((set && !set.manifest ? set.entries : []).map((e) => [e.url, e.label || e.id]));
-  const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e),
+  const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e), approx: approxOf(e),
         name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? m.provider ?? null, attribution: e.attribution ?? m.attribution ?? null, set: m.name, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? m.provider].filter(Boolean).join(' ') }));
   const fromSet = !set ? [] : set.manifest
-    ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e),
+    ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e), approx: approxOf(e),
         name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
         provider: e.provider ?? set.provider ?? null, attribution: e.attribution ?? set.attribution ?? null, set: setName, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,

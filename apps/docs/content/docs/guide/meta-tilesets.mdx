@@ -887,6 +887,18 @@ on writes, 100-row pages, non-unique share names — so the flow is proven witho
   so the script reuses an existing live (non-revoked, unexpired) link of the same name. Running it
   twice creates nothing the second time.
 - **No API keys exist on this platform** — it authenticates with an account email + password.
+- **Datasets in a local frame are placed from the API.** A scene whose CRS is `local` has no georeference in its
+  files, so its datasets would sit at the centre of the Earth and `/aggregate` would leave them out. The script reads
+  where the platform says they are: the asset's rectangle (`asset.location`, an EWKB polygon, kept on every entry as
+  `apiRectangle`), else the scene's pin (`scenePoint`), and the cloud's own box (`nativeBox`). It writes the `lon`,
+  `lat` and `alt` that `/stream` applies: the centre of the cloud's box on the point, its bottom on the terrain there.
+  A box that lies inside another dataset's box of the same scene, away from the origin, takes that dataset's placement
+  instead (two scans in one local frame). These entries are marked `placement: "api-rectangle"`, `"api-scene-point"`
+  or `"api-shared-frame"`, and `index.json` and `footprints.geojson` repeat it: the place is only approximate, and the
+  heading is unknown. The bake still outlines them from their own points. It falls back to `apiRectangle` only when it
+  reads no outline. Placing needs the tile server at `--server`, and `--no-place` skips it. A dataset whose scene has
+  no pin and no rectangle stays unplaced. `scripts/iconem-public-set.mjs` leaves the marked entries out of
+  `iconem-public`.
 
 <Callout type="warn">
 **COPC is opt-in (`--include-copc`), and for a real reason.** A share on a `las`/COPC asset is scoped
