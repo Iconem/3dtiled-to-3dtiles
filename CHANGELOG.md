@@ -5,6 +5,25 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-09 (Potree and COPC heights from the box the points fill)
+- **`/aggregate` and the bake measure a point cloud on the box its points fill, not on its octree's cube.** A Potree or
+  COPC root is a cube as tall as the cloud is wide, so baked heights, spheres and box outlines came out too big: the
+  Mont-Dore terrain cloud (Potree, and its COPC copy) reached 2,993 m over ground at 996 m; it now tops out at
+  1,384 m. The `/stream` root of a Potree cloud (Potree 1.x `tightBoundingBox`, Potree 2 the position attribute's
+  `min`/`max`) and of a COPC file (the LAS header's min and max) carries that box as `root.extras.tight.box`, in the
+  root tile's frame (curved placements included), and `childInfo` reads the sphere, footprint and heights from it.
+  The tree itself is unchanged. Test: `potree-tight.test.js`.
+- **The Iconem sets re-baked with it** (private manifests, not in the repo): 638 of 670 placed entries got lower
+  tops and 650 smaller spheres (Venice's airborne cloud 7,927 m → 251 m, Delos 5,211 m → 152 m), outlines traced
+  from the geometry. Six clouds (seven entries) whose coordinates are projected but whose files name no CRS were given one (`crs`)
+  and are now placed; the 27 that are still in a local frame were removed (`iconem-full` 704 → 677 entries,
+  `iconem-public` 100 → 99), all of the rest have an outline.
+- **Open sets: circle-only outlines removed.** Three `photomeshes-world` entries were outlined only by circles
+  (spheres all the way down, and no geometry readable): Tampere kuorimalli (Kelluu RPAS) 2025, Gdynia oblique
+  photomesh 2017 (ObliView) and Gliwice oblique photomesh 2018 (ObliView). They are gone (`photomeshes-world` now
+  1,453, `open` 7,016, `world` 9,408, `world-all` 9,521). The only entries placed by `lon`/`lat` alone, Open Heritage
+  3D's 441 and funes.world's two heritage splats, stay.
+
 ### Added — 2026-12-09 (`&direct=1`)
 - **`&direct=1`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`) hands
   out every 3D Tiles member at its producer's own address, nothing of this server in between (no `/proxy`, `/proxy/d/`,

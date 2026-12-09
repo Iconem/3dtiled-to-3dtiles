@@ -26,7 +26,7 @@ import { tilePoolFor, runTileTaskOr, ownBytes, coordsToKey, keyToCoords, buildSu
 import { readRange } from './range-getter.js';
 import { preparePotree2Schema, parsePotree2Hierarchy, parsePotree2Chunk, decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
 import { loadPotree1, decodePotree1Node } from '../potree-to-3dtiles/src/potree1.js';
-import { withCrsOverride, curvedFor, curvedBox, curvedMode } from './copc-live.js';
+import { withCrsOverride, curvedFor, curvedBox, curvedMode, tightRootBox } from './copc-live.js';
 import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 import { potreeDataGlb } from './points-tile.js';
 
@@ -518,10 +518,22 @@ function nativeInfo(ctx) {
   return { format: 'potree', version: String(ctx.src?.version ?? '1.x'), encoding: typeof pa === 'string' ? pa.toUpperCase() : 'BINARY', origin };
 }
 
+// The box the points really fill, in source coordinates: Potree 1.x `tightBoundingBox`, Potree 2 the position
+// attribute's min/max. The octree's `boundingBox` is a cube as tall as the cloud is wide (Mont-Dore's top read 2,993 m),
+// so heights, outlines and spheres measured on it are too big. Clipped to the cube; null when the metadata has none.
+export function potreeTightBox(ctx) {
+  const t = ctx.src?.meta?.tightBoundingBox;
+  const pos = (ctx.meta?.attributes || []).find((a) => a.name === 'position');
+  const min = t ? [t.lx, t.ly, t.lz] : pos?.min, max = t ? [t.ux, t.uy, t.uz] : pos?.max;
+  if (!Array.isArray(min) || !Array.isArray(max) || min.length < 3 || max.length < 3) return null;
+  const lo = [0, 1, 2].map((k) => Math.max(min[k], ctx.rootBox.min[k])), hi = [0, 1, 2].map((k) => Math.min(max[k], ctx.rootBox.max[k]));
+  return [...lo, ...hi].every(Number.isFinite) && lo.every((v, k) => v <= hi[k]) ? { min: lo, max: hi } : null;
+}
 export async function potreeTileset(url, opts = {}) {
   const ts = await potreeTilesetInner(url, opts);
   const ctx = await getCtx(url);
-  ts.root.extras = { ...(ts.root.extras || {}), native: nativeInfo(ctx) };
+  const tb = potreeTightBox(ctx), tight = tb && tightRootBox(ctx, [...tb.min, ...tb.max], opts, 'potree-live');
+  ts.root.extras = { ...(ts.root.extras || {}), native: nativeInfo(ctx), ...(tight ? { tight: { box: tight } } : {}) };
   // the cloud's own name (PotreeConverter 2 writes one in metadata.json): what /stream names the tileset after
   const name = ctx.meta?.name ?? ctx.src?.meta?.name;
   if (typeof name === 'string' && name.trim()) ts.asset = { ...ts.asset, extras: { ...(ts.asset.extras || {}), name: name.trim() } };

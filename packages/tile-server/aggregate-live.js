@@ -310,7 +310,11 @@ const childInfo = ttlCache(async (url) => {
   // made CesiumJS load them from anywhere on the planet, which starved the views around them (NRW).
   const { tileset: ts, repairs, unrepaired } = repairTileset(raw, { maxDepth: 2, capRadius: 'root' });
   const root = ts.root || {};
-  const sphere = sphereToParent(sphereOfVolume(root.boundingVolume || {}), root.transform, !!root.boundingVolume?.region);
+  // A Potree root (potree-live) is the octree's cube, as tall as the cloud is wide; `extras.tight.box`, in the same
+  // frame, is the box the points fill: the sphere, outline and heights are measured on it (Mont-Dore's top: 2,993 m).
+  const tight = root.extras?.tight?.box?.length === 12 && root.extras.tight.box.every(Number.isFinite) ? { box: root.extras.tight.box } : null;
+  const placedVolume = tight ?? root.boundingVolume;
+  const sphere = sphereToParent(sphereOfVolume(placedVolume || {}), root.transform, !!placedVolume?.region);
   // The reference tile's GE gates when the renderer LOADS the child tileset, so it has to mean "the
   // error of not showing this dataset at all" — which is its SIZE. Trusting the child's own tileset GE
   // alone breaks on real data: Iconem's Angkor site tilesets declare GE √3 ≈ 1.73 at both tileset and
@@ -320,7 +324,7 @@ const childInfo = ttlCache(async (url) => {
   // degenerate ones to their bounding radius; ≥ the child root's GE keeps refinement monotonic.
   const declared = [ts.geometricError, root.geometricError].filter(Number.isFinite);
   const geometricError = Math.max(sphere[3] || 0, ...declared, declared.length ? 0 : 1e6);
-  const ground = groundOfVolume(root.boundingVolume, root.transform);
+  const ground = groundOfVolume(placedVolume, root.transform);
   const codes = (list) => [...new Set(list.map((i) => i.code))];
   return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
     ...(repairs.some(servedRepaired) ? { repair: codes(repairs.filter(servedRepaired)) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
