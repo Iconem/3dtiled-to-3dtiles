@@ -1,6 +1,6 @@
 ---
 title: "Aggregate sources: every dataset in the sets"
-description: "All 3,485 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
+description: "All 9,524 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
 full: true
 ---
 
@@ -18,8 +18,9 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 
 ## World = open + non-open
 
-`world` holds all of them. `open` holds the open sets: open licences, and public data whose source states no
-restriction. The others are vendor demos and restricted meshes, in `world` only.
+`world-all` holds all 9,524 of them, and `world` (9,411) all but `flai`. `open` (7,019) holds the open sets but
+`flai`: open licences, and public data whose source states no restriction. It also holds the ten `opendata` datasets,
+which have no set file and are not listed here. The others are vendor demos and restricted meshes, in `world` only.
 
 <SourcesSummary />
 
