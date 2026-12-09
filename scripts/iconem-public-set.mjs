@@ -28,7 +28,9 @@ if (!projects.length) throw new Error('the public listing is empty: nothing writ
 
 const manifest = JSON.parse(await fs.readFile(src, 'utf8'));
 const ids = new Set(projects.map((p) => p.id));
-const entries = manifest.entries.filter((e) => ids.has(e.projectId) && !e.deletedAt);
+// An entry placed only approximately from the API (`placement`: a local-frame dataset put on its scene's pin or the
+// asset's rectangle, iconem-share-links.mjs) stays out of the public set.
+const entries = manifest.entries.filter((e) => ids.has(e.projectId) && !e.deletedAt && !e.placement);
 const counts = new Map(projects.map((p) => [p.id, 0]));
 for (const e of entries) counts.set(e.projectId, counts.get(e.projectId) + 1);
 await fs.writeFile(out, JSON.stringify({

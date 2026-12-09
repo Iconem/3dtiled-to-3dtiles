@@ -29,7 +29,8 @@
  * requests), so it follows the data rather than the root box. Where the data is in several disjoint
  * patches, `footprints` lists them (closed rings, largest first) and `footprint` is their convex hull.
  * An outline wider than the dataset's bounding sphere allows, or than any dataset here can be, is
- * rejected: the entry keeps no footprint rather than a wrong one. Datasets under ~2 km keep their root
+ * rejected: the entry keeps no footprint rather than a wrong one, or the asset's rectangle from its platform when the
+ * entry carries one (`apiRectangle`, then `bounds.footprintFrom: "api-rectangle"`). Datasets under ~2 km keep their root
  * box's outline (reading their tree would add nothing). A tree of spheres only (or none believable) is outlined from
  * its geometry instead: the convex hull of the topmost content's vertices (aggregate-footprint.js geometryFootprint;
  * b3dm, pnts and glb, Draco and meshopt included), and so is a mesh whose root heights are impossible (its volumes
@@ -101,7 +102,7 @@ const POINT_FORMATS = /^(copc|ept|potree)$/;
  * impossible `heights` and a broken or very loose root sphere.
  */
 async function footprintOf(e, b, rootRing) {
-  delete b.footprint; delete b.footprints;
+  delete b.footprint; delete b.footprints; delete b.footprintFrom;
   const fmt = e.format || '3dtiles';
   const source = e.footprintFrom ?? footprintSource;
   const sizeKm = rootRing ? Math.max(...ringsExtentKm([rootRing])) : (2 * b.sphere[3]) / 1000;
@@ -163,6 +164,14 @@ async function footprintOf(e, b, rootRing) {
     else delete b.heights;
     console.warn(`  heights  ${entryLabel(e)}: ${was} → ${JSON.stringify(b.heights ?? null)}`);
     reheighted++;
+  }
+  // nothing read from the data: the rectangle the platform keeps for the asset (iconem-share-links.mjs `apiRectangle`),
+  // when it is believable for this sphere
+  if (!rings && Array.isArray(e.apiRectangle) && e.apiRectangle.length >= 4 && saneFootprint([e.apiRectangle], b.sphere)) {
+    b.footprint = e.apiRectangle;
+    b.footprintFrom = 'api-rectangle';
+    outlined++;
+    return;
   }
   if (!rings) return;
   // A very loose root sphere (over 750 km: a national root whose box takes in a sea; or a centre far above or

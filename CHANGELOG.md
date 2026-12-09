@@ -5,6 +5,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (local-frame Iconem datasets placed from the platform API)
+- **`scripts/iconem-share-links.mjs` places datasets in a local frame.** Before, a scene whose CRS is `local` gave
+  datasets centred on the Earth's core, which `/aggregate` left out. Each entry now carries the asset's rectangle
+  from the API (`asset.location`, EWKB in EPSG:4326, as `apiRectangle`). Local scenes also carry the scene's pin
+  (`scenePoint`) and the cloud's box (`nativeBox`). From these, `scripts/lib/iconem-local-placement.mjs` writes the
+  `lon`/`lat`/`alt` that `/stream` already applies: the box centre on the rectangle's centre or the pin, its bottom on
+  the Mapterhorn terrain. A box nested inside another dataset's box, away from the origin, shares that dataset's
+  frame. A COPC converted from a Potree cloud of the same scene is aligned on that cloud. `placement` says which rule
+  placed it (`api-rectangle`, `api-scene-point`, `api-shared-frame`). `--no-place` skips this step.
+- **`/aggregate/index.json` and `footprints.geojson` carry `placement`** for such entries, so a client can tell that
+  the place is approximate.
+- **`scripts/aggregate-bake-bounds.mjs` falls back to `apiRectangle`** when it can read no outline from the data
+  (`bounds.footprintFrom: "api-rectangle"`). The placed entries ask for `footprintFrom: "geometry"`, the hull of their
+  topmost points.
+- `scripts/iconem-public-set.mjs` leaves entries with a `placement` out of the public set.
+- The platform script keeps a hand-set `crs` from the previous manifest, and drops bounds baked in a local frame.
+
 ### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
 - **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
   (`set=world&direct=browser`: 562 datasets, meshes, splats and point clouds whose tiles all load from their own host),

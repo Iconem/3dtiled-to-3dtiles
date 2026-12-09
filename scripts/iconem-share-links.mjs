@@ -6,7 +6,7 @@
  *   ICONEM_EMAIL=… ICONEM_PASSWORD=… node scripts/iconem-share-links.mjs --apply    # create missing links
  *     [--types=pointcloud,tiles]  [--include-copc]  [--name=single-meta-tileset]
  *     [--api=https://api.iconem.com/api]  [--out=.local/aggregate-sets/iconem-full.json]
- *     [--server=http://localhost:3001]  [--no-bake]  [--create-in=<regex>]  [--include-deleted[=<regex>]]
+ *     [--server=http://localhost:3001]  [--no-bake]  [--no-place]  [--create-in=<regex>]  [--include-deleted[=<regex>]]
  *
  * `--create-in=<regex>` limits --apply to assets whose `project / scene / asset` label matches (case-insensitive): links are
  * created there only, while every other project's existing links are still reused into the manifest.
@@ -47,6 +47,15 @@
  * The platform keeps no record of whether an offset came from its automatic raycast or was typed in:
  * GOOGLE_3D_TILES_SETTINGS_AUTOMATIC_OFFSET only computes a value and dispatches ..._SET_OFFSET with it.
  *
+ * WHERE A DATASET IS, from the API (a fallback: an outline traced from the data always comes first):
+ *   asset.location                 EWKB Polygon in EPSG:4326, the asset's rectangle    → entry `apiRectangle`
+ *   scene.longitude / latitude     the scene's pin, kept for a scene whose CRS is `local` → entry `scenePoint`
+ *   asset.cloudjs.tightBoundingBox the cloud's box in its own frame (local scenes only)  → entry `nativeBox`
+ * A dataset in a local frame (no georeference in its files) is placed from them before the manifest is written
+ * (scripts/lib/iconem-local-placement.mjs, needs the tile server at --server): entry `lon`, `lat`, `alt` (/stream's
+ * &lon=&lat=&alt= placement) and `placement` (api-rectangle | api-scene-point | api-shared-frame: approximate).
+ * `--no-place` skips it; one that cannot be placed stays in the manifest without bounds, and /aggregate reports it.
+ *
  * WHY THE SAFEGUARDS
  *  - Credentials come ONLY from env vars. Never argv (shell history, process listings), never a file
  *    in the repo. There is no API key / PAT on this platform, so these are a real account password.
@@ -62,6 +71,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { bakeAfterWrite } from './lib/bake-after-write.mjs';
+import { parseEwkbPolygon, placeLocalEntries } from './lib/iconem-local-placement.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(`--${n}`);
@@ -249,6 +259,10 @@ for (const p of projects) {
             continue;
           }
           if (wasCreated) counts.created++; else counts.reused++;
+          const isLocal = String(scenePlacement.epsg ?? '').toLowerCase() === 'local';
+          const rect = parseEwkbPolygon(a.location);
+          const tbb = a.cloudjs?.tightBoundingBox ?? a.cloudjs?.boundingBox;
+          const nativeBox = tbb && ['lx', 'ly', 'lz', 'ux', 'uy', 'uz'].map((k) => tbb[k]);
           entries.push({
             type, format: type === 'pointcloud' ? 'potree' : type === 'las' ? 'copc' : '3dtiles',
             url: share.url, name: a.name, project: p.name, scene: s.name,
@@ -256,6 +270,9 @@ for (const p of projects) {
             projectId: p.id, sceneId: s.id, assetId: a.id,
             ...captureDate(a.date, a.name, s.name, p.name),
             ...placementOfAsset(a), ...scenePlacement,
+            ...(rect ? { apiRectangle: rect } : {}),
+            ...(isLocal && Number.isFinite(s.longitude) && Number.isFinite(s.latitude) ? { scenePoint: [s.longitude, s.latitude] } : {}),
+            ...(isLocal && nativeBox?.every(Number.isFinite) ? { nativeBox: nativeBox.map((v) => +v.toFixed(3)) } : {}),
             ...((a.deleted_at ?? s.deleted_at ?? p.deleted_at) ? { deletedAt: a.deleted_at ?? s.deleted_at ?? p.deleted_at } : {}),
           });
           console.log(`  ${wasCreated ? 'created' : 'reused '}       [${type}] ${label}`);
@@ -270,11 +287,38 @@ for (const p of projects) {
 
 // Keep the bounds scripts/aggregate-bake-bounds.mjs baked into the previous manifest (same share URL =
 // same dataset), so a regenerated manifest still places its mosaic without probing a child root.
+// Bounds in a local frame (centre at the ECEF origin) place nothing: those entries are placed below and baked again.
+// A placement found before is kept when this run cannot place (no tile server, or --no-place).
+const PLACE_KEYS = ['lon', 'lat', 'alt', 'placement', 'placementHost', 'altFrom', 'footprintFrom'];
+let prevByUrl = new Map();
 try {
   const prev = JSON.parse(await fs.readFile(OUT, 'utf8'));
-  const boundsByUrl = new Map((prev.entries || []).filter((e) => e.bounds).map((e) => [e.url, e.bounds]));
-  for (const e of entries) if (boundsByUrl.has(e.url)) e.bounds = boundsByUrl.get(e.url);
+  prevByUrl = new Map((prev.entries || []).map((e) => [e.url, e]));
+  for (const e of entries) {
+    // a CRS set by hand for a cloud whose files declare none (/stream &crs=): kept, it places the dataset
+    const crs = prevByUrl.get(e.url)?.crs;
+    if (crs && !e.crs) e.crs = crs;
+    const b = prevByUrl.get(e.url)?.bounds;
+    if (b?.sphere && Math.hypot(b.sphere[0], b.sphere[1], b.sphere[2]) >= 1e6) e.bounds = b;
+  }
 } catch { /* no previous manifest */ }
+if (!flag('no-place') && entries.some((e) => e.epsg === 'local')) {
+  const server = opt('server', 'http://localhost:3001').replace(/\/$/, '');
+  let up = true;
+  try { await fetch(`${server}/openapi.json`, { signal: AbortSignal.timeout(3000) }); } catch { up = false; }
+  if (up) {
+    console.log(`\nplacing local-frame datasets from the API's rectangles and pins (${server})`);
+    const { placed, unplaced } = await placeLocalEntries(entries, { server });
+    console.log(`placed: ${Object.entries(placed).map(([k, v]) => `${v} ${k}`).join(' · ') || 'none'} · not placeable: ${unplaced.length}`);
+    for (const u of unplaced) console.log(`  no location on the platform: ${u}`);
+  } else console.warn(`no tile server at ${server}: local-frame datasets keep the placement of the previous manifest, if any`);
+}
+for (const e of entries) {
+  const p = prevByUrl.get(e.url);
+  if (e.placement || !p?.placement) continue;
+  for (const k of PLACE_KEYS) if (p[k] !== undefined) e[k] = p[k];
+  if (p.bounds) e.bounds = p.bounds;
+}
 
 // The manifest is exactly the shape /aggregate's local sets read: { label, entries: [{url, format}] }.
 await fs.mkdir(path.dirname(OUT), { recursive: true });
