@@ -20,6 +20,7 @@ GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual po
     [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&latest=1] [&from=…] [&to=…]
     [&min_km=<km>] [&max_km=<km>]                     # only datasets from / up to that wide (see Size split below)
     [&upgrade=0]                                      # leave out the glTF 1.0 3D Tiles (served upgraded, see below)
+    [&direct=1]                                       # every 3D Tiles member at its own address, nothing proxied
 GET /aggregate/snap.ndjson?<same query, with &snap=>  # the snap offsets, one line per dataset as each resolves
 GET /aggregate/index.json?<same query>                 # one row per dataset, for UIs
 GET /aggregate/index.geojson?<same query>              # the same rows as a GeoJSON FeatureCollection of points
@@ -906,6 +907,13 @@ Local-set entries carry their format; an ad-hoc `?url=` child is typed from this
 through `/3dtiles-tools/tileset.json?tool=upgrade`). With `&format=3dtiles` it gives only the 3D Tiles that
 cesium-native loads as they are. `tileset.json`, `index.json`, `index.geojson`, `footprints.geojson` and `demo.json`
 (its counts and entries) all take it.
+
+`&direct=1` hands out every 3D Tiles member at its producer's own address, with nothing of this server in between: no
+`/proxy`, `/proxy/d/`, `/3dtiles-tools`, `/stream` or `/vendor`. It is for readers that need neither CORS nor a `.json`
+path, such as cesium-native (Unreal, Blender). Members that only this server can read are left out: other formats, glTF
+1.0 tiles, vendor shares, and the hosts the server adds a key or a referring page for (Tokyo, Shizuoka, Digital Twin
+Victoria, Vexcel). A member the bake marked as repaired (`bounds.repair`) is then read unrepaired. `photomeshes-world`
+keeps 195 members, `esri-sites` 49 (the rest are I3S), `world` 816. The same routes as `&upgrade=0` take it.
 
 Overlapping captures are the motivating case. A site re-scanned yearly gives N tilesets covering the
 **same ground** — Mes Aynak has one scan per year — and you usually want to see one, not all of them

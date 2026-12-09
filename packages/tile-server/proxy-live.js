@@ -66,6 +66,8 @@ const HOST_HEADERS = {
   'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
 };
 const hostHeaders = (url) => { try { return HOST_HEADERS[new URL(url).hostname]; } catch { return undefined; } };
+/** A host this server adds an API key or a referring page for: its datasets cannot be read at their own address. */
+export const needsUpstreamHelp = (url) => { try { const h = new URL(url).hostname; return Boolean(HOST_HEADERS[h] || HOST_KEYS[h]); } catch { return true; } };
 
 /** fetch() as /proxy asks the upstream host: its API key and referring page added (the glTF probe, the upgrade tool). */
 export function upstreamFetch(url, init = {}) {

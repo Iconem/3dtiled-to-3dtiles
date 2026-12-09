@@ -142,6 +142,26 @@ test('&upgrade=0 leaves out the glTF 1.0 members, in a manifest set, a code set 
   assert.ok(sel(`url=${via}&upgrade=0`).error, 'nothing left: the only child was an upgrade route');
 });
 
+test('&direct=1 hands out every 3D Tiles member at its own address, and leaves out what only this server reads', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`./aggregate-sets/${f}.json`, import.meta.url), 'utf8'));
+  const sets = {};
+  for (const n of ['cities', 'photomeshes-world', 'vendor-meshes', 'restricted-meshes', 'pointclouds-world']) sets[n] = { ...read(n), manifest: true };
+  const req = { headers: { host: 'localhost:3001' } };
+  const sel = (q) => agg.selectChildren(req, new URL(`http://localhost:3001/aggregate/tileset.json?${q}`), sets);
+  for (const name of Object.keys(sets)) {
+    const r = sel(`set=${name}&direct=1`);
+    const entries = sets[name].entries;
+    const ok = entries.filter((e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share
+      && !/dtv-catalogue-assets-open|tokyodt-open-catalog|virtual-shizuoka-catalog|api\.vexcelgroup\.com/.test(e.url));
+    if (!ok.length) { assert.ok(r.error, name); continue; }
+    assert.equal(r.items.length, ok.length, name);
+    const own = new Set(ok.map((e) => e.url));
+    assert.ok(r.items.every((it) => own.has(it.url) && !it.url.startsWith('http://localhost:3001')), name);
+  }
+  // shares, proxied and repaired members are there without it
+  assert.ok(sel('set=vendor-meshes').items.some((it) => /\/vendor\/|\/proxy/.test(it.url)));
+});
+
 // ── the upgrade route: caches, query, rewrap ──────────────────────────────────────────────────────
 
 /** An upstream host: tileset.json → pyramid/tileset.json → tiles; every request counted; ?embed=k required. */

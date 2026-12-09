@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (`&direct=1`)
+- **`&direct=1`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`) hands
+  out every 3D Tiles member at its producer's own address, nothing of this server in between (no `/proxy`, `/proxy/d/`,
+  `/3dtiles-tools`, `/stream`, `/vendor`), for cesium-native readers (asked for the Blender add-on). Left out: other
+  formats, glTF 1.0 members, vendor shares, and hosts the server adds a key or a referring page for. Repaired members
+  are read unrepaired. `photomeshes-world` keeps 195 members, `world` 816.
+
 ### Added — 2026-12-08 (vendor shares: Pix4D, DroneDeploy)
 - **`/vendor/<pix4d|dronedeploy|itwin>/<id>/<path>`** streams 3D Tiles that sit behind a vendor's public share link.
   The server fetches the short-lived key the vendor's own share page fetches, keeps it until shortly before it

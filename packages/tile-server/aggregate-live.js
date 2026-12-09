@@ -34,7 +34,7 @@ import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
-import { PROXY_TILESET_PATH, proxyDirectPath } from './proxy-live.js';
+import { PROXY_TILESET_PATH, proxyDirectPath, needsUpstreamHelp } from './proxy-live.js';
 import { shareAvailable, vendorShareUrlFor } from './vendor-share-live.js';
 import { repairTileset, isBlocking, EARTH_RADIUS, UNDERGROUND_RADIUS, LOCAL_FRAME_RADIUS } from './tileset-health.js';
 import { localSourcesAllowed } from '../core/source-fetch.js';
@@ -188,9 +188,10 @@ function infoKey(url) {
  * Every entry a set holds: its own, then those of the sets it includes, kept by the set's size rule (`size`, the
  * size-split sets: see aggregate-size.js). An entry without baked bounds has an unknown size.
  */
-function setMembers(v, sets, { noUpgrade = false } = {}) {
+function setMembers(v, sets, { noUpgrade = false, direct = false } = {}) {
   let all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
   if (noUpgrade) all = all.filter((e) => !e.upgrade);
+  if (direct) all = all.filter(readableDirect);
   if (!v.size) return all;
   const keep = sizeTest(v.size);
   return all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null));
@@ -1407,6 +1408,14 @@ const hasJsonPath = (url) => { try { return /\.json$/i.test(new URL(url).pathnam
 /** A child served through the glTF 1.0 upgrade route, and the query that leaves those out (`&upgrade=0`). */
 const UPGRADE_CHILD = /\/3dtiles-tools\/tileset\.json\?(?:[^#]*&)?tool=upgrade(?:&|$)/;
 const isNoUpgrade = (q) => ['0', 'false', 'no'].includes((q.get('upgrade') ?? '').toLowerCase());
+/**
+ * &direct=1: every 3D Tiles member at its producer's own address, nothing of this server in between (no /proxy, /proxy/d/,
+ * /3dtiles-tools, /stream or /vendor). For readers that need neither CORS nor a `.json` path (cesium-native). Left out:
+ * other formats, glTF 1.0 members (`upgrade`), vendor shares (`share`, a key the server fetches) and hosts this server
+ * adds a key or a referring page for. A repaired member (`bounds.repair`) is then read unrepaired.
+ */
+const isDirect = (q) => ['1', 'true', 'yes'].includes((q.get('direct') ?? '').toLowerCase());
+const readableDirect = (e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share && !needsUpstreamHelp(e.url);
 
 /** The /3dtiles-tools upgrade URL of a 3D Tiles source whose tiles are glTF 1.0. */
 export function upgradeUrlFor(url, origin, capR = null) {
@@ -1755,11 +1764,11 @@ export async function handleAggregate(req, res, u) {
   if (u.pathname === '/aggregate/demo.json') {
     const shown = ([k, v]) => !UPLOAD_NAME.test(k) && (!v.unlisted || (v.local && process.env.AGGREGATE_LIST_UNLISTED === '1'));
     // &upgrade=0: counts and entries without the glTF 1.0 members (`upgrade: true`), as tileset.json gives them with it
-    const noUpgrade = isNoUpgrade(u.searchParams);
-    const own = (v) => (noUpgrade ? v.entries.filter((e) => !e.upgrade) : v.entries);
+    const noUpgrade = isNoUpgrade(u.searchParams), direct = isDirect(u.searchParams);
+    const own = (v) => v.entries.filter((e) => (!noUpgrade || !e.upgrade) && (!direct || readableDirect(e)));
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     res.end(JSON.stringify(Object.fromEntries(Object.entries(sets).filter(shown).map(([k, v]) => {
-      const counts = setCounts(v, sets, { noUpgrade });
+      const counts = setCounts(v, sets, { noUpgrade, direct });
       return [k, v.local
         ? { label: v.label, count: v.entries.length, ...counts, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
         : { label: v.label, count: counts.externalTilesets.datasets, ...counts, entries: own(v).map(withoutFootprint), ...(v.include ? { include: v.include } : {}),
@@ -2120,7 +2129,10 @@ function selectChildren(req, u, sets) {
   //                                         into are drained, and no request waits on it.
   const wantsHierarchy = /^(hierarchy|refine)$/.test(u.searchParams.get('cache') || '');
   const prefetchQ = u.searchParams.has('prefetch') ? Math.trunc(Number(u.searchParams.get('prefetch')) || 0) : null;
-  const childUrl = (e) => (wantsHierarchy ? childUrlFor(e, origin, 'refine') : childUrlFor(e, origin, 'none', prefetchQ));
+  // &direct=1: a member readable at its own address is handed out there; any other is marked and left out below
+  const direct = isDirect(u.searchParams);
+  const childUrl = (e) => (direct ? (readableDirect(e) ? e.url : null)
+    : wantsHierarchy ? childUrlFor(e, origin, 'refine') : childUrlFor(e, origin, 'none', prefetchQ));
   // `bounds` ({ sphere, geometricError, native? }) baked into a manifest entry: the mosaic places the
   // dataset without fetching its root (scripts/aggregate-bake-bounds.mjs writes them).
   const boundsOf = (e) => (e.bounds && Array.isArray(e.bounds.sphere) && e.bounds.sphere.length === 4 ? e.bounds : null);
@@ -2144,7 +2156,7 @@ function selectChildren(req, u, sets) {
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? set.provider].filter(Boolean).join(' ') }))
     : [
         // a code-set entry with a `format` is a point cloud: wrapped by /stream like a manifest entry
-        ...set.entries.map((e) => ({ id: idOf(e.url), url: e.format || e.upgrade ? childUrl(e) : e.url, fmt: e.format || '3dtiles', bounds: boundsOf(e), name: e.label || e.id,
+        ...set.entries.map((e) => ({ id: idOf(e.url), url: direct || e.format || e.upgrade ? childUrl(e) : e.url, fmt: e.format || '3dtiles', bounds: boundsOf(e), name: e.label || e.id,
           provider: e.provider ?? null, attribution: e.attribution ?? null, set: setName, country: countryOf(e),
           text: [e.url, e.label, e.provider].filter(Boolean).join(' ') })),
         // code sets may pull in public manifests (the world set includes Aerometrex, through /proxy)
@@ -2179,6 +2191,8 @@ function selectChildren(req, u, sets) {
   // &upgrade=0: leave out the 3D Tiles whose tiles are glTF 1.0 (entries marked `upgrade: true`, served through the
   // /3dtiles-tools upgrade route): only what cesium-native loads as it is. Also an added ?url= of that route.
   if (isNoUpgrade(u.searchParams)) items = items.filter((it) => !UPGRADE_CHILD.test(it.url));
+  // &direct=1: members only this server can read are out (an added ?url= stays as given)
+  if (direct) items = items.filter((it) => it.url != null);
   const only = u.searchParams.getAll('only').filter(Boolean).map(s => s.toLowerCase());
   const exclude = u.searchParams.getAll('exclude').filter(Boolean).map(s => s.toLowerCase());
   if (only.length) items = items.filter(it => only.some(s => it.text.toLowerCase().includes(s)));
