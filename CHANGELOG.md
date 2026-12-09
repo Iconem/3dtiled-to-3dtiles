@@ -48,6 +48,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   1,453, `open` 7,016, `world` 9,407 with Brisbane out, `world-all` 9,520). The only entries placed by `lon`/`lat` alone, Open Heritage
   3D's 441 and funes.world's two heritage splats, stay.
 
+### Changed — 2026-12-09 (docs: sources table with the ArcGIS catalogue crawl)
+- **The [aggregate sources](https://docs.3dtiled.iconem.com/docs/guide/aggregate-sources) table lists 9,524
+  datasets** (was 3,485), with the 6,017 ArcGIS integrated meshes of the catalogue crawl: the new `esri-sites` set
+  (4,284, in the cities section), and 30 more in `photomeshes-world`, 1,681 in `vendor-meshes` and 22 in
+  `restricted-meshes`. Each was read by `scripts/aggregate-sources-stats.mjs` (5,914 I3S, 103 3D Tiles, about 47 min
+  at 4 requests per host). 9,492 of the 9,524 have stats. Of the new ones, 5 failed: one `esri-sites` layer and one
+  `vendor-meshes` layer answer 404, and three Lo Barnechea layers answer 499 (token required). The others that are
+  not read are older: Vexcel (API key, 10), four Japan point clouds behind a referer (no tile server for this run),
+  and 13 `pointclouds-world` datasets (403 or unreachable).
+- The summary gives `world` (9,407, all but `flai`) and `world-all` (9,520, after the removals of the same day). It used
+  to call the total `world`.
+
 ### Added — 2026-12-09 (`&direct=1`)
 - **`&direct=1`** on `/aggregate` (`tileset.json`, `index.json`, `index.geojson`, `footprints.geojson`, `demo.json`) hands
   out every 3D Tiles member at its producer's own address, nothing of this server in between (no `/proxy`, `/proxy/d/`,

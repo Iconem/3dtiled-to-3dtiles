@@ -59,6 +59,7 @@ const SET_INFO = {
   cities: { open: true, section: 'cities' },
   'photomeshes-world': { open: true, section: 'cities' },
   'esri-3d': { open: true, section: 'cities' },
+  'esri-sites': { open: true, section: 'cities' },
   'buildings-3d': { open: true, section: 'buildings' },
   'heritage-meshes': { open: true, section: 'heritage' },
   openheritage3d: { open: true, section: 'heritage' },
