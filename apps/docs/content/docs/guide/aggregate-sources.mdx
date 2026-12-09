@@ -5,6 +5,7 @@ full: true
 ---
 
 import { SourcesControls, SourcesSection, SourcesSummary } from '@/components/aggregate-sources-table';
+import { AggregateSetsSankey } from '@/components/aggregate-sets-sankey';
 
 Every dataset of the [aggregate sets](/docs/guide/meta-tilesets#try-it--the-demo-sets), one table per section. The
 filter bar works on all the tables at once. Filters, search, sort and columns are kept in the address bar, so a
@@ -21,6 +22,12 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 `world-all` holds all 9,520 of them, and `world` (9,407) all but `flai`. `open` (7,016) holds the open sets but
 `flai`: open licences, and public data whose source states no restriction. It also holds the ten `opendata` datasets,
 which have no set file and are not listed here. The others are vendor demos and restricted meshes, in `world` only.
+
+The diagram shows which set holds which. Each source set on the left flows into `open` or into the non-open rest;
+together they make `world`, which splits by footprint into `world-small` and `world-large` (50 km on the longer side).
+Those two plus `flai` make `world-all`. The numbers come from the set files (`scripts/aggregate-sets-flow.mjs`).
+
+<AggregateSetsSankey />
 
 <SourcesSummary />
 

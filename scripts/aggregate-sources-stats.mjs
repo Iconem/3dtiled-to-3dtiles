@@ -27,11 +27,15 @@
  * request with their viewer as referer (Tokyo, Shizuoka, Digital Twin Victoria) are read through a local tile
  * server's /proxy when --tile-server is given, and skipped otherwise. NSW Spatial Services hands an anonymous signed
  * cookie per service: core/source-fetch.js asks for it and keeps it in memory, as the tile server does.
+ *
+ * At the end it also runs scripts/aggregate-sets-flow.mjs (no network), so the Sankey diagram of the same page, which
+ * set holds which, follows the set files (apps/docs/public/data/aggregate-sets-flow.json). Not with --out or --only.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SETS_DIR = path.join(ROOT, 'packages/tile-server/aggregate-sets');
@@ -666,3 +670,5 @@ await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, as
 save();
 const secs = Math.round((Date.now() - t0) / 1000);
 console.log(`done: ${done} crawled, ${failed} failed or skipped, ${requests} requests, ${secs} s → ${path.relative(ROOT, OUT)}`);
+// the page's Sankey diagram (which set holds which) from the same set files, unless this run wrote elsewhere or a part
+if (!args.out && !ONLY) execFileSync(process.execPath, [path.join(ROOT, 'scripts/aggregate-sets-flow.mjs')], { stdio: 'inherit' });
