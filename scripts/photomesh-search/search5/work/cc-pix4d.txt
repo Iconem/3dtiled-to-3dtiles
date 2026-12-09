@@ -1,0 +1,9 @@
+http://cloud.pix4d.com/robots.txt
+https://cloud.pix4d.com/
+https://cloud.pix4d.com/login
+https://cloud.pix4d.com/login/
+https://cloud.pix4d.com/login?lang=ja
+https://cloud.pix4d.com/login?oauth=1&next=%2Foauth2%2Fauthorize%2F%3Fclient_id%3DfInUk8DbkMnixs8usr4XQ6iKdGcSDi9eCZ2lMmQ6%26redirect_uri%3Dhttps:%2F%2Fwww.pix4d.com%2Foauth-callback%26response_type%3Dtoken%26state%3D48e1iff1g8ma-https:%2F%2Fwww.pix4d.com%2Fwelcome-to-pix4d
+https://cloud.pix4d.com/robots.txt
+https://cloud.pix4d.com/signup/
+https://cloud.pix4d.com/store/?=&solution=pro
