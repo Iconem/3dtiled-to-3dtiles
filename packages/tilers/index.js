@@ -48,7 +48,7 @@ const deliveryOf = (p) => (p.bundled ? 'bundled' : p.uv ? 'uv' : p.cargo ? 'carg
 /** The manifest without its functions: what a form needs. */
 export function listTools() {
   return TOOLS.map((t) => ({
-    id: t.id, name: t.name, kind: t.kind, favorite: !!t.favorite, summary: t.summary, homepage: t.homepage, licence: t.licence,
+    id: t.id, name: t.name, kind: t.kind, favorite: !!t.favorite, beta: !!t.beta, summary: t.summary, homepage: t.homepage, licence: t.licence,
     inputs: t.inputs, dir: t.dir ?? false, ply: t.ply ?? null,
     output: { format: t.output.format, label: t.output.label },
     delivery: deliveryOf(t.provide),
@@ -672,7 +672,14 @@ export function resolveOptions(tool, given = {}, partial = false) {
       v = String(v);
       if (!o.values.includes(v)) throw new Error(`${o.key}: one of ${o.values.join(', ')} (got ${v})`);
     } else if (o.type === 'crs') v = resolveCrs(o, v);
-    else {
+    else if (o.type === 'file') {
+      // a second input file (Roofer's footprints): a path, made absolute; it must exist when the run starts
+      v = String(v).trim();
+      if (/[\0-\x1f]/.test(v) || v.startsWith('-')) throw new Error(`${o.key}: not a valid path`);
+      v = path.resolve(v);
+      if (!partial && !isFile(v)) throw new Error(`${o.key}: no such file: ${v}`);
+      if (o.accept && !o.accept.includes(extOf(v))) throw new Error(`${o.key}: ${o.accept.map((e) => '.' + e).join(', ')} is expected, not .${extOf(v)}`);
+    } else {
       v = String(v);
       // a list of numbers (angles, the corners of a box) may start with a minus: nothing but numbers and commas gets through
       if (o.numbers) { if (v.trim() && !/^\s*-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?)*\s*$/.test(v)) throw new Error(`${o.key}: numbers separated by commas are expected`); }
@@ -770,7 +777,7 @@ export async function runTool(id, input, outDir, given = {}, o = {}) {
         continue;
       }
       const code = await new Promise((resolve, reject) => {
-        const child = spawn(step.cmd[0], step.cmd.slice(1), { env: { ...process.env, ...(plan.found.env ?? {}), ...(step.env ?? {}) }, stdio: o.onOutput ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'], windowsHide: true });
+        const child = spawn(step.cmd[0], step.cmd.slice(1), { ...(step.cwd ? { cwd: step.cwd } : {}), env: { ...process.env, ...(plan.found.env ?? {}), ...(step.env ?? {}) }, stdio: o.onOutput ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'], windowsHide: true });
         if (o.onOutput) { child.stdout.on('data', (d) => o.onOutput(String(d))); child.stderr.on('data', (d) => o.onOutput(String(d))); }
         const stop = () => { try { child.kill(); } catch { /* gone */ } };
         o.signal?.addEventListener('abort', stop, { once: true });

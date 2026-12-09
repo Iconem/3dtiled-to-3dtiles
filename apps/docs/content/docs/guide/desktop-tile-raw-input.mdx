@@ -144,6 +144,25 @@ The chips select as the recipients of a mail do, each one a word:
 
 <AppScreen light={tileAttributesLight} dark={tileAttributesDark} alt="PotreeConverter 2 with three attributes chosen as chips and the list of attributes open" caption="PotreeConverter 2: three attributes chosen, the list open to pick more." />
 
+### Buildings from a point cloud (Roofer, beta)
+
+Off by default: switch on **Settings → Beta features → Roofer buildings (beta)**. The tool list then has a
+**Buildings from a point cloud** group with [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft, GPL-3.0),
+offered for a `.las`, a `.laz` or a folder of them.
+
+- **Input**: the point cloud, with building points (class 6) and ground points (class 2) classified.
+- **Footprints**: a GeoPackage, GeoJSON or Shapefile of building outlines in the same CRS. Roofer makes one model per outline.
+- **Tile size** (100 m by default), **Level of detail** (LoD 2.2 roof shapes, 1.3 or 1.2 blocks), and the CRS when the files do not say.
+
+The first run downloads Roofer 1.0.0 (13 MB on Windows, from its release page, SHA-256 pinned; Linux x64 and macOS
+arm64 builds too). Two steps run: Roofer writes CityJSONSeq (`cityjson/`, one file per tile), then this app turns
+each file into a GLB with one feature per building (its BAG or footprint id, roof type, height) and writes a
+`tileset.json`. Heights are taken as above sea level and lifted by the EGM96 geoid unless *Heights above sea level*
+is unticked. Preview and Copy URL work as for any tileset.
+
+A proof of concept: no coarser levels above the 100 m tiles, no textures, and the point cloud is a LAS or LAZ on disk
+(not yet COPC, EPT or Potree streamed tile by tile, nor footprints from a vector tileset).
+
 ## The run, and what comes after
 
 **Run** starts the tool in a subprocess, as *Run in: CLI subprocess* does for an export. Its output is shown as it

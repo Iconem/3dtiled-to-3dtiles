@@ -259,6 +259,17 @@ evaluated before assuming this would be a novel effort.
   First check: whether Roofer builds natively on Windows (it uses vcpkg) or needs WSL or its Docker image, as some
   source-only tiler tools already do.
 
+  **Proof of concept done (2026-12-09), behind Settings → Beta features → Roofer buildings (beta).** Not a tab: a
+  tool of *Tile raw input* (`packages/tilers/tools.js`, id `roofer`). Roofer publishes native builds (Windows x64,
+  Linux x64, macOS arm64), so it is downloaded like the other tilers (1.0.0, SHA-256 pinned) and run as a child
+  process: point cloud (LAS/LAZ file or folder) + footprints file (GPKG, GeoJSON, Shapefile) → CityJSONSeq per
+  `--tilesize` tile → `packages/tilers/cityjson-to-3dtiles.js` (ours) → one GLB per tile with a building property
+  table, and a `tileset.json` the app previews. Tried on Roofer's own Amsterdam test data (4 buildings, about 1 s;
+  volumes match Roofer's own). Still to do for the full idea: footprints from a vector tileset (our buildings output,
+  OSM, Overture) or a URL; the point cloud read from COPC, EPT or Potree tile by tile (cropping each 100 m tile to LAS
+  first); streamed CityJSON (Roofer 1.1 writes it to stdout); coarser levels above the leaves; Roofer 1.1 once stable
+  (its end-of-run hang fix).
+
 ## `potree-to-copc` (assessed — blocked on a JS LAZ encoder)
 
 Potree and COPC are both octrees, so the hierarchy/metadata is a near 1:1 map and the read side is

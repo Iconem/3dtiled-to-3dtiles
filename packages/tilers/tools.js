@@ -30,7 +30,8 @@
  * here is the order offered), for splats splat-transform (PlayCanvas's own) and Gaussian Splat Lite
  * build-sog (William Liu's, merged levels).
  *
- * `kind` is what the tool tiles (pointcloud, mesh, splat); `inputs` the extensions it takes; `dir` whether the input
+ * `kind` is what the tool tiles (pointcloud, mesh, splat, vector; buildings: models reconstructed from a point cloud);
+ * `beta` a tool the desktop app offers only once its beta switch is on (Settings); `inputs` the extensions it takes; `dir` whether the input
  * may be a folder of such files (true) or must be one ('only'); `ply` which kind of PLY it reads (points, splats),
  * since the extension alone does not say; `dirInputs` the extensions that make a folder an input, when they are
  * fewer than `inputs` (a folder is not a point cloud because it holds a .txt). `db: true` is a tool whose input is
@@ -38,7 +39,9 @@
  *
  * `steps(ctx)` returns the steps to run in order: `{ cmd }`, an argv array (never a shell string) and, when the
  * tool reads a secret from its environment, `env` (it is never printed or stored), or a file step
- * done by this package, `{ copy: [from, to] }` or `{ move: [from, to] }`, for a tool that writes next to its input. ctx:
+ * done by this package, `{ copy: [from, to] }` or `{ move: [from, to] }`, for a tool that writes next to its input.
+ * `cwd` on a command step: the folder it runs in (a tool that writes a log where it runs: the scratch folder).
+ * An option of `type: 'file'` is a second input file (a path, checked to exist, `accept` its extensions). ctx:
  *   exe      the tool's executable, as detected: an argv prefix (one path, or [node, script], or [java, -jar, jar])
  *   input    absolute path of the input file or folder
  *   isDir    whether the input is a folder
@@ -55,6 +58,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const pct = (v) => `${v}%`;
 
@@ -1221,6 +1227,72 @@ export const TOOLS = [
         { copy: [input, copy], label: 'copy the input to the scratch folder' },
         { cmd, label: 'splats → RAD' },
         { move: [path.join(tmpDir, `${name}-lod.rad`), path.join(outDir, `${name}-lod.rad`)], label: 'keep the .rad' },
+      ];
+    },
+  },
+  {
+    // Beta, behind a switch in the desktop app's Settings: two programs run in turn, Roofer then our own CityJSON reader.
+    id: 'roofer',
+    name: 'Roofer buildings',
+    kind: 'buildings',
+    beta: true,
+    summary: 'Building models (LoD 1.2, 1.3 or 2.2) reconstructed from a classified point cloud and building footprints, by 3DBAG\'s Roofer (TU Delft), then written as 3D Tiles by this app. The point cloud is the input; the footprints are a file (GeoPackage, GeoJSON, Shapefile). Building points must be classified (class 6) and ground points too (class 2).',
+    homepage: 'https://github.com/3DBAG/roofer',
+    licence: 'GPL-3.0',
+    inputs: ['las', 'laz'],
+    dir: true,
+    output: tileset,
+    provide: {
+      env: 'ROOFER_BIN', path: ['roofer'],
+      // the archives hold bin/roofer and share/{gdal,proj}, which the step points GDAL and PROJ at
+      download: {
+        version: '1.0.0',
+        'win32-x64': {
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-windows-x86_64-v1.0.0.zip',
+          sha256: '143413f13f347138dae731b345b8bcdc70f66e3f8bf77da260068f577b40ae7f', bytes: 13272038, exe: 'bin/roofer.exe',
+        },
+        'linux-x64': {
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz',
+          sha256: '85834b289467b0e583e2b9c59a725c97ef39dc03c0c0a12417a8a0666e1aa0a1', bytes: 20291139, exe: 'bin/roofer',
+        },
+        'darwin-arm64': {
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-macOS-arm64-v1.0.0.tar.gz',
+          sha256: 'a157661dcc410584940a77fc03f39edee083f5cd2e7b4ac5814a32099f6abc18', bytes: 15639798, exe: 'bin/roofer',
+        },
+      },
+    },
+    options: [
+      { key: 'footprints', label: 'Footprints', type: 'file', accept: ['gpkg', 'geojson', 'json', 'shp', 'fgb'], default: '', required: true, placeholder: 'C:\\data\\buildings.gpkg', help: 'The building outlines: a GeoPackage, GeoJSON or Shapefile, in the CRS of the point cloud. Roofer reconstructs one model per outline.' },
+      { key: 'tileSize', label: 'Tile size (m)', type: 'number', min: 10, max: 10000, default: 100, help: '--tilesize: the side of the square tiles Roofer writes, one 3D Tiles tile each.' },
+      { key: 'lod', label: 'Level of detail', type: 'enum', values: ['2.2', '1.3', '1.2'], default: '2.2', help: 'LoD 2.2: roof shapes. 1.3: flat roof parts at their heights. 1.2: one flat block per building.' },
+      { key: 'srs', label: 'CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', placeholder: 'from the files', help: '--srs: the CRS of the point cloud and the footprints, when the files do not say.' },
+      { key: 'seaLevel', label: 'Heights above sea level', type: 'bool', default: true, advanced: true, help: 'The point cloud\'s heights are above sea level (NAP, NGF…), as most national LiDAR: they are lifted by the EGM96 geoid height. Off: they are ellipsoidal already.' },
+      { key: 'complexity', label: 'Complexity', type: 'number', min: 0, max: 1, default: 0.888, advanced: true, help: '--complexity-factor: higher keeps more roof detail.' },
+      { key: 'buildingClass', label: 'Building class', type: 'int', min: 0, max: 255, default: 6, advanced: true, help: '--bld-class: the LAS class of building points.' },
+      { key: 'groundClass', label: 'Ground class', type: 'int', min: 0, max: 255, default: 2, advanced: true, help: '--grnd-class: the LAS class of ground points.' },
+      { key: 'idAttribute', label: 'ID attribute', type: 'text', default: '', advanced: true, placeholder: 'none', help: '--id-attribute: the footprint attribute that names each building.' },
+      { key: 'jobs', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs: empty leaves the tool\'s default, every core.' },
+    ],
+    steps(ctx) {
+      const { exe, input, outDir, tmpDir, opt } = ctx;
+      const cityjson = path.join(outDir, 'cityjson'), share = path.join(path.dirname(exe[0]), '..', 'share');
+      const cmd = [...exe, '--tilesize', String(opt.tileSize), String(opt.tileSize), '--complexity-factor', String(opt.complexity),
+        '--bld-class', String(opt.buildingClass), '--grnd-class', String(opt.groundClass)];
+      if (opt.lod === '1.2') cmd.push('--lod12', '--no-lod22');
+      if (opt.lod === '1.3') cmd.push('--lod13', '--no-lod22');
+      if (opt.srs) cmd.push('--srs', opt.srs);
+      if (opt.idAttribute) cmd.push('--id-attribute', opt.idAttribute);
+      if (opt.jobs !== '') cmd.push('-j', String(opt.jobs));
+      cmd.push('--tiling', input, opt.footprints, cityjson);
+      const convert = [process.execPath, path.join(HERE, 'cityjson-to-3dtiles.js'), cityjson, outDir, '--lod', opt.lod];
+      if (opt.srs) convert.push('--crs', opt.srs);
+      if (!opt.seaLevel) convert.push('--ellipsoidal');
+      // a downloaded Roofer reads the GDAL and PROJ data it ships with, not another install's (QGIS sets PROJ_LIB);
+      // it writes roofer.log.json where it runs: in the scratch folder, removed after the run
+      const env = fs.existsSync(path.join(share, 'proj')) ? { PROJ_DATA: path.join(share, 'proj'), PROJ_LIB: path.join(share, 'proj'), GDAL_DATA: path.join(share, 'gdal') } : undefined;
+      return [
+        { cmd, label: 'Roofer: point cloud + footprints → CityJSONSeq', cwd: tmpDir, ...(env ? { env } : {}) },
+        { cmd: convert, label: 'CityJSONSeq → 3D Tiles' },
       ];
     },
   },

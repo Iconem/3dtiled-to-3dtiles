@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -65,11 +67,14 @@ export interface AppModel {
   setWorkers: (v: string) => void;
   /** Bing Maps 3D in the format menu: off unless chosen in Settings. */
   showBing: boolean;
+  /** Beta: Roofer building reconstruction in the Tile raw input tab, off unless switched on in Settings. */
+  betaRoofer: boolean;
 }
 
 // The choice this machine keeps: how many threads the server builds tiles on.
 const WORKERS_KEY = '3dtiled-desktop-tile-workers';
 const BING_KEY = '3dtiled-desktop-show-bing';
+const BETA_ROOFER_KEY = '3dtiled-desktop-beta-roofer';
 // The header's service pills: a dot, the service, its state; a click opens its tab.
 const TAB_KEY = '3dtiled-desktop-tab';
 /** A pill waiting on something (starting, stopped): amber dot and outline, the text in its usual colour. */
@@ -126,6 +131,8 @@ export function App() {
   useEffect(() => { void setServerWorkers(workers); }, [workers]);
   const [showBing, setShowBingState] = useState(() => { try { return localStorage.getItem(BING_KEY) === '1'; } catch { return false; } });
   const setShowBing = (v: boolean) => { setShowBingState(v); try { localStorage.setItem(BING_KEY, v ? '1' : '0'); } catch { /* kept for this session */ } };
+  const [betaRoofer, setBetaRooferState] = useState(() => { try { return localStorage.getItem(BETA_ROOFER_KEY) === '1'; } catch { return false; } });
+  const setBetaRoofer = (v: boolean) => { setBetaRooferState(v); try { localStorage.setItem(BETA_ROOFER_KEY, v ? '1' : '0'); } catch { /* kept for this session */ } };
   const [form, setForm] = useState(EMPTY_FORM);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [version, setVersion] = useState<{ label: string; title: string } | null>(null);
@@ -288,7 +295,7 @@ export function App() {
     }).catch(() => {});
   }, []);
 
-  const app: AppModel = { form, patchForm, dataset, url, lib, updateLib, replaceLib, say, showTab: setTab, previewIn, openTool, loadIntoBuilder, noteServedNow, workers, setWorkers, showBing };
+  const app: AppModel = { form, patchForm, dataset, url, lib, updateLib, replaceLib, say, showTab: setTab, previewIn, openTool, loadIntoBuilder, noteServedNow, workers, setWorkers, showBing, betaRoofer };
 
   // The pill says what the server does now, not what the ports said at start: probed every second until it first
   // answers (it says Starting until then, for up to 30 s), then every 10 s.
@@ -398,6 +405,13 @@ export function App() {
               <SharedSetsFolder say={say} />
               <Field label="Sources" info={<p className="m-0">Whole-globe sources streamed as 3D Tiles, under a rule in the format menu: Bing Maps 3D for now.</p>}>
                 <Check id="show-bing" checked={showBing} onChange={setShowBing}>Advanced sources in the format menu</Check>
+              </Field>
+              <Field label="Beta features" info={<p className="m-0">Early tools, still rough. Off by default.</p>}>
+                <Label htmlFor="beta-roofer" className="inline-flex h-9 cursor-pointer items-center gap-2 text-sm font-normal">
+                  <Switch id="beta-roofer" checked={betaRoofer} onCheckedChange={(v) => setBetaRoofer(Boolean(v))} />
+                  Roofer buildings (beta)
+                </Label>
+                {betaRoofer && <p id="beta-roofer-hint" className="m-0 text-xs text-muted-foreground">In <em>Tile raw input</em>: pick a LAS or LAZ, choose <em>Roofer buildings</em>, then the footprints.</p>}
               </Field>
             </DialogContent>
           </Dialog>
