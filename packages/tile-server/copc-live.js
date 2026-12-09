@@ -309,7 +309,31 @@ async function serveTileGlb(ctx, key, curved = null, colorsEnc, attributes = nul
 export const copcTileRe = /^[0-9]+-[0-9]+-[0-9]+-[0-9]+$/;
 // The whole hierarchy into the cached ctx, for /stream's cache=refine (see potreeDrain).
 export async function copcDrain(url) { await (await getCtx(url)).drainAll(); }
+/**
+ * The box the points fill, [x0,y0,z0, x1,y1,z1] in source coordinates, as a 3D Tiles box in the root tile's frame (the
+ * frame of root.boundingVolume, under root.transform): what `root.extras.tight` carries for /aggregate, which reads its
+ * heights, outline and sphere from it (aggregate-live childInfo). An octree root is a cube as tall as the cloud is wide.
+ */
+export function tightRootBox(ctx, sc, opts, tag) {
+  if (!sc || !sc.every(Number.isFinite) || [0, 1, 2].some((k) => sc[k] > sc[k + 3])) return null;
+  const curved = opts.placement === 'none' ? null : curvedFor(ctx, opts.crs, curvedMode(opts), tag);
+  if (curved) return curvedBox(sc, curved.toLocal);
+  const c = [0, 1, 2].map((k) => (sc[k] + sc[k + 3]) / 2 - ctx.origin[k]), h = [0, 1, 2].map((k) => Math.max((sc[k + 3] - sc[k]) / 2, 0.01));
+  return [c[0], c[1], c[2], h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]].map((v) => +v.toFixed(4));
+}
+
 export async function copcTileset(url, opts = {}) {
+  const ts = await copcTilesetInner(url, opts);
+  const ctx = await getCtx(url);
+  // the LAS header's min and max, clipped to the cube
+  const { min, max } = ctx.copc.header ?? {};
+  const cube = ctx.cube;
+  const tight = Array.isArray(min) && Array.isArray(max)
+    ? tightRootBox(ctx, [0, 1, 2, 3, 4, 5].map((i) => (i < 3 ? Math.max(min[i], cube[i]) : Math.min(max[i - 3], cube[i]))), opts, 'copc-live') : null;
+  if (tight) ts.root.extras = { ...(ts.root.extras || {}), tight: { box: tight } };
+  return ts;
+}
+async function copcTilesetInner(url, opts) {
   const ctx = await getCtx(url);
   // depth=0 (the aggregate placing a child): the root tile alone, from the header and root page
   // already in ctx — no hierarchy drain, no background prefetch, no 15–25 k-tile tree. A curved root
