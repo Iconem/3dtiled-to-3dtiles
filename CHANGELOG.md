@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (Roofer buildings, beta)
+- **Roofer building reconstruction in the desktop app, behind Settings → Beta features → Roofer buildings (beta)**
+  (off by default). *Tile raw input* then offers [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) for a LAS,
+  a LAZ or a folder of them: pick the footprints (GeoPackage, GeoJSON, Shapefile), a tile size (100 m) and a level of
+  detail (2.2, 1.3, 1.2), run, preview. Roofer 1.0.0 is downloaded on first use (Windows x64, Linux x64, macOS arm64,
+  SHA-256 pinned) and writes CityJSONSeq; the new `packages/tilers/cityjson-to-3dtiles.js` writes one GLB per tile
+  (one feature per building, its id, roof type and height in a property table) and a `tileset.json`, heights lifted
+  by the EGM96 geoid unless they are ellipsoidal. Tool options may now be a second input file (`type: 'file'`), a
+  step may run in a folder of its own (`cwd`), and a tool may be `beta`. A proof of concept: no coarser levels, no
+  streamed point cloud or vector-tile footprints yet. Tests: `packages/tilers/test/cityjson.test.js`, and a Roofer
+  case in `tilers.test.js`.
+
 ### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
 - **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
   (`set=world&direct=browser`: 562 datasets, meshes, splats and point clouds whose tiles all load from their own host),

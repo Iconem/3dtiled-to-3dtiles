@@ -32,7 +32,9 @@ import { PreviewControl } from './StreamTab';
 import { base, openExternal, pickDataset, pickerAvailable, pickerRpc } from './host';
 
 interface ToolOption {
-  key: string; label: string; type: 'int' | 'number' | 'bool' | 'enum' | 'text' | 'crs';
+  key: string; label: string; type: 'int' | 'number' | 'bool' | 'enum' | 'text' | 'crs' | 'file';
+  /** A file option (a second input, Roofer's footprints): the extensions it takes; `required`: a run needs it. */
+  accept?: string[]; required?: boolean;
   values?: string[]; default: string | number | boolean; min?: number; max?: number; advanced?: boolean; help: string; placeholder?: string;
   /** A text option that is a list of names (attributes to keep): the known ones, and what joins them. */
   choices?: string[]; sep?: string;
@@ -42,7 +44,9 @@ interface ToolOption {
   threads?: boolean;
 }
 interface Tool {
-  id: string; name: string; kind: 'pointcloud' | 'mesh' | 'vector' | 'splat'; favorite: boolean; summary: string; homepage: string; licence: string;
+  id: string; name: string; kind: 'pointcloud' | 'mesh' | 'vector' | 'splat' | 'buildings'; favorite: boolean; summary: string; homepage: string; licence: string;
+  /** Offered only when its switch is on in Settings → Beta features. */
+  beta?: boolean;
   inputs: string[]; dir: boolean | 'only'; ply: string | null;
   output: { format: string; label: string };
   delivery: 'bundled' | 'download' | 'uv' | 'cargo' | 'detect'; version: string | null; downloadable: boolean; downloadBytes: number | null;
@@ -52,14 +56,15 @@ interface Tool {
 }
 interface InputInfo { exists: boolean; dir: boolean; ext: string; exts: string[]; ply: 'points' | 'splats' | 'mesh' | null; db?: boolean }
 interface TilerResult { tool: string; kind?: string; format: string; output: string; outDir: string; seconds: number }
-const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats', vector: 'Vector features' };
+const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats', vector: 'Vector features', buildings: 'Buildings' };
 /** The mesh formats most models come in: a mesh or vector tool that reads none of them says what it does read ("OSGB only"). */
 const COMMON_MESH = new Set(['obj', 'glb', 'gltf', 'fbx', 'ply']);
 const FORMAT_NAMES: Record<string, string> = { osgb: 'OSGB', shp: 'Shapefile', postgres: 'PostGIS', geojson: 'GeoJSON', gpkg: 'GeoPackage' };
 const onlyFor = (t: Tool) => ((t.kind === 'mesh' || t.kind === 'vector') && !t.inputs.some((e) => COMMON_MESH.has(e))
   ? `${t.inputs.map((e) => FORMAT_NAMES[e] ?? e.toUpperCase()).join(', ')} only` : null);
 const OnlyChip = ({ t }: { t: Tool }) => { const o = onlyFor(t); return o ? <span data-only className="flex-none rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground">{o}</span> : null; };
-const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', splat: 'Splat tilers', vector: 'Vector feature tilers' };
+const TILER_GROUPS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud tilers', mesh: 'Mesh tilers', splat: 'Splat tilers', vector: 'Vector feature tilers', buildings: 'Buildings from a point cloud (beta)' };
+const BetaChip = ({ t }: { t: Tool }) => (t.beta ? <span data-beta className="flex-none rounded border border-border px-1 text-[10px] leading-4 text-muted-foreground">Beta</span> : null);
 const PLY: Record<string, string> = { points: 'a point cloud', splats: 'Gaussian splats', mesh: 'a mesh' };
 /** The folder's key in /tilers/files/<key>/…: its path, UTF-8, base64url (tilers-live.js `outputKey`). */
 const outputKey = (dir: string) => btoa(String.fromCharCode(...new TextEncoder().encode(dir))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -127,7 +132,9 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const { patchForm } = app;
   const [input, setInput] = useState('');
   const src = input.trim();
-  const [tools, setTools] = useState<Tool[] | null>(null);
+  const [allTools, setTools] = useState<Tool[] | null>(null);
+  // a beta tool (Roofer) is offered only once Settings → Beta features switches it on
+  const tools = useMemo(() => allTools && allTools.filter((t) => !t.beta || app.betaRoofer), [allTools, app.betaRoofer]);
   const [unavailable, setUnavailable] = useState('');
   const [toolId, setToolId] = useState('');
   const [values, setValues] = useState<Record<string, Record<string, string | boolean>>>({});
@@ -229,6 +236,12 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
     if (picked?.[0]) setInput(picked[0]);
   }
 
+  async function browseOption(o: ToolOption) {
+    const types = o.accept?.length ? `${o.label}=${o.accept.join(',')}` : '*';
+    const picked = await pickDataset({ directory: false, allowedFileTypes: types }).catch((e: unknown) => { say(`File picker failed: ${e}`, 'err'); return []; });
+    if (picked?.[0]) setVal(o.key, picked[0]);
+  }
+
   async function browseOut() {
     if (!host) return say('The native picker needs the desktop app: type a folder path instead.', 'err');
     const picked = await pickDataset({ directory: true, allowedFileTypes: '*' }).catch(() => []);
@@ -239,6 +252,8 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
     if (!src) return say('Enter the raw file above first.', 'err');
     if (!tool) return say(`No tool takes ${what}. Tiled sources (COPC, Potree, SOG…) go to the Stream live or Export tab.`, 'err');
     if (blocked) return say(`${tool.name} is not on this machine: ${tool.found.hint}`, 'err');
+    const need = tool.options.find((o) => o.required && !String(vals[o.key] ?? '').trim());
+    if (need) return say(`${need.label}: ${need.type === 'file' ? 'pick a file' : 'fill it in'} first.`, 'err');
     if (!out) return say('Pick an empty output folder.', 'err');
     if (!host || !pickerRpc) return say('Running a tiler needs the desktop app. The command below does the same from a terminal.', 'err');
     try {
@@ -328,7 +343,8 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   /** A 3D Tiles tileset is finished: nothing to convert, it is served from its folder and shown. */
   function preview(renderer: 'cesium' | '3dtrjs') {
     if (!result || !tilesetUrl) return;
-    app.previewIn(renderer, tilesetUrl, (result.kind ?? tool?.kind) === 'vector' ? 'mesh' : result.kind ?? tool?.kind ?? 'mesh', nameOf(result.outDir));
+    const kind = result.kind ?? tool?.kind ?? 'mesh';
+    app.previewIn(renderer, tilesetUrl, kind === 'vector' || kind === 'buildings' ? 'mesh' : kind, nameOf(result.outDir));
   }
   async function openFolder() {
     if (!result) return;
@@ -376,6 +392,15 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
         </Field>
       );
     }
+    // a second input file: a path, typed or picked
+    if (o.type === 'file') return (
+      <Field key={o.key} label={o.label} info={o.help} className="col-span-2 max-sm:col-span-1">
+        <UrlBar>
+          <TextInput id={`tiler-${o.key}`} value={String(v ?? '')} onChange={(e) => setVal(o.key, e.target.value)} placeholder={o.placeholder} disabled={running} className="flex-1" />
+          {host && <Button id={`tiler-${o.key}-browse`} disabled={running} onClick={() => browseOption(o)}>File…</Button>}
+        </UrlBar>
+      </Field>
+    );
     const numeric = o.type === 'int' || o.type === 'number';
     return (
       <Field key={o.key} label={o.label} info={o.help}>
@@ -430,6 +455,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
                       <span className="truncate font-medium">{tool.name}</span>
                       <span className="truncate text-xs text-muted-foreground">→ {tool.output.label}</span>
                       <OnlyChip t={tool} />
+                      <BetaChip t={tool} />
                       <span className={cn('ml-auto flex-none text-xs', stateClass(tool))}>{state(tool)}</span>
                     </span>
                   : <span className="text-muted-foreground">{offered.length ? `Choose one of ${offered.length} tools` : 'No tool takes this input'}</span>}
@@ -448,6 +474,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
                             <span className="truncate font-medium">{t.name}</span>
                             <span className="truncate text-xs text-muted-foreground">→ {t.output.label}</span>
                             <OnlyChip t={t} />
+                            <BetaChip t={t} />
                             <span className={cn('ml-auto flex-none text-xs', stateClass(t))}>{state(t)}</span>
                           </ComboboxItem>
                         )}
@@ -485,7 +512,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
           <Result id="tiler-status-none" message={status} className="mt-0 mb-3" />
           {src && <p className="m-0 mb-3 text-sm">No tool here takes <strong className="font-medium">{what}</strong>.</p>}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            {(Object.keys(KINDS) as Tool['kind'][]).map((k) => <div key={k} id={`tiler-inputs-${k}`} className="contents"><dt className="font-medium text-foreground">{KINDS[k]}</dt><dd className="m-0">{accepted(k)}</dd></div>)}
+            {(Object.keys(KINDS) as Tool['kind'][]).filter((k) => accepted(k)).map((k) => <div key={k} id={`tiler-inputs-${k}`} className="contents"><dt className="font-medium text-foreground">{KINDS[k]}</dt><dd className="m-0">{accepted(k)}</dd></div>)}
             {tools.some((t) => t.inputs.includes('postgres')) && <div id="tiler-inputs-db" className="contents"><dt className="font-medium text-foreground">PostGIS table</dt><dd className="m-0">postgresql://user@host:5432/database</dd></div>}
           </dl>
           {!src && host && <Tip text="A LAS, a splat PLY and a textured OBJ, 1.3 MB, written into a folder you pick"><Button id="tiler-samples" size="sm" className="mt-3" onClick={makeSamples}>Write sample files to try</Button></Tip>}

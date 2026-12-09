@@ -37,12 +37,12 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
   for (const t of listTools()) {
     assert.ok(t.name && t.summary && t.licence && /^https:\/\//.test(t.homepage), t.id);
     assert.ok(t.inputs.length && t.output.format && t.output.label, t.id);
-    assert.ok(['pointcloud', 'mesh', 'vector', 'splat'].includes(t.kind), t.id);
+    assert.ok(['pointcloud', 'mesh', 'vector', 'splat', 'buildings'].includes(t.kind), t.id);
     assert.ok(['copc', 'potree', 'vpc', 'sog', 'rad', 'nexus', 'package', '3dtiles'].includes(t.output.format), `${t.id}: an output this repo opens`);
     assert.ok(['bundled', 'download', 'uv', 'cargo', 'detect'].includes(t.delivery));
     assert.equal(t.inputs.includes('ply'), !!t.ply, `${t.id}: a tool that takes PLY says which kind`);
     for (const o of t.options) {
-      assert.ok(o.key && o.label && o.help && ['int', 'number', 'bool', 'enum', 'text', 'crs'].includes(o.type), `${t.id}.${o.key}`);
+      assert.ok(o.key && o.label && o.help && ['int', 'number', 'bool', 'enum', 'text', 'crs', 'file'].includes(o.type), `${t.id}.${o.key}`);
       assert.notEqual(o.default, undefined, `${t.id}.${o.key} has a default`);
       if (o.type === 'enum') assert.ok(o.values.includes(o.default));
       if (o.required) assert.equal(o.default, '', `${t.id}.${o.key}: a required option has no default`);
@@ -73,7 +73,7 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
 });
 
 test('which tools take a file or a folder', () => {
-  assert.deepEqual(toolsFor('C:\\scans\\site.LAS'), ['pdal', 'untwine', 'potreeconverter', 'potreeconverter1', 'gocesiumtiler', 'point-tiler', 'py3dtiles', 'rusty-tiles-points', 'mago-3d-tiler']);
+  assert.deepEqual(toolsFor('C:\\scans\\site.LAS'), ['pdal', 'untwine', 'potreeconverter', 'potreeconverter1', 'gocesiumtiler', 'point-tiler', 'py3dtiles', 'rusty-tiles-points', 'mago-3d-tiler', 'roofer']);
   assert.deepEqual(toolsFor('/data/scan.e57'), ['pdal', 'gocesiumtiler']);
   assert.deepEqual(toolsFor('already.copc.laz'), [], 'a COPC is tiled already: it is streamed, not tiled again');
   assert.deepEqual(toolsFor('model.obj'), ['mago-3d-tiler', 'obj2tiles', 'nexus']);
@@ -106,7 +106,7 @@ test('which tools take a file or a folder', () => {
   fs.mkdirSync(scans); fs.writeFileSync(path.join(scans, 'a.las'), ''); fs.writeFileSync(path.join(scans, 'b.laz'), '');
   fs.mkdirSync(path.join(osgb, 'Data', 'Tile_1'), { recursive: true }); fs.writeFileSync(path.join(osgb, 'metadata.xml'), ''); fs.writeFileSync(path.join(osgb, 'Data', 'Tile_1', 'Tile_1.osgb'), '');
   assert.deepEqual(describeInput(scans).exts, ['las', 'laz']);
-  assert.deepEqual(toolsFor(scans), ['untwine', 'pdal-wrench-vpc', 'potreeconverter', 'potreeconverter1', 'gocesiumtiler', 'rusty-tiles-points', 'mago-3d-tiler'], 'the tools that take a folder');
+  assert.deepEqual(toolsFor(scans), ['untwine', 'pdal-wrench-vpc', 'potreeconverter', 'potreeconverter1', 'gocesiumtiler', 'rusty-tiles-points', 'mago-3d-tiler', 'roofer'], 'the tools that take a folder');
   assert.deepEqual(toolsFor(osgb), ['fanvanzh-3dtiles']);
   // a folder is not a point cloud because it holds a text file
   const notes = path.join(dir, 'notes'); fs.mkdirSync(notes); fs.writeFileSync(path.join(notes, 'readme.txt'), '');
@@ -495,4 +495,28 @@ test("the desktop app's runner drives the tilers CLI, and refuses anything else"
   const bad = await wait(runner.run([['packages/tilers/cli.js', 'run', 'splat-transform', path.join(dir, 'scene.ply'), path.join(dir, 'out'), '--levels', '99']]));
   assert.equal(bad.state, 'failed');
   assert.ok(bad.tail.some((l) => /no such input|between 1 and 8/.test(l)), 'the reason is in the output the app shows');
+});
+
+test('roofer (beta): a second input file, Roofer then the CityJSON reader, run in the scratch folder', () => {
+  const dir = tmp(), las = path.join(dir, 'ahn.laz'), out = path.join(dir, 'out'), fp = path.join(dir, 'panden.gpkg');
+  fs.writeFileSync(fp, '');
+  const roofer = toolById('roofer');
+  assert.equal(listTools().find((t) => t.id === 'roofer').beta, true, 'the form hides it unless its switch is on');
+  assert.throws(() => planRun('roofer', las, out, {}, found()), /footprints: Roofer buildings needs it/);
+  assert.throws(() => resolveOptions(roofer, { footprints: path.join(dir, 'missing.gpkg') }), /no such file/);
+  assert.throws(() => resolveOptions(roofer, { footprints: '--version' }), /not a valid path/);
+  fs.writeFileSync(path.join(dir, 'notes.txt'), '');
+  assert.throws(() => resolveOptions(roofer, { footprints: path.join(dir, 'notes.txt') }), /\.gpkg, .*is expected/);
+  assert.equal(resolveOptions(roofer, { footprints: 'x.gpkg' }, true).footprints, path.resolve('x.gpkg'), 'a form being filled: made absolute, not yet checked');
+
+  const exe = path.join(dir, 'roofer', 'bin', 'roofer.exe');
+  const p = planRun('roofer', las, out, { footprints: fp, tileSize: 250, lod: '1.3', srs: 'EPSG:28992', jobs: 4 }, found([exe]));
+  const cityjson = path.join(out, 'cityjson');
+  assert.deepEqual(p.steps[0].cmd, [exe, '--tilesize', '250', '250', '--complexity-factor', '0.888', '--bld-class', '6', '--grnd-class', '2', '--lod13', '--no-lod22', '--srs', 'EPSG:28992', '-j', '4', '--tiling', las, fp, cityjson]);
+  assert.equal(p.steps[0].cwd, path.join(out, '.tiler-tmp'), 'roofer.log.json lands in the scratch folder');
+  assert.deepEqual(p.steps[1].cmd.slice(1), [path.join(import.meta.dirname, '..', 'cityjson-to-3dtiles.js'), cityjson, out, '--lod', '1.3', '--crs', 'EPSG:28992']);
+  assert.deepEqual([p.output.format, path.basename(p.output.path)], ['3dtiles', 'tileset.json']);
+  const d = planRun('roofer', las, out, { footprints: fp, seaLevel: false }, found([exe]));
+  assert.ok(!d.steps[0].cmd.includes('-j') && !d.steps[0].cmd.includes('--srs'), 'defaults add no flag');
+  assert.equal(d.steps[1].cmd.at(-1), '--ellipsoidal');
 });
