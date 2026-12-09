@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-09 (tight heights for the open point clouds)
+- **The Potree and COPC point clouds in the open sets are re-baked from the box their points fill**, not the octree
+  cube: 607 entries in `openheritage3d`, `flai`, `pointclouds-world` and `photomeshes-world`, 463 with new heights.
+  Ancient Merv went from −94…3,774 m to −94…94 m, Finland NLS 2019 from a 1,170 km cube to −1…506 m. Spheres
+  and outlines shrink to match, so the coverage map and the mosaic's group regions are tighter. EPT clouds keep
+  their old bounds.
+
 ### Added — 2026-12-09 (viewer pills, `&direct=browser`, vendor share tokens committed)
 - **Three new aggregate pills** in the viewer: *World — straight from the producers (no 3dtiled proxy)*
   (`set=world&direct=browser`: 562 datasets, meshes, splats and point clouds whose tiles all load from their own host),
