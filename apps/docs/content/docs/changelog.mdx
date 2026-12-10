@@ -8,6 +8,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 (`lean=1` writes faster)
+- **`lean=1` tiles are written one buffer view per attribute** (glTF-Transform's `VertexLayout.SEPARATE`, like every other
+  writer here), which the patched writer copies whole: 6 to 9 ms less per 300 000-vertex tile, about 5 % of the lean
+  step (welding takes most of it). Same geometry; the file's layout changes, not its content.
+
 ### Changed — 2026-12-09 (tight heights for the open point clouds)
 - **The Potree and COPC point clouds in the open sets are re-baked from the box their points fill**, not the octree
   cube: 607 entries in `openheritage3d`, `flai`, `pointclouds-world` and `photomeshes-world`, 463 with new heights.
