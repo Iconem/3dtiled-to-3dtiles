@@ -54,10 +54,19 @@ positions and colours of point clouds (`core/points-glb.js` writes colours as `V
 optional point attributes (`_INTENSITY` as uint16, `_CLASSIFICATION` as uint8…) are padded scalars and still take
 the loop. Indices and other non-vertex data already took a plain copy (`concatAccessors`).
 
-The patch adds one check at the top of that routine: if this buffer view is made of a single attribute, and its
-elements are not padded (a `VEC3` of floats is 12 bytes, which needs no padding; a `VEC3` of bytes would), then
-the typed array's bytes are the output, and they are copied in one call. Otherwise the old loop runs. For the
-same tile the write drops to 13 ms, and the file is identical to the byte: the output hash of the I3S run did not
-change. Ten lines, in `interleaveAccessors` of `packages/core/src/io/writer.ts`. The pull request to send it
-upstream is [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877), opened 2026-11-16; merged, our patch goes away. Until
-then it is pinned to glTF-Transform 4.4.0: pnpm refuses to install if the dependency moves without it.
+The patch makes two changes to that routine, nothing else:
+
+- **A lone attribute is copied whole.** If the buffer view holds a single attribute and its elements are not padded
+  (a `VEC3` of floats is 12 bytes, which needs no padding; a `VEC3` of bytes would), the typed array's bytes are the
+  output, copied in one call. For the 300 000-vertex tile the write drops from 88 to 13 ms. This is
+  [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877), opened 2026-11-16.
+- **Everything else goes through typed arrays.** Padded attributes (`_INTENSITY`, `_CLASSIFICATION`) and interleaved
+  layouts are written with a strided copy into a typed array of each attribute's own type, not a number at a time
+  through a `DataView`. Point clouds write about 5 times faster. This is the follow-up pull request, to be offered
+  once #1877 is merged.
+
+Both give the same file to the byte: typed arrays are little-endian wherever JavaScript runs, as glTF-Transform
+already assumes for indices. Two other changes we tried (handing the array on without the copy, building the GLB in
+one allocation) gained too little to keep, and were dropped on 2026-12-10. Once both pull requests are released, the
+patch goes away. Until then it is pinned to glTF-Transform 4.4.0: pnpm refuses to install if the dependency moves
+without it.
