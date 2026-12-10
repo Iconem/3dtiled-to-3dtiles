@@ -10,7 +10,7 @@
  * What the browser does not do: COPC (PDAL, on the server). meshopt and Draco tiles are decoded (the Draco decoder,
  * 190 KB of wasm, is fetched at the first tile that needs it); KTX2 and WebP textures are copied as they are.
  */
-import { Document, WebIO } from '@gltf-transform/core';
+import { Document, VertexLayout, WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTTextureWebP, KHRTextureBasisu } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { extractLas, extractMeshDocument, extractSplats, extractTilesetJson, extractZip, orientBox, type ExtractSink } from '../../../../packages/core/extract-core.js';
@@ -42,7 +42,7 @@ let io: WebIO | null = null;
 async function webIo(): Promise<WebIO> {
   if (io) return io;
   await MeshoptDecoder.ready;
-  io = new WebIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  io = new WebIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   return io;
 }
 

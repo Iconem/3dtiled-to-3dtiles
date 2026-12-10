@@ -9,6 +9,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`lean=1` tiles are written one buffer view per attribute** (glTF-Transform's `VertexLayout.SEPARATE`, like every other
   writer here), which the patched writer copies whole: 6 to 9 ms less per 300 000-vertex tile, about 5 % of the lean
   step (welding takes most of it). Same geometry; the file's layout changes, not its content.
+- **`lean=1` welds 2.5 times faster:** the same hash table and order as glTF-Transform's `weld`, but each vertex hashed
+  and compared a 4-byte word at a time, not a byte at a time (300 000 vertices: 32 -> 13 ms). The whole lean step is
+  1.4 to 2.1 times faster, and its output is the same to the byte (checked on six kinds of tile). Attributes that are
+  not whole words, and morph targets, still go through the library's weld.
+- **The viewer's in-browser extract writes separate buffers too**, like the server's `/extract`: faster to write, same content.
 
 ### Changed — 2026-12-09 (tight heights for the open point clouds)
 - **The Potree and COPC point clouds in the open sets are re-baked from the box their points fill**, not the octree
