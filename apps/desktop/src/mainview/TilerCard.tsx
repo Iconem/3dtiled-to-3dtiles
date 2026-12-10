@@ -459,7 +459,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
         </Info>
       </div>
       <UrlBar>
-        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder={tool?.id === 'roofer' ? 'LiDAR point cloud: a LAS or LAZ file, or a folder of them' : 'Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db'} className="flex-1" />
+        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder={tool?.id === 'roofer' ? 'LiDAR point cloud: a LAS or LAZ file, or a folder of them' : String.raw`Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db`} className="flex-1" />
         {host && <>
           <Tip text="Pick a raw file: a point cloud, a mesh, vectors or splats"><Button id="tiler-browse-file" disabled={running} onClick={() => browseIn(false)}>File…</Button></Tip>
           <Tip text="Pick a folder of raw files: LAS or LAZ files, an OSGB tree, meshes"><Button id="tiler-browse-dir" disabled={running} onClick={() => browseIn(true)}>Folder…</Button></Tip>
