@@ -15,19 +15,22 @@ dataset alone in the [demo viewer](/docs/guide/demo-viewer).
 
 How these datasets were found: [Finding public photomeshes](/docs/guide/photomesh-search).
 
-<SourcesControls />
-
 ## World = open + non-open
 
 `world-all` holds all 9,520 of them, and `world` (9,407) all but `flai`. `open` (7,016) holds the open sets but
 `flai`: open licences, and public data whose source states no restriction. It also holds the ten `opendata` datasets,
 which have no set file and are not listed here. The others are vendor demos and restricted meshes, in `world` only.
 
-The diagram shows which set holds which. Each source set on the left flows into `open` or into the non-open rest;
-together they make `world`, which splits by footprint into `world-small` and `world-large` (50 km on the longer side).
-Those two plus `flai` make `world-all`. The numbers come from the set files (`scripts/aggregate-sets-flow.mjs`).
+The diagram reads from the biggest set down. `world-all` splits into `world-small` and `world-large` (footprint under
+50 km on its longer side, or 50 km and more) and `flai`. Each half sends its open and non-open shares on. Those split
+into the groups of the tables below, then into the sets. Two leaves are drawn as one: `esri-sites` and `esri-3d` make
+**Esri**. The vendor demos (`vendor-meshes`, with `aerometrex` folded in) split by vendor: the top five, then the
+others. The numbers come from the set files (`scripts/aggregate-sets-flow.mjs`), which checks that every column adds
+up to `world-all`.
 
 <AggregateSetsSankey />
+
+<SourcesControls />
 
 <SourcesSummary />
 

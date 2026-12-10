@@ -4,7 +4,7 @@ description: "The upstream issues and pull requests this project follows: the on
 ---
 
 This page lists the issues and pull requests in other projects that this one depends on or follows.
-States were read from GitHub on **2026-12-04**. "Ours" means opened by `jo-chemla`.
+States were read from GitHub on **2026-12-10**. "Ours" means opened by `jo-chemla`.
 The date in each row is the last activity on the thread.
 
 - An issue and the pull request that answers it share one row.
@@ -16,10 +16,12 @@ When a thread closes, move its row to [Closed or merged](#closed-or-merged) and 
 
 ## Drafted, not posted
 
-Five texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
+Seven texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
 
 | Draft | Where it would go | Kind | Written | State |
 | --- | --- | --- | --- | --- |
+| PR A: perf(core): Write interleaved and padded vertex attributes through typed arrays | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | PR | 2026-12-10 | To post after [#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) is merged. Fork branch `perf-writer-typed-arrays`, local `a-on-1877`. Covers the padded accessors once listed under "Found, with no draft yet". |
+| PR D: perf(functions): Hash and compare welded vertices as 4-byte words | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | PR | 2026-12-10 | Can be posted any time. Fork branch `perf-weld-words` (`411237aa`), from upstream `main`. |
 | Replies to Garrett's review of #1792 | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#pullrequestreview-6196603614) | Review replies | 2026-12-05 | The fixes are committed on the local branch `adaptive-point-size-implicit-octree` (`a5fbc15c`), not pushed. Jonathan pushes, posts and resolves. |
 | `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Committed on the local branch `potree-uint16-colors` (`1e235b4d`, from upstream `master`), not pushed. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `octree-points-base`. Not opened. It overlaps #1792, so it would follow it. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
@@ -27,6 +29,101 @@ Five texts are written and wait for a decision. Each is given in full below its 
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 
 Neither fork branch was checked against the current upstream `master`. The two branches of 2026-12-05 merge into it cleanly.
+
+Two other writer changes were dropped on 2026-12-10 and will not be offered upstream: views of the source arrays instead of copies, and one allocation for the whole binary chunk. The local patch was trimmed to #1877 and PR A, with the same bytes out.
+
+<details>
+<summary>PR A: perf(core): Write interleaved and padded vertex attributes through typed arrays</summary>
+
+````md
+# Draft PR (not opened)
+
+Branch: `jo-chemla:perf-writer-typed-arrays`, base `donmccurdy:main` once #1877 is in (today: local `a-on-1877`, bb56160e).
+
+---
+
+**Title:** perf(core): Write interleaved and padded vertex attributes through typed arrays
+
+**Assumes typed arrays are little-endian, as glTF-Transform already does for indices (`concatAccessors`).**
+
+**TL;DR:** #1877 covered the lone unpadded accessor. This covers the rest: `INTERLEAVED` (the library default) and padded attributes. `interleaveAccessors()` writes each accessor through a typed array of its own type, instead of each component through a `DataView` and a switch. Same bytes. `writeBinary` is about 3x faster on interleaved meshes and on point clouds, on top of #1877.
+
+- Aligned case (every type up to 4 bytes, since elements are padded to 4): a strided copy through `new TypedArray(buffer)`.
+- Unaligned case (only FLOAT64 at a 4-byte offset): a byte copy per element.
+- #1877's `if` stays; this replaces the `DataView` loop in its `else`.
+
+**Numbers.** `NodeIO.writeBinary`, median of 31 runs after 5 warm-up runs, variants taking turns in one process. Node 22.22, i7-12800H laptop (busy, so ratios only; two passes):
+
+| tile | layout | vs #1877 | vs before #1877 |
+|---|---|---|---|
+| mesh, 300k vertices, indexed, position / normal / uv float32 | INTERLEAVED | 2.7–3.0x | 2.8–2.9x |
+| points, 300k: position float32, color uint8 VEC4, intensity uint16, classification uint8 | SEPARATE | 2.8x | 5.0x |
+| mesh, 5k vertices | INTERLEAVED | 3.2x | 2.9x |
+| points, 5k | SEPARATE | 3.8–4.0x | 8.2x |
+| mesh, 300k / 5k | SEPARATE | 1x (#1877 covers it) | 4.2–4.5x / 9–11x |
+
+In browsers too (`WebIO`, headless, same cases, vs #1877):
+
+| | mesh 300k INTERLEAVED | points 300k | mesh 5k INTERLEAVED | points 5k |
+|---|---|---|---|---|
+| Chrome 158 | 2.2–2.6x | 3.1–3.8x | 1.7–2.0x | 2.5–2.6x |
+| Firefox 161 | 1.5–1.7x | 1.7x | 1.6–1.8x | 1.6x |
+
+<details><summary>Byte-identical check</summary>
+
+- Every output above hashed (SHA-256) the same before #1877, with #1877, and with this PR, in Node, Chrome and Firefox.
+- A new test in `mesh.test.ts` writes 9 attributes (float32, uint8, uint16, int8, int16, uint32, and a float64 VEC2 that lands unaligned when interleaved) in both layouts. It compares the GLB's binary chunk with a component-by-component `DataView` reference. It passes before and after the change.
+- `yarn test`, `yarn lint` and `yarn build:tsc` pass.
+
+</details>
+
+*Drafted with Claude Opus 5.5*
+````
+
+</details>
+
+<details>
+<summary>PR D: perf(functions): Hash and compare welded vertices as 4-byte words</summary>
+
+````md
+# Draft PR (not opened)
+
+Branch: `jo-chemla:perf-weld-words` (411237aa), base `donmccurdy:main` (c5cfdeb0).
+
+---
+
+**Title:** perf(functions): Hash and compare welded vertices as 4-byte words
+
+**TL;DR:** `VertexStream` (used by `weld()`) copies each vertex into a scratch buffer byte by byte to hash it, and compares vertices byte by byte. When every attribute is a whole number of 4-byte words, it can hash and compare the words straight from the attribute arrays. Same output, byte for byte. `weld()` is about 1.8–1.9x faster on float meshes.
+
+- Word path: every attribute's element byte size is a multiple of 4 (float VEC2/3/4, uint8 VEC4, uint16 VEC2, …) and its array is 4-byte aligned. Otherwise the byte path runs, as today.
+- They are the same words the byte path copies into its scratch buffer (no padding is needed), and the same `murmurHash2`. So the hash values, the table and the first-come order do not change.
+- Morph targets stay in the stream (`deepListAttributes`).
+
+**Numbers.** `document.transform(weld())`, median of 31 runs after 5 warm-up runs, variants taking turns in one process, a fresh document each run (a batch of 50 for 5k tiles). Node 22.22, i7-12800H laptop (busy, so ratios only; two passes):
+
+| tile | vertices | speed-up |
+|---|---|---|
+| triangle soup, 300k, position / normal / uv float32 | 301k → 51k | 1.84–1.86x |
+| same, indexed (4 vertices per quad) | 300k → 76k | 1.84–1.90x |
+| soup, 300k, position float32 + color uint8 VEC4 | 301k → 51k | 1.39–1.41x |
+| soup, 300k, position float32 + color uint8 VEC3 (byte path) | 301k → 51k | 1x |
+| soup, 5k / indexed, 5k | 5k → 900 / 4.9k → 1.3k | 1.9x / 1.9x |
+
+The rest of `weld()` is `compactPrimitive()`, which this does not touch. The hashing and comparing alone get about 2x faster.
+
+<details><summary>Byte-identical check</summary>
+
+- Every welded document above, written as a GLB, hashed (SHA-256) the same before and after.
+- A new test in `weld.test.ts` welds 16 attribute mixes and checks each against a byte-wise, first-come reference: float VEC3 + VEC2, uint8 VEC4 normalized, uint16 VEC2, and uint8 VEC3 (byte path), each indexed and non-indexed, with and without a morph target; plus a uint8 VEC4 at an odd byte offset (byte path). It passes before and after the change.
+- `yarn test`, `yarn lint`, `yarn build` and `yarn build:tsc` pass.
+
+</details>
+
+*Drafted with Claude Opus 5.5*
+````
+
+</details>
 
 <details>
 <summary>#1792: replies to the review (one top-level comment, eleven inline replies)</summary>
@@ -265,7 +362,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
-| [electrobun#641](https://github.com/blackboardsh/electrobun/issues/641) | Issue | 2026-12-03 | No byte progress while an update downloads, since 2.0.6: `download-progress` is never sent, and the changelog does not list it as a breaking change. The desktop app watches the update folder grow instead. When fixed, `update-progress.ts` can read the events again. |
+| [electrobun#641](https://github.com/blackboardsh/electrobun/issues/641) | Issue | 2026-12-10 | No byte progress while an update downloads, since 2.0.6: `download-progress` is never sent, and the changelog does not list it as a breaking change. Another app reported the same on 2.0.8, on all three systems (2026-12-10). The desktop app watches the update folder grow instead. When fixed, `update-progress.ts` can read the events again. |
 | [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Issue | 2026-12-03 | One update reads and hashes the whole app four times: about 20 s before the download, 22 s after it, and a slower restart. Six proposals, the cheapest being to ask for the patch before rebuilding the installed app. |
 | [electrobun#600](https://github.com/blackboardsh/electrobun/issues/600) | Issue | 2026-11-03 | An unattended install mode for `Setup.exe`. Needed to publish the desktop app through winget and other package managers. |
 | [electrobun#577](https://github.com/blackboardsh/electrobun/issues/577) | Issue | 2026-10-14 | One update feed name per variant, so two builds of the app can share one release. |
@@ -279,7 +376,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
-| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-11-16 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Reviewed by Garrett on 2026-12-04: fixes committed locally, replies drafted (see the top of this page). A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
+| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-12-10 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Reviewed by Garrett on 2026-12-04: fixes committed locally, replies drafted (see the top of this page). A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
 | [cesium-native#1486](https://github.com/CesiumGS/cesium-native/issues/1486) | Issue | 2026-11-25 | Geometry clipping by box or polygon. The native counterpart of the viewer's crop tools. |
 | [cesium-native#1501](https://github.com/CesiumGS/cesium-native/issues/1501) | Issue | 2026-11-14 | A `ViewState` for panoramic and other projections, so tile selection works for views that are not a plain perspective camera. |
 | [cesium-unreal#1914](https://github.com/CesiumGS/cesium-unreal/issues/1914) | Issue | 2026-11-16 | Adaptive point size for additively refined point clouds in Unreal. Same need as #1783, for the tilesets this server streams from COPC and Potree. [Our note](https://github.com/CesiumGS/cesium-unreal/issues/1914#issuecomment-6917500391) points to #1792. |
@@ -295,7 +392,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
-| [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) | PR | 2026-11-16 | Faster GLB writing: a lone, unpadded accessor is copied whole. Once merged and released, `patches/@gltf-transform__core@4.4.0.patch` goes away. See [the writer patch](/docs/guide/gltf-transform#the-writer-patch). |
+| [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) | PR | 2026-12-10 | Faster GLB writing: a lone, unpadded accessor is copied whole. On 2026-12-10 Don asked for a simpler version (one buffer, a shorter test, `array.set`). It was drafted locally, then pushed the same day (`d6fc1013`) with a reply. Don put the PR in the Backlog milestone. PR A (above) follows it. Once merged and released, `patches/@gltf-transform__core@4.4.0.patch` goes away. See [the writer patch](/docs/guide/gltf-transform#the-writer-patch). |
 | [cesium-native-python#2](https://github.com/calebbuffa/cesium-native-python/issues/2) | Issue | 2026-11-13 | Python 3.13 wheels and the minimum Python version. The bindings are how cesium-native is reached from Python, in Blender for one. |
 | [cesium-native-python#8](https://github.com/calebbuffa/cesium-native-python/issues/8) | Issue | 2026-11-29 | Moving the bindings from cesium-native v0.59.0 to v0.66.0: what it brings and what it costs. |
 | [awesome-3d-tiles#8](https://github.com/pka/awesome-3d-tiles/pull/8) | PR | 2026-11-04 | Adds the `blender_ogc3dtiles` add-on to the list. |
@@ -319,7 +416,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 | [3d-tiles#803](https://github.com/CesiumGS/3d-tiles/issues/803) | Issue | 2026-10-13 | What "geolocated" means in 3D Tiles, and the plan to base 3D Tiles 2.0 on glTF 2.1. | none |
 | [3DTilesRendererJS#1579](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1579) | Issue | 2026-11-08 | MVT and vector tile improvements in the renderer the viewer uses. | none |
 | [3DTilesRendererJS#1691](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691) | Issue | 2026-11-08 | Further improvements to the TerrainRGB and Terrarium plugins the viewer's globe uses. | [2026-08-21](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691#issuecomment-5368291986) |
-| [3DTilesRendererJS#943](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943) | Issue | 2026-11-23 | Plugins for other tiled formats. Where the planned COPC plugin belongs. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). | [2026-11-23](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943#issuecomment-7096138880): tiled splats, COPC and 3tz. |
+| [3DTilesRendererJS#943](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943) | Issue | 2026-12-06 | Plugins for other tiled formats. Where the planned COPC plugin belongs. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). | [2026-11-23](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/943#issuecomment-7096138880): tiled splats, COPC and 3tz. |
 | [blender_ogc3dtiles#6](https://github.com/jo-chemla/blender_ogc3dtiles/issues/6) | Issue | 2026-12-02 | Place tilesets in the scene's BlenderGIS georeference when there is one. Opened by a user on our add-on repository. | none |
 | [blosm#497](https://github.com/vvoovv/blosm/issues/497) | Issue | 2026-11-11 | 3D Tiles support in the Blosm add-on for Blender. | none |
 | [blosm#498](https://github.com/vvoovv/blosm/issues/498) | Issue | 2026-09-30 | A curated list of public 3D Tiles data sets. Used as a source of [sample data](/docs/guide/planning/sample-data). | none |
@@ -331,7 +428,7 @@ Happy to open a PR with a small test tileset if you think it's worth it.
 Things seen while working that may deserve a report. Nothing is written for them.
 
 <details>
-<summary>Nine items</summary>
+<summary>Eight items</summary>
 
 | Item | Where it would go | What was seen |
 | --- | --- | --- |
@@ -342,7 +439,6 @@ Things seen while working that may deserve a report. Nothing is written for them
 | `CameraTransition` and `controls.enabled` | 3DTilesRendererJS | It sets `controls.enabled` back on every frame, which broke gizmo drags here. |
 | Attenuated per-tile point size | 3DTilesRendererJS | A follow-up to #1792. Only one line in the PR description so far. |
 | Brotli and LAZ Potree nodes | 3DTilesRendererJS | The two Potree cases the loader refuses. Also: which part of the COPC plugin belongs upstream. |
-| Padded accessors in the GLB writer | glTF-Transform | Extend #1877, or a follow-up, for accessors with padding (intensity, classification), and a small `byteLength` fix. |
 | Tangent-plane wording for `3DTILES_georeference` | [CesiumGS/glTF](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0), branch `3d-tiles-2.0` | This project's adapters already implement the east-north-up frame in code. See [future work](/docs/guide/todo-future-work). |
 
 </details>

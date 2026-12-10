@@ -15,3 +15,23 @@ html > body[data-scroll-locked] {
 summary {
   cursor: pointer;
 }
+
+/* The aggregate-sets Sankey (components/aggregate-sets-sankey.tsx): strong enough on white, softer on dark. */
+.sankey {
+  --sk-open: #0d9488;
+  --sk-nonopen: #d97706;
+  --sk-extra: #7c3aed;
+  --sk-world: #475569;
+  --sk-band: 0.38;
+  --sk-band-hover: 0.6;
+  --sk-band-dim: 0.1;
+}
+.dark .sankey {
+  --sk-open: #2dd4bf;
+  --sk-nonopen: #fbbf24;
+  --sk-extra: #a78bfa;
+  --sk-world: #94a3b8;
+  --sk-band: 0.3;
+  --sk-band-hover: 0.5;
+  --sk-band-dim: 0.07;
+}

@@ -16,6 +16,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   on this machine.
 - **Desktop: with Roofer chosen, the input field asks for a LiDAR point cloud** (a LAS or LAZ file, or a folder of them).
 
+### Docs — 2026-12-10 (Sankey reworked, formats summary, nav)
+- **The aggregate-sets Sankey now reads from the biggest set down.** `world-all` splits into `world-small` (< 50 km),
+  `world-large` (≥ 50 km) and `flai` (national LiDAR programmes). Each half sends its open and non-open shares on, then
+  thematic groups (the sections of the Sources tables), then the sets. `esri-sites` and `esri-3d` are drawn as one Esri
+  leaf. `aerometrex` is folded into `vendor-meshes`, split by vendor: ArcGIS Online / Esri 2,012, Skyline 212,
+  Construkted Reality 28, Aerometrex 11, Pix4D 10, others 38. `scripts/aggregate-sets-flow.mjs` checks that every node
+  and every column adds up (9,520). The diagram is drawn at the box's real width, scrolls on a phone, and its bands
+  are stronger in light mode.
+- **Supported formats opens with a summary table:** point clouds, meshes, Gaussian splats, 3D Tiles input and output,
+  each format linked to its row and to its own page where there is one.
+- **Aggregate sources moved out of the Guide group**, to the top of the sidebar above Finding public photomeshes. Its
+  URL is unchanged.
+- **Upstream threads:** the two glTF-Transform drafts (typed-array writes after #1877, weld on 4-byte words) are on the
+  page in full; states re-read on 2026-12-10.
+
 ### Changed — 2026-12-10 (glTF-Transform patch trimmed to what goes upstream)
 - **The glTF-Transform writer patch keeps only the two changes meant for upstream:** a lone unpadded attribute copied
   whole (glTF-Transform#1877) and typed-array writes for padded and interleaved attributes (the follow-up pull request).
