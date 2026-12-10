@@ -8,6 +8,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 (desktop: update toast, tool list)
+- **Desktop: the update toast says how long is left.** While the update downloads: the percentage, the megabytes and
+  the seconds left, from a speed smoothed over the last few seconds ("—" until there are enough measures). Electrobun
+  2.0.8 reports nothing while it reads the installed app before the download and checks the new one after it: the
+  bar slides then, with the step's name and how long it has run.
+- **Desktop: *Restart and install* sits under the toast's text**, not beside it.
+- **Desktop: the tool list's groups fold.** A click on a group's name, or Enter or Space on it, folds or opens it; a
+  chevron shows which. The group of the chosen tool stays open, a search looks in every group, and the folds are kept
+  on this machine.
+- **Desktop: with Roofer chosen, the input field asks for a LiDAR point cloud** (a LAS or LAZ file, or a folder of them).
+
 ### Changed — 2026-12-10 (glTF-Transform patch trimmed to what goes upstream)
 - **The glTF-Transform writer patch keeps only the two changes meant for upstream:** a lone unpadded attribute copied
   whole (glTF-Transform#1877) and typed-array writes for padded and interleaved attributes (the follow-up pull request).

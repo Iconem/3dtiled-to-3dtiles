@@ -29,6 +29,7 @@ import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
 import { focusRunningInstance } from "./single-instance";
 import { watchStage } from "./update-progress";
+import { createEtaEstimator } from "../shared/update-eta";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
 const STATIC_PORTS = [3041, 3042, 3043];
@@ -564,7 +565,14 @@ async function checkForUpdate() {
 		}
 		const version = info.version ?? "", hash = info.hash ?? null;
 		if (!info.updateReady) {
-			update = { state: "downloading", version, hash, step: "preparing" };
+			// `since`: when the step began, for the steps with nothing to measure. `eta`: seconds left, smoothed (update-eta.ts).
+			const eta = createEtaEstimator();
+			let step: NonNullable<UpdateStatus["step"]> = "preparing", stepAt = Date.now();
+			const show = (s: Omit<UpdateStatus, "state" | "version" | "hash" | "since">) => {
+				if (s.step !== step) { step = s.step ?? step; stepAt = Date.now(); }
+				update = { state: "downloading", version, hash, since: stepAt, ...s };
+			};
+			show({ step: "preparing" });
 			// Electrobun's native updater (2.0.8) sends no byte count, only that the download started and, much later,
 			// that it ended: the progress is read from the folder its helper unpacks into (update-progress.ts), against
 			// the tar size the release publishes. The archive's own size, from a HEAD, is what the toast counts in.
@@ -590,16 +598,19 @@ async function checkForUpdate() {
 				total: () => tarSize,
 				onChange: (p) => {
 					if (events || update.state !== "downloading") return;
-					if (p.step !== "downloading") { update = { state: "downloading", version, hash, step: p.step }; return; }
+					if (p.step !== "downloading") { show({ step: p.step }); return; }
 					// megabytes of the download where its size is known (a share of it, as the archive is unpacked while it
 					// arrives), of the unpacked tar otherwise
 					const shown = p.fraction != null && archiveSize ? archiveSize : tarSize;
-					update = {
-						state: "downloading", version, hash, step: "downloading",
+					const done = p.fraction != null && shown ? p.fraction * shown : p.staged;
+					const left = eta.push(done, shown);
+					show({
+						step: "downloading",
 						...(p.fraction != null ? { progress: p.fraction * 100 } : {}),
-						done: p.fraction != null && shown ? p.fraction * shown : p.staged,
+						done,
 						...(shown ? { bytes: shown } : {}),
-					};
+						...(left != null ? { eta: left } : {}),
+					});
 				},
 			});
 			Updater.onStatusChange((e) => {
@@ -607,9 +618,10 @@ async function checkForUpdate() {
 				if (e.status === "download-progress" && typeof e.details?.progress === "number") {
 					events = true;
 					stopWatch();
-					update = { state: "downloading", version, hash, step: "downloading", progress: e.details.progress, done: e.details.bytesDownloaded, bytes: e.details.totalBytes };
+					const left = typeof e.details.bytesDownloaded === "number" ? eta.push(e.details.bytesDownloaded, e.details.totalBytes) : null;
+					show({ step: "downloading", progress: e.details.progress, done: e.details.bytesDownloaded, bytes: e.details.totalBytes, ...(left != null ? { eta: left } : {}) });
 				} else if (e.status === "decompressing" || e.status === "applying-patch" || e.status === "patch-applied") {
-					update = { state: "downloading", version, hash, step: "verifying" };
+					show({ step: "verifying" });
 				}
 			});
 			try { await Updater.downloadUpdate(); } finally { stopWatch(); Updater.onStatusChange(null); }

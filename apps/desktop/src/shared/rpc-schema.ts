@@ -78,6 +78,10 @@ export interface UpdateStatus {
   /** Bytes so far and in all, in the same unit (the download's where its size is known). */
   done?: number;
   bytes?: number;
+  /** Seconds left on the download, from a smoothed speed; absent until a few measures exist. */
+  eta?: number;
+  /** When the current step began (ms since epoch), to show how long a step with nothing to measure has run. */
+  since?: number;
   message?: string;
 }
 

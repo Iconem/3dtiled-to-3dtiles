@@ -16,6 +16,12 @@
  * while anything inside it is open, and the helper's rename of the stage must not meet one of these reads. Past that
  * point the step is `verifying` (the helper re-reads and hashes the whole tree), with nothing to measure.
  * Where the total is not known, the walk stops as soon as the folder stops growing, for the same reason.
+ *
+ * The two steps with nothing to measure (electrobun#642): `preparing`, about 20 s on this app before the stage appears,
+ * is the helper rebuilding the installed app's tar in memory as a patch base (prepare_update.zig `patchChain` ->
+ * `baseline`, `snapshot` -> archive_recipe.zig `reconstruct`, every file read and SHA-256 hashed) before it even asks
+ * whether a patch exists; `verifying`, about 22 s after the last file lands, is `stageIdentityAt` -> `verifyTree`
+ * reading and hashing the whole new tree again. Neither writes anything that grows, and the core sends no event.
  */
 
 export type UpdateStep = "preparing" | "downloading" | "verifying";

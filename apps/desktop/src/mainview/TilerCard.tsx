@@ -19,7 +19,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { StarIcon } from 'lucide-react';
+import { ChevronRightIcon, StarIcon } from 'lucide-react';
 import { Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSearch, ComboboxTrigger } from '@/components/ui/combobox';
 import { cn } from '@/lib/utils';
 import type { AppModel } from './App';
@@ -74,6 +74,15 @@ const extOf = (src: string) => (/\.copc\.laz$/i.test(src) ? 'copc.laz' : (src.sp
 const nameOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const quote = (a: string) => (/[\s"]/.test(a) ? `"${a}"` : a);
 /** Where a run writes unless told otherwise: a folder next to the input, named after it and the tool. */
+/** A group's name in the tool list: an entry of the list itself, so the arrow keys reach it and Enter or Space folds it. */
+type GroupHead = { head: true; id: string; name: string; count: number; open: boolean; locked: boolean };
+type ToolEntry = Tool | GroupHead;
+const isHead = (t: ToolEntry | null | undefined): t is GroupHead => !!t && 'head' in t;
+const toolLabel = (t: Tool) => `${t.name} ${t.output.label} ${KINDS[t.kind]} ${onlyFor(t) ?? ''}`;
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** The search of the tool list: every word typed is in the tool's label. */
+const matches = (t: Tool, q: string) => { const l = fold(toolLabel(t)); return fold(q).split(/\s+/).filter(Boolean).every((w) => l.includes(w)); };
+
 function defaultOutDir(src: string, toolId: string): string {
   if (!src || /^[a-z][a-z0-9+.-]*:\/\//i.test(src)) return '';
   const clean = src.replace(/[\\/]+$/, ''), cut = Math.max(clean.lastIndexOf('\\'), clean.lastIndexOf('/'));
@@ -84,6 +93,8 @@ function defaultOutDir(src: string, toolId: string): string {
 const SOURCES: Record<string, string> = { bundled: 'ships with this app', downloaded: 'downloaded by this app', built: 'built from source by this app', path: 'found on PATH', qgis: 'found in a QGIS install', pixi: 'found in pixi', env: 'set by an environment variable' };
 
 const THREADS_KEY = '3dtiled-desktop-tiler-threads';
+/** The tool groups folded in the tool list, by name (a JSON array), kept per machine. */
+const FOLDED_KEY = '3dtiled-desktop-tiler-folded-groups';
 /** The shared thread count in a tool's values, within the tool's range ('' leaves a tool's own default). */
 function withThreads(tool: Tool | null, values: Record<string, string | boolean>, threads: string | undefined) {
   if (!tool || threads === undefined) return values;
@@ -150,6 +161,14 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   // One thread count for every tool (undefined: each tool's default; '': the tool decides), kept for the next time.
   const [threads, setThreadsState] = useState<string | undefined>(() => { try { return localStorage.getItem(THREADS_KEY) ?? undefined; } catch { return undefined; } });
   const setThreads = (t: string) => { setThreadsState(t); try { localStorage.setItem(THREADS_KEY, t); } catch { /* this session only */ } };
+  // The tool list's groups fold by a click on their name; the fold is kept for the next time.
+  const [folded, setFolded] = useState<string[]>(() => { try { const f = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]'); return Array.isArray(f) ? f : []; } catch { return []; } });
+  const toggleGroup = (g: string) => setFolded((f) => {
+    const next = f.includes(g) ? f.filter((x) => x !== g) : [...f, g];
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* this session only */ }
+    return next;
+  });
+  const [toolQuery, setToolQuery] = useState('');
   const [cores, setCores] = useState(() => navigator.hardwareConcurrency || 8);
   useEffect(() => { pickerRpc?.request.machineInfo({}).then((m) => m?.threads && setCores(m.threads)).catch(() => {}); }, []);
 
@@ -204,7 +223,17 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const ready = (t: Tool) => t.found.status === 'ready';
   const tool = offered.find((t) => t.id === toolId) ?? (src ? fitting.find((t) => t.favorite && ready(t)) ?? fitting.find(ready) ?? fitting[0] : null) ?? null;
   const groups = useMemo(() => (Object.keys(TILER_GROUPS) as Tool['kind'][])
-    .map((k) => ({ value: TILER_GROUPS[k], items: offered.filter((t) => t.kind === k) })).filter((g) => g.items.length), [offered]);
+    .map((k) => ({ value: TILER_GROUPS[k], tools: offered.filter((t) => t.kind === k) })).filter((g) => g.tools.length), [offered]);
+  // What the list shows: each group starts with its name, an entry that folds it (the chosen tool's group stays open).
+  // A search shows the matching tools of every group, without the names.
+  const chosenGroup = tool ? TILER_GROUPS[tool.kind] : null;
+  const shownGroups = useMemo(() => groups.map((g): { value: string; items: ToolEntry[] } => {
+    if (toolQuery.trim()) return { value: g.value, items: g.tools.filter((t) => matches(t, toolQuery)) };
+    const locked = g.value === chosenGroup, open = locked || !folded.includes(g.value);
+    const head: GroupHead = { head: true, id: `group:${g.value}`, name: g.value, count: g.tools.length, open, locked };
+    return { value: g.value, items: [head, ...(open ? g.tools : [])] };
+  }).filter((g) => g.items.length), [groups, folded, chosenGroup, toolQuery]);
+  const highlighted = useRef<ToolEntry | undefined>(undefined);
   useEffect(() => { if (tool && tool.id !== toolId) setToolId(tool.id); }, [tool, toolId]);
   const vals = { ...withThreads(tool, (tool && values[tool.id]) || {}, threads) };
   // the input CRS follows from tool to tool: EPSG:2154 typed for untwine is still there for PotreeConverter 1.7
@@ -430,7 +459,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
         </Info>
       </div>
       <UrlBar>
-        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder="Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db" className="flex-1" />
+        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder={tool?.id === 'roofer' ? 'LiDAR point cloud: a LAS or LAZ file, or a folder of them' : 'Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db'} className="flex-1" />
         {host && <>
           <Tip text="Pick a raw file: a point cloud, a mesh, vectors or splats"><Button id="tiler-browse-file" disabled={running} onClick={() => browseIn(false)}>File…</Button></Tip>
           <Tip text="Pick a folder of raw files: LAS or LAZ files, an OSGB tree, meshes"><Button id="tiler-browse-dir" disabled={running} onClick={() => browseIn(true)}>Folder…</Button></Tip>
@@ -446,8 +475,10 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
             {src && tool && <Chip id="tiler-input" data-dir={known?.input.dir ? 'true' : 'false'} data-ply={known?.input.ply ?? ''}>Input: {what}</Chip>}
           </div>
           <div className="mt-1.5 flex items-center gap-2">
-            <Combobox items={groups} value={tool} onValueChange={(t) => { if (t) setToolId((t as Tool).id); }}
-              itemToStringLabel={(t: Tool) => `${t.name} ${t.output.label} ${KINDS[t.kind]} ${onlyFor(t) ?? ''}`} isItemEqualToValue={(x: Tool, y: Tool) => x?.id === y?.id} disabled={running || !offered.length}>
+            <Combobox<ToolEntry> items={shownGroups} filteredItems={shownGroups} value={tool} onValueChange={(t) => { if (t && !isHead(t)) setToolId(t.id); }}
+              onInputValueChange={(q) => setToolQuery(q)} onOpenChange={(o) => { if (!o) setToolQuery(''); }}
+              onItemHighlighted={(t) => { highlighted.current = t; }}
+              itemToStringLabel={(t: ToolEntry) => (isHead(t) ? t.name : toolLabel(t))} isItemEqualToValue={(x: ToolEntry, y: ToolEntry) => x?.id === y?.id} disabled={running || !offered.length}>
               <ComboboxTrigger id="tiler-tool" data-value={tool?.id ?? ''} aria-label="Tool" className="min-w-0 flex-1">
                 {tool
                   ? <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -461,14 +492,30 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
                   : <span className="text-muted-foreground">{offered.length ? `Choose one of ${offered.length} tools` : 'No tool takes this input'}</span>}
               </ComboboxTrigger>
               <ComboboxContent>
-                <ComboboxSearch id="tiler-tool-search" placeholder="Search: a tool, an output format…" />
-                <ComboboxEmpty>No tool matches.</ComboboxEmpty>
+                <ComboboxSearch id="tiler-tool-search" placeholder="Search: a tool, an output format…"
+                  onKeyDown={(e) => {
+                    // a group's name is highlighted: Enter or Space folds the group, and the list stays open
+                    const h = highlighted.current;
+                    if (!isHead(h) || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    e.preventBaseUIHandler();
+                    if (!h.locked) toggleGroup(h.name);
+                  }} />
+                <ComboboxEmpty>{toolQuery.trim() ? 'No tool matches.' : null}</ComboboxEmpty>
                 <ComboboxList className="max-h-[min(27rem,calc(var(--available-height)-2.5rem))]">
-                  {(group: { value: string; items: Tool[] }) => (
-                    <ComboboxGroup key={group.value} items={group.items}>
-                      <ComboboxLabel>{group.value}</ComboboxLabel>
+                  {(group: { value: string; items: ToolEntry[] }) => (
+                    <ComboboxGroup key={group.value} items={group.items} aria-label={group.value}>
+                      {toolQuery.trim() && <ComboboxLabel>{group.value}</ComboboxLabel>}
                       <ComboboxCollection>
-                        {(t: Tool) => (
+                        {(t: ToolEntry) => isHead(t) ? (
+                          <ComboboxItem key={t.id} value={t} data-group={t.name} aria-expanded={t.open} title={t.locked ? 'Holds the chosen tool' : undefined}
+                            onClick={(e) => { e.preventBaseUIHandler(); if (!t.locked) toggleGroup(t.name); }}
+                            className={cn('gap-1 text-xs text-muted-foreground', !t.locked && 'cursor-pointer data-highlighted:text-foreground')}>
+                            <ChevronRightIcon aria-hidden className={cn('size-3.5 flex-none transition-transform duration-150', t.open && 'rotate-90', t.locked && 'opacity-40')} />
+                            <span className="truncate">{t.name}</span>
+                            {!t.open && <span className="ml-auto flex-none tabular-nums">{t.count}</span>}
+                          </ComboboxItem>
+                        ) : (
                           <ComboboxItem key={t.id} value={t} data-tool={t.id} data-favorite={t.favorite || undefined}>
                             {t.favorite ? <StarIcon aria-label="Favourite" className="size-3.5 flex-none fill-current text-foreground" /> : <span className="size-3.5 flex-none" />}
                             <span className="truncate font-medium">{t.name}</span>

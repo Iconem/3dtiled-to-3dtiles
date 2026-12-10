@@ -41,6 +41,7 @@ import { SharedSetsFolder } from './AggregateSets';
 import { advancedParams, buildUrlFrom, EMPTY_FORM, nameFor, previewUrl, typeOfFormat, viewerLink } from './urls';
 import type { Kind } from './components/bits';
 import type { UpdateStatus } from '../shared/rpc-schema';
+import { createEtaEstimator, formatSeconds } from '../shared/update-eta';
 
 export type Renderer = 'cesium' | '3dtrjs';
 
@@ -101,16 +102,26 @@ const TAB_LABELS = { stream: 'Stream live', export: 'Export', tile: 'Tile raw in
 
 /**
  * The body of the "Update available" toast: a bar that always moves. It fills with the percentage while the download
- * is measured, and slides while there is nothing to measure (before the first bytes, and while the updater verifies).
+ * is measured, with the megabytes and the time left (a smoothed speed, "—" until a few measures exist). Electrobun
+ * reports nothing while it reads the installed app (before the download) and checks the new one (after it): the bar
+ * slides then, with the step's name and how long it has run.
  */
-function UpdateProgress({ name, step, progress, done, bytes }: Pick<UpdateStatus, 'step' | 'progress' | 'done' | 'bytes'> & { name: string }) {
-  const pct = step !== 'downloading' || progress == null ? null : Math.max(0, Math.min(100, progress));
+const STEP_LABEL = { preparing: 'Reading the installed app', verifying: 'Checking the download' } as const;
+export function UpdateProgress({ name, step, progress, done, bytes, eta, since }: Pick<UpdateStatus, 'step' | 'progress' | 'done' | 'bytes' | 'eta' | 'since'> & { name: string }) {
+  const measured = step === 'downloading' && (progress != null || done != null);
+  const pct = step === 'downloading' && progress != null ? Math.max(0, Math.min(100, progress)) : null;
   const mb = (n: number) => Math.round(n / 1e6);
-  const amount = step !== 'downloading' || done == null ? '' : bytes ? `${mb(done)} / ${mb(bytes)} MB` : `${mb(done)} MB`;
-  const label = step === 'verifying' ? 'Verifying…' : pct != null ? [`${Math.round(pct)}%`, amount].filter(Boolean).join(' · ') : amount || 'Preparing…';
+  let label: string;
+  if (measured) {
+    const amount = done == null ? '' : bytes ? `${mb(done)} / ${mb(bytes)} MB` : `${mb(done)} MB`;
+    label = [pct != null && `${Math.round(pct)}%`, amount, `${eta != null ? formatSeconds(eta) : '—'} left`].filter(Boolean).join(' · ');
+  } else {
+    const elapsed = since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : null;
+    label = `${STEP_LABEL[step === 'verifying' ? 'verifying' : 'preparing']}…${elapsed != null && elapsed >= 2 ? ` ${elapsed} s` : ''}`;
+  }
   return (
     <div id="update-progress" data-step={step ?? 'preparing'} className="min-w-0 space-y-1.5">
-      <p className="m-0">{name} is downloading.</p>
+      <p className="m-0">{name} is {step === 'verifying' ? 'almost ready' : 'downloading'}.</p>
       <ProgressPrimitive.Root value={pct} aria-label="Update download" className="w-full">
         <ProgressPrimitive.Track className="h-1.5 overflow-hidden rounded-full bg-muted">
           <ProgressPrimitive.Indicator className={cn('h-full rounded-full bg-primary transition-[width] duration-700 ease-linear', pct == null && 'progress-indeterminate')} />
@@ -119,6 +130,39 @@ function UpdateProgress({ name, step, progress, done, bytes }: Pick<UpdateStatus
       <p className="m-0 font-mono text-[11px] tabular-nums">{label}</p>
     </div>
   );
+}
+
+/** The body of the "Update downloaded" toast: the text, and the button under it (Sonner puts its action to the right). */
+function UpdateReady({ name, onRestart }: { name: string; onRestart: () => void }) {
+  return (
+    <div id="update-ready" className="min-w-0 space-y-2">
+      <p className="m-0">{name} is ready. Restart to install it (about a minute, the app opens again by itself), or later from the button at the top.</p>
+      <Button id="update-restart" variant="default" size="sm" onClick={onRestart}>Restart and install</Button>
+    </div>
+  );
+}
+
+/**
+ * A made-up update for `?fake-update` in `vite` dev: preparing, a 204 MB download at an uneven speed, measured every
+ * second or so like the host does, verifying, then ready. The time left runs through the host's estimator.
+ */
+function fakeUpdateSource() {
+  const t0 = Date.now(), total = 204e6, eta = createEtaEstimator();
+  let done = 0, last = t0, measured = 0;
+  return (): UpdateStatus => {
+    const now = Date.now(), t = (now - t0) / 1000, base = { state: 'downloading' as const, version: '0.1.0', hash: 'fake0000' };
+    if (t < 5) return { ...base, step: 'preparing', since: t0 };
+    if (done < total) {
+      // the disk is walked about once a second, so the bytes move in steps; the speed wanders around 6 MB/s
+      if (!measured) last = measured = now;
+      if (now - measured > 900) { done = Math.min(total, done + ((now - last) / 1000) * (6e6 + 3e6 * Math.sin(t / 3) + 2e6 * (Math.random() - 0.5))); last = measured = now; }
+      const left = eta.push(done, total, now);
+      return { ...base, step: 'downloading', since: t0 + 5000, progress: (done / total) * 100, done, bytes: total, ...(left != null ? { eta: left } : {}) };
+    }
+    const v = last;
+    if (now - v < 6000) return { ...base, step: 'verifying', since: v };
+    return { ...base, state: 'ready' };
+  };
 }
 
 export function App() {
@@ -248,12 +292,14 @@ export function App() {
     followUpdate.current?.(true);
   }, [checkingUpdate]);
   useEffect(() => {
-    if (!pickerAvailable()) return;
+    // `vite` dev only, in a browser: `?fake-update` plays a made-up update, to look at the toasts
+    const fake = (import.meta as { env?: { DEV?: boolean } }).env?.DEV && !pickerAvailable() && new URLSearchParams(location.search).has('fake-update') ? fakeUpdateSource() : null;
+    if (!pickerAvailable() && !fake) return;
     let stop = false, timer: ReturnType<typeof setTimeout> | undefined;
     let misses = 0, manual = false;
     const poll = async () => {
       // A request can time out (the RPC answers within 1 s, and the host is busy unpacking a download): ask again.
-      const s = await pickerRpc!.request.updateStatus({}).catch(() => null);
+      const s = fake ? fake() : await pickerRpc!.request.updateStatus({}).catch(() => null);
       if (stop) return;
       if (!s) { if (++misses < 600) timer = setTimeout(poll, 3000); return; }
       const name = s.version ? `3D Tiled ${buildLabel(s.version, s.hash)}` : 'A new 3D Tiled build';
@@ -262,13 +308,12 @@ export function App() {
       if (manual && s.state === 'none') { manual = false; toast.success('3D Tiled is up to date', { id: 'update', duration: 4000 }); return; }
       if (manual && s.state === 'error' && !s.version) { manual = false; toast.error('Could not look for an update', { id: 'update', description: s.message, duration: 8000 }); return; }
       if (s.state === 'downloading') {
-        toast('Update available', { id: 'update', description: <UpdateProgress name={name} step={s.step} progress={s.progress} done={s.done} bytes={s.bytes} />, duration: Infinity, closeButton: true });
+        toast('Update available', { id: 'update', description: <UpdateProgress name={name} step={s.step} progress={s.progress} done={s.done} bytes={s.bytes} eta={s.eta} since={s.since} />, duration: Infinity, closeButton: true });
       } else if (s.state === 'ready') {
         setUpdate({ title: `Restart into ${name}`, applying: false });
         toast('Update downloaded', {
           id: 'update', duration: Infinity, closeButton: true,
-          description: `${name} is ready. Restart and install now (about a minute, the app opens again by itself), or later from the button at the top.`,
-          action: { label: 'Restart and install', onClick: applyUpdate },
+          description: <UpdateReady name={name} onRestart={applyUpdate} />,
         });
         return;
       } else if (s.state === 'error') {
