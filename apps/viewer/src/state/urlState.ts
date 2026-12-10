@@ -38,6 +38,9 @@ const urlStateParsers = {
   preset: parseAsString.withDefault(''),
   // 3DTRjs only: mosaic leaves in their source format (Potree via PotreePlugin) instead of /stream.
   native: parseAsBoolean.withDefault(true),
+  // 3DTRjs only: the map's projection. `3857`: a flat Web Mercator map (3d-tiles-renderer's projected surfaces) with the
+  // tileset laid on it; unset: the globe.
+  projection: parseAsStringEnum<'globe' | '3857'>(['globe', '3857']).withDefault('globe'),
   // COPC on /stream (also every COPC child of a mosaic): points on the ellipsoid (proj4 → ECEF per
   // tile grid) instead of the tangent plane. auto = on past a 20 km extent.
   curved: parseAsStringEnum<'auto' | 'on' | 'off'>(['auto', 'on', 'off']).withDefault('auto'),

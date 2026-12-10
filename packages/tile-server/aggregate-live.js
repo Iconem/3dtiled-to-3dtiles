@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
-import { datasetGroundSamples, offsetFromSamples } from '../core/dataset-ground.js';
+import { datasetGroundSamples, offsetFromSamples, sceneOffsetFromSamples } from '../core/dataset-ground.js';
 import { sampleTerrain, TERRAINS } from '../core/terrain.js';
 import { llhToEcef, ecefToLlh, placementParam, httpStatusOf, geRuleParam } from '../core/index.js';
 import { vpcSet, sniffParam, planOverview, overviewParam, leafErrorParam } from './vpc-live.js';
@@ -563,11 +563,15 @@ const BV_MODES = ['cell', 'sphere', 'region', 'box'];
 const DEFAULT_BV = 'cell';
 
 /**
- * &snap=<terrain> — put each dataset on the ground, separately. The offset comes from the dataset's
- * own top geometry (core/dataset-ground.js: 8×8 bins, 10th-percentile heights) against open terrain
- * (core/terrain.js), and is applied as the leaf tile's `transform`: a translation along the local up,
- * which chains into the external tileset below it. The leaf's bounding sphere stays as it is — it is
- * expressed in the leaf's own (translated) frame. Cached per dataset like the child roots.
+ * &snap=<terrain> — put each dataset on the ground. The offset comes from the dataset's own top geometry
+ * (core/dataset-ground.js: 8×8 bins, each read from below and from above; the median over the bins where the two
+ * agree, open ground) against open terrain (core/terrain.js), and is applied as the leaf tile's `transform`: a
+ * translation along the local up, which chains into the external tileset below it. The leaf's bounding sphere stays
+ * as it is — it is expressed in the leaf's own (translated) frame. Cached per dataset like the child roots.
+ *
+ * The datasets of one platform scene (`group`, scene:<id>) move together, by ONE offset measured over all their
+ * bins (sceneOffsetFromSamples): they were registered together, and separate offsets slid the pieces of one site
+ * up and down against each other (a facade scan 2 m under the drone survey of its square).
  */
 const FETCH_CONCURRENCY = 16;   // why 16: see pooledSettled below
 const snapSamples = ttlCache((url) => datasetGroundSamples(url));   // per dataset, whatever the terrain
@@ -582,13 +586,42 @@ async function withSampleSlot(fn) {
   if (sampleSlots.free > 0) sampleSlots.free--; else await new Promise((go) => sampleSlots.waiting.push(go));
   try { return await fn(); } finally { const next = sampleSlots.waiting.shift(); if (next) next(); else sampleSlots.free++; }
 }
-const snapOffset = ttlCache(async (key) => {
+// The bins of a dataset and the terrain under them, per terrain: a scene's offset is measured over its datasets' bins
+// together. Kept on disk like the offsets (64 bins a dataset).
+const snapMeasure = ttlCache(async (key) => {
   const { url, terrain, ttlMs } = JSON.parse(key);
   const samples = await withSampleSlot(() => snapSamples(url, ttlMs));
   if (!samples) return null;
   const heights = await Promise.all(samples.map((s) => sampleTerrain(terrain, s.lon, s.lat)));
-  return offsetFromSamples(samples, heights);
-}, { persist: 'snap-offsets.json' });
+  return { samples, heights };
+}, { persist: 'snap-measures.json' });
+const snapOffset = ttlCache(async (key) => {
+  const { ttlMs } = JSON.parse(key);
+  const m = await snapMeasure(key, ttlMs);
+  return m ? offsetFromSamples(m.samples, m.heights) : null;
+}, { persist: 'snap-offsets-v2.json' });
+
+/** The leaf's local up at its sphere centre, and how far its placement transform already moved it along it. */
+function leafLift(c) {
+  const [x, y, z] = c.boundingVolume.sphere;
+  const n = Math.hypot(x, y, z);
+  const [lon, lat] = ecefToLlh(x, y, z);
+  const lo = lon * Math.PI / 180, la = lat * Math.PI / 180;
+  const up = n ? [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)] : [0, 0, 0];
+  const P = c.transform;
+  const lift = P ? up[0] * (P[0]*x + P[4]*y + P[8]*z + P[12] - x) + up[1] * (P[1]*x + P[5]*y + P[9]*z + P[13] - y) + up[2] * (P[2]*x + P[6]*y + P[10]*z + P[14] - z) : 0;
+  return { up, lift };
+}
+
+/** Bins read where the leaf is: their centre within the leaf's sphere (plus 1 km), else they belong to no scene. */
+function binsInLeaf(c, samples) {
+  if (!samples?.length) return false;
+  const [x, y, z, r] = c.boundingVolume.sphere;
+  let lon = 0, lat = 0, h = 0;
+  for (const s of samples) { lon += s.lon; lat += s.lat; h += s.h; }
+  const [px, py, pz] = llhToEcef(lon / samples.length, lat / samples.length, h / samples.length);
+  return Math.hypot(px - x, py - y, pz - z) <= r + 1000;
+}
 
 /**
  * GET /aggregate/snap.ndjson?<same query as the snapped mosaic> — the offsets of &snap=, one line per
@@ -908,7 +941,7 @@ const groupGe = (max) => (Number.isFinite(max * 2) ? max * 2 : Number.MAX_VALUE)
 /** A child sphere larger than this (the Earth's diameter, in metres) is broken data, not a dataset. */
 export const MAX_CHILD_RADIUS = 2 * 6378137;
 
-export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null, placements = {} } = {}) {
+export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_MS, bv = DEFAULT_BV, labels = {}, snap = null, native = false, known = {}, title = null, placements = {}, sceneGroups = {} } = {}) {
   // Timings are part of the output because they are the whole cost story of a mosaic: fetching every
   // child root dominates a cold build by orders of magnitude, while the tree itself takes milliseconds.
   const t0 = performance.now();
@@ -1002,23 +1035,38 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   }
 
   if (snap) {
-    const offsets = await pooledSettled(children, (c) => snapOffset(JSON.stringify({ url: c.content.uri, terrain: snap, ttlMs }), ttlMs), SNAP_CONCURRENCY);
+    const keyOf = (c) => JSON.stringify({ url: c.content.uri, terrain: snap, ttlMs });
+    const measures = await pooledSettled(children, (c) => snapMeasure(keyOf(c), ttlMs), SNAP_CONCURRENCY);
+    const lifts = children.map(leafLift);
+    // one offset per scene: the datasets of a group whose bins were read where they stand, measured together
+    const sceneOf = new Map();
+    const byGroup = new Map();
     children.forEach((c, i) => {
-      const r = offsets[i].status === 'fulfilled' ? offsets[i].value : null;
+      const g = sceneGroups[c.content.uri];
+      const m = measures[i].status === 'fulfilled' ? measures[i].value : null;
+      if (!g || !m || !binsInLeaf(c, m.samples)) return;
+      if (!byGroup.has(g)) byGroup.set(g, []);
+      byGroup.get(g).push(i);
+    });
+    for (const [g, idx] of byGroup) {
+      if (idx.length < 2) continue;
+      const r = sceneOffsetFromSamples(idx.map((i) => ({ samples: measures[i].value.samples, terrain: measures[i].value.heights, lift: lifts[i].lift })));
+      if (r) for (const i of idx) sceneOf.set(i, { ...r, group: g });
+    }
+    const offsets = await pooledSettled(children.map((c, i) => [c, i]), ([c, i]) => sceneOf.has(i) ? null : snapOffset(keyOf(c), ttlMs), SNAP_CONCURRENCY);
+    children.forEach((c, i) => {
+      const scene = sceneOf.get(i);
+      const r = scene ?? (offsets[i].status === 'fulfilled' ? offsets[i].value : null);
       if (!r) { c.extras = { ...(c.extras || {}), snap: { terrain: snap, dz: null } }; return; }
-      const [x, y, z] = c.boundingVolume.sphere;
-      const n = Math.hypot(x, y, z);
-      const [lon, lat] = ecefToLlh(x, y, z);
-      const lo = lon * Math.PI / 180, la = lat * Math.PI / 180;
-      const up = n ? [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)] : [0, 0, 0];
-      const dz = +r.dz.toFixed(2);
+      const { up, lift } = lifts[i];
       // dz was measured on the dataset as it is: on top of a placement, only what the placement has not
-      // already moved it along the up remains to do.
-      const P = c.transform;
-      const lift = P ? up[0] * (P[0]*x + P[4]*y + P[8]*z + P[12] - x) + up[1] * (P[1]*x + P[5]*y + P[9]*z + P[13] - y) + up[2] * (P[2]*x + P[6]*y + P[10]*z + P[14] - z) : 0;
+      // already moved it along the up remains to do. A scene's offset is already that remainder, for every dataset.
+      const dz = scene ? +(r.dz + lift).toFixed(2) : +r.dz.toFixed(2);
       const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, up[0] * (dz - lift), up[1] * (dz - lift), up[2] * (dz - lift), 1];
+      const P = c.transform;
       c.transform = P ? T.map((v, k) => k < 12 ? P[k] : v + P[k] - (k === 15 ? 1 : 0)) : T;
-      c.extras = { ...(c.extras || {}), snap: { terrain: snap, dz, bins: r.used, spread: +r.spread.toFixed(1) } };
+      c.extras = { ...(c.extras || {}), snap: { terrain: snap, dz, bins: r.used, spread: +r.spread.toFixed(1), by: r.by,
+        ...(scene ? { scene: { group: scene.group, datasets: scene.datasets } } : {}) } };
     });
   }
 
@@ -1277,8 +1325,8 @@ export const DEMO_SETS = {
  * single tile — and a 3D Tiles client re-requests the root more than once per session.
  */
 const aggregateCached = ttlCache(async (key) => {
-  const { urls, nest, ttlMs, bv, labels, snap, native, known, title, placements } = JSON.parse(key);
-  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known, title, placements });
+  const { urls, nest, ttlMs, bv, labels, snap, native, known, title, placements, sceneGroups } = JSON.parse(key);
+  return buildAggregate(urls, { nest, ttlMs, bv, labels, snap, native, known, title, placements, sceneGroups });
 });
 
 // ── local sets ───────────────────────────────────────────────────────────────────────────────────
@@ -1879,7 +1927,10 @@ export async function handleAggregate(req, res, u) {
     const known = ttlMs > 0 && !pointPlacement ? Object.fromEntries(items.filter((it) => it.bounds).map((it) => [it.url, it.bounds])) : {};
     // Platform alignments carried by manifest entries (shift, Google / Cesium offsets): leaf transforms.
     const placements = Object.fromEntries(items.filter((it) => it.placement).map((it) => [it.url, it.placement]));
-    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title, placements });
+    // Platform scenes (scene:<id>): a snapped mosaic moves the datasets of one scene by one offset. Only in the key of
+    // a snapped mosaic, so an unsnapped one keeps its cache entry.
+    const snapGroups = sel.snap && !isSnapStream ? Object.fromEntries(items.filter((it) => it.group).map((it) => [it.url, it.group])) : undefined;
+    key = JSON.stringify({ urls, nest, ttlMs, bv, labels, snap: isSnapStream ? null : sel.snap, native: sel.native, known, title: sel.title, placements, ...(snapGroups ? { sceneGroups: snapGroups } : {}) });
     if (isTileset && ttlMs > 0) {
       viewMemo.delete(viewKey);
       viewMemo.set(viewKey, { at: Date.now(), key, ttlMs });

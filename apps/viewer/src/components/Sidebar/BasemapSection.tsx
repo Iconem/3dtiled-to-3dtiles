@@ -24,13 +24,25 @@ export default function BasemapSection({ activeHandleRef }: { activeHandleRef: R
   const setCollisionEnabled = useViewerStore((s) => s.setCollisionEnabled);
   const terrainBehind = useViewerStore((s) => s.terrainBehind);
   const setTerrainBehind = useViewerStore((s) => s.setTerrainBehind);
-  const [url] = useUrlState();
+  const [url, setUrl] = useUrlState();
 
   useEffect(() => { activeHandleRef.current?.setBasemap(basemap); }, [basemap, activeHandleRef]);
   useEffect(() => { activeHandleRef.current?.setTerrainMode(terrainMode); }, [terrainMode, activeHandleRef]);
 
   return (
     <SidebarCollapsibleSection title="Basemap & Terrain" defaultOpen>
+      {url.renderer === '3dtrjs' && (
+        <div className="flex items-center justify-between">
+          <Label className="text-xs" title="Globe: the WGS84 ellipsoid. Flat: a Web Mercator (EPSG:3857) map, imagery and raster terrain on a plane, the tileset laid on it at the scale of its latitude. The globe tools (snap to ground, markers, crop) stay on the globe.">Map</Label>
+          <Select value={url.projection} onValueChange={(v) => setUrl({ projection: v === '3857' ? '3857' : null })}>
+            <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="globe">Globe</SelectItem>
+              <SelectItem value="3857">Flat (Web Mercator)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <Label className="text-xs">Imagery</Label>
         <Select value={basemap} onValueChange={(v) => setBasemap(v as any)}>

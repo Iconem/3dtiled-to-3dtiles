@@ -34,6 +34,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Upstream threads:** the two glTF-Transform drafts (typed-array writes after #1877, weld on 4-byte words) are on the
   page in full; states re-read on 2026-12-10.
 
+### Changed — 2026-12-10 (snap to ground: open ground, one offset per scene; middle-drag zoom; flat map)
+- **Snap to ground measures open ground, the Blender add-on's way** (Match Height to Terrain): at each point of a grid
+  over the footprint, a ray down from above and a ray up from below, against the data and against the terrain. Where top
+  and bottom agree (within 1.5 m) in both, the point is open ground; under a roof, a canopy or over a basement they do
+  not, and it is left out. The offset is the median of terrain minus data over the open points. In the 3DTRjs viewer
+  this runs on what is drawn, for everything the scene holds at once (one Z offset); before anything is drawn, or with
+  too little open ground on screen, the dataset's own top geometry is binned by the same rule (each bin's low and high
+  points) and measured again as tiles arrive. Clermont-Ferrand (CRAIG mesh): 22 open points of 22, −0.89 m.
+- **A snapped mosaic (`&snap=`) moves the datasets of one platform scene by one offset**, measured over all their bins
+  together, instead of one offset per dataset that slid the pieces of a site against each other. A dataset alone keeps
+  its own. `index.json` says which (`snap.scene: { group, datasets }`, and `snap.by`: open ground or low bins). The
+  offsets are cached under new names (`snap-measures.json`, `snap-offsets-v2.json`), so the first snapped mosaic after
+  the update measures again.
+- **Middle-drag zoom on the globe goes through the controls' own zoom** (the wheel's path), aimed at the point picked on
+  button down: GlobeControls keeps the camera's up on the globe's up and tilts as a wheel turn does, and the point stays
+  under the cursor (headless: 160 px down, 4.5 km → 3.6 km, roll 0°).
+- **Flat Web Mercator map in 3DTRjs (`projection=3857`, Map in the side panel):** imagery and the raster terrains on a
+  plane through 3d-tiles-renderer 0.5.4's projected surfaces (NASA-AMMOS/3DTilesRendererJS#1728), the tileset laid on it
+  as a block at the Mercator scale of its latitude, undistorted. The library does not reproject content tilesets yet
+  (#1704 is open), so a dataset hundreds of kilometres wide, or a mosaic, is drawn as one block; snap to ground,
+  markers, crop and the other globe tools stay on the globe.
+
 ### Changed — 2026-12-10 (glTF-Transform patch trimmed to what goes upstream)
 - **The glTF-Transform writer patch keeps only the two changes meant for upstream:** a lone unpadded attribute copied
   whole (glTF-Transform#1877) and typed-array writes for padded and interleaved attributes (the follow-up pull request).
