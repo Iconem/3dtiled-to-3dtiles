@@ -81,7 +81,7 @@ import { NativeLeavesPlugin, withNativeLeaves } from '@/lib/nativeLeaves';
 import { AddRefinePointSizePlugin } from '@/lib/addRefinePointSize';
 // Vendored from 3DTilesRendererJS master (unreleased), with local patches (size cap, child boxes).
 import { useUrlState } from '@/state/urlState';
-import { SNAP_HALF, SNAP_SAMPLES, SNAP_MIN_HITS } from '@/lib/snapToGround';
+import { SNAP_HALF, SNAP_SAMPLES, SNAP_MIN_HITS, OPEN_THIN_M, OPEN_SHARE } from '@/lib/snapToGround';
 import { isAggregateUrl, type DatasetMarker } from '@/lib/aggregate';
 import DatasetTooltip, { type TooltipChannel } from './DatasetTooltip';
 import ThreeDatasetMarkers, { datasetsInView3d, type LoadedDatasets } from './ThreeDatasetMarkers';
@@ -1485,6 +1485,29 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       if (controls?.getPivotPoint) { const p = new THREE.Vector3(); controls.getPivotPoint(p); return p; }
       return camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100));
     }
+    // While a middle drag lasts, the controls' zoom point and direction come from the pivot, not from the cursor (which
+    // moves up and down during the drag) nor from a fresh raycast (the controls drop their zoom point at every update
+    // and whenever a tile loads). Their own methods are put back on release.
+    let patched: any = null;
+    let saved: { point: any; dir: any } | null = null;
+    function steerControlsZoom(on: boolean) {
+      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; }
+      patched = null; saved = null;
+      const c = controlsRef.current;
+      if (!on || !c?.isEnvironmentControls) return;
+      patched = c;
+      saved = { point: c._updateZoomPoint, dir: c._updateZoomDirection };
+      c._updateZoomDirection = function (this: any) {
+        this.zoomDirection.subVectors(pivot, this.camera.position).normalize();
+        this.zoomDirectionSet = true;
+      };
+      c._updateZoomPoint = function (this: any) {
+        this.zoomPoint.copy(pivot);
+        this.zoomPointSet = true;
+        this._zoomPointWasSet = true;                                     // getPivotPoint() answers the pivot too
+        return true;
+      };
+    }
     function onPointerDown(e: PointerEvent) {
       if (e.button !== 1) return;
       dragging = true; lastY = e.clientY;
@@ -1492,6 +1515,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
       // which re-aims the camera at .target: the view would jump to centre the point.)
       if (!controlsRef.current?.target) setControlsPivot(pivot);
+      steerControlsZoom(true);
       pivotMesh.position.copy(pivot);
       pivotMesh.updateMatrixWorld();
       scene.add(pivotMesh);
@@ -1503,6 +1527,18 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       if (!dragging) return;
       const dy = e.clientY - lastY;
       lastY = e.clientY;
+      // Globe / Environment controls: the drag feeds the controls' own zoom, the wheel's path, aimed at the point
+      // picked on button down. GlobeControls then keeps the camera's up on the globe's up as it closes in, tilts
+      // toward the Earth's centre and zooms out to the whole globe the way a wheel turn does; moving the camera
+      // ourselves along the line to the point left the horizon rolled once the point was far from the screen centre.
+      const env = controlsRef.current;
+      if (env?.isEnvironmentControls && patched === env) {
+        env.zoomDelta += dy * 0.6;                                        // drag down (+dy) zooms in (a positive delta, like a wheel turn away)
+        env.zoomPointSet = false; env.zoomDirectionSet = false;           // re-aimed at the pivot by the patch below
+        env.needsUpdate = true;
+        invalidate();
+        return;
+      }
       const toCam = camera.position.clone().sub(pivot);
       // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
       const scale = Math.exp(-dy * 0.005);
@@ -1519,6 +1555,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     function onPointerUp(e: PointerEvent) {
       if (e.button !== 1) return;
       dragging = false;
+      steerControlsZoom(false);
       pivotMesh.visible = false;
       pivotMesh.removeFromParent();
       invalidate();
@@ -1530,6 +1567,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      steerControlsZoom(false);
       pivotMesh.removeFromParent();
       pivotMesh.dispose();
     };
@@ -1875,12 +1913,20 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   }, [pointSize, pointAdaptive, loadArgs, isSplat, invalidate]);
 
   /**
-   * Snap the loaded tileset to the ground (the "Snap to ground" button, and the auto mode's re-snaps).
-   * 1. Preferred: the dataset's own top geometry binned on an 8 × 8 grid, its low bins compared with the
-   *    terrain under them — the ground of the scan, not its roofs (lib/datasetGround.ts, shared with the
-   *    server's &snap=). The samples are read once per tileset URL; a re-snap only re-reads the terrain.
-   * 2. Fallback: the rendered surface picked on a grid against the rendered terrain.
+   * Snap the loaded scene to the ground (the "Snap to ground" button, and the auto mode's re-snaps): ONE Z offset for
+   * everything the data renderer holds (a tileset, or the datasets of a scene loaded together as one mosaic).
+   * 1. Preferred, once content is drawn: the method of the Blender add-on's Match Height to Terrain, on what is on
+   *    screen. A grid over the footprint; at each node a ray down from above and a ray up from below, against the data
+   *    and against the terrain. Where top and bottom agree in both, the node is open ground (a square, a street); under
+   *    a roof, a canopy or over a basement they do not, and the node is left out. The offset is the median of
+   *    terrain − data over the open nodes (lib/snapToGround.ts).
+   * 2. The dataset's own top geometry binned on an 8 × 8 grid, by the same rule (each bin's low and high points;
+   *    lib/datasetGround.ts, shared with the server's &snap=): before anything is drawn, or with too little open ground
+   *    on screen. The samples are read once per tileset URL; a re-snap only re-reads the terrain.
+   * 3. The rendered tops against the terrain (80th percentile), then the terrain at the anchor of a local scene.
    */
+  // Set when the last snap measured open ground on screen (1.): the auto mode stops re-measuring as data arrives.
+  const snapOnScreenRef = useRef(false);
   const groundSamplesCache = useRef(new Map<string, Promise<GroundSample[] | null>>());
   // A local tileset is measured where it is anchored (frameToTileset's ENU basis at the Local Frame, without
   // the Z offset): the samples are then absolute like a georeferenced tileset's, and the cache is per anchor.
@@ -1918,7 +1964,99 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       return c.height;
     };
 
-    // 1. Preferred: the dataset's own top geometry, binned (lib/datasetGround.ts). Renderer-independent.
+    snapOnScreenRef.current = false;
+    const sides: [any, THREE.Side][] = [];
+    /** Both faces of every mesh material under `root`, so a ray from below hits a ground mesh from behind. */
+    const doubleSided = (root: THREE.Object3D | null | undefined) => root?.traverse((o: any) => {
+      if (!o.isMesh || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m.side !== THREE.DoubleSide) { sides.push([m, m.side]); m.side = THREE.DoubleSide; }
+    });
+    /** The heights where a vertical line through p meets `root`: from above (top) and from below (bottom). */
+    const topBottom = (root: THREE.Object3D, p: THREE.Vector3, n: THREE.Vector3, reach: number) => {
+      const c: any = {};
+      raycaster.set(p.clone().addScaledVector(n, reach), n.clone().negate());
+      const down = raycaster.intersectObject(root, true)[0];
+      raycaster.set(p.clone().addScaledVector(n, -reach), n);
+      const up = raycaster.intersectObject(root, true)[0];
+      if (!down || !up) return null;
+      const top = E.getPositionToCartographic(down.point, c).height;
+      const bottom = E.getPositionToCartographic(up.point, c).height;
+      return { top, bottom, lat: c.lat, lon: c.lon };
+    };
+    /** 1. On screen, top and bottom of the data and of the terrain on a grid (see above). */
+    const measureOnScreen = async () => {
+      const sphere = new THREE.Sphere();
+      if (!(tiles as any).getBoundingSphere(sphere)) return null;
+      tiles.group.updateMatrixWorld(true);
+      sphere.applyMatrix4(tiles.group.matrixWorld);
+      const up = E.getPositionToNormal(sphere.center, new THREE.Vector3());
+      const east = new THREE.Vector3().crossVectors(Math.abs(up.y) < 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), up).normalize();
+      const north = up.clone().cross(east).normalize();
+      const reach = Math.min(sphere.radius * 0.5, 5000);
+      const far = sphere.radius * 2 + 1000;
+      // a NARROW column for points, like Cesium's pick volume: a wide one returns the highest point around
+      const column = Math.max(0.5, reach / 100);
+      raycaster.params.Points.threshold = column;
+      // One surface: top and bottom this close. 1.5 m (the add-on's rule), less on a scene smaller than 75 m (a
+      // statue is all "thin"), plus the column's own slope for points.
+      const thin = Math.min(OPEN_THIN_M, Math.max(0.02, sphere.radius * 0.02)) + (isPoints ? 0.5 * column : 0);
+      const realTerrain = mode !== 'wgs84' && !raster && !!terrainTiles;
+      const nodes: { data: { top: number; bottom: number; lat: number; lon: number }; ground: { top: number; bottom: number } | null }[] = [];
+      doubleSided(tiles.group);
+      if (realTerrain) doubleSided(terrainTiles!.group);
+      try {
+        for (let i = -SNAP_HALF; i <= SNAP_HALF; i++) {
+          for (let j = -SNAP_HALF; j <= SNAP_HALF; j++) {
+            const p = sphere.center.clone().addScaledVector(east, (i / SNAP_HALF) * reach).addScaledVector(north, (j / SNAP_HALF) * reach);
+            const n = E.getPositionToNormal(p, new THREE.Vector3());
+            const data = topBottom(tiles.group, p, n, far);
+            if (!data) continue;
+            // World Terrain / Google 3D: real geometry, read both ways like the data
+            const ground = realTerrain ? topBottom(terrainTiles!.group, p, n, 20000) : null;
+            if (realTerrain && !ground) continue;
+            nodes.push({ data, ground });
+          }
+        }
+      } finally {
+        for (const [m, side] of sides) m.side = side;           // before any frame is drawn: the casts are synchronous
+        sides.length = 0;
+      }
+      const open: number[] = [], tops: number[] = [];
+      for (const { data, ground } of nodes) {
+        let gTop: number | null = null, gOpen = true;
+        if (ground) { gTop = ground.top; gOpen = ground.top - ground.bottom <= thin; }
+        else if (mode === 'wgs84') gTop = 0;
+        else if (terrarium) gTop = terrarium.sampleCartographicElevation(data.lat, data.lon);
+        else if (rasterId) gTop = await sampleRasterTerrain(rasterId, THREE.MathUtils.radToDeg(data.lon), THREE.MathUtils.radToDeg(data.lat));
+        if (gTop == null || !Number.isFinite(gTop)) continue;
+        tops.push(gTop - data.top);
+        if (gOpen && data.top - data.bottom <= thin) open.push(gTop - data.top);
+      }
+      return { open, tops, nodes: nodes.length };
+    };
+    const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+    let screen = await measureOnScreen();
+    if (screen && screen.open.length >= Math.max(SNAP_MIN_HITS, OPEN_SHARE * screen.nodes)) {
+      let total = 0, last = '';
+      for (let pass = 0; pass < 2 && screen && screen.open.length >= Math.max(SNAP_MIN_HITS, OPEN_SHARE * screen.nodes); pass++) {
+        const dz = median(screen.open) + clearance;             // converges: the next pass measures -clearance
+        total += dz;
+        const next = +(store.getState().localFrame.zOffset + dz).toFixed(2);
+        store.getState().setLocalFrame({ zOffset: next });
+        applyZOffsetInternal(tiles, next);
+        invalidate();
+        last = `${screen.open.length} open-ground points of ${screen.nodes}, spread ${(Math.max(...screen.open) - Math.min(...screen.open)).toFixed(1)} m`;
+        if (Math.abs(dz) < 0.25) break;
+        // moving the data changes which level of detail is on screen: measure once more
+        await new Promise((r) => setTimeout(r, 1500));
+        screen = await measureOnScreen();
+      }
+      snapOnScreenRef.current = true;
+      return `Snapped to ground: moved ${total.toFixed(2)} m (Z offset now ${store.getState().localFrame.zOffset} m) — ${last}, top and bottom agreeing in the data and the terrain${clearanceNote}.`;
+    }
+
+    // 2. The dataset's own top geometry, binned (lib/datasetGround.ts). Renderer-independent.
     const frame = needsEnuAnchorRef.current ? new THREE.Matrix4().compose(localAnchorRef.current, tiles.group.quaternion, new THREE.Vector3(1, 1, 1)).elements.slice() : null;
     const samples = await groundSamplesFor(store.getState().lastLoadUrl, frame);
     if (samples) {
@@ -1929,45 +2067,16 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
         store.getState().setLocalFrame({ zOffset: next });
         applyZOffsetInternal(tiles, next);
         invalidate();
-        return `Snapped to ground: Z offset ${next} m — from the dataset's own top geometry (${r.used}/${samples.length} ground bins, spread ${r.spread.toFixed(1)} m${clearanceNote}).`;
+        const how = r.by === 'open ground' ? `${r.open} open-ground bins of ${r.used}` : `${r.used} low bins, ${r.open} open`;
+        return `Snapped to ground: Z offset ${next} m — from the dataset's own top geometry (${how}, spread ${r.spread.toFixed(1)} m${clearanceNote}).`;
       }
     }
-    // 2. Fallback (compressed or unreadable content): pick the rendered surface on a grid.
+    // 3. Fallback (compressed or unreadable content, little open ground): the rendered tops against the terrain.
     let total = 0, last = '';
     for (let pass = 0; pass < 2; pass++) {
-      const sphere = new THREE.Sphere();
-      if (!(tiles as any).getBoundingSphere(sphere)) return 'The tileset has no bounds yet.';
-      tiles.group.updateMatrixWorld(true);
-      sphere.applyMatrix4(tiles.group.matrixWorld);
-      const up = E.getPositionToNormal(sphere.center, new THREE.Vector3());
-      const east = new THREE.Vector3().crossVectors(Math.abs(up.y) < 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), up).normalize();
-      const north = up.clone().cross(east).normalize();
-      const reach = Math.min(sphere.radius * 0.5, 5000);
-      const above = sphere.radius * 2 + 1000;
-      const diffs: number[] = [];
-      const carto: any = {};
-      for (let i = -SNAP_HALF; i <= SNAP_HALF; i++) {
-        for (let j = -SNAP_HALF; j <= SNAP_HALF; j++) {
-          const p = sphere.center.clone().addScaledVector(east, (i / SNAP_HALF) * reach).addScaledVector(north, (j / SNAP_HALF) * reach);
-          const n = E.getPositionToNormal(p, new THREE.Vector3());
-          raycaster.set(p.clone().addScaledVector(n, above), n.clone().negate());
-          // a NARROW column, like Cesium's pick volume: a wide one returns the highest point around
-          raycaster.params.Points.threshold = Math.max(0.5, reach / 100);
-          const hits = raycaster.intersectObject(tiles.group, true);
-          if (!hits.length) continue;
-          const dataH = E.getPositionToCartographic(hits[0].point, carto).height;
-          let groundH: number | null = null;
-          if (mode === 'wgs84') groundH = 0;
-          else if (terrarium) groundH = terrarium.sampleCartographicElevation(carto.lat, carto.lon);
-          else {
-            // World Terrain / Google 3D: real geometry, so raycast everything that is NOT the dataset
-            const ground = terrainTiles ? raycaster.intersectObject(terrainTiles.group, true)[0] : undefined;
-            if (ground) { E.getPositionToCartographic(ground.point, carto); groundH = carto.height; }
-          }
-          if (groundH != null && Number.isFinite(groundH)) diffs.push(groundH - dataH);
-        }
-      }
-      diffs.sort((a, b) => a - b);
+      if (pass > 0 || !screen) screen = await measureOnScreen();
+      if (!screen) return 'The tileset has no bounds yet.';
+      const diffs = [...screen.tops].sort((a, b) => a - b);
       if (diffs.length < SNAP_MIN_HITS) {
         // 3. Nothing of the content is drawn yet, and it is a local scene anchored at height 0: a scene smaller than
         // the terrain's height above the ellipsoid (the metre-wide CesiumGS samples, under 16 m of San Francisco)
@@ -1997,8 +2106,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       if (Math.abs(dz) < 0.25) break;
       await new Promise((r) => setTimeout(r, 1500));
     }
+    // (2 and 3 are provisional: the auto mode measures again on screen as content arrives)
     return `Snapped to ground: moved ${total.toFixed(2)} m (Z offset now ${store.getState().localFrame.zOffset} m; ${last}).`;
-  }, [invalidate, applyZOffsetInternal, groundSamplesFor]);
+  }, [invalidate, applyZOffsetInternal, groundSamplesFor, isPoints]);
 
   // Auto snap: re-measure whenever the terrain under the tileset refines (a terrain tile arrives), the
   // terrain mode changes, or a new tileset loads — debounced, one run at a time, quiet unless the offset
@@ -2008,7 +2118,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   useEffect(() => {
     if (!zOffsetAuto || !pickScene || isAggregateUrl(store.getState().lastLoadUrl)) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let running = false, again = false, cancelled = false, measured = false;
+    let running = false, again = false, cancelled = false, measured = false, provisional = 0;
     const run = async () => {
       if (cancelled) return;
       if (running) { again = true; return; }
@@ -2018,8 +2128,10 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       running = false;
       if (cancelled) return;
       const after = store.getState().localFrame.zOffset;
-      measured = /^Snapped/.test(msg);
-      if (Math.abs(after - before) > 0.05 || !measured) store.getState().setStatus(`Auto Z offset: ${msg}`);
+      // Final once open ground was measured on screen; from the bins (drawn nothing yet, or little open ground) it is
+      // measured again as content arrives, a limited number of times.
+      measured = /^Snapped/.test(msg) && (snapOnScreenRef.current || ++provisional > 20);
+      if (Math.abs(after - before) > 0.05 || !/^Snapped/.test(msg)) store.getState().setStatus(`Auto Z offset: ${msg}`);
       // The snap moved the content by more than its own size right after it was framed (the 0.12 m dragon, lifted
       // 26 m onto the terrain): the camera, still where the framing left it, looked at the ground. Frame it again;
       // a later or a smaller snap leaves the camera where the user has it.
@@ -2540,8 +2652,204 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   );
 });
 
+// ── Flat Web Mercator map (?projection=3857) ─────────────────────────────────────────────────────────────────────
+// 3d-tiles-renderer 0.5.4 lays its generated surfaces on a plane in a named projection (TilesRenderer.surface, a
+// ProjectedSurface; NASA-AMMOS/3DTilesRendererJS#1728, demo #1735): the basemap imagery (GeneratedSurfacePlugin) and
+// the raster terrains (TerrariumMeshPlugin) take `projection: 'EPSG:3857'`. Their plane is the projection's
+// normalized square, one unit for the whole world; its group is scaled here to Web Mercator metres (2πR a side).
+// Content tilesets are not reprojected by the library (#1704, the MapProjectionPlugin example, is still open), so the
+// loaded tileset is placed as a rigid block: its own east/north/up frame at its centre onto the map's x/y/z, at the
+// Mercator scale of its latitude (sec φ, the same both ways and vertically, so it is undistorted and sits where the
+// map puts its lon/lat). Exact for a site, increasingly off for a dataset hundreds of km wide; a mosaic is drawn as
+// one block too. Snap to ground, markers, crop and the other globe tools are not wired on the flat map.
+const MERC_SIDE = 2 * Math.PI * 6378137;                         // the plane's side in Mercator metres
+const mercXY = (lonRad: number, latRad: number) => [
+  (lonRad / (2 * Math.PI)) * MERC_SIDE,
+  (Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * MERC_SIDE,
+];
+
+const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs }>(function FlatMapScene({ loadArgs }, ref) {
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const basemap = useViewerStore((s) => s.basemap);
+  const terrainMode = useViewerStore((s) => s.terrainMode);
+  const globeVisible = useViewerStore((s) => s.globeVisible);
+  const maxSSE = useViewerStore((s) => s.maxSSE);
+  const raster = globeVisible ? snapRasterFor(resolveTerrainMode(terrainMode, '3dtrjs')) : null;
+  const tilesRef = useRef<TilesRendererImpl | null>(null);
+  const baseRef = useRef<TilesRendererImpl | null>(null);
+  const controlsRef = useRef<any>(null);
+  const [navScene, setNavScene] = useState<THREE.Group | null>(null);
+  // Mercator metres per metre where the data is: terrain heights are scaled by it too, so hills match the data
+  const kRef = useRef(1);
+  const sphereRef = useRef<THREE.Sphere | null>(null);
+  const ktxLoader = useMemo(() => {
+    const loader = new KTX2Loader();
+    loader.setTranscoderPath(KTX2_TRANSCODER_PATH);
+    loader.setWorkerLimit(DECODE_WORKERS);
+    loader.detectSupport(gl);
+    return loader;
+  }, [gl]);
+  const gltfArgs = useMemo(() => ({ dracoLoader, ktxLoader, meshoptDecoder: MeshoptDecoder }), [ktxLoader]);
+
+  const [baseArgs, baseExtra] = useMemo(() => {
+    const [overlay = null, ...rest] = makeBasemapOverlays(basemap);
+    const extra = rest.length ? { renderer: gl, overlays: rest } : null;
+    if (raster) {
+      const src = RASTER_TERRAINS[raster];
+      return [{ url: src.url, maxZoom: src.maxZoom, terrainId: raster, tileDimension: src.tileSize, overlay, applyOverlayTexture: !!overlay, unlit: true,
+        projection: 'EPSG:3857', heightScale: kRef.current / MERC_SIDE, useRecommendedSettings: false }, extra];
+    }
+    return [overlay ? { overlay, projection: 'EPSG:3857', applyOverlayTexture: true, useRecommendedSettings: false } : null, extra];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basemap, raster]);
+
+  const setBase = useCallback((t: any) => {
+    baseRef.current = t ?? null;
+    if (!t) return;
+    t.group.scale.setScalar(MERC_SIDE);
+    t.group.updateMatrixWorld(true);
+    // A planar terrain tile keeps its elevation grid and its imagery: the default 0.4 GB cache was full at ~100 tiles
+    // and refused the finer levels, so the map stayed at zoom 6 under a camera 2 km up. The data renderer's budget.
+    if (t.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
+  }, []);
+
+  /** Look at the placed tileset from the south, 30° above the horizon. */
+  const frame = useCallback(() => {
+    const s = sphereRef.current;
+    if (!s) return;
+    const r = Math.max(s.radius, 1);
+    const pos = s.center.clone().add(new THREE.Vector3(0, -2.2 * r, 1.4 * r));
+    camera.up.set(0, 0, 1);
+    camera.position.copy(pos);
+    camera.lookAt(s.center);
+    camera.updateMatrixWorld();
+    const c = controlsRef.current;
+    if (c?.pivotPoint) c.pivotPoint.copy(s.center);
+    invalidate();
+  }, [camera, invalidate]);
+
+  /** Put the data on the map: its ENU frame at its centre → map x/y/z at Mercator scale (see above). */
+  const place = useCallback(() => {
+    const tiles = tilesRef.current;
+    if (!tiles) return;
+    const local = new THREE.Sphere();
+    if (!(tiles as any).getBoundingSphere(local)) return;
+    const lf = useViewerStore.getState().localFrame;
+    const D = THREE.MathUtils.DEG2RAD;
+    let lat: number, lon: number, h: number;
+    const toEnu = new THREE.Matrix4();
+    if (local.center.length() > 1e6) {
+      const c: any = {};
+      WGS84_ELLIPSOID.getPositionToCartographic(local.center, c);
+      lat = c.lat; lon = c.lon; h = c.height;
+      const enu = new THREE.Matrix4();
+      WGS84_ELLIPSOID.getEastNorthUpFrame(lat, lon, h, enu);   // ENU → ECEF at the centre
+      toEnu.copy(enu).invert();
+    } else {
+      lat = lf.lat * D; lon = lf.lon * D; h = lf.alt;          // a local tileset: its own frame is already E/N/U
+    }
+    const k = 1 / Math.cos(lat);
+    const [x, y] = mercXY(lon, lat);
+    const m = new THREE.Matrix4().makeTranslation(x, y, (h + lf.zOffset) * k)
+      .multiply(new THREE.Matrix4().makeScale(k, k, k))
+      .multiply(toEnu);
+    tiles.group.matrixAutoUpdate = false;
+    tiles.group.matrix.copy(m);
+    tiles.group.updateMatrixWorld(true);
+    kRef.current = k;
+    const base: any = baseRef.current;
+    const plugin: any = base?.getPluginByName?.('TERRARIUM_MESH_PLUGIN') ?? base?.getPluginByName?.('TERRAIN_RGB_MESH_PLUGIN');
+    if (plugin) plugin.heightScale = k / MERC_SIDE;
+    sphereRef.current = local.clone().applyMatrix4(tiles.group.matrixWorld);
+  }, []);
+
+  useEffect(() => {
+    const c = controlsRef.current;
+    if (!c) return;
+    // the map's up is +Z everywhere: no globe, so the environment controls with a fixed up and a ground plane
+    c.up.set(0, 0, 1);
+    c.fallbackPlane?.normal.set(0, 0, 1);
+    c.cameraRadius = 0;
+    c.minDistance = 0.2;
+    camera.up.set(0, 0, 1);
+    if (!sphereRef.current) {
+      // no tileset yet: the whole map, from above
+      camera.position.set(0, 0, MERC_SIDE * 0.9);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+    }
+    invalidate();
+  }, [camera, invalidate, navScene]);
+
+  useImperativeHandle(ref, () => {
+    const handle: any = {
+      autoZoomToTileset: frame,
+      snapToGround: () => Promise.resolve('Snap to ground is not available on the flat map (?projection=3857) yet.'),
+      getCameraPose: () => null,
+      useCurrentView: () => null,
+      setCropToView: () => null,
+      getExtractMatrix: () => null,
+      datasetsInView: () => [],
+      fitPointHeights: () => false,
+      showCropGizmo: () => false,
+      getTilesetPlacement: () => null,
+      setTilesetPlacement: () => false,
+    };
+    // everything else the side panel may call is a no-op here
+    return new Proxy(handle, { get: (t, p) => (p in t ? t[p] : () => undefined) }) as ViewerHandle;
+  }, [frame]);
+
+  return (
+    <>
+      <ambientLight intensity={1} />
+      <directionalLight position={[1, -2, 3]} intensity={2} />
+      <group ref={setNavScene}>
+        {baseArgs && (raster ? (
+          <TilesRendererR3F key={`${basemap}|${raster}`} ref={setBase} errorTarget={2}>
+            <TilesPlugin plugin={TerrariumFallbackPlugin as any} args={baseArgs as any} />
+            {baseExtra && <TilesPlugin plugin={ImageOverlayPlugin as any} args={baseExtra as any} />}
+          </TilesRendererR3F>
+        ) : (
+          <TilesRendererR3F key={basemap} ref={setBase} errorTarget={2}>
+            <TilesPlugin plugin={GeneratedSurfacePlugin as any} args={baseArgs as any} />
+            {baseExtra && <TilesPlugin plugin={ImageOverlayPlugin as any} args={baseExtra as any} />}
+          </TilesRendererR3F>
+        ))}
+        {loadArgs && (
+          <TilesRendererR3F
+            key={loadArgs.url}
+            ref={(t: any) => { tilesRef.current = t ?? null; }}
+            url={withNativeLeaves(loadArgs.url)}
+            errorTarget={loadArgs.sseOverride ?? maxSSE ?? defaultSseFor(loadArgs.type, loadArgs.url)}
+            onLoadRootTileset={() => {
+              place();
+              if (!loadArgs.skipAutoFrame) frame();
+              (window as any).tiles3dtr = { flat: true, tiles: tilesRef.current, base: () => baseRef.current, camera, invalidate, store: useViewerStore, controls: () => controlsRef.current, sphere: () => sphereRef.current };
+            }}
+          >
+            <TilesPlugin plugin={ImplicitTilingPlugin as any} />
+            <TilesPlugin plugin={Tiles3tzPlugin as any} />
+            <TilesPlugin plugin={GLTFExtensionsPlugin as any} args={gltfArgs as any} />
+            <TilesPlugin plugin={DracoPntsPlugin as any} />
+            <TilesPlugin plugin={GaussianSplatPlugin as any} />
+          </TilesRendererR3F>
+        )}
+      </group>
+      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={false} enableDoubleTapZoom={false} />
+      <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
+        <GizmoViewport />
+      </GizmoHelper>
+    </>
+  );
+});
+
 const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsViewer({ visible }, ref) {
   const [loadArgs, setLoadArgs] = useState<LoadArgs>(null);
+  // ?projection=3857: the flat Web Mercator map (FlatMapScene above) instead of the globe
+  const [{ projection }] = useUrlState();
+  const flatMap = projection === '3857';
   const sceneRef = useRef<ViewerHandle | null>(null);
   // The Scene lives inside <Canvas>, which mounts its children a few frames AFTER this component.
   // A call made in between — a preset pill's flyToCity right after load(), markers pushed on the first
@@ -2616,8 +2924,14 @@ const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsView
           compared to the identical data in Cesium (which does no such tone mapping) — this is the
           "hidden brightness multiplier" affecting potree/COPC/mesh content alike. */}
       <Canvas frameloop="demand" flat camera={{ fov: 60, near: 0.1, far: 1e8, position: [0, 0, 1e7] }} gl={{ logarithmicDepthBuffer: true }}>
-        <Scene ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} />
-        <ThreeImageAdjust />
+        {flatMap ? (
+          <FlatMapScene key="flat" ref={setSceneRef} loadArgs={loadArgs} />
+        ) : (
+          <>
+            <Scene key="globe" ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} />
+            <ThreeImageAdjust />
+          </>
+        )}
       </Canvas>
       <DatasetTooltip channel={tooltipRef} visible={visible} />
     </div>

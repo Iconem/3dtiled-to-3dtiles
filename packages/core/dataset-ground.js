@@ -262,8 +262,10 @@ export async function datasetTopPositions(tilesetUrl, { budget = 60000, maxFiles
 }
 
 /**
- * Ground samples of a tileset: [{ lon, lat, h, n }] — each bin's 10th-percentile point, ellipsoidal
- * heights. Null when nothing readable was found.
+ * Ground samples of a tileset: [{ lon, lat, h, top, cell, n }] — each bin's 10th-percentile point (h) and its
+ * 90th-percentile height (top), ellipsoidal heights, and the bin's width in metres. The bin seen from below (h)
+ * and from above (top): where the two agree it holds a single surface, open ground (offsetFromSamples).
+ * Null when nothing readable was found.
  */
 export async function datasetGroundSamples(tilesetUrl, { grid = GROUND_GRID, budget = 60000, fetch: fetchFn = globalThis.fetch, frame = null } = {}) {
   const pts = await datasetTopPositions(tilesetUrl, { budget, maxFiles: 4, fetch: fetchFn, frame });
@@ -298,18 +300,68 @@ export async function datasetGroundSamples(tilesetUrl, { grid = GROUND_GRID, bud
     if (idx.length < 3) continue;
     const hs = idx.map((i) => ({ i, h: ecefToLlh(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2])[2] })).sort((a, b) => a.h - b.h);
     const pick = hs[Math.floor(0.1 * (hs.length - 1))];
+    const top = hs[Math.floor(0.9 * (hs.length - 1))].h;
     const [lon, lat, h] = ecefToLlh(pts[3 * pick.i], pts[3 * pick.i + 1], pts[3 * pick.i + 2]);
-    out.push({ lon, lat, h, n: idx.length });
+    out.push({ lon, lat, h, top, cell: Math.max(w, hgt), n: idx.length });
   }
   return out.length ? out : null;
 }
 
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+// A bin is one surface when its top and its bottom are at most this far apart: 1.5 m, plus a slope allowance of
+// 0.15 m per metre of bin width (8.5°), the rule of the Blender add-on's Match Height to Terrain (height_match.py).
+export const OPEN_THIN_M = 1.5;
+export const OPEN_SLOPE = 0.15;
+// Open ground decides when at least this many bins, and this share of the measured ones, are open.
+export const OPEN_MIN = 3;
+export const OPEN_SHARE = 0.1;
+
 /**
- * The Z offset that puts a dataset on the terrain: the 70th percentile of `terrain − ground` over the
- * bins — bins on roofs or canopy give smaller differences, below-ground noise larger ones.
+ * The Z offset that puts a dataset (or every dataset of a scene, their samples put together) on the terrain.
+ *
+ * The method of the Blender add-on's Match Height to Terrain: each bin is read from below (its low points, `h`) and
+ * from above (`top`). Where the two agree the bin holds a single surface, open ground (a square, a street, a field),
+ * and there `terrain − ground` is the offset: its median over the open bins. Under a roof, a canopy or over a
+ * basement the two disagree, and those bins are left out. A raster terrain is a single surface everywhere; a terrain
+ * read both ways (`terrainTop`, the rendered Google 3D) must agree too.
+ *
+ * Without enough open ground (a building scanned alone, a statue), the 70th percentile of `terrain − ground` over all
+ * bins, as before: bins on roofs or canopy give smaller differences, below-ground noise larger ones.
  */
-export function offsetFromSamples(samples, terrain) {
-  const d = samples.map((s, i) => (terrain[i] == null || !Number.isFinite(terrain[i]) ? NaN : terrain[i] - s.h)).filter(Number.isFinite).sort((a, b) => a - b);
-  if (d.length < 3) return null;
-  return { dz: d[Math.floor(0.7 * (d.length - 1))], used: d.length, spread: d[d.length - 1] - d[0] };
+export function offsetFromSamples(samples, terrain, terrainTop = null) {
+  const rows = [];
+  samples.forEach((s, i) => {
+    const t = terrain[i];
+    if (t == null || !Number.isFinite(t) || !Number.isFinite(s.h)) return;
+    const thin = OPEN_THIN_M + OPEN_SLOPE * (s.cell ?? 0);
+    const tt = terrainTop?.[i];
+    const open = Number.isFinite(s.top) && s.top - s.h <= thin && (tt == null || !Number.isFinite(tt) || tt - t <= thin);
+    rows.push({ d: t - s.h, open });
+  });
+  if (rows.length < 3) return null;
+  const open = rows.filter((r) => r.open).map((r) => r.d);
+  const d = rows.map((r) => r.d).sort((a, b) => a - b);
+  if (open.length >= Math.max(OPEN_MIN, OPEN_SHARE * rows.length)) {
+    const o = [...open].sort((a, b) => a - b);
+    return { dz: median(o), used: rows.length, open: o.length, by: 'open ground', spread: o[o.length - 1] - o[0] };
+  }
+  return { dz: d[Math.floor(0.7 * (d.length - 1))], used: rows.length, open: open.length, by: 'low bins', spread: d[d.length - 1] - d[0] };
+}
+
+/**
+ * One offset for several datasets of the same scene: their samples measured together (offsetFromSamples), each moved
+ * first by what it has already been lifted (`lift`, a placement along the up), so the result is the move left to do.
+ * `parts`: [{ samples, terrain, lift? }]. Null when the scene has too little to measure.
+ */
+export function sceneOffsetFromSamples(parts) {
+  const samples = [], terrain = [];
+  for (const { samples: ss, terrain: tt, lift = 0 } of parts) {
+    if (!ss || !tt) continue;
+    ss.forEach((s, i) => { samples.push({ ...s, h: s.h + lift, top: s.top == null ? s.top : s.top + lift }); terrain.push(tt[i]); });
+  }
+  const r = offsetFromSamples(samples, terrain);
+  return r && { ...r, datasets: parts.filter((p) => p.samples && p.terrain).length };
 }
