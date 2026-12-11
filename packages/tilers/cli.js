@@ -6,7 +6,7 @@
  *   node packages/tilers/cli.js detect [<tool>] [--json]      which are on this machine, and where
  *   node packages/tilers/cli.js for <input> [--json]          the tools that take this file or folder
  *   node packages/tilers/cli.js samples <folder>              write tiny synthetic inputs to try the tools on
- *   node packages/tilers/cli.js install <tool>                download a tool that publishes a binary (hash-checked)
+ *   node packages/tilers/cli.js install <tool>                download a tool that publishes a binary (hash-checked), or a runtime (java, uv, lasindex)
  *   node packages/tilers/cli.js detect|install terrain-service   the same for a service (SERVICES: Terrain Viewer's tile service);
  *                                     detect --latest also names its latest release, install --force installs that one
  *   node packages/tilers/cli.js run <tool> <input> <outDir> [--<option> <value>]… [--install] [--overwrite] [--dry-run]
@@ -20,7 +20,7 @@
  * so nothing the caller sends reaches a command line unchecked.
  */
 import fs from 'node:fs';
-import { TOOLS, SERVICES, listTools, detectTool, detectRuntime, installTool, installRuntime, latestServiceVersion, planRun, runTool, toolsFor, describeInput, toolsDir, stepLine } from './index.js';
+import { TOOLS, SERVICES, RUNTIMES, listTools, detectTool, detectRuntime, installTool, installRuntime, installHelpers, latestServiceVersion, planRun, runTool, toolsFor, describeInput, toolsDir, stepLine } from './index.js';
 import { writeSamples, SAMPLES } from './samples.js';
 
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -56,7 +56,7 @@ try {
   } else if (cmd === 'install') {
     if (!argv[1]) fail('usage: install <tool>');
     const o = { log: (l) => console.log(l), force: argv.includes('--force') };
-    const r = SERVICES[argv[1]] ? await installRuntime(argv[1], null, o) : await installTool(argv[1], o);
+    const r = SERVICES[argv[1]] || RUNTIMES[argv[1]] ? await installRuntime(argv[1], null, o) : await installTool(argv[1], o);
     out(r, r.downloaded ? `ready: ${r.exe}` : `already installed: ${r.exe}`);
   } else if (cmd === 'run') {
     const pos = [], opts = {}, flags = new Set();
@@ -72,6 +72,7 @@ try {
     const [id, input, outDir] = pos;
     if (!id || !input || !outDir) fail('usage: run <tool> <input> <outDir> [--<option> <value>]… [--install] [--overwrite] [--dry-run]');
     if (flags.has('install') && detectTool(id).status !== 'ready') await installTool(id, { log: (l) => console.log(l) });
+    if (flags.has('install')) await installHelpers(id, { log: (l) => console.log(l) });   // optional ones (lasindex): a failure is only said
     if (flags.has('dry-run')) {
       const plan = planRun(id, input, outDir, opts);
       out({ steps: plan.steps.map((s) => s.cmd ?? s.copy ?? s.move ?? ['write', s.write[0]]), output: plan.output, options: plan.options }, plan.steps.map((s) => `$ ${stepLine(s)}`).join('\n') + `\n→ ${plan.output.path} (${plan.output.format})`);

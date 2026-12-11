@@ -8,6 +8,25 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-11 (desktop: Roofer 1.1.0-beta.2, progress, index, Classify first)
+- **Roofer buildings (beta) runs Roofer 1.1.0-beta.2.** It streams each building as soon as it is done; the run
+  files it into its 1 km square and counts it. The tool card now shows a progress bar (one block per step) and
+  *buildings done of total* with the rate. The beta also fixes an occasional hang at the end of a run.
+- **Roofer works in 1 km tiles, its own default**, instead of 100 m. The 3D Tiles squares are 1 km too, counted
+  from the CRS origin. *Tile size* moved to Advanced.
+- **A `.lax` index is written next to the point cloud** before Roofer runs, when none is there (lasindex, from the
+  open-source LGPL part of LAStools, downloaded on Windows and Linux x64; only the program is kept from the 61 MB
+  archive). Each tile then reads only its part of the file: on a 1 km² IGN LiDAR HD tile, 309 s → 190 s with 250 m
+  tiles, 108 s → 94 s with 1 km tiles. COPC files are left alone (an index made them slower). *Index the point
+  cloud* in Advanced turns it off.
+- **Roofer takes COPC files** (`.copc.laz`, as IGN publishes LiDAR HD).
+- **New option *Classify first*** (off): for a point cloud without ground (2) and building (6) classes, PDAL finds
+  the ground and marks flat surfaces 2 m or more above it as buildings, before Roofer. Needs PDAL on the machine
+  (QGIS ships it). The helper text now says the point cloud must be classified. At the end, the output says how many
+  footprints got no model, and suggests *Classify first* when none did.
+- **Tilers CLI: `install` takes the helper runtimes too** (`install lasindex`), and `run --install` fetches a tool's
+  optional helpers. The macOS/Linux smoke test checks lasindex.
+
 ### Changed — 2026-12-11 (viewer: adaptive point size, flat map switch, middle-drag pivot)
 - **Viewer (3DTRjs): point clouds get Potree's adaptive point size by default.** Each point takes the spacing of the
   finest tile loaded around it, so coarse tiles no longer draw blobs next to fine ones. It works on the octree point

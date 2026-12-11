@@ -266,9 +266,11 @@ evaluated before assuming this would be a novel effort.
   `--tilesize` tile → `packages/tilers/cityjson-to-3dtiles.js` (ours) → one GLB per tile with a building property
   table, and a `tileset.json` the app previews. Tried on Roofer's own Amsterdam test data (4 buildings, about 1 s;
   volumes match Roofer's own). Still to do for the full idea: footprints from a vector tileset (our buildings output,
-  OSM, Overture) or a URL; the point cloud read from COPC, EPT or Potree tile by tile (cropping each 100 m tile to LAS
-  first); streamed CityJSON (Roofer 1.1 writes it to stdout); coarser levels above the leaves; Roofer 1.1 once stable
-  (its end-of-run hang fix).
+  OSM, Overture) or a URL; the point cloud read from EPT or Potree, or a remote COPC, tile by tile (cropping each
+  tile to LAS first); coarser levels above the leaves; Roofer 1.1 stable once released (2026-12-11: moved to
+  1.1.0-beta.2, streamed to stdout with a per-building progress bar, 1 km tiles, an automatic `.lax` index, local
+  COPC input and an optional PDAL *Classify first*; see the guide). A real classifier (IGN's Myria3D with its LiDAR
+  HD weights) instead of the PDAL heuristic is a later step.
 
 ## `potree-to-copc` (assessed — blocked on a JS LAZ encoder)
 

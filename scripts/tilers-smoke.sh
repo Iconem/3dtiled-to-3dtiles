@@ -35,6 +35,17 @@ run mago-3d-tiler "$WORK/in/points.las" --crs 32631
 run splat-transform "$WORK/in/splats.ply" --gpu cpu
 run gocesiumtiler-splats "$WORK/in/splats.ply"
 run 3dgs-ply-3dtiles-converter "$WORK/in/splats.ply"
+# lasindex, the helper Roofer uses (a .lax next to a LAS/LAZ): published for Windows and Linux x64 only
+if node packages/tilers/cli.js install lasindex > "$WORK/log-lasindex.txt" 2>&1; then
+  exe=$(sed -n 's/^\(ready\|already installed\): //p' "$WORK/log-lasindex.txt" | tail -1)
+  cp "$WORK/in/points.las" "$WORK/index-me.las" && rm -f "$WORK/index-me.lax"
+  if "$exe" -i "$WORK/index-me.las" >> "$WORK/log-lasindex.txt" 2>&1 && [ -s "$WORK/index-me.lax" ]; then echo "OK   lasindex [$(wc -c < "$WORK/index-me.lax" | tr -d ' ') B .lax]"
+  else fails=$((fails + 1)); echo "FAIL lasindex: no .lax written"; tail -15 "$WORK/log-lasindex.txt" | cut -c1-300; fi
+elif grep -q 'has no download' "$WORK/log-lasindex.txt"; then
+  skips=$((skips + 1)); echo "SKIP lasindex: no build is published for this platform"
+else
+  fails=$((fails + 1)); echo "FAIL lasindex: $(tail -3 "$WORK/log-lasindex.txt" | cut -c1-300)"
+fi
 echo "--- detect"
 node packages/tilers/cli.js detect 2>&1 | cut -c1-160
 echo "--- $fails tool(s) failed, $skips without a build for this platform"

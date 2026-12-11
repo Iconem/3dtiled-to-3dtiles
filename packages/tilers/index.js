@@ -316,6 +316,12 @@ export function detectTool(id) {
     } else parts.push({ name: dl ? `${tool.name} ${p.download.version}` : tool.name, bytes: dl?.bytes ?? 0, ok: !!dl });
   }
   if (rt && rt.status !== 'ready') parts.push({ name: `${RUNTIMES[rt.id].name} ${RUNTIMES[rt.id].download?.version ?? ''}`.trim(), bytes: rt.bytes ?? 0, ok: rt.downloadable, why: rt.hint });
+  // a helper that a download brings along, when there is one for this platform: optional, so never what blocks a run
+  if (!own) for (const h of p.helpers ?? []) {
+    if (!RUNTIMES[h]) continue;
+    const f = detectRuntime(h);
+    if (f.status !== 'ready' && f.downloadable) parts.push({ name: `${RUNTIMES[h].name} ${RUNTIMES[h].download.version}`, bytes: f.bytes ?? 0, ok: true });
+  }
   const downloadable = parts.every((x) => x.ok), downloadBytes = parts.reduce((n, x) => n + x.bytes, 0);
   const hint = downloadable
     ? `not installed: ${parts.map((x) => `${x.name} (${p.uv && x === parts[0] ? 'about ' : ''}${mb(x.bytes)})`).join(' and ')} can be downloaded`
@@ -326,10 +332,33 @@ export function detectTool(id) {
   return { id, status: 'missing', downloadable, downloadBytes, missing: parts.map((x) => x.name), hint };
 }
 
+/**
+ * The helpers a tool's steps may call (`provide.helpers`: runtime ids such as lasindex, or tool ids such as pdal), each
+ * as `{ exe, env? }` when it is on this machine, else null. A step that needs a missing one is left out or says so.
+ */
+export function detectHelpers(tool) {
+  const out = {};
+  for (const h of tool?.provide?.helpers ?? []) {
+    const f = RUNTIMES[h] ? detectRuntime(h) : toolById(h) ? detectTool(h) : null;
+    out[h] = f?.status === 'ready' ? { exe: f.exe, ...(f.env ? { env: f.env } : {}), source: f.source } : null;
+  }
+  return out;
+}
+
+/** Download the helpers of a tool that are missing and published for this platform. A failure is said, not thrown: they are optional. */
+export async function installHelpers(id, o = {}) {
+  const log = o.log ?? (() => {});
+  for (const h of toolById(id)?.provide?.helpers ?? []) {
+    if (!RUNTIMES[h]?.download?.[platformKey] || detectRuntime(h).status === 'ready') continue;
+    try { await installRuntime(h, null, { log, fetch: o.fetch }); }
+    catch (e) { log(`  ${RUNTIMES[h].name} could not be installed (${e.message}): the run goes on without it.`); }
+  }
+}
+
 // ── fetching a tool ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Every file of a ZIP held in memory → { name: bytes }. STORED and DEFLATE entries, no ZIP64: release archives. */
-export function unzip(buf) {
+/** Every file of a ZIP held in memory → { name: bytes }. STORED and DEFLATE entries, no ZIP64: release archives. With `want(name)`, only those are inflated. */
+export function unzip(buf, want = null) {
   let e = buf.length - 22;
   while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
   if (e < 0) throw new Error('not a ZIP archive');
@@ -343,7 +372,7 @@ export function unzip(buf) {
     const extraLen = buf.readUInt16LE(p + 30), commentLen = buf.readUInt16LE(p + 32), local = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith('/')) continue;
+    if (name.endsWith('/') || (want && !want(name))) continue;
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + size);
     if (method !== 0 && method !== 8) throw new Error(`"${name}" uses ZIP compression method ${method}`);
@@ -412,12 +441,14 @@ async function fetchAsset({ name, version, dl, dir, log, fetch: fetch_ = fetch }
     } else {
       const tar = /\.(tar\.gz|tgz)$/i.test(new URL(dl.url).pathname);
       // some archives made on Windows name their entries with backslashes (Nexus): the same path either way
-      const entries = tar ? untar(zlib.gunzipSync(await fsp.readFile(part)))
-        : Object.entries(unzip(await fsp.readFile(part))).map(([n, data]) => ({ name: n.replace(/\\/g, '/'), data })).filter((e) => !e.name.endsWith('/'));
+      // `only`: the files to keep from a large archive (lasindex out of all of LAStools), named as in the archive
+      const keep = dl.only ? (n) => dl.only.includes(n.replace(/\\/g, '/')) : null;
+      const entries = tar ? untar(zlib.gunzipSync(await fsp.readFile(part))).filter((e) => !keep || keep(e.name))
+        : Object.entries(unzip(await fsp.readFile(part), keep)).map(([n, data]) => ({ name: n.replace(/\\/g, '/'), data })).filter((e) => !e.name.endsWith('/'));
       if (!entries.length) throw new Error('the archive is empty');
       const names = entries.map((e) => e.name);
       // A release archive often wraps everything in one folder: drop it, so that the executable is where the manifest says.
-      const top = names[0].split('/')[0], wrapped = names.every((n) => n.startsWith(top + '/'));
+      const top = names[0].split('/')[0], wrapped = !keep && names.every((n) => n.startsWith(top + '/'));
       for (const e of entries) {
         const n = e.name, rel = wrapped ? n.slice(top.length + 1) : n;
         if (!rel || rel.split('/').includes('..') || path.isAbsolute(rel)) throw new Error(`unsafe path in the archive: ${n}`);
@@ -724,7 +755,7 @@ function resolveCrs(o, given) {
  * What a run would do: the detected tool, the validated options, and the commands in order.
  * @returns {{tool:object, found:object, options:object, steps:{cmd:string[], label:string}[], output:{format:string, path:string}, tmpDir:string}}
  */
-export function planRun(id, input, outDir, given = {}, found = detectTool(id)) {
+export function planRun(id, input, outDir, given = {}, found = detectTool(id), helpers = null) {
   const tool = toolById(id);
   if (!tool) throw new Error(`unknown tool "${id}"`);
   if (found.status !== 'ready') throw new Error(`${tool.name} is not available: ${found.hint}`);
@@ -740,9 +771,11 @@ export function planRun(id, input, outDir, given = {}, found = detectTool(id)) {
   if (outAbs === d.path || (d.dir && outAbs.startsWith(d.path + path.sep))) throw new Error('the output folder is inside the input folder: choose another');
   const ext = d.dir ? (tool.dirInputs ?? tool.inputs).find((e) => d.exts.includes(e)) : d.ext;
   const ctx = { exe: found.exe, input: d.path, isDir: d.dir, ext, outDir: outAbs, tmpDir: path.join(outAbs, '.tiler-tmp'), ...(db ? { db } : {}),
-                name: db ? db.database : d.dir ? path.basename(d.path) : path.basename(d.path, path.extname(d.path)), opt: resolveOptions(tool, given) };
-  const out = tool.output.path(ctx);
-  return { tool, found, options: ctx.opt, steps: tool.steps(ctx), output: { format: tool.output.format, path: out, proof: tool.output.proof?.(ctx) ?? out }, tmpDir: ctx.tmpDir };
+                name: db ? db.database : d.dir ? path.basename(d.path) : path.basename(d.path, path.extname(d.path)), opt: resolveOptions(tool, given),
+                // the helpers its steps may call (detectHelpers), and what a step left out says (a missing helper): logged before the run
+                helpers: helpers ?? detectHelpers(tool), notes: [] };
+  const out = tool.output.path(ctx), steps = tool.steps(ctx);
+  return { tool, found, options: ctx.opt, steps, notes: ctx.notes, output: { format: tool.output.format, path: out, proof: tool.output.proof?.(ctx) ?? out }, tmpDir: ctx.tmpDir };
 }
 
 const quote = (a) => (/[\s"]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a);
@@ -764,13 +797,14 @@ export async function runTool(id, input, outDir, given = {}, o = {}) {
   if (existing.length && !o.overwrite) throw new Error(`the output folder is not empty: ${outAbs} (choose another, or pass --overwrite)`);
   await fsp.mkdir(plan.tmpDir, { recursive: true });
   log(`${plan.tool.name} (${plan.found.source}${plan.found.hint ? `, ${plan.found.hint}` : ''}) → ${plan.tool.output.label}`);
+  for (const n of plan.notes) log(n);
   const t0 = Date.now();
   try {
     for (const [i, step] of plan.steps.entries()) {
       log(`[${i + 1}/${plan.steps.length}] ${step.label}`);
       log(`$ ${stepLine(step)}`);
       if (step.copy) { await fsp.copyFile(step.copy[0], step.copy[1]); continue; }
-      if (step.write) { await fsp.writeFile(step.write[0], step.write[1]); continue; }
+      if (step.write) { await fsp.mkdir(path.dirname(step.write[0]), { recursive: true }); await fsp.writeFile(step.write[0], step.write[1]); continue; }
       if (step.move) {
         if (!fs.existsSync(step.move[0])) throw new Error(`${plan.tool.name} did not write ${step.move[0]}`);
         await fsp.rename(step.move[0], step.move[1]).catch(async () => { await fsp.copyFile(step.move[0], step.move[1]); await fsp.rm(step.move[0], { force: true }); });
@@ -785,6 +819,7 @@ export async function runTool(id, input, outDir, given = {}, o = {}) {
         child.once('close', (c) => { o.signal?.removeEventListener('abort', stop); resolve(c); });
       });
       if (o.signal?.aborted) throw new Error('cancelled');
+      if (code !== 0 && step.optional) { log(`  ${step.label}: exit code ${code}, skipped (optional: the run goes on)`); continue; }
       if (code !== 0) throw new Error(`${plan.tool.name} exited with code ${code} at step ${i + 1} (${step.label})`);
     }
   } finally {

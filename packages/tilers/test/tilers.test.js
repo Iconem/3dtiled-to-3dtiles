@@ -60,11 +60,12 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
   }
   // what runs everywhere: the runtimes, and every tool whose project publishes a build for Linux
   for (const key of ['linux-x64', 'linux-arm64', 'darwin-arm64', 'darwin-x64']) {
-    for (const r of Object.values(RUNTIMES)) assert.ok(r.download[key], `${r.id} for ${key}`);
+    for (const r of Object.values(RUNTIMES)) if (!r.helper) assert.ok(r.download[key], `${r.id} for ${key}`);   // an optional helper (lasindex) is where it is published
     assert.ok(RUST_BUILD[key]?.host && !RUST_BUILD[key].libsFrom, `a Rust toolchain for ${key}`);
     for (const id of ['point-tiler', 'obj2tiles', 'mago-3d-tiler', 'pg2b3dm']) assert.ok(toolById(id).provide.download[key], `${id} for ${key}`);
   }
   for (const t of TOOLS) if (t.provide.needs) assert.ok(RUNTIMES[t.provide.needs.runtime] && t.provide.command, `${t.id}: its runtime is declared`);
+  for (const t of TOOLS) for (const h of t.provide.helpers ?? []) assert.ok(RUNTIMES[h]?.helper || toolById(h), `${t.id}: helper ${h} is a declared runtime or tool`);
   for (const t of TOOLS) if (t.provide.uv) assert.match(t.provide.uv.spec, /==\d/, `${t.id}: a pinned version`);
   for (const t of TOOLS) if (t.provide.cargo) {
     assert.match(t.provide.cargo.url, /^https:\/\/github\.com\/[^/]+\/[^/]+\/archive\/refs\/tags\//, `${t.id}: the source of a tagged version`);
@@ -75,7 +76,7 @@ test('the manifest: every tool says what it takes, what it writes, how it is del
 test('which tools take a file or a folder', () => {
   assert.deepEqual(toolsFor('C:\\scans\\site.LAS'), ['pdal', 'untwine', 'potreeconverter', 'potreeconverter1', 'gocesiumtiler', 'point-tiler', 'py3dtiles', 'rusty-tiles-points', 'mago-3d-tiler', 'roofer']);
   assert.deepEqual(toolsFor('/data/scan.e57'), ['pdal', 'gocesiumtiler']);
-  assert.deepEqual(toolsFor('already.copc.laz'), [], 'a COPC is tiled already: it is streamed, not tiled again');
+  assert.deepEqual(toolsFor('already.copc.laz'), ['roofer'], 'a COPC is tiled already: it is streamed, not tiled again; only buildings are made from it');
   assert.deepEqual(toolsFor('model.obj'), ['mago-3d-tiler', 'obj2tiles', 'nexus']);
   assert.deepEqual(toolsFor('model.glb'), ['mago-3d-tiler', 'rusty-tiles']);
   assert.deepEqual(toolsFor('part.stl'), ['mago-3d-tiler', 'nexus']);
@@ -509,14 +510,88 @@ test('roofer (beta): a second input file, Roofer then the CityJSON reader, run i
   assert.throws(() => resolveOptions(roofer, { footprints: path.join(dir, 'notes.txt') }), /\.gpkg, .*is expected/);
   assert.equal(resolveOptions(roofer, { footprints: 'x.gpkg' }, true).footprints, path.resolve('x.gpkg'), 'a form being filled: made absolute, not yet checked');
 
-  const exe = path.join(dir, 'roofer', 'bin', 'roofer.exe');
-  const p = planRun('roofer', las, out, { footprints: fp, tileSize: 250, lod: '1.3', srs: 'EPSG:28992', jobs: 4 }, found([exe]));
-  const cityjson = path.join(out, 'cityjson');
-  assert.deepEqual(p.steps[0].cmd, [exe, '--tilesize', '250', '250', '--complexity-factor', '0.888', '--bld-class', '6', '--grnd-class', '2', '--lod13', '--no-lod22', '--srs', 'EPSG:28992', '-j', '4', '--tiling', las, fp, cityjson]);
-  assert.equal(p.steps[0].cwd, path.join(out, '.tiler-tmp'), 'roofer.log.json lands in the scratch folder');
-  assert.deepEqual(p.steps[1].cmd.slice(1), [path.join(import.meta.dirname, '..', 'cityjson-to-3dtiles.js'), cityjson, out, '--lod', '1.3', '--crs', 'EPSG:28992']);
+  const exe = path.join(dir, 'roofer', 'bin', 'roofer.exe'), none = { lasindex: null, pdal: null }, tmpDir = path.join(out, '.tiler-tmp');
+  const p = planRun('roofer', las, out, { footprints: fp, tileSize: 250, lod: '1.3', srs: 'EPSG:28992', jobs: 4 }, found([exe]), none);
+  const cityjson = path.join(out, 'cityjson'), here = path.join(import.meta.dirname, '..');
+  // Roofer streams to stdout (`-`), through the wrapper that files each building into its tile and counts them
+  assert.deepEqual(p.steps[0].cmd.slice(1), [path.join(here, 'roofer-stream.js'), '--out', cityjson, '--tile-size', '250', '--',
+    exe, '--tiling', '--complexity-factor', '0.888', '--bld-class', '6', '--grnd-class', '2', '--tilesize', '250', '250', '--lod13', '--no-lod22', '--srs', 'EPSG:28992', '-j', '4', las, fp, '-']);
+  assert.equal(p.steps[0].cwd, tmpDir, 'roofer.log.json lands in the scratch folder');
+  assert.deepEqual(p.steps[1].cmd.slice(1), [path.join(here, 'cityjson-to-3dtiles.js'), cityjson, out, '--lod', '1.3', '--crs', 'EPSG:28992']);
   assert.deepEqual([p.output.format, path.basename(p.output.path)], ['3dtiles', 'tileset.json']);
-  const d = planRun('roofer', las, out, { footprints: fp, seaLevel: false }, found([exe]));
-  assert.ok(!d.steps[0].cmd.includes('-j') && !d.steps[0].cmd.includes('--srs'), 'defaults add no flag');
+  assert.match(p.notes.join(' '), /lasindex is not on this machine/, 'no index: the run says why it may be slow');
+  const d = planRun('roofer', las, out, { footprints: fp, seaLevel: false }, found([exe]), none);
+  const rooferArgs = d.steps[0].cmd.slice(d.steps[0].cmd.indexOf('--') + 1);
+  assert.ok(!rooferArgs.includes('-j') && !rooferArgs.includes('--srs') && !rooferArgs.includes('--tilesize'), 'defaults add no flag: Roofer\'s own 1 km tiles');
   assert.equal(d.steps[1].cmd.at(-1), '--ellipsoidal');
+
+  // lasindex, where it is: a .lax next to each file without one, never for a COPC file; optional, so a read-only folder only slows the run
+  const lasindex = { exe: ['lasindex64.exe'] };
+  const ix = planRun('roofer', las, out, { footprints: fp }, found([exe]), { lasindex, pdal: null });
+  assert.deepEqual(ix.steps[0].write, [path.join(tmpDir, 'lasindex-files.txt'), `${las}\n`]);
+  assert.deepEqual([ix.steps[1].cmd, ix.steps[1].optional], [['lasindex64.exe', '-lof', path.join(tmpDir, 'lasindex-files.txt')], true]);
+  assert.equal(ix.notes.length, 0);
+  fs.writeFileSync(path.join(dir, 'ahn.lax'), '');
+  assert.equal(planRun('roofer', las, out, { footprints: fp }, found([exe]), { lasindex, pdal: null }).steps.length, 2, 'indexed already: Roofer and the reader only');
+  assert.equal(planRun('roofer', path.join(dir, 'lhd.copc.laz'), out, { footprints: fp }, found([exe]), { lasindex, pdal: null }).steps.length, 2, 'a COPC file is left alone');
+  assert.equal(planRun('roofer', path.join(dir, 'x.laz'), out, { footprints: fp, index: false }, found([exe]), { lasindex, pdal: null }).steps.length, 2, 'index off');
+  // a folder: its LAS/LAZ files, one list, lasindex on several cores
+  const scans = path.join(dir, 'scans');
+  fs.mkdirSync(scans); for (const f of ['a.laz', 'b.LAS', 'c.copc.laz', 'notes.txt']) fs.writeFileSync(path.join(scans, f), '');
+  const fx = planRun('roofer', scans, out, { footprints: fp }, found([exe]), { lasindex, pdal: null });
+  assert.deepEqual(fx.steps[0].write[1].trim().split('\n'), [path.join(scans, 'a.laz'), path.join(scans, 'b.LAS')]);
+  assert.deepEqual(fx.steps[1].cmd.slice(-2), ['-cores', '2']);
+
+  // Classify first: PDAL on each file into the scratch folder, then those copies are indexed and read
+  assert.throws(() => planRun('roofer', las, out, { footprints: fp, classify: true }, found([exe]), none), /Classify first needs PDAL/);
+  assert.throws(() => planRun('roofer', las, out, { footprints: fp, classify: true, buildingClass: 1 }, found([exe]), { lasindex, pdal: { exe: ['pdal'] } }), /leave the class options/);
+  const c = planRun('roofer', las, out, { footprints: fp, classify: true }, found([exe]), { lasindex, pdal: { exe: ['pdal'], env: { PROJ_DATA: 'q' } } });
+  const cls = path.join(tmpDir, 'classified'), pipeline = path.join(cls, 'classify.json');
+  assert.equal(c.steps[0].write[0], pipeline);
+  assert.deepEqual(JSON.parse(c.steps[0].write[1]).map((s) => s.type), ['readers.las', 'filters.assign', 'filters.smrf', 'filters.hag_nn', 'filters.covariancefeatures', 'filters.assign', 'writers.las']);
+  assert.deepEqual(c.steps[1].cmd, ['pdal', 'pipeline', pipeline, `--readers.las.filename=${las}`, `--writers.las.filename=${path.join(cls, 'ahn.laz')}`]);
+  assert.deepEqual(c.steps[1].env, { PROJ_DATA: 'q' }, 'a QGIS PDAL runs in its own environment');
+  assert.equal(c.steps[2].write[1], `${path.join(cls, 'ahn.laz')}\n`, 'the classified copy is indexed, even though the input had a .lax');
+  assert.equal(c.steps.at(-2).cmd.at(-3), path.join(cls, 'ahn.laz'), 'Roofer reads the classified copy');
+  const cf = planRun('roofer', scans, out, { footprints: fp, classify: true }, found([exe]), { lasindex: null, pdal: { exe: ['pdal'] } });
+  assert.deepEqual(cf.steps.filter((s) => s.cmd?.[0] === 'pdal').map((s) => s.cmd.at(-1)), [path.join(cls, 'a.laz'), path.join(cls, 'b.laz'), path.join(cls, 'c.laz')].map((f) => `--writers.las.filename=${f}`));
+  assert.equal(cf.steps.at(-2).cmd.at(-3), cls, 'a folder: Roofer reads the folder of classified copies');
+});
+
+test('roofer-stream: each building goes to the file of its grid square, with the header line first', async () => {
+  const { splitSeq, cellOf, hasModel } = await import('../roofer-stream.js');
+  const out = path.join(tmp(), 'cj');
+  const header = { type: 'CityJSON', version: '2.0', transform: { scale: [0.001, 0.001, 0.001], translate: [648000, 6862000, 0] }, CityObjects: {}, vertices: [] };
+  const outline = { type: 'MultiSurface', lod: '0', boundaries: [[[0, 1, 1]]] };
+  const building = (x, y) => ({ type: 'CityJSONFeature', id: `b${x}`, vertices: [[x * 1000, y * 1000, 0], [x * 1000 + 10000, y * 1000 + 10000, 5000]],
+    CityObjects: { b: { type: 'Building', geometry: [outline], children: ['b-0'] }, 'b-0': { type: 'BuildingPart', parents: ['b'], geometry: [{ type: 'Solid', lod: '2.2', boundaries: [[[[0, 1, 1]]]] }] } } });
+  // what Roofer streams for a footprint it skipped: the outline only
+  const skipped = { type: 'CityJSONFeature', id: 's', CityObjects: { s: { type: 'Building', geometry: [outline] } }, vertices: [[100000, 100000, 0], [110000, 110000, 0]] };
+  assert.deepEqual(cellOf(building(100, 100), header.transform, 1000), [648, 6862]);
+  assert.deepEqual(cellOf(building(995, 100), header.transform, 1000), [649, 6862], 'by the middle of its extent');
+  assert.equal(cellOf({ vertices: [] }, header.transform, 1000), null);
+  assert.deepEqual([hasModel(building(1, 1)), hasModel(skipped)], [true, false], 'a footprint Roofer skipped keeps only its LoD 0 outline');
+  async function* lines() { yield JSON.stringify(header); for (const f of [building(100, 100), building(1500, 100), building(200, 300), skipped]) yield JSON.stringify(f); }
+  const seen = [];
+  const r = await splitSeq(lines(), { out, size: 1000, onFeature: (n) => seen.push(n) });
+  assert.deepEqual(r, { features: 4, empty: 1, files: 2, header: true });
+  assert.deepEqual(seen, [1, 2, 3, 4], 'counted as they come: the progress bar');
+  assert.deepEqual(fs.readdirSync(out).sort(), ['648_6862.city.jsonl', '649_6862.city.jsonl']);
+  const first = fs.readFileSync(path.join(out, '648_6862.city.jsonl'), 'utf8').trim().split('\n');
+  assert.deepEqual([JSON.parse(first[0]).type, first.length], ['CityJSON', 3]);
+});
+
+test('a download that keeps only some files of a large archive (lasindex out of LAStools)', async (t) => {
+  const dir = tmp(); process.env.TILED_TOOLS_DIR = dir;
+  const rt = RUNTIMES.lasindex, key = `${process.platform}-${process.arch}`, real = rt.download[key];
+  if (!real) return;
+  const archive = zip({ [real.exe]: 'MZ lasindex', 'bin/lasground64.exe': 'licensed', 'LICENSE.txt': 'two parts', 'bin/lasindex_README.md': 'readme' });
+  rt.download[key] = { ...real, url: real.url.replace(/\.tar\.gz$/, '.zip'), sha256: createHash('sha256').update(archive).digest('hex'), bytes: archive.length };
+  t.after(() => { rt.download[key] = real; });
+  const { installRuntime } = await import('../index.js');
+  const r = await installRuntime('lasindex', null, { fetch: async () => new Response(archive) });
+  assert.equal(fs.readFileSync(r.exe, 'utf8'), 'MZ lasindex');
+  const kept = path.dirname(path.dirname(r.exe));
+  assert.ok(fs.existsSync(path.join(kept, 'LICENSE.txt')) && !fs.existsSync(path.join(kept, 'bin', 'lasground64.exe')), 'the licensed tools are not unpacked');
+  assert.equal(detectRuntime('lasindex').source, 'downloaded');
 });

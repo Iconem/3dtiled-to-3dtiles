@@ -27,7 +27,8 @@ import { Card, CardTitle } from './components/Card';
 import { CrsCombo, type CrsKind } from './components/CrsCombo';
 import { crsKind, proj4ForCode } from '../../../../packages/core/epsg.js';
 import { Slider } from '@/components/ui/slider';
-import { Actions, Advanced, Check, Chip, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, MultiCombo, Result, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
+import { Actions, Advanced, Check, Chip, Choice, Code, CopyButton, Field, FieldLabel, Info, LogFold, MultiCombo, Result, StepProgress, TextInput, Tip, UrlBar, type Kind, type Message } from './components/bits';
+import { tilerProgress, type TilerProgress } from './urls';
 import { PreviewControl } from './StreamTab';
 import { base, openExternal, pickDataset, pickerAvailable, pickerRpc } from './host';
 
@@ -154,6 +155,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const [status, setStatus] = useState<Message | null>(null);
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[] | null>(null);
+  const [progress, setProgress] = useState<TilerProgress | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [result, setResult] = useState<TilerResult | null>(null);
   const [info, setInfo] = useState<{ src: string; input: InputInfo; ids: string[] } | null>(null);
@@ -195,7 +197,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
     if (lastSrc.current === src) return;
     lastSrc.current = src;
     setValues({}); setCrs('');
-    if (!jobId.current) { setResult(null); setStatus(null); setLog(null); }
+    if (!jobId.current) { setResult(null); setStatus(null); setLog(null); setProgress(null); }
   }, [src]);
 
   // What the path is, asked of the server a moment after the field stops changing: it can look at the disk.
@@ -290,7 +292,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
       jobId.current = id;
     } catch (e) { return say(`Could not start: ${e instanceof Error ? e.message : e}`, 'err'); }
     follow.current = true;
-    setResult(null); setLog([]); setLogOpen(true); setRunning(true);
+    setResult(null); setLog([]); setProgress(null); setLogOpen(true); setRunning(true);
     say(willDownload ? `Downloading ${tool.found.missing.join(' and ') || tool.name}…` : `Starting ${tool.name}…`);
     void poll();
   }
@@ -334,12 +336,20 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
     const el = logEl.current;
     follow.current = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 24;
     // without the colour codes some tools write even when their output is not a terminal
-    const shown = st.tail.filter((l) => !l.startsWith('TILER_RESULT ')).map((l) => l.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, ''));
+    const clean = st.tail.filter((l) => !l.startsWith('TILER_RESULT ')).map((l) => l.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, ''));
+    // the step bar and its count (Roofer's buildings), read from the output and kept out of the log shown
+    const prog = tilerProgress(clean);
+    const shown = clean.filter((l) => !l.startsWith('TILER_PROGRESS '));
     setLog(shown);
     const out = shown.filter((l) => !l.startsWith('[desktop]') && !l.startsWith('$ '));
     const last = out[out.length - 1]?.trim() ?? '';
     const secs = (((st.endedAt ?? Date.now()) - st.startedAt) / 1000).toFixed(st.endedAt ? 1 : 0);
-    if (st.state === 'running') { say(`${secs} s: ${last.slice(0, 160) || 'running…'}`); setTimeout(poll, 500); return; }
+    if (st.state === 'running') {
+      setProgress(prog);
+      const count = prog?.done != null ? `${prog.done}${prog.total ? ` of ${prog.total}` : ''} ${prog.unit ?? ''}${prog.rate ? `, ${prog.rate} a second` : ''}` : '';
+      say(`${secs} s: ${count || last.slice(0, 160) || 'running…'}`); setTimeout(poll, 500); return;
+    }
+    setProgress(prog && st.state === 'done' ? { step: null, steps: prog.steps } : prog);
     jobId.current = null;
     setRunning(false);
     void loadTools();                                   // a downloaded tool is installed now
@@ -459,7 +469,7 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
         </Info>
       </div>
       <UrlBar>
-        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder={tool?.id === 'roofer' ? 'LiDAR point cloud: a LAS or LAZ file, or a folder of them' : String.raw`Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db`} className="flex-1" />
+        <TextInput id="tiler-src" aria-label="Raw input: a file, a folder, or a PostgreSQL address" value={input} onChange={(e) => setInput(e.target.value)} disabled={running} placeholder={tool?.id === 'roofer' ? 'Classified LiDAR: a LAS, LAZ or COPC file, or a folder of them' : String.raw`Raw file or folder: C:\data\scan.laz, C:\data\model.obj, postgresql://user@host/db`} className="flex-1" />
         {host && <>
           <Tip text="Pick a raw file: a point cloud, a mesh, vectors or splats"><Button id="tiler-browse-file" disabled={running} onClick={() => browseIn(false)}>File…</Button></Tip>
           <Tip text="Pick a folder of raw files: LAS or LAZ files, an OSGB tree, meshes"><Button id="tiler-browse-dir" disabled={running} onClick={() => browseIn(true)}>Folder…</Button></Tip>
@@ -582,6 +592,8 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
             </UrlBar>
           </Field>
 
+          {/* one block per step; a long run of steps (a folder classified file by file) is one bar */}
+          {progress && <StepProgress id="tiler-progress" steps={progress.steps > 8 ? { step: progress.step == null ? null : 1, steps: 1, done: (progress.step ?? 1) - 1, total: progress.steps } : progress} />}
           <Result id="tiler-status" message={status} />
           <LogFold wrapId="tiler-log-wrap" id="tiler-log" label="Output of the tool, last 200 lines" lines={log} open={logOpen} onOpenChange={setLogOpen} logRef={logEl} />
           <Actions id="tiler-done" hidden={!result}>
