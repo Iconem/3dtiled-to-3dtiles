@@ -65,6 +65,9 @@ jobs:
           export BUILD_VERSION="$(date -u +%Y.%-m.%-d)"
           # macOS: a .dmg beside Electrobun's update archive, for people (electrobun.config.ts)
           export ELECTROBUN_DMG=1
+          # A delta patch from the build now on desktop-latest (electrobun.config.ts), skipped by Hutch if there is none.
+          # Linux only: bsdiff of two ~900 MB tars takes about 11 GB of RAM, the Linux runners have 16 GB, macos-15 has 7.
+          if [ "$RUNNER_OS" = Linux ]; then export DESKTOP_GENERATE_PATCH=1; fi
           hutch electrobun build --env=stable
           # a DMG named without its platform would be skipped by the publish step below
           for f in artifacts/*.dmg; do
@@ -193,6 +196,11 @@ jobs:
           if [ -z "$files" ]; then echo "nothing to publish"; ls -la artifacts || true; exit 0; fi
           echo "publishing:$files"
           gh release upload desktop-latest $files --clobber
+          # Old patches of this platform (stable-<platform>-<hash>.patch) stay so an app a few builds behind can chain
+          # them; the 8 newest are kept, older apps get the full archive.
+          gh release view desktop-latest --json assets \
+            -q "[.assets[] | select(.name | test(\"^stable-${{ matrix.name }}-.*[.]patch\$\"))] | sort_by(.createdAt) | reverse | .[8:] | .[].name" |
+            while read -r name; do if [ -n "$name" ]; then gh release delete-asset desktop-latest "$name" --yes; fi; done
 
       - uses: actions/upload-artifact@v4
         if: always()

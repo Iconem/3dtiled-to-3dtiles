@@ -14,7 +14,12 @@ export default {
 	// from one local build to the next before anything is released.
 	release: {
 		baseUrl: process.env.DESKTOP_UPDATE_BASE ?? `https://github.com/${process.env.GITHUB_REPOSITORY ?? "jo-chemla/3dtiled-to-3dtiles"}/releases/download/desktop-latest`,
-		generatePatch: false,
+		// A delta patch from the release now on baseUrl to this one (stable-<os>-<arch>-<previous hash>.patch): an update
+		// then downloads about a megabyte instead of the ~200 MB archive. On only where the CI workflows set
+		// DESKTOP_GENERATE_PATCH=1, as Hutch downloads the previous archive from baseUrl and bsdiffs two ~900 MB tars
+		// (about 11 GB of RAM). With no previous release, a mismatched one or a failed diff, Hutch skips the patch and
+		// the build goes on; the installed app falls back to the full archive whenever a patch is missing or fails.
+		generatePatch: process.env.DESKTOP_GENERATE_PATCH === "1",
 	},
 	build: {
 		mainProcess: "cottontail",
