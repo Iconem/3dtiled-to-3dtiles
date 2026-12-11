@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-11 (docs: Sankey links, upstream triage)
+- **Docs: the Sankey on *Aggregate sources* links to the page.** Click a set to jump to its row in the summary table,
+  or a group (Cities, Point clouds, Vendor demos…) to its section. The pointer and an underline show what is
+  clickable; `world-small`, `world-large`, `opendata` and the vendors grouped as "others" have no place and stay
+  plain. The jump lands below the sticky filter bar, and the row it lands on is highlighted.
+- **Docs: upstream threads sorted.** The shared LRU cache, the shared parse queue and unretried Potree chunks are
+  listed as known 3DTilesRendererJS behaviour to set up, not bugs. Brotli and LAZ Potree nodes are deferred. Two new
+  drafts: a Roofer request for streamed point clouds and footprints from a URL, and hints for the 2D map projection
+  (#1704). The `PotreePlugin` loader and root transform are explained in plain words.
+
 ### Changed — 2026-12-10 (desktop: update toast, tool list)
 - **Desktop: the update toast says how long is left.** While the update downloads: the percentage, the megabytes and
   the seconds left, from a speed smoothed over the last few seconds ("—" until there are enough measures). Electrobun
