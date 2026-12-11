@@ -172,7 +172,9 @@ export const RUNTIMES = {
   // LASindex's quadtree (.lax next to a .las/.laz), which LASlib readers use for area queries: Roofer reads its point
   // cloud once per tile, and without it decodes the whole file each time. lasindex is in the open-source (LGPL-2.1)
   // part of LAStools; rapidlasso publishes it for Windows and Linux x64 only, inside the LAStools archive, of which
-  // only the program is kept (`only`). A helper (`provide.helpers`): a run without it still works, only slower.
+  // only the program is kept (`only`). Downloaded on Windows only: the Linux build links the system libgeotiff.so.5,
+  // missing on most machines (failed on the ubuntu-24.04 runner, 2026-12-11); a lasindex on the PATH is still used.
+  // A helper (`provide.helpers`): a run without it still works, only slower.
   lasindex: {
     id: 'lasindex', name: 'lasindex (LAStools, open-source part)', licence: 'LGPL-2.1', homepage: 'https://github.com/LAStools/LAStools', helper: true,
     env: 'LASINDEX_BIN', path: ['lasindex64', 'lasindex'],
@@ -181,10 +183,6 @@ export const RUNTIMES = {
       'win32-x64': {
         url: 'https://github.com/LAStools/LAStools/releases/download/v2.0.5/LAStools.zip',
         sha256: 'a8c628794cbe1f1a3702850b1a346350199a06755aaaee3afaeda232b6f8a3c7', bytes: 61129111, exe: 'bin/lasindex64.exe', only: ['bin/lasindex64.exe', 'COPYING.txt', 'LICENSE.txt'],
-      },
-      'linux-x64': {
-        url: 'https://github.com/LAStools/LAStools/releases/download/v2.0.5/LAStools.tar.gz',
-        sha256: '396c3027157fe9c997a851c5b1a883d285dffa928a963827914ff46ab3bd9165', bytes: 61404387, exe: 'bin/lasindex64', only: ['bin/lasindex64', 'LICENSE.txt'],
       },
     },
   },

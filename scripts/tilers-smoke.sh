@@ -35,7 +35,7 @@ run mago-3d-tiler "$WORK/in/points.las" --crs 32631
 run splat-transform "$WORK/in/splats.ply" --gpu cpu
 run gocesiumtiler-splats "$WORK/in/splats.ply"
 run 3dgs-ply-3dtiles-converter "$WORK/in/splats.ply"
-# lasindex, the helper Roofer uses (a .lax next to a LAS/LAZ): published for Windows and Linux x64 only
+# lasindex, the helper Roofer uses (a .lax next to a LAS/LAZ): downloaded on Windows only (the Linux build needs libgeotiff.so.5): skipped on Linux and macOS
 if node packages/tilers/cli.js install lasindex > "$WORK/log-lasindex.txt" 2>&1; then
   exe=$(sed -n 's/^\(ready\|already installed\): //p' "$WORK/log-lasindex.txt" | tail -1)
   cp "$WORK/in/points.las" "$WORK/index-me.las" && rm -f "$WORK/index-me.lax"

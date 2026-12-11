@@ -157,8 +157,8 @@ offered for a `.las`, a `.laz`, a `.copc.laz` or a folder of them.
 - **Level of detail** (LoD 2.2 roof shapes, 1.3 or 1.2 blocks), and the CRS when the files do not say.
 - Advanced: **Tile size** (1 km, Roofer's default), **Index the point cloud** (on), heights, classes, threads.
 
-The first run downloads Roofer 1.1.0-beta.2 (17 MB on Windows; Linux x64 and macOS arm64 builds too) and, on Windows
-and Linux x64, lasindex (below), both from their release pages, SHA-256 pinned. Then, in turn:
+The first run downloads Roofer 1.1.0-beta.2 (17 MB on Windows; Linux x64 and macOS arm64 builds too) and, on Windows,
+lasindex (below), both from their release pages, SHA-256 pinned. Then, in turn:
 
 1. **lasindex** writes a `.lax` next to each LAS or LAZ that has none (not for a COPC file).
 2. **Roofer** streams each building as soon as it is reconstructed. This app files it into the CityJSONSeq of its
@@ -184,7 +184,9 @@ Roofer reads its point cloud once per tile, through LASlib. With a `.lax` (the q
 LAStools' own format, a de-facto standard only within the LASlib family (LAStools, Roofer, lidR through rlas); PDAL
 and QGIS ignore it, and COPC is the open, indexed alternative they read.
 `lasindex` is in the open-source part of LAStools (LGPL-2.1, like LASlib and LASzip); rapidlasso publishes it for
-Windows and Linux x64 only, so macOS runs without it: same result, slower. A folder that cannot be written to only
+Windows and Linux x64 only. The app downloads it on Windows only: the Linux build needs a system library
+(libgeotiff) that most machines lack. Elsewhere a `lasindex` on the PATH is used if there is one; without it the run
+gives the same result, slower. A folder that cannot be written to only
 makes the run slower too.
 
 Measured on one IGN LiDAR HD tile (Paris 7e, 1 km², 16.3 M points, 905 BD TOPO footprints) on a busy laptop:

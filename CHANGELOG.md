@@ -12,7 +12,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Roofer works in 1 km tiles, its own default**, instead of 100 m. The 3D Tiles squares are 1 km too, counted
   from the CRS origin. *Tile size* moved to Advanced.
 - **A `.lax` index is written next to the point cloud** before Roofer runs, when none is there (lasindex, from the
-  open-source LGPL part of LAStools, downloaded on Windows and Linux x64; only the program is kept from the 61 MB
+  open-source LGPL part of LAStools, downloaded on Windows only, as the Linux build needs a system library; only the program is kept from the 61 MB
   archive). Each tile then reads only its part of the file: on a 1 km² IGN LiDAR HD tile, 309 s → 190 s with 250 m
   tiles, 108 s → 94 s with 1 km tiles. COPC files are left alone (an index made them slower). *Index the point
   cloud* in Advanced turns it off.
