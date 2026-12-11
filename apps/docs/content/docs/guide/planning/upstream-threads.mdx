@@ -16,12 +16,14 @@ When a thread closes, move its row to [Closed or merged](#closed-or-merged) and 
 
 ## Drafted, not posted
 
-Nine texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
+Eleven texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first.
 
 | Draft | Where it would go | Kind | Written | State |
 | --- | --- | --- | --- | --- |
 | PR A: perf(core): Write interleaved and padded vertex attributes through typed arrays | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | PR | 2026-12-10 | To post after [#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) is merged. Fork branch `perf-writer-typed-arrays`, local `a-on-1877`. Covers the padded accessors once listed under "Found, with no draft yet". |
 | PR D: perf(functions): Hash and compare welded vertices as 4-byte words | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | PR | 2026-12-10 | Can be posted any time. Fork branch `perf-weld-words` (`411237aa`), from upstream `main`. |
+| CameraTransition: Only disable the controls during a transition | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-12-11 | Local branch `fix-camera-transition-controls` (`ed23dc9d`) from upstream `master`, not pushed. A new test fails on master and passes with the fix; 774 tests pass. |
+| Electrobun update speed: patches measured, file-level deltas proposed | [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Comment | 2026-12-11 | Post only once our CI really publishes patches (branch `chore/electrobun-update-patches`) and the numbers are confirmed: the text says we publish them. |
 | Replies to Garrett's review of #1792 | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#pullrequestreview-6196603614) | Review replies | 2026-12-05 | The fixes are committed on the local branch `adaptive-point-size-implicit-octree` (`a5fbc15c`), not pushed. The PR is still open and its GitHub head is `93eafa38`; with the fixes it merges cleanly into upstream `master` (checked 2026-12-11). Jonathan pushes, posts and resolves. |
 | `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Committed on the local branch `potree-uint16-colors` (`1e235b4d`, from upstream `master`), not pushed. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 26 commits behind upstream `master`). Not opened. It overlaps #1792, so it would follow it. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
@@ -123,6 +125,110 @@ The rest of `weld()` is `compactPrimitive()`, which this does not touch. The has
 </details>
 
 *Drafted with Claude Opus 5.5*
+````
+
+</details>
+
+<details>
+<summary>CameraTransition: only disable the controls during a transition (PR text)</summary>
+
+````md
+# CameraTransition: Only disable the controls during a transition
+
+**TL;DR:** The R3F `<CameraTransition>` component ran `controls.enabled = ! manager.animating` on every frame, so controls a user had disabled (for a measuring tool, a modal and so on) came back on at the next frame. It now saves the controls' `enabled` state when a transition begins and restores it when the transition ends. If the controls change or the component unmounts during a transition, it restores them too. Outside a transition it leaves `enabled` alone.
+
+<details>
+<summary>How it was checked</summary>
+
+- New `test/r3f/CameraTransition.test.jsx` renders the component with an R3F root in node: a stub canvas and renderer, `frameloop: 'never'`, frames advanced by hand with a fixed manager clock delta. There are 3 cases:
+  - controls disabled while no transition runs stay disabled after frames: **fails on master**, passes with the fix
+  - controls are disabled during the transition and enabled again after it: passes before and after the fix
+  - controls disabled before a transition stay disabled after it: **fails on master**, passes with the fix
+- `npm run lint`: no errors, and the same 4 warnings master already has.
+- `npm test`: 41 files, 774 tests pass.
+
+`example/three/deepZoom.js`, `fadingTiles.js` and `googleMapsExample.js` use the same per-frame line. Those examples never disable their controls themselves, so I left them unchanged.
+
+</details>
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
+<summary>electrobun#642: follow-up comment on update speed</summary>
+
+````md
+**TL;DR**
+
+- Thanks for `d39889fd` (in `v2.0.9-beta.24`): the patch is now requested before the installed app is rebuilt in
+  RAM, which was proposal 1 here. A host without patches no longer pays the ~20 s before the download.
+- We now publish patches from CI (GitHub Releases as the feed). Between two consecutive builds of our app, **29 files
+  and 1.6 MB changed out of a 917 MB tar**. The patch is about a megabyte; the full archive is 196 MB.
+- The cost moved to the build: `bsdiff` over two ~900 MB tars needs about **11 GB of RAM**, more than the 7 GB of a
+  GitHub-hosted macOS runner. We had to leave macOS without patches.
+- Proposal: a **file-level delta** built from the recipe. The updater already rebuilds the tar from files and a
+  recipe, so a patch could carry only the new and changed files plus the new recipe.
+
+<details>
+<summary><b>What we measured</b></summary>
+
+Windows x64, Electrobun 2.0.8, Hutch 0.30.0. Two CI builds an hour apart (a viewer change):
+
+| | |
+|---|---|
+| Update archive (`.tar.zst`) | 196 MB |
+| Tar, uncompressed | 917,630,464 bytes, 19,101 entries |
+| Entries changed or added | 29 (15 removed) |
+| Bytes in changed files | 1.60 MB (0.37 MB as xz) |
+
+The changed files are our bundled JS (`bun/index.js`, the view's assets, a few `node_modules` files). Node and most
+of the tile-server's dependencies do not change between builds.
+
+Build side, from `hutch` v0.30.0 `src/electrobun.zig`, `generateDeltaPatch` (L2084-L2185): Hutch fetches the previous
+`*-update.json` and the whole previous `.tar.zst` from `release.baseUrl`, decompresses it, then runs
+`bsdiff prev.tar new.tar <hash>.patch --use-zstd`. `zig-bsdiff` (`bsdiff.zig` L128-L131, L182) reads both files in
+full and allocates an `i64` suffix array the size of the old file: 0.9 + 0.9 + 7.3 GB, plus per-chunk diff and extra
+buffers the size of the new file. Hosted Linux and Windows runners (16 GB) cope; `macos-15` (7 GB) does not.
+
+</details>
+
+<details>
+<summary><b>Proposal: file-level deltas from the recipe</b></summary>
+
+The installed app already keeps `<hash>.recipe.json` (per-file digests, tar headers, order and padding), and
+`archive.reconstruct` rebuilds the exact old tar from it. A patch format could reuse that:
+
+- **Build:** compare the new recipe with the previous one (a few tens of MB, not the 200 MB archive) and pack only
+  the entries whose digest changed, plus the new recipe. No suffix array, memory about the size of the changed files.
+- **Client:** stream the new tar from (unchanged files on disk) + (changed files from the patch), in the recipe's
+  order, through the same extractor and `validateFinal` checks. There is no need to rebuild the old tar in RAM first.
+
+This would also drop the full read and hash of the installed app that the bsdiff path still needs (`snapshot`), and
+the tar-sized RAM allocation that goes with it.
+
+If a new format is too much, a lighter step: let `bsdiff` work per entry (or per chunk aligned to tar entries), so
+its memory follows the largest file rather than the whole archive.
+
+</details>
+
+<details>
+<summary><b>Code pointers</b></summary>
+
+- `electrobun` v2.0.8 `package/src/extractor/prepare_update.zig`: `run` L689-L693 (patch chain, then full download on
+  any error); `patchChain` L558-L609 (on 2.0.8, `snapshot()` at L572 before the request at L582-L584); main
+  L702-L756 (patch download first, then `snapshot`).
+- Patch name: `<channel>-<os>-<arch>-<base hash>.patch` (`prepare_update.zig` L582), written by Hutch from
+  `<previous hash>.patch` with the platform prefix (`hutch` `src/electrobun.zig` L3636-L3650).
+- `generatePatch` defaults to true (`hutch` `src/electrobun.zig` L1398-L1402); without a previous release Hutch logs
+  "no previous release found; skipping delta patch" and goes on (L2110-L2118).
+
+</details>
+
+I can try a beta on Windows 11 x64 with this app and report timings.
+
+*Drafted with Claude Opus 5.5.*
 ````
 
 </details>
@@ -534,12 +640,10 @@ space.
 Things seen while working that may deserve a report. Sorted by Jonathan on 2026-12-11.
 
 <details>
-<summary>Five items</summary>
+<summary>Three items</summary>
 
 | Item | Where it would go | What was seen | State |
 | --- | --- | --- | --- |
-| `CameraTransition` and `controls.enabled` | 3DTilesRendererJS | It sets `controls.enabled` back on every frame, which broke gizmo drags here. | Fix in preparation. |
-| `TerrainRGBMeshPlugin` memory count | 3DTilesRendererJS | Each tile is charged for a clone of a shared elevation grid, so memory is counted too high. | Fix in preparation. |
 | Attenuated per-tile point size | 3DTilesRendererJS | A follow-up to #1792. Only one line in the PR description so far. | After #1792. |
 | Brotli and LAZ Potree nodes | 3DTilesRendererJS | The two Potree cases the loader refuses. Also: which part of the COPC plugin belongs upstream. | Deferred: each needs an external decoder dependency. |
 | Tangent-plane wording for `3DTILES_georeference` | [CesiumGS/glTF](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0), branch `3d-tiles-2.0` | This project's adapters already implement the east-north-up frame in code. See [future work](/docs/guide/todo-future-work). | Open. |
@@ -557,10 +661,11 @@ Expected behaviour of 3DTilesRendererJS. Nothing to report, but an app that uses
 ## Closed or merged
 
 <details>
-<summary>Seventeen threads, closed or merged</summary>
+<summary>Eighteen threads, closed or merged</summary>
 
 | Thread | Kind | State | Why it mattered here |
 | --- | --- | --- | --- |
+| [3DTilesRendererJS#1820](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1820) | PR | Merged 2026-12-08 | Fixed the TerrainRGB memory over-count we had found (each tile charged for a clone of the shared elevation grid): textures are now counted once per shared image. Checked on 2026-12-11: two tiles sharing one grid count 2 geometries plus 1 grid. |
 | [BlenderGIS#689](https://github.com/domlysz/BlenderGIS/issues/689) | Issue, ours | Closed 2026-12-03 | 3D Tiles streaming in Blender, asked for in 2022. The `blender_ogc3dtiles` add-on answers it. |
 | [electrobun#605](https://github.com/blackboardsh/electrobun/issues/605) | Issue | Closed 2026-12-02 | The 2.0.6 update helper hung at 100% CPU. The desktop app stayed on 2.0.2 until the fix shipped in 2.0.8, which it now uses. [Our analysis of 2026-11-14](https://github.com/blackboardsh/electrobun/issues/605#issuecomment-6875378103). |
 | [electrobun#483](https://github.com/blackboardsh/electrobun/issues/483) | Issue | Closed 2026-12-02 | Command-line arguments passed to the app on Linux and Windows. |
