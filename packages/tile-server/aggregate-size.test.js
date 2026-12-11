@@ -74,6 +74,18 @@ test('selectChildren: a size-split set keeps its half, &min_km= / &max_km= every
   assert.deepEqual(names('set=large&url=https://b.example/x/tileset.json').length, 3);
 });
 
+test('selectChildren: &id= keeps only the named datasets, the opposite of &hide=', () => {
+  const entries = ['a', 'b', 'c'].map((n) => ({ url: `https://a.example/${n}/tileset.json`, name: n.toUpperCase() }));
+  const sets = { m: { label: 'M', entries, manifest: true } };
+  const req = { headers: { host: 'test' } };
+  const sel = (q) => __test.selectChildren(req, new URL(`http://test/aggregate/tileset.json?${q}`), sets);
+  const ids = sel('set=m').items.map((it) => it.id);
+  assert.deepEqual(sel(`set=m&id=${ids[1]}`).items.map((it) => it.name), ['B']);
+  assert.deepEqual(sel(`set=m&id=${ids[0]},${ids[2]}`).items.map((it) => it.name), ['A', 'C']);
+  assert.deepEqual(sel(`set=m&id=${ids[0]}&id=${ids[1]}&hide=${ids[0]}`).items.map((it) => it.name), ['B']);
+  assert.match(sel('set=m&id=nope').error, /id=1/);
+});
+
 function request(env, url) {
   const script = `
     import { handleAggregate } from ${JSON.stringify(MODULE)};

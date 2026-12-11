@@ -17,7 +17,7 @@ GET /aggregate/tileset.json?set=opendata|iconem-public|world|world-small|world-l
 GET /aggregate/tileset.json?vpc=<url of a .vpc>         # a PDAL/QGIS virtual point cloud as the set (below)
     [&nest=auto|mercator|geodetic|flat]  [&bv=cell|sphere|region|box]  [&snap=0|1|<terrain>]  [&ttl=<seconds>]
     [&cut=auto|<depth>|0] [&cell=<key>]               # external tilesets past <depth> group levels (below)
-    [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&latest=1] [&from=…] [&to=…]
+    [&format=…] [&only=…] [&exclude=…] [&hide=<id>] [&id=<id>] [&latest=1] [&from=…] [&to=…]
     [&min_km=<km>] [&max_km=<km>]                     # only datasets from / up to that wide (see Size split below)
     [&upgrade=0]                                      # leave out the glTF 1.0 3D Tiles (served upgraded, see below)
     [&direct=1|browser]                               # every 3D Tiles member at its own address, nothing proxied
@@ -38,7 +38,8 @@ Every request runs the same pipeline. Nothing below opens a dataset's *content*:
 `tileset.json` is read, and a client later streams the tiles directly from each source.
 
 1. **Select.** `?set=` / `?url=` / `?urls=` give the candidate children. `&format=`, `&only=`,
-   `&exclude=`, `&hide=`, `&from=`/`&to=` filter them, and `&latest=1` drops superseded captures.
+   `&exclude=`, `&hide=`, `&id=` (keep only these ids: one member of a set, with no source URL in the address),
+   `&from=`/`&to=` filter them, and `&latest=1` drops superseded captures.
    Each child is one URL with, when known, an id, a name, a project, a scene, a date, a format and a
    licence. Sources that are not 3D Tiles are wrapped first: Potree and COPC through this server's
    `/stream` (with `&crs=` when the file declares none), and non-CORS 3D Tiles hosts through the
