@@ -54,6 +54,8 @@ jobs:
           $env:DESKTOP_BUNDLE_MAP = "$PWD\bundle\copy-map.json"
           $now = (Get-Date).ToUniversalTime()
           $env:BUILD_VERSION = "$($now.Year).$($now.Month).$($now.Day)"
+          # a delta patch from the build now on desktop-latest (electrobun.config.ts); skipped by Hutch if there is none
+          $env:DESKTOP_GENERATE_PATCH = '1'
           hutch electrobun build --env=stable
           node scripts/package-windows.mjs
           Get-ChildItem artifacts | Select-Object Name, Length
@@ -152,6 +154,10 @@ jobs:
           gh release upload desktop-latest @assets --clobber
           $keep = $assets | ForEach-Object { Split-Path $_ -Leaf }
           $old = gh release view desktop-latest --json assets -q '.assets[].name'
-          # only this platform's old files: the macOS and Linux builds (desktop-unix.yml) live in the same release
-          foreach ($name in $old) { if ($name -match 'win-' -and $keep -notcontains $name) { gh release delete-asset desktop-latest $name --yes } }
+          # only this platform's old files: the macOS and Linux builds (desktop-unix.yml) live in the same release.
+          # Old patches stay: an app a few builds behind follows them one after the other (stable-win-x64-<hash>.patch,
+          # named after the build it starts from). The 8 newest are kept; older apps get the full archive.
+          foreach ($name in $old) { if ($name -match 'win-' -and $name -notlike '*.patch' -and $keep -notcontains $name) { gh release delete-asset desktop-latest $name --yes } }
+          $patches = gh release view desktop-latest --json assets -q '[.assets[] | select(.name | test("^stable-win-x64-.*[.]patch$"))] | sort_by(.createdAt) | reverse | .[8:] | .[].name'
+          foreach ($name in $patches) { gh release delete-asset desktop-latest $name --yes }
           gh release edit desktop-latest --title "Desktop app ($date)" --notes $notes
