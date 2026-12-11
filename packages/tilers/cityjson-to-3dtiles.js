@@ -178,7 +178,7 @@ export async function tileOfSeq({ header, features }, { project, seaLevel = true
 
 /**
  * Every CityJSONSeq file of `input` → `outDir/tileset.json` and `outDir/tiles/<name>.glb`.
- * @param {{crs?:string, seaLevel?:boolean, lod?:string, log?:(l:string)=>void}} [o]
+ * @param {{crs?:string, seaLevel?:boolean, lod?:string, log?:(l:string)=>void, onFile?:(done:number, total:number)=>void}} [o]
  */
 export async function cityjsonToTileset(input, outDir, o = {}) {
   const log = o.log ?? (() => {});
@@ -197,7 +197,7 @@ export async function cityjsonToTileset(input, outDir, o = {}) {
       log(`CRS ${crsUsed}${code && COMPOUND[code] ? ` (read through EPSG:${COMPOUND[code]})` : ''}, heights ${o.seaLevel === false ? 'ellipsoidal' : 'above sea level, lifted by the EGM96 geoid'}`);
     }
     const t = await tileOfSeq(seq, { project, seaLevel: o.seaLevel !== false, lod: o.lod ?? 'best' });
-    if (!t) { log(`  ${path.basename(file)}: no building`); continue; }
+    if (!t) { log(`  ${path.basename(file)}: no building`); o.onFile?.(i + 1, files.length); continue; }
     const name = `${String(i).padStart(4, '0')}-${path.basename(file).replace(/\.(city\.)?jsonl$/i, '').replace(/[^\w.-]+/g, '_')}.glb`;
     fs.writeFileSync(path.join(outDir, 'tiles', name), t.glb);
     children.push({ transform: t.transform, boundingVolume: { box: t.box }, geometricError: 0, content: { uri: `tiles/${name}` } });
@@ -206,6 +206,7 @@ export async function cityjsonToTileset(input, outDir, o = {}) {
     diag = Math.max(diag, 2 * Math.hypot(t.box[3], t.box[7], t.box[11]));
     buildings += t.buildings; triangles += t.triangles;
     log(`  [${i + 1}/${files.length}] ${path.basename(file)}: ${t.buildings} buildings, ${t.triangles} triangles → tiles/${name}`);
+    o.onFile?.(i + 1, files.length);
   }
   if (!children.length) throw new Error('no building to write: the CityJSON holds no Building geometry');
   // the leaves come in when the root's error is too large on screen: about a tile across
@@ -235,6 +236,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     else pos.push(a);
   }
   if (pos.length !== 2) { console.error('usage: cityjson-to-3dtiles.js <folder or .city.jsonl> <outDir> [--crs EPSG:28992] [--ellipsoidal] [--lod 2.2]'); process.exit(1); }
-  try { await cityjsonToTileset(pos[0], pos[1], { ...o, log: (l) => console.log(l) }); }
+  // the desktop app's progress bar reads TILER_PROGRESS lines (as roofer-stream.js writes them)
+  // ended by \r: the next line replaces it, in a terminal as in the app's output tail
+  const onFile = (done, total) => process.stdout.write(`TILER_PROGRESS ${JSON.stringify({ done, total, unit: 'tiles' })}${done === total ? '\n' : '\r'}`);
+  try { await cityjsonToTileset(pos[0], pos[1], { ...o, log: (l) => console.log(l), onFile }); }
   catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 }

@@ -148,20 +148,82 @@ The chips select as the recipients of a mail do, each one a word:
 
 Off by default: switch on **Settings → Beta features → Roofer buildings (beta)**. The tool list then has a
 **Buildings from a point cloud** group with [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft, GPL-3.0),
-offered for a `.las`, a `.laz` or a folder of them.
+offered for a `.las`, a `.laz`, a `.copc.laz` or a folder of them.
 
-- **Input**: the point cloud, with building points (class 6) and ground points (class 2) classified.
+- **Input**: the point cloud, **classified**: ground points in class 2, building points in class 6. IGN LiDAR HD,
+  AHN and most national LiDAR come classified.
 - **Footprints**: a GeoPackage, GeoJSON or Shapefile of building outlines in the same CRS. Roofer makes one model per outline.
-- **Tile size** (100 m by default), **Level of detail** (LoD 2.2 roof shapes, 1.3 or 1.2 blocks), and the CRS when the files do not say.
+- **Classify first**, off by default: for a point cloud without those classes (see below).
+- **Level of detail** (LoD 2.2 roof shapes, 1.3 or 1.2 blocks), and the CRS when the files do not say.
+- Advanced: **Tile size** (1 km, Roofer's default), **Index the point cloud** (on), heights, classes, threads.
 
-The first run downloads Roofer 1.0.0 (13 MB on Windows, from its release page, SHA-256 pinned; Linux x64 and macOS
-arm64 builds too). Two steps run: Roofer writes CityJSONSeq (`cityjson/`, one file per tile), then this app turns
-each file into a GLB with one feature per building (its BAG or footprint id, roof type, height) and writes a
-`tileset.json`. Heights are taken as above sea level and lifted by the EGM96 geoid unless *Heights above sea level*
-is unticked. Preview and Copy URL work as for any tileset.
+The first run downloads Roofer 1.1.0-beta.2 (17 MB on Windows; Linux x64 and macOS arm64 builds too) and, on Windows
+and Linux x64, lasindex (below), both from their release pages, SHA-256 pinned. Then, in turn:
 
-A proof of concept: no coarser levels above the 100 m tiles, no textures, and the point cloud is a LAS or LAZ on disk
-(not yet COPC, EPT or Potree streamed tile by tile, nor footprints from a vector tileset).
+1. **lasindex** writes a `.lax` next to each LAS or LAZ that has none (not for a COPC file).
+2. **Roofer** streams each building as soon as it is reconstructed. This app files it into the CityJSONSeq of its
+   1 km square (`cityjson/<x>_<y>.city.jsonl`, squares counted from the CRS origin) and counts it: the progress bar
+   and the status show *buildings done of total* and the rate.
+3. Each square becomes a GLB with one feature per building (its BAG or footprint id, roof type, height), under one
+   `tileset.json`. Heights are taken as above sea level and lifted by the EGM96 geoid unless *Heights above sea
+   level* is unticked. Preview and Copy URL work as for any tileset.
+
+At the end, the output says how many footprints got no model. Roofer leaves a footprint empty when it holds fewer
+than 1 building-class point per m² (`--min-building-density`).
+
+A whole IGN LiDAR HD tile, Paris 7e (1 km² as COPC, 16.3 M points, 105 MB; 905 BD TOPO footprints): 2.3 minutes
+on a 14-core laptop, Roofer at 484 MB of memory at most and this app's two steps at 153 MB. 736 buildings came out
+in LoD 2.2 (148,000 triangles). 169 footprints got none: 5 failed, and of the 164 Roofer skipped for lack of
+building points, 36 run past the edge of the tile, where the point cloud stops, and 107 of the others fit in a box
+of under 30 m².
+
+#### Why a `.lax` index
+
+Roofer reads its point cloud once per tile, through LASlib. With a `.lax` (the quadtree index of LAStools'
+`lasindex`) it reads only the part under the tile; without one it decodes the whole file each time. `.lax` is
+LAStools' own format, a de-facto standard only within the LASlib family (LAStools, Roofer, lidR through rlas); PDAL
+and QGIS ignore it, and COPC is the open, indexed alternative they read.
+`lasindex` is in the open-source part of LAStools (LGPL-2.1, like LASlib and LASzip); rapidlasso publishes it for
+Windows and Linux x64 only, so macOS runs without it: same result, slower. A folder that cannot be written to only
+makes the run slower too.
+
+Measured on one IGN LiDAR HD tile (Paris 7e, 1 km², 16.3 M points, 905 BD TOPO footprints) on a busy laptop:
+
+| Tiles | No `.lax` | With `.lax` |
+| --- | --- | --- |
+| 1 km (4 tiles) | 108 s | 94 s |
+| 250 m (25 tiles) | 309 s | 190 s |
+
+`lasindex` takes 4 s on that file and writes 20 KB. The gain grows with the number of tiles per file; at the old
+100 m tiles, a file was decoded 121 times. A COPC file is not indexed: its points are in octree order, and a `.lax`
+on it made the 250 m run four times slower (1,363 s).
+
+#### A point cloud that is not classified
+
+Roofer only reads class 6 points inside each footprint, and class 2 points for the floor; class 1 (unclassified) is
+ignored. A cloud without class 6 gives no model at all: every footprint is under the density floor and skipped
+(`--clear-insufficient`, on). With class 6 but no class 2, models come out, with floors at a fallback height.
+
+**Classify first** runs a PDAL pipeline on each file before Roofer (PDAL must be on the machine: QGIS ships it, or
+`pixi global install pdal`): every point back to class 1 except noise, the ground by SMRF (class 2), the height above
+it, then class 6 for points 2 m or more above the ground on a locally flat surface (planarity of 10 neighbours,
+0.6 or more). Classified copies go to the scratch folder; the input is left alone. On the Paris tile, against IGN's
+own classes: 76 % of the points it calls building are buildings (most of the rest is tree foliage), and it finds
+about half of them. That is enough for Roofer there: on 44 buildings, roof heights (70th percentile) came within
+2 cm of the run on IGN's classes (11 cm at the 90th percentile), floors within 1 cm, with simpler roofs (7,500
+triangles instead of 11,300). It costs 17 to 37 s per 1.4 M points, some 4 to 7 minutes per km² at LiDAR HD density.
+A real classification (below, or LAStools' licensed `lasground` and `lasclassify`) does better.
+
+Open-weight classifiers for large clouds, not built in:
+
+| Model | Trained on | Licence | Fit |
+| --- | --- | --- | --- |
+| [Myria3D](https://github.com/IGNF/myria3d) (IGN), with the [FRACTAL-LidarHD_7cl_randlanet](https://huggingface.co/IGNF/FRACTAL-LidarHD_7cl_randlanet) weights | LiDAR HD (FRACTAL), 7 classes incl. ground and building | code BSD-3-Clause, weights Etalab 2.0 (open, attribution) | Python + PyTorch, a GPU for speed; made for 1 km LiDAR HD tiles, so tiled clouds fit; other sensors and densities may need fine-tuning |
+| [Open3D-ML](https://github.com/isl-org/Open3D-ML) KPConv, RandLA-Net, Point Transformer | SemanticKITTI, Toronto3D, Paris-Lille-3D | code MIT; the weights follow their datasets' terms, often non-commercial | mostly mobile mapping, not airborne |
+| [PDAL `filters.smrf` / `filters.csf`](https://pdal.io/) | none (rules) | BSD | ground only; what Classify first uses |
+
+A proof of concept still: no coarser levels above the 1 km tiles, no textures, and the point cloud on disk (not EPT
+or Potree streamed tile by tile, nor footprints from a vector tileset).
 
 ## The run, and what comes after
 

@@ -388,6 +388,31 @@ export function exportCli(r: ExportRequest): string {
 /** One block per step of the run, as the progress bar shows it. */
 export interface Steps { step: number | null; steps: number; done?: number | null; total?: number | null }
 
+/** A tiler run's progress: its step (`[2/4] label`, packages/tilers), and the count the step reports, if any. */
+export interface TilerProgress extends Steps { unit?: string; rate?: number | null }
+
+/**
+ * The tilers CLI's output → the step it is at (the last `[i/n] …` line) and, after that line, the last
+ * `TILER_PROGRESS {"done":…,"total":…,"unit":…,"rate":…}` a step printed (Roofer's buildings, the CityJSON reader's tiles).
+ */
+export function tilerProgress(lines: string[]): TilerProgress | null {
+  let at = -1, step = 0, steps = 0;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /^\[(\d+)\/(\d+)\] /.exec(lines[i]!);
+    if (m) { at = i; step = Number(m[1]); steps = Number(m[2]); break; }
+  }
+  if (at < 0) return null;
+  for (let i = lines.length - 1; i > at; i--) {
+    const l = lines[i]!;
+    if (!l.startsWith('TILER_PROGRESS ')) continue;
+    try {
+      const p = JSON.parse(l.slice('TILER_PROGRESS '.length)) as { done?: number; total?: number | null; unit?: string; rate?: number };
+      return { step, steps, done: p.done ?? null, total: p.total ?? null, unit: p.unit, rate: p.rate ?? null };
+    } catch { break; }
+  }
+  return { step, steps, done: null, total: null };
+}
+
 /** "[2/3] Downloading tiles: 14/315 · 3 tilesets · 1.8 MB" → the step it reports, from the last such line. */
 export function stepsFromCliOutput(lines: string[]): Steps | null {
   const m = [...lines].reverse().map((l) => /\[(\d+)\/(\d+)\] [^:·]+?(?:: (\d+)\/(\d+))?(?: ·|\s*$)/.exec(l)).find(Boolean);

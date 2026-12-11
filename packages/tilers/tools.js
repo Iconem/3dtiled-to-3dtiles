@@ -10,7 +10,8 @@
  *             SHA-256 pinned here, so a moved or replaced asset fails loudly. One entry per `<platform>-<arch>` of
  *             Node (win32-x64, linux-x64, linux-arm64, darwin-arm64, darwin-x64), where upstream publishes a build;
  *             a `.zip`, or a `.tar.gz`/`.tgz` (unpacked by this package: files, folders, symbolic links). `archive: 'file'` is an asset that is
- *             the program itself (an .exe, a .jar) rather than a zip.
+ *             the program itself (an .exe, a .jar) rather than a zip. `only`: the files to keep from an archive that
+ *             holds much more (lasindex out of all of LAStools).
  *   needs     a runtime the tool runs on (RUNTIMES below): a Java runtime for a .jar. Looked for on the machine,
  *             else downloaded the same way, next to the tool, never installed system-wide.
  *   uv        a Python tool: a pinned version installed by `uv` into a private environment of its own (its own
@@ -41,6 +42,9 @@
  * tool reads a secret from its environment, `env` (it is never printed or stored), or a file step
  * done by this package, `{ copy: [from, to] }` or `{ move: [from, to] }`, for a tool that writes next to its input.
  * `cwd` on a command step: the folder it runs in (a tool that writes a log where it runs: the scratch folder).
+ * `optional: true` on a command step: a failure is logged and the run goes on (an index that only speeds it up).
+ * `provide.helpers`: other programs a step may call, runtimes (RUNTIMES, e.g. lasindex) or tools (e.g. pdal); each is
+ * `ctx.helpers[id]`, `{ exe, env? }` or null when not on the machine, and a step pushes to `ctx.notes` what it left out.
  * An option of `type: 'file'` is a second input file (a path, checked to exist, `accept` its extensions). ctx:
  *   exe      the tool's executable, as detected: an argv prefix (one path, or [node, script], or [java, -jar, jar])
  *   input    absolute path of the input file or folder
@@ -58,6 +62,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +89,27 @@ const placement = (flags) => [
   { key: 'lat', label: 'Latitude', type: 'number', min: -90, max: 90, default: '', placeholder: '48.8584', help: `${flags.lat}: with the longitude.` },
   { key: 'alt', label: 'Altitude (m)', type: 'number', min: -1000, max: 10000, default: '', placeholder: '0', help: `${flags.alt}: height of the model's origin above the ellipsoid.` },
 ];
+
+/**
+ * "Classify first" for Roofer, as a PDAL pipeline: every point but noise (7, 18) back to unclassified, the ground by
+ * SMRF (class 2), the height of each point above it, then as building (6) the points 2 m or more above the ground that
+ * lie on a locally flat surface (planarity 0.6 or more over 10 neighbours, filters.covariancefeatures on every core).
+ * Roofer only reads the points inside each footprint, so trees outside them do not matter; foliage over a roof is the
+ * main error left. Written as LAZ, header kept. Measured on IGN LiDAR HD in Paris against IGN's own classes: 76 % of
+ * the points it calls building are, and it finds about half of them, which is enough for Roofer's planes (about
+ * 7 minutes per km² of 16 million points on a laptop).
+ */
+export function classifyPipeline() {
+  return [
+    { type: 'readers.las' },
+    { type: 'filters.assign', value: ['Classification = 1 WHERE Classification != 7 && Classification != 18'] },
+    { type: 'filters.smrf', where: 'Classification != 7 && Classification != 18' },
+    { type: 'filters.hag_nn' },
+    { type: 'filters.covariancefeatures', knn: 10, threads: Math.max(1, Math.min(16, os.availableParallelism?.() ?? os.cpus().length)), feature_set: 'Planarity', where: 'HeightAboveGround >= 2 && Classification == 1' },
+    { type: 'filters.assign', value: ['Classification = 6 WHERE HeightAboveGround >= 2 && Planarity >= 0.6 && Classification == 1'] },
+    { type: 'writers.las', compression: 'laszip', forward: 'all' },
+  ];
+}
 
 /** What some tools run on. Found on the machine (env, PATH), else downloaded like a tool. */
 export const RUNTIMES = {
@@ -140,6 +166,25 @@ export const RUNTIMES = {
       'darwin-x64': {
         url: 'https://github.com/astral-sh/uv/releases/download/0.13.8/uv-x86_64-apple-darwin.tar.gz',
         sha256: 'a04c2ffeac28b2003a2c13caf538ab425fcd7def3e4a41571f4a8fb370a66af3', bytes: 17208261, exe: 'uv',
+      },
+    },
+  },
+  // LASindex's quadtree (.lax next to a .las/.laz), which LASlib readers use for area queries: Roofer reads its point
+  // cloud once per tile, and without it decodes the whole file each time. lasindex is in the open-source (LGPL-2.1)
+  // part of LAStools; rapidlasso publishes it for Windows and Linux x64 only, inside the LAStools archive, of which
+  // only the program is kept (`only`). A helper (`provide.helpers`): a run without it still works, only slower.
+  lasindex: {
+    id: 'lasindex', name: 'lasindex (LAStools, open-source part)', licence: 'LGPL-2.1', homepage: 'https://github.com/LAStools/LAStools', helper: true,
+    env: 'LASINDEX_BIN', path: ['lasindex64', 'lasindex'],
+    download: {
+      version: '2.0.5',
+      'win32-x64': {
+        url: 'https://github.com/LAStools/LAStools/releases/download/v2.0.5/LAStools.zip',
+        sha256: 'a8c628794cbe1f1a3702850b1a346350199a06755aaaee3afaeda232b6f8a3c7', bytes: 61129111, exe: 'bin/lasindex64.exe', only: ['bin/lasindex64.exe', 'COPYING.txt', 'LICENSE.txt'],
+      },
+      'linux-x64': {
+        url: 'https://github.com/LAStools/LAStools/releases/download/v2.0.5/LAStools.tar.gz',
+        sha256: '396c3027157fe9c997a851c5b1a883d285dffa928a963827914ff46ab3bd9165', bytes: 61404387, exe: 'bin/lasindex64', only: ['bin/lasindex64', 'LICENSE.txt'],
       },
     },
   },
@@ -1231,41 +1276,48 @@ export const TOOLS = [
     },
   },
   {
-    // Beta, behind a switch in the desktop app's Settings: two programs run in turn, Roofer then our own CityJSON reader.
+    // Beta, behind a switch in the desktop app's Settings. Up to four programs run in turn: PDAL to classify (when asked),
+    // lasindex (a .lax beside each LAS/LAZ that has none), Roofer, streamed through roofer-stream.js, then our CityJSON reader.
     id: 'roofer',
     name: 'Roofer buildings',
     kind: 'buildings',
     beta: true,
-    summary: 'Building models (LoD 1.2, 1.3 or 2.2) reconstructed from a classified point cloud and building footprints, by 3DBAG\'s Roofer (TU Delft), then written as 3D Tiles by this app. The point cloud is the input; the footprints are a file (GeoPackage, GeoJSON, Shapefile). Building points must be classified (class 6) and ground points too (class 2).',
+    summary: 'Building models (LoD 1.2, 1.3 or 2.2) reconstructed from a point cloud and building footprints, by 3DBAG\'s Roofer (TU Delft), then written as 3D Tiles by this app. The point cloud must be classified: ground 2, building 6. If it is not, turn on Classify first (needs PDAL) or classify it with another tool.',
     homepage: 'https://github.com/3DBAG/roofer',
     licence: 'GPL-3.0',
-    inputs: ['las', 'laz'],
+    inputs: ['las', 'laz', 'copc.laz'],   // a COPC too: IGN's LiDAR HD comes as one
     dir: true,
     output: tileset,
     provide: {
       env: 'ROOFER_BIN', path: ['roofer'],
-      // the archives hold bin/roofer and share/{gdal,proj}, which the step points GDAL and PROJ at
+      // optional: lasindex (downloaded with Roofer where it is published) makes each tile read only its part of the
+      // point cloud; PDAL, found on the machine, is what "Classify first" runs
+      helpers: ['lasindex', 'pdal'],
+      // the archives hold bin/roofer and share/{gdal,proj}, which the step points GDAL and PROJ at.
+      // 1.1.0-beta.2: streams each building to stdout as soon as it is done (`-`), and no longer hangs at the end of a run.
       download: {
-        version: '1.0.0',
+        version: '1.1.0-beta.2',
         'win32-x64': {
-          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-windows-x86_64-v1.0.0.zip',
-          sha256: '143413f13f347138dae731b345b8bcdc70f66e3f8bf77da260068f577b40ae7f', bytes: 13272038, exe: 'bin/roofer.exe',
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.1.0-beta.2/roofer-windows-x86_64-v1.1.0-beta.2.zip',
+          sha256: 'b56b6ac9dfbfbdf8d07aa2ae20a2b50d9143225ff39da4cdcb69ba13e93db394', bytes: 17001081, exe: 'bin/roofer.exe',
         },
         'linux-x64': {
-          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-linux-x86_64-v1.0.0.tar.gz',
-          sha256: '85834b289467b0e583e2b9c59a725c97ef39dc03c0c0a12417a8a0666e1aa0a1', bytes: 20291139, exe: 'bin/roofer',
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.1.0-beta.2/roofer-linux-x86_64-v1.1.0-beta.2.tar.gz',
+          sha256: 'd9535d349c20ec87e2b7525e9bbe48b84a5913d67c65e77005a855eecb1b17a1', bytes: 25409104, exe: 'bin/roofer',
         },
         'darwin-arm64': {
-          url: 'https://github.com/3DBAG/roofer/releases/download/v1.0.0/roofer-macOS-arm64-v1.0.0.tar.gz',
-          sha256: 'a157661dcc410584940a77fc03f39edee083f5cd2e7b4ac5814a32099f6abc18', bytes: 15639798, exe: 'bin/roofer',
+          url: 'https://github.com/3DBAG/roofer/releases/download/v1.1.0-beta.2/roofer-macOS-arm64-v1.1.0-beta.2.tar.gz',
+          sha256: '32e4acc6734a128baa6021c1f230b9500f9cfcf9615e999f1b5aa4d1cbaffe5a', bytes: 19702478, exe: 'bin/roofer',
         },
       },
     },
     options: [
-      { key: 'footprints', label: 'Footprints', type: 'file', accept: ['gpkg', 'geojson', 'json', 'shp', 'fgb'], default: '', required: true, placeholder: 'C:\\data\\buildings.gpkg', help: 'The building outlines: a GeoPackage, GeoJSON or Shapefile, in the CRS of the point cloud. Roofer reconstructs one model per outline.' },
-      { key: 'tileSize', label: 'Tile size (m)', type: 'number', min: 10, max: 10000, default: 100, help: '--tilesize: the side of the square tiles Roofer writes, one 3D Tiles tile each.' },
+      { key: 'footprints', label: 'Footprints', type: 'file', accept: ['gpkg', 'geojson', 'json', 'shp', 'fgb'], default: '', required: true, placeholder: 'C:\\data\\buildings.gpkg', help: 'The building outlines: a GeoPackage, GeoJSON or Shapefile, in the CRS of the point cloud. Roofer makes one model per outline.' },
+      { key: 'classify', label: 'Classify first', type: 'bool', default: false, help: 'For a point cloud without ground (2) and building (6) classes. PDAL finds the ground (SMRF), then marks as building the flat surfaces 2 m or more above it. Needs PDAL (QGIS ships it). Slower, and rougher than a real classification.' },
       { key: 'lod', label: 'Level of detail', type: 'enum', values: ['2.2', '1.3', '1.2'], default: '2.2', help: 'LoD 2.2: roof shapes. 1.3: flat roof parts at their heights. 1.2: one flat block per building.' },
       { key: 'srs', label: 'CRS', type: 'crs', accepts: ['epsg', 'proj4', 'wkt'], default: '', placeholder: 'from the files', help: '--srs: the CRS of the point cloud and the footprints, when the files do not say.' },
+      { key: 'tileSize', label: 'Tile size (m)', type: 'number', min: 100, max: 10000, default: 1000, advanced: true, help: '--tilesize: Roofer works one square at a time. The 3D Tiles tiles are squares of the same size. Default 1 km, Roofer\'s own.' },
+      { key: 'index', label: 'Index the point cloud', type: 'bool', default: true, advanced: true, help: 'Writes a .lax index next to each LAS or LAZ that has none (lasindex, LAStools\' open-source part). Each tile then reads only its part of the file. Not for COPC files.' },
       { key: 'seaLevel', label: 'Heights above sea level', type: 'bool', default: true, advanced: true, help: 'The point cloud\'s heights are above sea level (NAP, NGF…), as most national LiDAR: they are lifted by the EGM96 geoid height. Off: they are ellipsoidal already.' },
       { key: 'complexity', label: 'Complexity', type: 'number', min: 0, max: 1, default: 0.888, advanced: true, help: '--complexity-factor: higher keeps more roof detail.' },
       { key: 'buildingClass', label: 'Building class', type: 'int', min: 0, max: 255, default: 6, advanced: true, help: '--bld-class: the LAS class of building points.' },
@@ -1274,26 +1326,53 @@ export const TOOLS = [
       { key: 'jobs', label: 'Threads', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs: empty leaves the tool\'s default, every core.' },
     ],
     steps(ctx) {
-      const { exe, input, outDir, tmpDir, opt } = ctx;
+      const { exe, input, isDir, outDir, tmpDir, opt, helpers = {}, notes = [] } = ctx;
       const cityjson = path.join(outDir, 'cityjson'), share = path.join(path.dirname(exe[0]), '..', 'share');
-      const cmd = [...exe, '--tilesize', String(opt.tileSize), String(opt.tileSize), '--complexity-factor', String(opt.complexity),
-        '--bld-class', String(opt.buildingClass), '--grnd-class', String(opt.groundClass)];
-      if (opt.lod === '1.2') cmd.push('--lod12', '--no-lod22');
-      if (opt.lod === '1.3') cmd.push('--lod13', '--no-lod22');
-      if (opt.srs) cmd.push('--srs', opt.srs);
-      if (opt.idAttribute) cmd.push('--id-attribute', opt.idAttribute);
-      if (opt.jobs !== '') cmd.push('-j', String(opt.jobs));
-      cmd.push('--tiling', input, opt.footprints, cityjson);
+      const steps = [];
+      // the LAS/LAZ files Roofer reads: the input, or those of the folder (Roofer does not look into subfolders)
+      let files = isDir ? fs.readdirSync(input).filter((f) => /\.la[sz]$/i.test(f)).sort().map((f) => path.join(input, f)) : [input];
+      let pointcloud = input;
+      if (opt.classify) {
+        if (!helpers.pdal) throw new Error('Classify first needs PDAL: install QGIS (it ships PDAL), or put pdal on PATH');
+        const dir = path.join(tmpDir, 'classified'), pipeline = path.join(dir, 'classify.json');
+        steps.push({ write: [pipeline, JSON.stringify(classifyPipeline(opt), null, 1)], label: 'the classification pipeline' });
+        const out = files.map((f) => path.join(dir, `${path.basename(f).replace(/(\.copc)?\.la[sz]$/i, '')}.laz`));
+        files.forEach((f, i) => steps.push({ cmd: [...helpers.pdal.exe, 'pipeline', pipeline, `--readers.las.filename=${f}`, `--writers.las.filename=${out[i]}`],
+          label: `PDAL: classify ground and buildings${files.length > 1 ? ` (${i + 1}/${files.length})` : ''}`, ...(helpers.pdal.env ? { env: helpers.pdal.env } : {}) }));
+        files = out; pointcloud = isDir ? dir : out[0];
+      }
+      if (opt.index) {
+        // COPC files are left alone: their points are in octree order, which a quadtree index does not help Roofer read
+        const todo = opt.classify ? files : files.filter((f) => !/\.copc\.laz$/i.test(f) && !fs.existsSync(f.replace(/\.la[sz]$/i, '.lax')));
+        if (todo.length && !helpers.lasindex) notes.push('lasindex is not on this machine: each tile reads the whole point cloud (slower, same result).');
+        else if (todo.length) {
+          const list = path.join(tmpDir, 'lasindex-files.txt');
+          steps.push({ write: [list, todo.join('\n') + '\n'], label: 'the files to index' });
+          // optional: a read-only folder only makes the run slower
+          steps.push({ cmd: [...helpers.lasindex.exe, '-lof', list, ...(todo.length > 1 ? ['-cores', String(Math.min(4, todo.length))] : [])],
+            label: `lasindex: a .lax next to ${todo.length === 1 ? 'the point cloud' : `${todo.length} files`}`, optional: true });
+        }
+      }
+      const roofer = [...exe, '--tiling', '--complexity-factor', String(opt.complexity), '--bld-class', String(opt.buildingClass), '--grnd-class', String(opt.groundClass)];
+      if (opt.classify && (opt.buildingClass !== 6 || opt.groundClass !== 2)) throw new Error('Classify first writes classes 2 and 6: leave the class options at their defaults');
+      if (opt.tileSize !== 1000) roofer.push('--tilesize', String(opt.tileSize), String(opt.tileSize));
+      if (opt.lod === '1.2') roofer.push('--lod12', '--no-lod22');
+      if (opt.lod === '1.3') roofer.push('--lod13', '--no-lod22');
+      if (opt.srs) roofer.push('--srs', opt.srs);
+      if (opt.idAttribute) roofer.push('--id-attribute', opt.idAttribute);
+      if (opt.jobs !== '') roofer.push('-j', String(opt.jobs));
+      roofer.push(pointcloud, opt.footprints, '-');
+      // Roofer streams each building as it is done; the wrapper files it into its tile and counts it for the progress bar
+      const stream = [process.execPath, path.join(HERE, 'roofer-stream.js'), '--out', cityjson, '--tile-size', String(opt.tileSize), '--', ...roofer];
       const convert = [process.execPath, path.join(HERE, 'cityjson-to-3dtiles.js'), cityjson, outDir, '--lod', opt.lod];
       if (opt.srs) convert.push('--crs', opt.srs);
       if (!opt.seaLevel) convert.push('--ellipsoidal');
       // a downloaded Roofer reads the GDAL and PROJ data it ships with, not another install's (QGIS sets PROJ_LIB);
       // it writes roofer.log.json where it runs: in the scratch folder, removed after the run
       const env = fs.existsSync(path.join(share, 'proj')) ? { PROJ_DATA: path.join(share, 'proj'), PROJ_LIB: path.join(share, 'proj'), GDAL_DATA: path.join(share, 'gdal') } : undefined;
-      return [
-        { cmd, label: 'Roofer: point cloud + footprints → CityJSONSeq', cwd: tmpDir, ...(env ? { env } : {}) },
-        { cmd: convert, label: 'CityJSONSeq → 3D Tiles' },
-      ];
+      steps.push({ cmd: stream, label: 'Roofer: point cloud + footprints → buildings', cwd: tmpDir, ...(env ? { env } : {}) });
+      steps.push({ cmd: convert, label: 'buildings → 3D Tiles' });
+      return steps;
     },
   },
 ];
