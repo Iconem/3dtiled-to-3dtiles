@@ -8,6 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-11 (viewer: adaptive point size, flat map switch, middle-drag pivot)
+- **Viewer (3DTRjs): point clouds get Potree's adaptive point size by default.** Each point takes the spacing of the
+  finest tile loaded around it, so coarse tiles no longer draw blobs next to fine ones. It works on the octree point
+  clouds the tile server streams (COPC, Potree, EPT as implicit 3D Tiles), as in the Potree lab. Point cloud settings
+  has a *Size mode* list: *Adaptive (Potree)*, *Tile spacing* (the previous behaviour) or *Fixed* (URL `psizing=tile`,
+  `adaptive=0`). Other tilesets fall back to their tile's spacing. The plugin is the lab's vendored copy of
+  3DTilesRendererJS PR #1792, used by both until the PR is released.
+- **Viewer (3DTRjs): the flat Web Mercator map is a switch**, *Flat map (Web Mercator)*, at the top of *Basemap &
+  Terrain*. The URL is still `?projection=3857`.
+- **Viewer (3DTRjs): after a middle-drag zoom, the next rotation turns about the dragged point.** Globe and
+  environment controls used to take the point under the cursor at the start of the rotation instead. With orbit and
+  trackball controls, the view turns smoothly to the point when the button is released, so the point holds still while
+  orbiting; the up is the up of that place. In an orthographic view the middle-drag now zooms too.
+
 ### Changed — 2026-12-11 (docs: Sankey links, upstream triage)
 - **Docs: the Sankey on *Aggregate sources* links to the page.** Click a set to jump to its row in the summary table,
   or a group (Cities, Point clouds, Vendor demos…) to its section. The pointer and an underline show what is

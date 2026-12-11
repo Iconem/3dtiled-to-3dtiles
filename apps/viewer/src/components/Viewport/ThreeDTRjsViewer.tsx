@@ -17,7 +17,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // GeneratedSurfacePlugin is exported at runtime (3d-tiles-renderer/src/three/plugins/index.js) but
 // missing from this package's .d.ts — imported via the namespace + cast to dodge the stale types.
 import * as ThreeTilesPlugins from '3d-tiles-renderer/plugins';
-import { PointCloudEffectsPlugin } from '3d-tiles-renderer/plugins';
+// the vendored PR #1792 plugin (Potree's adaptive point size for implicit ADD octrees), shared with the lab
+import { PointCloudEffectsPlugin, setViewerPointSize } from '@/lib/pointCloudEffects';
 import ThreeImageAdjust from './ThreeImageAdjust';
 import { isIdentityAdjust } from '@/lib/imageAdjust';
 const GeneratedSurfacePlugin = (ThreeTilesPlugins as any).GeneratedSurfacePlugin;
@@ -896,6 +897,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   const ortho = useViewerStore((s) => s.ortho);
   const debugMode = useViewerStore((s) => s.debugMode);
   const pointAdaptive = useViewerStore((s) => s.pointAdaptive);
+  const pointSizing = useViewerStore((s) => s.pointSizing);
   const fov = useViewerStore((s) => s.fov);
   const maxSSE = useViewerStore((s) => s.maxSSE);
   const assetVisible = useViewerStore((s) => s.assetVisible);
@@ -1465,9 +1467,75 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // `mousedown`/`mousemove`/`mouseup` events entirely for that interaction, so a mousedown-based handler
   // here would silently never fire (this was the actual "middle-click drag not working" bug — several
   // *other* listeners on the same element don't block each other, only the mouse-event fallback does).
+  //
+  // The drag only zooms. On release the picked point becomes the orbit pivot, with the up of that place:
+  // - Globe / Environment controls pick a new pivot under the cursor at every rotate start (right-drag,
+  //   shift-drag, two fingers). The next rotate start takes the released point instead (one time, see
+  //   `heldPivotRef`); a wheel turn, a double-click or a new middle-drag drops it.
+  // - Orbit / Trackball controls always look at `.target`, so a target off the view axis would jump the
+  //   view. The view turns to the point instead, smoothly, from where the camera is (0.3 s), the target
+  //   ends on it and camera.up is the up there. A target left on the view axis at the point's depth
+  //   would not jump either, but the next rotation would turn about the screen centre, not the point.
+  const heldPivotRef = useRef<THREE.Vector3 | null>(null);
   useEffect(() => {
     const dom = gl.domElement;
     let dragging = false;
+    let reaim: number | null = null;
+    const ROTATE_STATE = 2;                                               // EnvironmentControls' ROTATE
+    const localUp = (p: THREE.Vector3, out: THREE.Vector3) =>
+      p.length() > 6378137 * 0.5 ? WGS84_ELLIPSOID.getPositionToNormal(p, out) : out.set(0, 1, 0);
+    const stopReaim = () => { if (reaim != null) cancelAnimationFrame(reaim); reaim = null; };
+    // Globe / Environment: the next rotate start takes the held pivot instead of the point under the cursor
+    function holdPivotForNextRotate(c: any, p: THREE.Vector3) {
+      heldPivotRef.current = p.clone();
+      if (c.__holdsMiddlePivot) return;
+      c.__holdsMiddlePivot = true;
+      const setState = c.setState;
+      c.setState = function (this: any, state = this.state, fireEvent = true) {
+        const heldPivot = heldPivotRef.current;
+        if (state === ROTATE_STATE && this.state !== ROTATE_STATE && heldPivot && controlsRef.current === this) {
+          const ndc = heldPivot.clone().project(this.camera);
+          // only while the point is in front of the camera and on screen
+          if (Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1) {
+            this.pivotPoint.copy(heldPivot);
+            this.pivotMesh.position.copy(heldPivot);
+            this.pivotMesh.updateMatrixWorld();
+          }
+          heldPivotRef.current = null;
+        }
+        return setState.call(this, state, fireEvent);
+      };
+    }
+    // Orbit / Trackball: turn the view to the point from where the camera stands, then orbit it
+    function reaimOrbit(c: any, p: THREE.Vector3) {
+      stopReaim();
+      const up = localUp(p, new THREE.Vector3());
+      const fromDir = camera.getWorldDirection(new THREE.Vector3());
+      const toDir = p.clone().sub(camera.position);
+      const dist = toDir.length();
+      if (dist < 1e-6) return;
+      toDir.divideScalar(dist);
+      const fromDist = c.target.distanceTo(camera.position) || dist;
+      camera.up.copy(up);
+      // OrbitControls turned camera.up into a quaternion at construction: refresh it
+      if (c._quat && c._quatInverse) { c._quat.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)); c._quatInverse.copy(c._quat).invert(); }
+      const q = new THREE.Quaternion().setFromUnitVectors(fromDir, toDir);
+      const qi = new THREE.Quaternion();
+      const dir = new THREE.Vector3();
+      const t0 = performance.now();
+      const step = () => {
+        const t = Math.min(1, (performance.now() - t0) / 300);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        dir.copy(fromDir).applyQuaternion(qi.identity().slerp(q, e));
+        c.target.copy(camera.position).addScaledVector(dir, THREE.MathUtils.lerp(fromDist, dist, e));
+        if (t >= 1) c.target.copy(p);
+        camera.lookAt(c.target);
+        c.update?.();
+        invalidate();
+        reaim = t < 1 ? requestAnimationFrame(step) : null;
+      };
+      reaim = requestAnimationFrame(step);
+    }
     let lastY = 0;
     const pivot = new THREE.Vector3();
     const pivotMesh = new PivotPointMesh();
@@ -1509,7 +1577,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       };
     }
     function onPointerDown(e: PointerEvent) {
+      stopReaim();                                                        // any new drag takes the view back
       if (e.button !== 1) return;
+      heldPivotRef.current = null;
       dragging = true; lastY = e.clientY;
       pivot.copy(resolvePivot(e));
       // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
@@ -1542,8 +1612,16 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       const toCam = camera.position.clone().sub(pivot);
       // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
       const scale = Math.exp(-dy * 0.005);
-      if (scale < 1 && toCam.length() * scale < 0.1) return;             // never through the point
+      const ortho = (camera as any).isOrthographicCamera;
+      if (!ortho && scale < 1 && toCam.length() * scale < 0.1) return;   // never through the point
       const delta = toCam.multiplyScalar(scale - 1);                     // camera displacement
+      if (ortho) {
+        // an orthographic view zooms by its scale, not its distance: move sideways only, so the point holds its place
+        const fwd = camera.getWorldDirection(new THREE.Vector3());
+        delta.addScaledVector(fwd, -delta.dot(fwd));
+        (camera as THREE.OrthographicCamera).zoom /= scale;
+        (camera as THREE.OrthographicCamera).updateProjectionMatrix();
+      }
       camera.position.add(delta);
       // OrbitControls: slide the target by the same amount, so the view direction holds and the zoom
       // converges on the CLICKED point rather than the screen centre (its own middle-drag is off, below)
@@ -1553,20 +1631,35 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       invalidate();
     }
     function onPointerUp(e: PointerEvent) {
-      if (e.button !== 1) return;
+      if (e.button !== 1 || !dragging) return;
       dragging = false;
       steerControlsZoom(false);
       pivotMesh.visible = false;
       pivotMesh.removeFromParent();
+      // the released point is the next orbit's pivot (see above)
+      const c = controlsRef.current;
+      (lastPivotRef.current ??= new THREE.Vector3()).copy(pivot);
+      if (c?.isEnvironmentControls) {
+        holdPivotForNextRotate(c, pivot);
+        // a plain EnvironmentControls has one up of its own: the up of the place it now turns about
+        if (!c.isGlobeControls && c.up) c.up.copy(localUp(pivot, new THREE.Vector3()));
+      } else if (c?.target && !('movementSpeed' in c)) reaimOrbit(c, pivot);
       invalidate();
     }
+    const dropHeld = () => { heldPivotRef.current = null; };
     dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('wheel', dropHeld, { passive: true });
+    dom.addEventListener('dblclick', dropHeld);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
       dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('wheel', dropHeld);
+      dom.removeEventListener('dblclick', dropHeld);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      stopReaim();
+      heldPivotRef.current = null;
       steerControlsZoom(false);
       pivotMesh.removeFromParent();
       pivotMesh.dispose();
@@ -1628,15 +1721,22 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   };
   const applyPointSize = (o: any, tile: any) => {
     if (!o.isPoints || !o.material) return;
-    // PotreePlugin sizes its own points, per point, from its active-nodes texture
+    // PotreePlugin, and PointCloudEffectsPlugin in 'octree' mode, size the points per point from
+    // their active-nodes texture
     if (tile?.internal?.nativeLeaf || o.material.uniforms?.uActiveNodes?.value) return;
     // The material is PointCloudEffectsPlugin's PointCloudMaterial (swapped in by processTileModel
-    // before this runs): shape, min/max size, EDL and the ADD child boxes live there.
+    // before this runs): shape, min/max size, EDL and the ADD child boxes live there. Tiles outside
+    // an implicit octree (explicit tilesets, meshes' points) are sized from their tile in both modes.
     const adaptive = pointAdaptiveRef.current && Number.isFinite(tile?.geometricError) && tile.geometricError > 0;
-    o.material.sizeAttenuation = adaptive;
-    o.material.size = adaptive ? pointSpacing(o, tile) * pointSizeRef.current * 0.5 : pointSizeRef.current;
-    o.material.needsUpdate = true;
+    if (o.material.isPointCloudMaterial) setViewerPointSize(o.material, adaptive ? pointSpacing(o, tile) * pointSizeRef.current * 0.5 : pointSizeRef.current, adaptive);
+    else {
+      o.material.sizeAttenuation = adaptive;
+      o.material.size = adaptive ? pointSpacing(o, tile) * pointSizeRef.current * 0.5 : pointSizeRef.current;
+      o.material.needsUpdate = true;
+    }
   };
+  /** Potree-style per-point size: adaptive on, 'octree' sizing (the default). */
+  const octreeSizing = () => { const s = store.getState(); return s.pointAdaptive && s.pointSizing === 'octree'; };
 
   // PointCloudEffectsPlugin options, read from the store at construction (getters), for the parent
   // renderer, every /stream child and every native Potree leaf (PotreePlugin extends the same class).
@@ -1645,6 +1745,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     get edlStrength() { const s = store.getState(); return s.edl ? s.edlStrength : 0; },
     get minPointSize() { return Math.min(2, store.getState().pointSize); },
     get maxPointSize() { return THREE.MathUtils.clamp(store.getState().pointSize * 8, 12, 48); },
+    // Potree's adaptive size; the px slider scales the spacing, as it does PotreePlugin's (pointScale = px / 2)
+    get adaptivePointSize() { return octreeSizing(); },
+    get pointScale() { return store.getState().pointSize / 2; },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
   const applyEffects = useCallback(() => {
@@ -1657,6 +1760,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       p.edlStrength = s.edl ? s.edlStrength : 0;
       p.minPointSize = Math.min(2, s.pointSize);
       p.maxPointSize = THREE.MathUtils.clamp(s.pointSize * 8, 12, 48);
+      // PotreePlugin (native leaves) has its own per-point size; only the vendored plugin has the switch
+      if ('adaptivePointSize' in p) { p.adaptivePointSize = octreeSizing(); p.pointScale = s.pointSize / 2; }
     };
     apply(tiles.getPluginByName?.('POINT_CLOUD_EFFECTS_PLUGIN'));
     tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachEffects(apply);
@@ -1666,7 +1771,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   const pointShape = useViewerStore((s) => s.pointShape);
   const edl = useViewerStore((s) => s.edl);
   const edlStrength = useViewerStore((s) => s.edlStrength);
-  useEffect(() => { applyEffects(); }, [pointShape, edl, edlStrength, pointSize, loadArgs, applyEffects]);
+  useEffect(() => { applyEffects(); }, [pointShape, edl, edlStrength, pointSize, pointAdaptive, pointSizing, loadArgs, applyEffects]);
 
   // ONE args object for the plugin's lifetime. <TilesPlugin> re-instantiates its plugin whenever
   // `args` changes (a shallow compare), and an inline literal with a fresh arrow function did that on
@@ -1910,7 +2015,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     });
     return () => { if (pointSizeRaf.current != null) cancelAnimationFrame(pointSizeRaf.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pointSize, pointAdaptive, loadArgs, isSplat, invalidate]);
+  }, [pointSize, pointAdaptive, pointSizing, loadArgs, isSplat, invalidate]);
 
   /**
    * Snap the loaded scene to the ground (the "Snap to ground" button, and the auto mode's re-snaps): ONE Z offset for

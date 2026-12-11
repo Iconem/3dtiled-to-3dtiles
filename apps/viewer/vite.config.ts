@@ -181,8 +181,8 @@ export default defineConfig({
         // /stats + d3-hierarchy, and folding it into index.html would make every visit download
         // Cesium, three and SparkJS to draw a graph.
         hierarchy: fileURLToPath(new URL('./hierarchy.html', import.meta.url)),
-        // Point-cloud rendering test bench (PotreePlugin + PointCloudEffectsPlugin); own entry so the
-        // main app doesn't carry the vendored, not-yet-released 3DTRjs plugins.
+        // Point-cloud rendering test bench (PotreePlugin + PointCloudEffectsPlugin); own entry. Its vendored
+        // copy of 3DTRjs PR #1792 (src/potree-lab/vendor) is also the main viewer's point plugin.
         'potree-lab': fileURLToPath(new URL('./potree-lab.html', import.meta.url)),
         // Hand-assembled mosaics (tree editor + export); own entry for the same reason as hierarchy:
         // it needs React and shadcn, not Cesium or three.
