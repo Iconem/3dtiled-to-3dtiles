@@ -6,6 +6,8 @@
  * Data: public/data/aggregate-sets-flow.json, written by scripts/aggregate-sets-flow.mjs from the committed sets.
  * A small layout of its own (columns, node heights proportional to counts, cubic bands): no d3-sankey dependency.
  * Drawn at the real pixel width of its box (never scaled down), so the labels stay 12 px; below MIN_W it scrolls.
+ * A node with a place on the page links to it (targetOf): a set to its row in the summary table (`#set-<key>`, from
+ * SourcesSummary), a group to its section heading. The page filter is left alone: a click only scrolls.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import flow from '../../public/data/aggregate-sets-flow.json';
@@ -97,6 +99,21 @@ function nodeTitle(n: Placed) {
   return lines.join('\n');
 }
 
+// fumadocs heading ids (github-slugger) of the sections in content/docs/guide/aggregate-sources.mdx
+const SECTION_HEADING: Record<string, string> = {
+  cities: 'cities-and-urban-photomeshes', buildings: 'buildings', heritage: 'heritage', pointclouds: 'point-clouds',
+  splats: 'splats', vendor: 'vendor-demos', restricted: 'restricted',
+};
+/** Where a node links to on the page, or null (world-small, world-large, opendata and the other vendors have no place). */
+function targetOf(n: FlowNode): string | null {
+  if (n.id === 'open' || n.id === 'non-open') return n.id;              // the "## Open" and "## Non-open" headings
+  if (n.id.startsWith('section:')) return SECTION_HEADING[n.id.slice(8)] ?? null;
+  if (n.id === 'esri') return 'set-esri-sites';
+  if (n.id.startsWith('vendor:')) return n.id === 'vendor:others' ? null : SECTION_HEADING.vendor;
+  if (n.id === 'world-small' || n.id === 'world-large' || n.id === 'opendata') return null;   // no row of their own
+  return n.set ? `set-${n.id}` : null;
+}
+
 const byId = new Map((flow.nodes as FlowNode[]).map((n) => [n.id, n]));
 
 export function AggregateSetsSankey() {
@@ -117,7 +134,7 @@ export function AggregateSetsSankey() {
   return (
     <figure className="sankey not-prose my-6">
       <div ref={box} className="overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-2">
-        <svg viewBox={`0 0 ${W} ${height}`} width={W} height={height} style={{ display: 'block' }} role="img"
+        <svg viewBox={`0 0 ${W} ${height}`} width={W} height={height} style={{ display: 'block' }} role="group"
           aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}) and flai (${fmt(t.flai)}). The two halves send ${fmt(t.open)} datasets to open and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
           <g>
             {bands.map((b) => (
@@ -135,14 +152,15 @@ export function AggregateSetsSankey() {
               const anchor = first ? 'end' : 'start';
               const halo = { paintOrder: 'stroke', stroke: 'var(--color-fd-card)', strokeWidth: end ? 0 : 4, strokeLinejoin: 'round' } as const;
               const hitH = Math.max(n.slot, n.sub ? SUB_SLOT : MIN_SLOT);
-              return (
-                <g key={n.id} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} style={{ cursor: 'default' }}>
+              const target = targetOf(n);
+              const inner = (
+                <>
                   <title>{nodeTitle(n)}</title>
                   {/* a wider invisible target, so a thin node is easy to hover */}
                   <rect x={first ? 0 : n.x - 4} y={cy - hitH / 2 + (n.sub ? 7 : 0)} width={first ? n.x + NODE_W : NODE_W + 110} height={hitH} fill="transparent" />
-                  <rect x={n.x} y={n.y} width={NODE_W} height={n.h} rx={2} fill={COLOR[n.group] ?? COLOR.world} />
-                  <text x={tx} y={first ? cy - 7 : cy} dy="0.35em" textAnchor={anchor} fontSize={12} style={{ fill: 'var(--color-fd-foreground)', ...halo }}>
-                    <tspan fontWeight={n.column < cols - 1 ? 600 : 400}
+                  <rect className="sk-bar" x={n.x} y={n.y} width={NODE_W} height={n.h} rx={2} fill={COLOR[n.group] ?? COLOR.world} />
+                  <text className="sk-label" x={tx} y={first ? cy - 7 : cy} dy="0.35em" textAnchor={anchor} fontSize={12} style={{ fill: 'var(--color-fd-foreground)', ...halo }}>
+                    <tspan className="sk-name" fontWeight={n.column < cols - 1 ? 600 : 400}
                       style={{ fontStyle: n.id === 'non-open' ? 'italic' : undefined, fontFamily: n.set ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' : undefined, fontSize: n.set ? 11.5 : undefined }}>
                       {nameOf(n)}
                     </tspan>
@@ -152,14 +170,21 @@ export function AggregateSetsSankey() {
                   {n.sub && (
                     <text x={tx} y={cy + 14} dy="0.35em" textAnchor={anchor} fontSize={11} style={{ fill: 'var(--color-fd-muted-foreground)', ...halo }}>{n.sub}</text>
                   )}
-                </g>
+                </>
+              );
+              const events = { onMouseEnter: () => setHover(n.id), onMouseLeave: () => setHover(null) };
+              const cls = `sk-node${hover === n.id ? ' sk-hover' : ''}`;
+              return target ? (
+                <a key={n.id} href={`#${target}`} className={`${cls} sk-link`} {...events} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}>{inner}</a>
+              ) : (
+                <g key={n.id} className={cls} {...events}>{inner}</g>
               );
             })}
           </g>
         </svg>
       </div>
       <figcaption className="mt-2 text-sm text-fd-muted-foreground">
-        Band width = number of datasets. Hover a set or a band for its count.{' '}
+        Band width = number of datasets. Hover a set or a band for its count, click a set or a group to jump to it.{' '}
         <span style={{ color: COLOR.open }}>■</span> open{' '}
         <span style={{ color: COLOR['non-open'] }}>■</span> non-open{' '}
         <span style={{ color: COLOR.extra }}>■</span> world-all only{' '}

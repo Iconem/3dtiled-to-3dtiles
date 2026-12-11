@@ -26,6 +26,21 @@ summary {
   --sk-band-hover: 0.6;
   --sk-band-dim: 0.1;
 }
+.sankey .sk-link { cursor: pointer; outline: none; }
+.sankey .sk-link:hover .sk-name, .sankey .sk-link:focus-visible .sk-name { text-decoration: underline; text-underline-offset: 2px; }
+.sankey .sk-hover .sk-bar { stroke: var(--color-fd-foreground); stroke-width: 1.5px; }
+.sankey .sk-node:not(.sk-link) { cursor: default; }
+/* The Sources page: an anchor (from the Sankey, or a shared link) lands below the sticky filter bar, not under it. */
+html:has(.sources-controls) :is(h2[id], h3[id], tr[id^='set-']) {
+  scroll-margin-top: calc(var(--fd-nav-height, 3.5rem) + 1rem);
+}
+@media (min-width: 640px) {
+  html:has(.sources-controls) :is(h2[id], h3[id], tr[id^='set-']) {
+    scroll-margin-top: calc(var(--fd-nav-height, 3.5rem) + var(--sources-bar-h, 0px) + 1rem);
+  }
+}
+html:has(.sources-controls) tr[id^='set-']:target { background: color-mix(in oklab, var(--color-fd-primary) 18%, transparent); }
+
 .dark .sankey {
   --sk-open: #2dd4bf;
   --sk-nonopen: #fbbf24;

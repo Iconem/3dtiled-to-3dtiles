@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 // Every dataset of the aggregate sets as filterable tables, one per section of guide/aggregate-sources.mdx.
 // After Terrain Viewer's research references tables (plain React, its sectioned twin, and the faceted filters of
@@ -266,12 +266,22 @@ function FacetFilter({ facet, rows, s }: { facet: (typeof FACETS)[number]; rows:
 export function SourcesControls() {
   const data = useData();
   const s = useTableState();
+  // its height, for the scroll margin of the page's anchors (global.css): a jump from the Sankey lands below the bar
+  const barRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--sources-bar-h', `${el.offsetHeight}px`);
+    measure();   // now, before SourcesSummary's effect scrolls to a #set- row
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty('--sources-bar-h'); };
+  }, []);
   if (!data) return <p className={`text-sm ${MUTED}`}>{loadError ? `Could not load the table data (${loadError}).` : 'Loading the sources table…'}</p>;
   const rows = filtered(data.rows, s);
   const any = Boolean(s.q || Object.values(s.facets).some((v) => v?.length));
   const read = data.rows.filter((r) => r.s?.ok).length;
   return (
-    <div className="not-prose z-20 sm:sticky sm:top-[var(--fd-nav-height,3.5rem)] flex flex-col gap-2 rounded-lg border border-fd-border bg-fd-card p-3 text-sm shadow-sm">
+    <div ref={barRef} className="sources-controls not-prose z-20 sm:sticky sm:top-[var(--fd-nav-height,3.5rem)] flex flex-col gap-2 rounded-lg border border-fd-border bg-fd-card p-3 text-sm shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <input type="search" value={s.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search names, places, providers…"
           className="h-8 min-w-0 flex-1 basis-48 rounded-md border border-fd-border bg-fd-background px-2 text-sm outline-none focus:border-fd-primary" />
@@ -475,6 +485,10 @@ export function SourcesSection({ section, sets }: { section?: string; sets?: str
 /** Counts per set and section, for the page's summary table. */
 export function SourcesSummary() {
   const data = useData();
+  // a shared link to a set's row (#set-<key>, the Sankey's targets): the rows exist only once the data is in
+  useEffect(() => {
+    if (data && location.hash.startsWith('#set-')) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  }, [data]);
   if (!data) return null;
   const read = (k: string) => data.rows.filter((r) => r.set === k && r.s?.ok).length;
   const order = Object.keys(SECTIONS);
@@ -488,7 +502,7 @@ export function SourcesSummary() {
         </tr></thead>
         <tbody>
           {sets.map((x) => (
-            <tr key={x.key} className="border-t border-fd-border">
+            <tr key={x.key} id={`set-${x.key}`} className="border-t border-fd-border">
               <td className="px-2 py-1"><code className="text-xs">{x.key}</code></td>
               <td className="px-2 py-1 text-xs">{x.open ? 'open' : 'world only'}</td>
               <td className="px-2 py-1 text-xs">{SECTIONS[x.section] ?? x.section}</td>
@@ -498,7 +512,7 @@ export function SourcesSummary() {
           ))}
           {/* `world` leaves flai out (meta-tilesets: world-all = world + flai) */}
           {([['world', data.rows.filter((r) => r.set !== 'flai'), 'all but flai'], ['world-all', data.rows, '']] as [string, Row[], string][]).map(([label, rows, note]) => (
-            <tr key={label} className="border-t border-fd-border font-medium">
+            <tr key={label} id={`set-${label}`} className="border-t border-fd-border font-medium">
               <td className="px-2 py-1 text-xs" colSpan={3}><code>{label}</code>{note ? <span className={`ml-2 font-normal ${MUTED}`}>{note}</span> : null}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.length.toLocaleString('en-US')}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.filter((r) => r.s?.ok).length.toLocaleString('en-US')}</td>
