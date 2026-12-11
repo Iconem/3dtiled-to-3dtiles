@@ -87,10 +87,25 @@ export default function MaterialSection({ activeHandleRef }: { activeHandleRef: 
               <span className="w-8 text-right text-xs text-muted-foreground">{s.pointSize}</span>
             </div>
           </div>
-          <Label className="text-xs" title="Size each point from its tile's point spacing (geometric error), so coarse tiles close the gaps and fine tiles stay sharp. Cesium: pointCloudShading.attenuation; 3DTRjs: world-space size = spacing × the px size / 2.">
-            <Checkbox checked={s.pointAdaptive} onCheckedChange={(v) => { s.setPointAdaptive(!!v); h()?.applyPointShading(); }} />
-            Adaptive point size
-          </Label>
+          {url.renderer === '3dtrjs' ? (
+            <div className="flex items-center justify-between">
+              <Label className="text-xs" title="Adaptive: each point takes the spacing of the finest tile loaded around it, as in Potree (octree point clouds, such as COPC and Potree streamed by the tile server). Other tilesets fall back to their tile's spacing. Tile spacing: each tile sizes its own points. Fixed: the px size.">Size mode</Label>
+              <Select value={!s.pointAdaptive ? 'fixed' : s.pointSizing}
+                onValueChange={(v) => { s.setPointAdaptive(v !== 'fixed'); if (v !== 'fixed') s.setPointSizing(v as 'octree' | 'tile'); h()?.applyPointShading(); }}>
+                <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="octree">Adaptive (Potree)</SelectItem>
+                  <SelectItem value="tile">Tile spacing</SelectItem>
+                  <SelectItem value="fixed">Fixed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <Label className="text-xs" title="Size each point from its tile's point spacing (geometric error), so coarse tiles close the gaps and fine tiles stay sharp. Cesium: pointCloudShading.attenuation.">
+              <Checkbox checked={s.pointAdaptive} onCheckedChange={(v) => { s.setPointAdaptive(!!v); h()?.applyPointShading(); }} />
+              Adaptive point size
+            </Label>
+          )}
           {url.renderer === '3dtrjs' && (
             <div className="flex items-center justify-between">
               <Label className="text-xs" title="Sprite shape (3DTRjs PointCloudEffectsPlugin, applied to 3D Tiles points and native Potree leaves alike). Spheres write bulged depth so overlapping points intersect, at a fill-rate cost. Cesium always draws squares.">Point shape</Label>

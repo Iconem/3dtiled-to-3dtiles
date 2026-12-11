@@ -84,6 +84,10 @@ interface ViewerStore {
   // spacing (Cesium: attenuation); eye-dome lighting in both; the sprite shape is 3DTRjs-only
   // (PointCloudEffectsPlugin), Cesium draws squares.
   pointAdaptive: boolean;
+  /** 3DTRjs, when pointAdaptive: 'octree' sizes each point by the deepest loaded tile around it (Potree's
+   *  adaptive size, implicit ADD octrees such as /stream's COPC and Potree); 'tile' by its own tile's spacing. */
+  pointSizing: 'octree' | 'tile';
+  setPointSizing: (v: ViewerStore['pointSizing']) => void;
   pointShape: 'square' | 'round' | 'sphere';
   /** 3DTRjs: how the content is drawn — its own materials, see-through (x-ray) or wireframe. */
   materialMode: 'default' | 'xray' | 'wireframe' | 'features';
@@ -224,6 +228,8 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   ortho: false,
   debugMode: 'off',
   pointAdaptive: true,
+  pointSizing: 'octree',
+  setPointSizing: (v) => set({ pointSizing: v }),
   pointShape: 'round',
   materialMode: 'default',
   setMaterialMode: (v) => set({ materialMode: v }),

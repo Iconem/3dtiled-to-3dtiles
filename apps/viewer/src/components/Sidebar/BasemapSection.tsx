@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useViewerStore } from '@/state/store';
@@ -33,14 +34,8 @@ export default function BasemapSection({ activeHandleRef }: { activeHandleRef: R
     <SidebarCollapsibleSection title="Basemap & Terrain" defaultOpen>
       {url.renderer === '3dtrjs' && (
         <div className="flex items-center justify-between">
-          <Label className="text-xs" title="Globe: the WGS84 ellipsoid. Flat: a Web Mercator (EPSG:3857) map, imagery and raster terrain on a plane, the tileset laid on it at the scale of its latitude. The globe tools (snap to ground, markers, crop) stay on the globe.">Map</Label>
-          <Select value={url.projection} onValueChange={(v) => setUrl({ projection: v === '3857' ? '3857' : null })}>
-            <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="globe">Globe</SelectItem>
-              <SelectItem value="3857">Flat (Web Mercator)</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label htmlFor="flat-map" className="text-xs" title="A flat Web Mercator map (EPSG:3857) instead of the globe. Snap to ground, markers and crop work on the globe only.">Flat map (Web Mercator)</Label>
+          <Switch id="flat-map" checked={url.projection === '3857'} onCheckedChange={(on) => setUrl({ projection: on ? '3857' : null })} />
         </div>
       )}
       <div className="flex items-center justify-between">

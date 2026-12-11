@@ -55,6 +55,7 @@ const SETTINGS: Setting[] = [
   number('psize', (s) => s.pointSize, (s, v) => s.setPointSize(v)),
   choice('pshape', ['square', 'round', 'sphere'] as const, (s) => s.pointShape, (s, v) => s.setPointShape(v)),
   flag('adaptive', (s) => s.pointAdaptive, (s, v) => s.setPointAdaptive(v)),
+  choice('psizing', ['octree', 'tile'] as const, (s) => s.pointSizing, (s, v) => s.setPointSizing(v)),
   flag('edl', (s) => s.edl, (s, v) => s.setEdl(v)),
   number('edls', (s) => s.edlStrength, (s, v) => s.setEdlStrength(v)),
   flag('shadeless', (s) => s.shadeless, (s, v) => s.setShadeless(v)),
