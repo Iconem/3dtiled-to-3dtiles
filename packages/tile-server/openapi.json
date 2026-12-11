@@ -2066,6 +2066,14 @@
             "description": "Drop children whose URL contains this case-insensitive substring. Repeatable. Applied after only."
           },
           {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Keep only the datasets with these ids (as /aggregate/index.json reports them). Repeatable or comma-separated. One member of a set as a 3D Tiles tileset, with no source URL in the address: what the STAC items of scripts/aggregate-set-to-stac.mjs point to."
+          },
+          {
             "name": "native",
             "in": "query",
             "schema": {

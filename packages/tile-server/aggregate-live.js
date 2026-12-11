@@ -2269,6 +2269,10 @@ function selectChildren(req, u, sets) {
   // &hide=<id> (repeatable / comma-separated) — the ids index.json reports; what a show/hide picker sets.
   const hide = new Set(u.searchParams.getAll('hide').flatMap(s => s.split(',')).map(s => s.trim()).filter(Boolean));
   if (hide.size) items = items.filter(it => !hide.has(it.id));
+  // &id=<id> (repeatable / comma-separated) — the opposite: keep only these datasets. One member of a set as a 3D Tiles
+  // tileset whose address names no source URL (a share link stays inside the set): what a STAC item's asset points to.
+  const ids = new Set(u.searchParams.getAll('id').flatMap(s => s.split(',')).map(s => s.trim()).filter(Boolean));
+  if (ids.size) items = items.filter(it => ids.has(it.id));
   // &from= / &to= (YYYY, YYYY-MM or YYYY-MM-DD) keep datasets whose capture date overlaps the range.
   // Undated datasets are kept — a timeline must not silently empty a mosaic that is half undated.
   const from = u.searchParams.get('from'), to = u.searchParams.get('to');
@@ -2280,7 +2284,7 @@ function selectChildren(req, u, sets) {
   if (set?.size) { const keep = sizeTest(set.size); const ofSet = new Set(fromSet); items = items.filter((it) => !ofSet.has(it) || keep(sizeOf(it))); }
   const sizeQ = sizeRuleOfQuery(u.searchParams);
   if (sizeQ) { const keep = sizeTest(sizeQ); items = items.filter((it) => keep(sizeOf(it))); }
-  if (!items.length) return { error: `no children left after format=[${formats}] only=[${only}] exclude=[${exclude}] hide=${hide.size} from=${from ?? ''} to=${to ?? ''}`
+  if (!items.length) return { error: `no children left after format=[${formats}] only=[${only}] exclude=[${exclude}] hide=${hide.size} id=${ids.size} from=${from ?? ''} to=${to ?? ''}`
     + (set?.size || sizeQ ? ` size=${JSON.stringify({ ...set?.size, ...sizeQ })}` : '') };
   const nest = u.searchParams.get('nest') ?? 'auto';
   // &ttl=<seconds>; ttl=0 bypasses the cache entirely (both the mosaic and its child roots), which is

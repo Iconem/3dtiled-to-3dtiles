@@ -1,0 +1,112 @@
+{
+ "type": "Collection",
+ "stac_version": "1.1.0",
+ "stac_extensions": [
+  "https://stac-extensions.github.io/projection/v2.0.0/schema.json"
+ ],
+ "id": "funes",
+ "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)",
+ "description": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)\n\nSource: https://funes.world — an archive of photogrammetry of human-made places (2,432 entities in November 2026). Most are single-file meshes; the ones re-made as Gaussian splats are published as streamed SOG (lod-meta.json, written by splat-transform) on cdn.funes.world. On 2026-11-19 two entities had a streamed-SOG model; both are listed. The list is kept by hand: the site's robots.txt disallows /api/, the only place that names a model's files.\n\nEvery dataset is also one 3D Tiles tileset through 3dtiled (https://3dtiled.iconem.com); the whole set is a single tileset, the collection's `tileset` asset.\n\nWritten by scripts/aggregate-set-to-stac.mjs (3dtiled-to-3dtiles).",
+ "keywords": [
+  "3D Tiles",
+  "3dtiled",
+  "sog"
+ ],
+ "license": "CC-BY-NC-4.0",
+ "providers": [
+  {
+   "name": "funes.world",
+   "roles": [
+    "producer",
+    "licensor"
+   ]
+  },
+  {
+   "name": "3dtiled (Iconem)",
+   "roles": [
+    "processor"
+   ],
+   "url": "https://3dtiled.iconem.com",
+   "description": "Streams every dataset of the set, whatever its format, as OGC 3D Tiles."
+  }
+ ],
+ "extent": {
+  "spatial": {
+   "bbox": [
+    [14.480138,36.701296,110.926464,40.759409]
+   ]
+  },
+  "temporal": {
+   "interval": [
+    [
+     "2025-08-19T00:00:00Z",
+     "2025-12-06T00:00:00Z"
+    ]
+   ]
+  }
+ },
+ "summaries": {
+  "3dtiled:format": [
+   "sog"
+  ],
+  "3dtiled:country": [
+   "CHN",
+   "ITA"
+  ],
+  "license": [
+   "CC-BY-NC-4.0"
+  ]
+ },
+ "3dtiled:attribution": "© funes.world and its contributors, CC BY-NC 4.0",
+ "assets": {
+  "tileset": {
+   "href": "https://3dtiled.iconem.com/aggregate/tileset.json?set=funes",
+   "type": "application/json",
+   "roles": [
+    "data"
+   ],
+   "title": "The whole set as one 3D Tiles tileset (2 datasets, via 3dtiled)",
+   "proj:code": "EPSG:4978"
+  },
+  "index": {
+   "href": "https://3dtiled.iconem.com/aggregate/index.json?set=funes",
+   "type": "application/json",
+   "roles": [
+    "metadata"
+   ],
+   "title": "Dataset index of the set (ids, names, dates, positions)"
+  }
+ },
+ "links": [
+  {
+   "rel": "root",
+   "href": "./collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "license",
+   "href": "https://spdx.org/licenses/CC-BY-NC-4.0.html",
+   "type": "text/html",
+   "title": "CC-BY-NC-4.0"
+  },
+  {
+   "rel": "alternate",
+   "type": "text/html",
+   "title": "Open the whole set in the 3dtiled viewer",
+   "href": "https://demo.3dtiled.iconem.com/?renderer=3dtrjs&load=https%3A%2F%2F3dtiled.iconem.com%2Faggregate%2Ftileset.json%3Fset%3Dfunes"
+  },
+  {
+   "rel": "item",
+   "href": "./items/pompeii-997612ad9f.json",
+   "type": "application/geo+json",
+   "title": "Pompeii"
+  },
+  {
+   "rel": "item",
+   "href": "./items/xiaoxitian-hanging-sculptures-of-the-mahavira-ha-e8b5904a9f.json",
+   "type": "application/geo+json",
+   "title": "Xiaoxitian, hanging sculptures of the Mahavira Hall"
+  }
+ ]
+}

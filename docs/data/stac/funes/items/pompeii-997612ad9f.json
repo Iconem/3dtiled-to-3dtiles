@@ -1,0 +1,111 @@
+{
+ "type": "Feature",
+ "stac_version": "1.1.0",
+ "stac_extensions": [
+  "https://stac-extensions.github.io/projection/v2.0.0/schema.json"
+ ],
+ "id": "pompeii-997612ad9f",
+ "collection": "funes",
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [14.480138,40.759409],
+    [14.480139,40.746369],
+    [14.498368,40.746369],
+    [14.49837,40.759409],
+    [14.480138,40.759409]
+   ]
+  ]
+ },
+ "bbox": [14.480138,40.746369,14.49837,40.759409],
+ "properties": {
+  "title": "Pompeii",
+  "description": "Pompeii, Italy",
+  "datetime": "2025-08-19T00:00:00Z",
+  "license": "CC-BY-NC-4.0",
+  "providers": [
+   {
+    "name": "funes.world",
+    "roles": [
+     "producer",
+     "licensor"
+    ]
+   }
+  ],
+  "3dtiled:format": "sog",
+  "3dtiled:set": "funes",
+  "3dtiled:project": "funes.world",
+  "3dtiled:country": "ITA",
+  "3dtiled:licence": "CC BY-NC",
+  "3dtiled:attribution": "© funes.world and its contributors, CC BY-NC 4.0",
+  "3dtiled:heights": [-0.3,79.2],
+  "3dtiled:geometric_error": 1057.53
+ },
+ "links": [
+  {
+   "rel": "root",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "parent",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "collection",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "about",
+   "href": "https://funes.world/entities/pompeii",
+   "type": "text/html",
+   "title": "Dataset page"
+  },
+  {
+   "rel": "alternate",
+   "type": "text/html",
+   "title": "Open in the 3dtiled viewer",
+   "href": "https://demo.3dtiled.iconem.com/?renderer=3dtrjs&load=https%3A%2F%2F3dtiled.iconem.com%2Fstream%2Ftileset.json%3Fformat%3Dsog%26url%3Dhttps%253A%252F%252Fcdn.funes.world%252Fmodel3d-lod_cf5c57a1-fd58-4b93-858d-d9e8778bd54a%252Flod-meta.json%26cache%3Dnone%26lon%3D14.4886761%26lat%3D40.7513570697598%26alt%3D35%26up%3Dy%26center%3D1%26strays%3D0"
+  },
+  {
+   "rel": "license",
+   "href": "https://spdx.org/licenses/CC-BY-NC-4.0.html",
+   "type": "text/html",
+   "title": "CC-BY-NC-4.0"
+  }
+ ],
+ "assets": {
+  "tileset-in-set": {
+   "href": "https://3dtiled.iconem.com/aggregate/tileset.json?set=funes&id=997612ad9f",
+   "type": "application/json",
+   "roles": [
+    "data"
+   ],
+   "title": "3D Tiles tileset (this dataset alone, from the set's mosaic, via 3dtiled)",
+   "proj:code": "EPSG:4978"
+  },
+  "tileset": {
+   "href": "https://3dtiled.iconem.com/stream/tileset.json?format=sog&url=https%3A%2F%2Fcdn.funes.world%2Fmodel3d-lod_cf5c57a1-fd58-4b93-858d-d9e8778bd54a%2Flod-meta.json&cache=none&lon=14.4886761&lat=40.7513570697598&alt=35&up=y&center=1&strays=0",
+   "type": "application/json",
+   "roles": [
+    "data"
+   ],
+   "title": "3D Tiles tileset (served by 3dtiled)",
+   "proj:code": "EPSG:4978"
+  },
+  "source": {
+   "href": "https://cdn.funes.world/model3d-lod_cf5c57a1-fd58-4b93-858d-d9e8778bd54a/lod-meta.json",
+   "type": "application/json",
+   "roles": [
+    "source"
+   ],
+   "title": "Source (sog) at its producer"
+  }
+ }
+}

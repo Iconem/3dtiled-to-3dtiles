@@ -1,0 +1,111 @@
+{
+ "type": "Feature",
+ "stac_version": "1.1.0",
+ "stac_extensions": [
+  "https://stac-extensions.github.io/projection/v2.0.0/schema.json"
+ ],
+ "id": "xiaoxitian-hanging-sculptures-of-the-mahavira-ha-e8b5904a9f",
+ "collection": "funes",
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [110.925476,36.702313],
+    [110.925476,36.701296],
+    [110.926464,36.701296],
+    [110.926464,36.702313],
+    [110.925476,36.702313]
+   ]
+  ]
+ },
+ "bbox": [110.925476,36.701296,110.926464,36.702313],
+ "properties": {
+  "title": "Xiaoxitian, hanging sculptures of the Mahavira Hall",
+  "description": "Xiaoxitian (Thousand Buddha Hermitage), Linfen, Shanxi, China",
+  "datetime": "2025-12-06T00:00:00Z",
+  "license": "CC-BY-NC-4.0",
+  "providers": [
+   {
+    "name": "funes.world",
+    "roles": [
+     "producer",
+     "licensor"
+    ]
+   }
+  ],
+  "3dtiled:format": "sog",
+  "3dtiled:set": "funes",
+  "3dtiled:project": "funes.world",
+  "3dtiled:country": "CHN",
+  "3dtiled:licence": "CC BY-NC",
+  "3dtiled:attribution": "© funes.world and its contributors, CC BY-NC 4.0",
+  "3dtiled:heights": [977.1,1067.9],
+  "3dtiled:geometric_error": 84.804
+ },
+ "links": [
+  {
+   "rel": "root",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "parent",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "collection",
+   "href": "../collection.json",
+   "type": "application/json",
+   "title": "funes.world — Gaussian splats of built heritage (streamed SOG, via /stream)"
+  },
+  {
+   "rel": "about",
+   "href": "https://funes.world/entities/xiaoxitian-thousand-buddha-nunnery-in-linfen",
+   "type": "text/html",
+   "title": "Dataset page"
+  },
+  {
+   "rel": "alternate",
+   "type": "text/html",
+   "title": "Open in the 3dtiled viewer",
+   "href": "https://demo.3dtiled.iconem.com/?renderer=3dtrjs&load=https%3A%2F%2F3dtiled.iconem.com%2Fstream%2Ftileset.json%3Fformat%3Dsog%26url%3Dhttps%253A%252F%252Fcdn.funes.world%252Fmodel3d-lod_2c780b29-25ee-4385-9532-fa5c2f1b425e%252Flod-meta.json%26cache%3Dnone%26lon%3D110.9260551%26lat%3D36.7018824%26alt%3D1022%26up%3Dy%26center%3D1%26strays%3D0"
+  },
+  {
+   "rel": "license",
+   "href": "https://spdx.org/licenses/CC-BY-NC-4.0.html",
+   "type": "text/html",
+   "title": "CC-BY-NC-4.0"
+  }
+ ],
+ "assets": {
+  "tileset-in-set": {
+   "href": "https://3dtiled.iconem.com/aggregate/tileset.json?set=funes&id=e8b5904a9f",
+   "type": "application/json",
+   "roles": [
+    "data"
+   ],
+   "title": "3D Tiles tileset (this dataset alone, from the set's mosaic, via 3dtiled)",
+   "proj:code": "EPSG:4978"
+  },
+  "tileset": {
+   "href": "https://3dtiled.iconem.com/stream/tileset.json?format=sog&url=https%3A%2F%2Fcdn.funes.world%2Fmodel3d-lod_2c780b29-25ee-4385-9532-fa5c2f1b425e%2Flod-meta.json&cache=none&lon=110.9260551&lat=36.7018824&alt=1022&up=y&center=1&strays=0",
+   "type": "application/json",
+   "roles": [
+    "data"
+   ],
+   "title": "3D Tiles tileset (served by 3dtiled)",
+   "proj:code": "EPSG:4978"
+  },
+  "source": {
+   "href": "https://cdn.funes.world/model3d-lod_2c780b29-25ee-4385-9532-fa5c2f1b425e/lod-meta.json",
+   "type": "application/json",
+   "roles": [
+    "source"
+   ],
+   "title": "Source (sog) at its producer"
+  }
+ }
+}
