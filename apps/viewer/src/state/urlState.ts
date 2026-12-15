@@ -81,6 +81,7 @@ const urlStateParsers = {
   psize: parseAsString.withDefault(''),
   pshape: parseAsString.withDefault(''),
   adaptive: parseAsString.withDefault(''),
+  psizing: parseAsString.withDefault(''),
   edl: parseAsString.withDefault(''),
   edls: parseAsString.withDefault(''),
   shadeless: parseAsString.withDefault(''),

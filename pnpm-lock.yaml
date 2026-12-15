@@ -91,11 +91,11 @@ importers:
   apps/viewer:
     dependencies:
       3d-tiles-renderer:
-        specifier: 0.5.4
-        version: 0.5.4(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0)
+        specifier: 0.5.5
+        version: 0.5.5(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0)
       3d-tiles-rendererjs-3dgs-plugin:
         specifier: 0.3.1
-        version: 0.3.1(3d-tiles-renderer@0.5.4(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(gaussian-splat-lite@1.8.1(three@0.187.0))(three@0.187.0)
+        version: 0.3.1(3d-tiles-renderer@0.5.5(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(gaussian-splat-lite@1.8.1(three@0.187.0))(three@0.187.0)
       '@gltf-transform/core':
         specifier: 4.4.0
         version: 4.4.0(patch_hash=e9c6c9e7700a4cb36c7b9ba1d0d576f55c463b9017f44136d3a047893358a4e8)
@@ -455,8 +455,8 @@ importers:
 
 packages:
 
-  3d-tiles-renderer@0.5.4:
-    resolution: {integrity: sha512-5ZBjJ9A4gKu3OX21umSI+FULDJSB8hGJbl3dwJR1RD1gXKPuGaDsjwOL7+hizhpucvJvGyEdJXnR0LO+b4jh8Q==}
+  3d-tiles-renderer@0.5.5:
+    resolution: {integrity: sha512-d6UNwdoZbPAcDatyvuX93RrNEPegLoKl6DbzmrFzREqV4riohpUXj5QSN7Pmfv72jc3Z3x75m/jHLsldR/qpdw==}
     peerDependencies:
       '@babylonjs/core': '>=8.0.0'
       '@babylonjs/loaders': '>=8.0.0'
@@ -5831,6 +5831,9 @@ packages:
   pmtiles@4.4.1:
     resolution: {integrity: sha512-5oTeQc/yX/ft1evbpIlnoCZugQuug/iYIAj/ZTqIqzdGek4uZEho99En890EE6NOSI3JTI3IG8R7r8+SltphxA==}
 
+  pmtiles@4.5.0:
+    resolution: {integrity: sha512-CBeD4SoUluFziGdy/8k7FOjQxQy486n+929W/tWophauvMICpkZ26vGBWhDt/6b1FZQWNaf4jFdT/5+q0Wii5w==}
+
   pngjs-nozlib@1.0.0:
     resolution: {integrity: sha512-N1PggqLp9xDqwAoKvGohmZ3m4/N9xpY0nDZivFqQLcpLHmliHnCp9BuNCsOeqHWMuEEgFjpEaq9dZq6RZyy0fA==}
     engines: {iojs: '>= 1.0.0', node: '>=0.10.0'}
@@ -7010,11 +7013,11 @@ packages:
 
 snapshots:
 
-  3d-tiles-renderer@0.5.4(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0):
+  3d-tiles-renderer@0.5.5(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0):
     dependencies:
       '@mapbox/vector-tile': 2.0.5
       pbf: 4.0.2
-      pmtiles: 4.4.1
+      pmtiles: 4.5.0
     optionalDependencies:
       '@react-three/fiber': 9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0)
       playcanvas: 2.19.7
@@ -7022,9 +7025,9 @@ snapshots:
       react-dom: 19.2.7(react@19.2.7)
       three: 0.187.0
 
-  3d-tiles-rendererjs-3dgs-plugin@0.3.1(3d-tiles-renderer@0.5.4(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(gaussian-splat-lite@1.8.1(three@0.187.0))(three@0.187.0):
+  3d-tiles-rendererjs-3dgs-plugin@0.3.1(3d-tiles-renderer@0.5.5(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(gaussian-splat-lite@1.8.1(three@0.187.0))(three@0.187.0):
     dependencies:
-      3d-tiles-renderer: 0.5.4(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0)
+      3d-tiles-renderer: 0.5.5(@react-three/fiber@9.6.1(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0))(playcanvas@2.19.7)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(three@0.187.0)
       gaussian-splat-lite: 1.8.1(three@0.187.0)
       three: 0.187.0
 
@@ -13177,6 +13180,10 @@ snapshots:
       canvas: 3.2.3
 
   pmtiles@4.4.1:
+    dependencies:
+      fflate: 0.8.3
+
+  pmtiles@4.5.0:
     dependencies:
       fflate: 0.8.3
 

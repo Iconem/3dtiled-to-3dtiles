@@ -39,7 +39,7 @@
  */
 import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
-// Vendored from 3DTilesRendererJS master (not in an npm release yet), with the Potree 1.8 patch.
+// upstream's PotreePlugin with three local changes
 import { PotreePlugin } from '@/lib/potreePlugin';
 
 export const NATIVE_EXT = 'ICONEM_content_source';
@@ -240,7 +240,7 @@ export class NativeLeavesPlugin {
 
   private _mountNative(m: Mounted): Variant {
     const child = this._newChild(m);
-    const potree = new PotreePlugin({ ...(this.effectOptions?.() ?? {}), url: m.src.uri, pointScale: this._pointScale, useRecommendedSettings: false });
+    const potree = new PotreePlugin({ ...(this.effectOptions?.() ?? {}), adaptivePointSize: true, url: m.src.uri, pointScale: this._pointScale, useRecommendedSettings: false });
     child.registerPlugin(potree);
     // The native→leaf matrix is a georeferenced projected CRS: near-orthogonal, not exactly, so it
     // goes on its own node with a raw matrix rather than through a lossy decompose.

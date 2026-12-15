@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (viewer: 3d-tiles-renderer 0.5.5)
+- **3d-tiles-renderer 0.5.4 → 0.5.5.** Adaptive point size for octree point clouds (our
+  [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792)) is now in the release, so the copy in
+  `potree-lab/vendor` is gone: the viewer and the Potree lab both use the package. Raster terrain reads every
+  elevation level and draws finer meshes.
+- **Adapted to the release:** splat tiles count in the tile cache again (`lib/splatPlugin.ts`, as 0.5.5 measures memory
+  another way), the child-box sizing follows the new point shader, and changing a point setting no longer fails on
+  mosaics with native Potree leaves.
+- **Fixed: `psizing=tile` in the URL was ignored.**
+
 ### Changed — 2026-12-11 (desktop: Roofer 1.1.0-beta.2, progress, index, Classify first)
 - **Roofer buildings (beta) runs Roofer 1.1.0-beta.2.** It streams each building as soon as it is done; the run
   files it into its 1 km square and counts it. The tool card now shows a progress bar (one block per step) and

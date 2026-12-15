@@ -17,7 +17,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // GeneratedSurfacePlugin is exported at runtime (3d-tiles-renderer/src/three/plugins/index.js) but
 // missing from this package's .d.ts — imported via the namespace + cast to dodge the stale types.
 import * as ThreeTilesPlugins from '3d-tiles-renderer/plugins';
-// the vendored PR #1792 plugin (Potree's adaptive point size for implicit ADD octrees), shared with the lab
+// upstream's plugin, keeping the point sizes the viewer sets
 import { PointCloudEffectsPlugin, setViewerPointSize } from '@/lib/pointCloudEffects';
 import ThreeImageAdjust from './ThreeImageAdjust';
 import { isIdentityAdjust } from '@/lib/imageAdjust';
@@ -52,7 +52,7 @@ const useGlobeQueues = (t: any) => {
   if (t.lruCache !== GLOBE_LRU_CACHE) t.lruCache = GLOBE_LRU_CACHE;
 };
 const useGlobeCache = (t: any) => { if (t && t.lruCache !== GLOBE_LRU_CACHE) t.lruCache = GLOBE_LRU_CACHE; };
-import { GaussianSplatPlugin } from '3d-tiles-rendererjs-3dgs-plugin';
+import { GaussianSplatPlugin } from '@/lib/splatPlugin';
 // a .3tz read in place by range requests (vendored, MIT: src/vendor/3d-tiles-renderer-3tz/README.md)
 import { Tiles3tzPlugin } from '@/vendor/3d-tiles-renderer-3tz/index.js';
 import { GaussianSplatRenderer } from 'gaussian-splat-lite';
@@ -1760,8 +1760,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       p.edlStrength = s.edl ? s.edlStrength : 0;
       p.minPointSize = Math.min(2, s.pointSize);
       p.maxPointSize = THREE.MathUtils.clamp(s.pointSize * 8, 12, 48);
-      // PotreePlugin (native leaves) has its own per-point size; only the vendored plugin has the switch
-      if ('adaptivePointSize' in p) { p.adaptivePointSize = octreeSizing(); p.pointScale = s.pointSize / 2; }
+      // PotreePlugin (native leaves) extends the same class and always sizes per point: the size mode is for 3D Tiles
+      if (p.name === 'POINT_CLOUD_EFFECTS_PLUGIN') { p.adaptivePointSize = octreeSizing(); p.pointScale = s.pointSize / 2; }
     };
     apply(tiles.getPluginByName?.('POINT_CLOUD_EFFECTS_PLUGIN'));
     tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachEffects(apply);
@@ -2758,7 +2758,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
 });
 
 // ── Flat Web Mercator map (?projection=3857) ─────────────────────────────────────────────────────────────────────
-// 3d-tiles-renderer 0.5.4 lays its generated surfaces on a plane in a named projection (TilesRenderer.surface, a
+// 3d-tiles-renderer lays its generated surfaces on a plane in a named projection (TilesRenderer.surface, a
 // ProjectedSurface; NASA-AMMOS/3DTilesRendererJS#1728, demo #1735): the basemap imagery (GeneratedSurfacePlugin) and
 // the raster terrains (TerrariumMeshPlugin) take `projection: 'EPSG:3857'`. Their plane is the projection's
 // normalized square, one unit for the whole world; its group is scaled here to Web Mercator metres (2πR a side).

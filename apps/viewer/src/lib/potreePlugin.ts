@@ -1,5 +1,5 @@
 /**
- * 3d-tiles-renderer's PotreePlugin with the three local changes 0.5.4 does not have:
+ * 3d-tiles-renderer's PotreePlugin with the three local changes 0.5.5 does not have:
  *
  * - Aborted hierarchy chunks. PotreeLoader marks a chunk loaded before fetching it, so a request
  *   aborted by lib/staleLoads.ts left the chunk "loaded" with no entries, and it was never fetched
