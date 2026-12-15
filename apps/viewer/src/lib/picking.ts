@@ -100,6 +100,12 @@ export function pointerNdc(e: { clientX: number; clientY: number }, dom: HTMLEle
  * world-space radius at the distance of `refPoint` (roughly how far the scene is here).
  */
 export function applyPointsPickTolerance(raycaster: THREE.Raycaster, camera: THREE.Camera, dom: HTMLElement, refPoint: THREE.Vector3, pixelRadius = 15) {
+  const o = camera as THREE.OrthographicCamera;
+  if (o.isOrthographicCamera) {                                             // a pixel is the same size at any distance
+    raycaster.params.Points.threshold = ((o.top - o.bottom) / o.zoom / (dom.clientHeight || 1)) * pixelRadius;
+    (raycaster as any).pointsPixelAngle = undefined;
+    return;
+  }
   const fovRad = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov ?? 60);
   const distance = camera.position.distanceTo(refPoint) || 1;
   const perUnit = (2 * Math.tan(fovRad / 2)) / (dom.clientHeight || 1);     // world units per pixel, per metre of distance

@@ -8,6 +8,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (viewer: middle-drag release, trackball, orthographic orbit)
+- **After a middle-drag zoom the view stays still.** The drag still zooms toward the point under the cursor; on release
+  the orbit pivot stays at the screen centre, at the camera's distance to that point. The turn toward the point and the
+  one-off pivot of globe and environment controls (2026-12-11) are gone: those two pick the point under the cursor at
+  each rotation.
+- **Fixed: Trackball controls did not react** to a rotation or the wheel until something else redrew the view.
+- **Fixed: the orthographic camera showed an empty view with Orbit, Trackball and Environment controls** once the scene
+  was more than 2 km away, and double-click and middle-drag found nothing there. Its clip planes now follow the ground
+  and the data in view (`lib/orthoClip.ts`). Double-click also zooms in an orthographic view.
+
 ### Changed — 2026-12-15 (viewer: 3d-tiles-renderer 0.5.5)
 - **3d-tiles-renderer 0.5.4 → 0.5.5.** Adaptive point size for octree point clouds (our
   [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792)) is now in the release, so the copy in
@@ -46,10 +56,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   3DTilesRendererJS PR #1792, used by both until the PR is released.
 - **Viewer (3DTRjs): the flat Web Mercator map is a switch**, *Flat map (Web Mercator)*, at the top of *Basemap &
   Terrain*. The URL is still `?projection=3857`.
-- **Viewer (3DTRjs): after a middle-drag zoom, the next rotation turns about the dragged point.** Globe and
-  environment controls used to take the point under the cursor at the start of the rotation instead. With orbit and
-  trackball controls, the view turns smoothly to the point when the button is released, so the point holds still while
-  orbiting; the up is the up of that place. In an orthographic view the middle-drag now zooms too.
+- **Viewer (3DTRjs): in an orthographic view the middle-drag now zooms too.** (The pivot change made here was
+  replaced on 2026-12-15.)
 
 ### Changed — 2026-12-11 (docs: Sankey links, upstream triage)
 - **Docs: the Sankey on *Aggregate sources* links to the page.** Click a set to jump to its row in the summary table,

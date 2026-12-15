@@ -71,6 +71,7 @@ import { RASTER_TERRAINS, resolveTerrainMode, sampleRasterTerrain, snapRasterFor
 import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
+import { fitOrthoClip, setRayFromCamera } from '@/lib/orthoClip';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
 import { StaleLoadAbortPlugin } from '@/lib/staleLoads';
 import { MotionLodPlugin, flight, motionLodPlugins, setMotionLodInvalidate } from '@/lib/motionLod';
@@ -1267,7 +1268,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       // centre of the screen. Near-nadir (how one arrives from space) its up vector is parallel to the
       // view and the heading would be arbitrary: a tilt of 2° keeps the one on screen.
       const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      setRayFromCamera(raycaster, new THREE.Vector2(0, 0), camera);
       const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current);
       const view = camera.getWorldDirection(new THREE.Vector3());
       const fallback = camera.position.clone().addScaledVector(view, Math.max(height, 10) * 2);
@@ -1371,12 +1372,23 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     }
   });
 
+  // The same for an orthographic camera (GlobeControls sets its own): before the tiles update (priority 0), which
+  // cull with these planes. See lib/orthoClip.ts.
+  const contentSphere = useMemo(() => new THREE.Sphere(), []);
+  useFrame(({ camera: cam }) => {
+    if (controlMode === 'globe' || !(cam as THREE.OrthographicCamera).isOrthographicCamera) return;
+    const c = lastSphereCenterRef.current;
+    if (c) contentSphere.set(c, lastSphereRadiusRef.current);
+    fitOrthoClip(cam as THREE.OrthographicCamera, { earth: cam.position.length() > 6378137 * 0.5 }, c ? contentSphere : null, controlsRef.current?.target ?? null);
+  }, -0.5);
+
   // rAF-driven eased camera tween — Canvas runs frameloop="demand", so each step must invalidate() to
   // actually get drawn. Used by double-click-to-zoom below (previously an instant one-frame jump).
   const cameraTweenRef = useRef<number | null>(null);
-  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450) => {
+  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450, orthoZoomBy = 1) => {
     if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current);
     const fromPos = camera.position.clone();
+    const orthoCam = (camera as any).isOrthographicCamera ? (camera as THREE.OrthographicCamera) : null, fromZoom = orthoCam?.zoom ?? 1;
     const controls = controlsRef.current;
     // Where the camera looks NOW: a point ON the view axis (not the pivot itself, which sits off-axis
     // after a pan or a globe drag), at the pivot's distance. Frame 0 of the tween then reproduces the
@@ -1409,6 +1421,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease-in-out-quad
       camera.up.copy(fromUp).lerp(toUp, eased).normalize();   // the roll eases too, no snap
       camera.position.lerpVectors(fromPos, toPos, eased);
+      if (orthoCam && orthoZoomBy !== 1) { orthoCam.zoom = fromZoom * orthoZoomBy ** eased; orthoCam.updateProjectionMatrix(); }
       const lookAt = new THREE.Vector3().lerpVectors(fromLookAt, toLookAt, eased);
       camera.lookAt(lookAt);
       setControlsPivot(lookAt);
@@ -1438,12 +1451,12 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       if (!tiles) return;
       const raycaster = new THREE.Raycaster();
       applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
-      raycaster.setFromCamera(pointerNdc(e, dom), camera);
+      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
       const hit = pickPoint(raycaster, tiles.group, navSceneRef.current);
       if (!hit) return;
       stopControlsMotion();
       const targetPos = camera.position.clone().lerp(hit.point, 0.5);
-      animateCameraTo(targetPos, hit.point);
+      animateCameraTo(targetPos, hit.point, undefined, 2);   // half the distance; twice the scale in an orthographic view
     }
     dom.addEventListener('dblclick', onDblClick);
     return () => dom.removeEventListener('dblclick', onDblClick);
@@ -1468,74 +1481,15 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // here would silently never fire (this was the actual "middle-click drag not working" bug — several
   // *other* listeners on the same element don't block each other, only the mouse-event fallback does).
   //
-  // The drag only zooms. On release the picked point becomes the orbit pivot, with the up of that place:
-  // - Globe / Environment controls pick a new pivot under the cursor at every rotate start (right-drag,
-  //   shift-drag, two fingers). The next rotate start takes the released point instead (one time, see
-  //   `heldPivotRef`); a wheel turn, a double-click or a new middle-drag drops it.
-  // - Orbit / Trackball controls always look at `.target`, so a target off the view axis would jump the
-  //   view. The view turns to the point instead, smoothly, from where the camera is (0.3 s), the target
-  //   ends on it and camera.up is the up there. A target left on the view axis at the point's depth
-  //   would not jump either, but the next rotation would turn about the screen centre, not the point.
-  const heldPivotRef = useRef<THREE.Vector3 | null>(null);
+  // The drag only zooms, toward the picked point, and the release moves nothing on screen:
+  // - Orbit / Trackball controls (perspective or orthographic) always look at `.target`, so it stays on the view
+  //   axis, at the last distance between the camera and the picked point. The next rotation then turns at the
+  //   radius of what was zoomed to, and a wheel step is in proportion to it.
+  // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
+  //   cursor. Nothing to set there.
   useEffect(() => {
     const dom = gl.domElement;
     let dragging = false;
-    let reaim: number | null = null;
-    const ROTATE_STATE = 2;                                               // EnvironmentControls' ROTATE
-    const localUp = (p: THREE.Vector3, out: THREE.Vector3) =>
-      p.length() > 6378137 * 0.5 ? WGS84_ELLIPSOID.getPositionToNormal(p, out) : out.set(0, 1, 0);
-    const stopReaim = () => { if (reaim != null) cancelAnimationFrame(reaim); reaim = null; };
-    // Globe / Environment: the next rotate start takes the held pivot instead of the point under the cursor
-    function holdPivotForNextRotate(c: any, p: THREE.Vector3) {
-      heldPivotRef.current = p.clone();
-      if (c.__holdsMiddlePivot) return;
-      c.__holdsMiddlePivot = true;
-      const setState = c.setState;
-      c.setState = function (this: any, state = this.state, fireEvent = true) {
-        const heldPivot = heldPivotRef.current;
-        if (state === ROTATE_STATE && this.state !== ROTATE_STATE && heldPivot && controlsRef.current === this) {
-          const ndc = heldPivot.clone().project(this.camera);
-          // only while the point is in front of the camera and on screen
-          if (Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1) {
-            this.pivotPoint.copy(heldPivot);
-            this.pivotMesh.position.copy(heldPivot);
-            this.pivotMesh.updateMatrixWorld();
-          }
-          heldPivotRef.current = null;
-        }
-        return setState.call(this, state, fireEvent);
-      };
-    }
-    // Orbit / Trackball: turn the view to the point from where the camera stands, then orbit it
-    function reaimOrbit(c: any, p: THREE.Vector3) {
-      stopReaim();
-      const up = localUp(p, new THREE.Vector3());
-      const fromDir = camera.getWorldDirection(new THREE.Vector3());
-      const toDir = p.clone().sub(camera.position);
-      const dist = toDir.length();
-      if (dist < 1e-6) return;
-      toDir.divideScalar(dist);
-      const fromDist = c.target.distanceTo(camera.position) || dist;
-      camera.up.copy(up);
-      // OrbitControls turned camera.up into a quaternion at construction: refresh it
-      if (c._quat && c._quatInverse) { c._quat.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)); c._quatInverse.copy(c._quat).invert(); }
-      const q = new THREE.Quaternion().setFromUnitVectors(fromDir, toDir);
-      const qi = new THREE.Quaternion();
-      const dir = new THREE.Vector3();
-      const t0 = performance.now();
-      const step = () => {
-        const t = Math.min(1, (performance.now() - t0) / 300);
-        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        dir.copy(fromDir).applyQuaternion(qi.identity().slerp(q, e));
-        c.target.copy(camera.position).addScaledVector(dir, THREE.MathUtils.lerp(fromDist, dist, e));
-        if (t >= 1) c.target.copy(p);
-        camera.lookAt(c.target);
-        c.update?.();
-        invalidate();
-        reaim = t < 1 ? requestAnimationFrame(step) : null;
-      };
-      reaim = requestAnimationFrame(step);
-    }
     let lastY = 0;
     const pivot = new THREE.Vector3();
     const pivotMesh = new PivotPointMesh();
@@ -1545,7 +1499,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     function resolvePivot(e: PointerEvent): THREE.Vector3 {
       const raycaster = new THREE.Raycaster();
       applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
-      raycaster.setFromCamera(pointerNdc(e, dom), camera);
+      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
       const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current);
       if (hit) return hit.point;
       const controls = controlsRef.current;
@@ -1577,9 +1531,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       };
     }
     function onPointerDown(e: PointerEvent) {
-      stopReaim();                                                        // any new drag takes the view back
       if (e.button !== 1) return;
-      heldPivotRef.current = null;
       dragging = true; lastY = e.clientY;
       pivot.copy(resolvePivot(e));
       // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
@@ -1636,30 +1588,22 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       steerControlsZoom(false);
       pivotMesh.visible = false;
       pivotMesh.removeFromParent();
-      // the released point is the next orbit's pivot (see above)
       const c = controlsRef.current;
-      (lastPivotRef.current ??= new THREE.Vector3()).copy(pivot);
-      if (c?.isEnvironmentControls) {
-        holdPivotForNextRotate(c, pivot);
-        // a plain EnvironmentControls has one up of its own: the up of the place it now turns about
-        if (!c.isGlobeControls && c.up) c.up.copy(localUp(pivot, new THREE.Vector3()));
-      } else if (c?.target && !('movementSpeed' in c)) reaimOrbit(c, pivot);
+      if (c?.target) {
+        const view = camera.getWorldDirection(new THREE.Vector3());
+        c.target.copy(camera.position).addScaledVector(view, Math.max(camera.position.distanceTo(pivot), 1e-3));
+        (lastPivotRef.current ??= new THREE.Vector3()).copy(c.target);
+        c.update?.();
+      }
       invalidate();
     }
-    const dropHeld = () => { heldPivotRef.current = null; };
     dom.addEventListener('pointerdown', onPointerDown);
-    dom.addEventListener('wheel', dropHeld, { passive: true });
-    dom.addEventListener('dblclick', dropHeld);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
       dom.removeEventListener('pointerdown', onPointerDown);
-      dom.removeEventListener('wheel', dropHeld);
-      dom.removeEventListener('dblclick', dropHeld);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      stopReaim();
-      heldPivotRef.current = null;
       steerControlsZoom(false);
       pivotMesh.removeFromParent();
       pivotMesh.dispose();
@@ -1895,6 +1839,19 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     camera.lookAt(h.copy(camera.position).add(v));
   }, [camera, levelTmp, verticalAt]);
   useEffect(() => { levelTmp.hasPrev = false; }, [controlMode, levelTmp]);
+
+  // Trackball turns and zooms in its per-frame update only, and asks for no frame when the pointer or the wheel
+  // moves: with the demand frameloop it did not react at all. Once moving, its change events keep the frames coming.
+  useEffect(() => {
+    if (controlMode !== 'trackball') return;
+    const dom = gl.domElement;
+    const move = (e: PointerEvent) => { if (e.buttons) invalidate(); };
+    const kick = () => invalidate();
+    dom.addEventListener('pointerdown', kick);
+    window.addEventListener('pointermove', move);
+    dom.addEventListener('wheel', kick, { passive: true });
+    return () => { dom.removeEventListener('pointerdown', kick); window.removeEventListener('pointermove', move); dom.removeEventListener('wheel', kick); };
+  }, [controlMode, gl, invalidate]);
 
   // Fly controls move the camera while a key is held, from their own per-frame update: with the
   // demand frameloop no frame would come, so the loop runs continuously in fly mode only.
@@ -2325,7 +2282,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       applyPointsPickTolerance(raycaster, camera, gl.domElement, lastSphereCenterRef.current ?? camera.position);
       const corners: THREE.Vector3[] = [];
       for (const [nx, ny] of [[0, 0], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
-        raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        setRayFromCamera(raycaster, new THREE.Vector2(nx, ny), camera);
         const hit = pickPoint(raycaster, tiles.group, navSceneRef.current);
         if (hit) { corners.push(hit.point.clone()); continue; }
         const ground = ellipsoid.intersectRay(raycaster.ray, new THREE.Vector3());
@@ -2738,6 +2695,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           if (controls?.target) manager.fixedPoint.copy(controls.target);
           else manager.fixedPoint.set(0, 0, -1).transformDirection(camera.matrixWorld).multiplyScalar(50).add(camera.position);
           manager.syncCameras();
+          // the transition camera blends both cameras' clip planes: the orthographic one has none of its own yet
+          const c = lastSphereCenterRef.current;
+          fitOrthoClip(manager.orthographicCamera, { earth: camera.position.length() > 6378137 * 0.5 }, c ? new THREE.Sphere(c, lastSphereRadiusRef.current) : null, manager.fixedPoint);
         }}
       />
       {markers && markers.length > 0 && (
