@@ -58,7 +58,7 @@ export class FootprintGatePlugin {
     if (_sphere.radius > MAX_DATASET_RADIUS) { target.inView = false; target.error = 0; target.distance = Infinity; return true; }
     let maxPx = 0;
     for (const info of this.tiles.cameraInfo as any[]) {
-      if (info.isOrthographic) return false;
+      if (info.isOrthographic) { maxPx = Math.max(maxPx, (2 * _sphere.radius) / info.pixelSize); continue; }
       // same frame as the core's own error maths: camera position in the tiles group's space
       const d = _sphere.center.distanceTo(info.position);
       if (d <= _sphere.radius) return false;                 // the camera is inside: never gate

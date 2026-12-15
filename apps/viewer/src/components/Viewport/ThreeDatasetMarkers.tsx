@@ -27,6 +27,8 @@ import * as THREE from 'three';
 import { WGS84_ELLIPSOID } from '3d-tiles-renderer';
 import type { TilesRenderer as TilesRendererImpl } from '3d-tiles-renderer';
 import type { DatasetMarker } from '@/lib/aggregate';
+import { mercScaleAt, orthoSpan } from '@/lib/flatView';
+import { toMap } from '@/lib/mapProjection';
 import { MARKER_RING_COLOR, markerColor, type TooltipChannel } from './DatasetTooltip';
 
 export const MARKER_HIDE_FRACTION = 0.1;
@@ -51,18 +53,20 @@ const vertexShader = /* glsl */ `
   uniform float uHideFraction;
   uniform float uHideAlwaysFraction;
   uniform float uPixelRatio;
+  uniform float uOrthoHalf;
+  uniform bool uFlat;
   varying vec3 vColor;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     // Big enough on screen to speak for itself (and actually drawing), or filling the view: drop the
     // marker (outside clip space).
-    float frac = aRadius / (length(mv.xyz) * uTanHalf);
+    float frac = aRadius / (uOrthoHalf > 0.0 ? uOrthoHalf : length(mv.xyz) * uTanHalf);
     if (frac > uHideAlwaysFraction || (aLoaded > 0.5 && frac > uHideFraction)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // Drawn without a depth test (so terrain and clouds never z-fight them), the far side of the globe
     // must be culled here instead: the camera is below the marker's tangent plane.
     vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
-    if (dot(cameraPosition - wp, wp - modelMatrix[3].xyz) < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    if (!uFlat && dot(cameraPosition - wp, wp - modelMatrix[3].xyz) < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = aSize * uPixelRatio;
     vColor = aColor;
     #include <logdepthbuf_vertex>
@@ -87,11 +91,13 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-/** Where a marker sits, in the tileset's frame. */
-function localPosition(d: DatasetMarker, out: THREE.Vector3) {
-  return WGS84_ELLIPSOID.getCartographicToPosition(
-    THREE.MathUtils.degToRad(d.lat), THREE.MathUtils.degToRad(d.lon), MARKER_LIFT_M, out);
+/** Where a point is in the tileset's frame: ECEF, or the flat map's (lib/mapProjection.ts). */
+function localPosition(d: DatasetMarker, height: number, flat: boolean, out: THREE.Vector3) {
+  const lat = THREE.MathUtils.degToRad(d.lat), lon = THREE.MathUtils.degToRad(d.lon);
+  return flat ? toMap(lon, lat, height, out) : WGS84_ELLIPSOID.getCartographicToPosition(lat, lon, height, out);
 }
+/** A dataset's radius there: the flat map is larger than the ground by its Mercator scale. */
+const localRadius = (d: DatasetMarker, p: THREE.Vector3, flat: boolean) => (flat ? d.radius * mercScaleAt(p.y) : d.radius);
 
 /** Fraction of the viewport height a sphere spans (Infinity when the camera is inside it). */
 export function screenFraction(camera: THREE.Camera, center: THREE.Vector3, radius: number): number {
@@ -110,13 +116,15 @@ export function markerHidden(frac: number, loaded: boolean): boolean {
   return frac > MARKER_HIDE_ALWAYS_FRACTION || (loaded && frac > MARKER_HIDE_FRACTION);
 }
 
-export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, loadedRef }: {
+export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, loadedRef, flat = false }: {
   list: DatasetMarker[];
   tilesRef: React.MutableRefObject<TilesRendererImpl | null>;
   tooltip: TooltipChannel;
   onPick: (d: DatasetMarker) => void;
   /** Datasets with tiles on screen (see the file comment); absent = treat none as loaded. */
   loadedRef?: React.MutableRefObject<LoadedDatasets>;
+  /** On the flat Mercator map: no horizon. */
+  flat?: boolean;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -129,10 +137,10 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), rad = new Float32Array(n), size = new Float32Array(n);
     const v = new THREE.Vector3(), c = new THREE.Color();
     list.forEach((d, i) => {
-      localPosition(d, v).toArray(pos, i * 3);
+      localPosition(d, MARKER_LIFT_M, flat, v).toArray(pos, i * 3);
       // Picker-hidden datasets stay as small grey dots so they can be found and re-shown.
       c.set(markerColor(d)).toArray(col, i * 3);
-      rad[i] = d.radius;
+      rad[i] = localRadius(d, v, flat);
       size[i] = d.inactive ? MARKER_INACTIVE_PX : MARKER_PX;
     });
     const g = new THREE.BufferGeometry();
@@ -145,7 +153,7 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
       vertexShader, fragmentShader,
       uniforms: {
         uTanHalf: { value: 0.577 }, uHideFraction: { value: MARKER_HIDE_FRACTION }, uHideAlwaysFraction: { value: MARKER_HIDE_ALWAYS_FRACTION },
-        uPixelRatio: { value: 1 }, uRing: { value: new THREE.Color(MARKER_RING_COLOR) },
+        uPixelRatio: { value: 1 }, uOrthoHalf: { value: 0 }, uFlat: { value: flat }, uRing: { value: new THREE.Color(MARKER_RING_COLOR) },
       },
       depthTest: false, depthWrite: false, transparent: true,   // composited on top: no z-fighting with the ground
     });
@@ -155,7 +163,7 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
     p.renderOrder = 1000;             // after everything else
     p.raycast = () => {};             // never a pivot target for the globe controls
     return p;
-  }, [list]);
+  }, [list, flat]);
 
   useEffect(() => () => { points.geometry.dispose(); (points.material as THREE.Material).dispose(); }, [points]);
   useEffect(() => { invalidate(); }, [points, invalidate]);
@@ -173,6 +181,7 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
     u.uTanHalf.value = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
     u.uPixelRatio.value = gl.getPixelRatio();
+    u.uOrthoHalf.value = (orthoSpan(camera) ?? 0) / 2;
     const loaded = loadedRef?.current;
     if (loaded && loaded.version !== appliedVersion.current) {
       appliedVersion.current = loaded.version;
@@ -187,7 +196,8 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
   // points, and it applies exactly the visibility rules the shader does.
   useEffect(() => {
     const dom = gl.domElement;
-    const world = list.map((d) => localPosition(d, new THREE.Vector3()));
+    const world = list.map((d) => localPosition(d, MARKER_LIFT_M, flat, new THREE.Vector3()));
+    const radius = list.map((d, i) => localRadius(d, world[i], flat));
     const tmp = new THREE.Vector3(), ndc = new THREE.Vector3(), toCam = new THREE.Vector3(), centre = new THREE.Vector3();
     let raf = 0, down: { x: number; y: number } | null = null, current: DatasetMarker | null = null;
 
@@ -198,10 +208,10 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
       let best: DatasetMarker | null = null, bestD = PICK_RADIUS_PX;
       for (let i = 0; i < list.length; i++) {
         tmp.copy(world[i]).applyMatrix4(m);
-        if (markerHidden(screenFraction(camera, tmp, list[i].radius), !!loaded?.has(list[i].id))) continue;
+        if (markerHidden(screenFraction(camera, tmp, radius[i]), !!loaded?.has(list[i].id))) continue;
         // behind the horizon: the camera is on the far side of the marker's tangent plane
         toCam.subVectors(camera.position, tmp);
-        if (toCam.dot(tmp.clone().sub(centre)) < 0) continue;
+        if (!flat && toCam.dot(tmp.clone().sub(centre)) < 0) continue;
         ndc.copy(tmp).project(camera);
         if (ndc.z > 1 || ndc.z < -1) continue;
         const d = Math.hypot((ndc.x + 1) / 2 * w - x, (1 - ndc.y) / 2 * h - y);
@@ -238,13 +248,13 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
       dom.removeEventListener('pointerleave', onLeave);
       onLeave();
     };
-  }, [list, points, camera, gl, tooltip, loadedRef]);
+  }, [list, points, camera, gl, tooltip, loadedRef, flat]);
 
   return <primitive object={points} />;
 }
 
 /** Datasets inside the frustum and at least `minFraction` of the viewport tall. */
-export function datasetsInView3d(list: DatasetMarker[], camera: THREE.Camera, groupMatrix: THREE.Matrix4 | null, minFraction: number): string[] {
+export function datasetsInView3d(list: DatasetMarker[], camera: THREE.Camera, groupMatrix: THREE.Matrix4 | null, minFraction: number, flat = false): string[] {
   camera.updateMatrixWorld();
   // The live clip planes are not the question (after framing a world mosaic, near sits at 200 km until
   // the controls' next tick): test against the view pyramid alone.
@@ -255,11 +265,11 @@ export function datasetsInView3d(list: DatasetMarker[], camera: THREE.Camera, gr
   const sphere = new THREE.Sphere();
   const ids: string[] = [];
   for (const d of list) {
-    WGS84_ELLIPSOID.getCartographicToPosition(THREE.MathUtils.degToRad(d.lat), THREE.MathUtils.degToRad(d.lon), d.height, sphere.center);
+    localPosition(d, d.height, flat, sphere.center);
+    sphere.radius = localRadius(d, sphere.center, flat);
     if (groupMatrix) sphere.center.applyMatrix4(groupMatrix);
-    sphere.radius = d.radius;
     if (!frustum.intersectsSphere(sphere)) continue;
-    if (screenFraction(camera, sphere.center, d.radius) >= minFraction) ids.push(d.id);
+    if (screenFraction(camera, sphere.center, sphere.radius) >= minFraction) ids.push(d.id);
   }
   return ids;
 }

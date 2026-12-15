@@ -5,6 +5,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (viewer: middle-drag and double-click on the flat map)
+- **The flat map has the globe's middle-drag and double-click zoom**: toward the point under the cursor, on the data, the
+  terrain or the bare map, in perspective and orthographic views, with no jump on release. Both scenes share the code.
+
+### Changed — 2026-12-15 (viewer: tilesets on the flat map)
+- **The flat map shows everything the globe does**: single tilesets, whole sets, native Potree leaves and Gaussian
+  splats. A set was taken for a scene without coordinates and put whole at San Francisco, native leaves and splats had
+  nothing to draw them, and a single tileset waited up to half a minute behind the terrain.
+- **Each tile is placed on its own** (`lib/mapProjection.ts`, after Garrett Johnson's MapProjectionPlugin,
+  3DTilesRendererJS #1704). A tileset used to be one rigid block: 1.5 km from a site's centre it was 2.5 m off, and at
+  Turku, 518 km from the centre of Finland's cloud, 46.6 km. Measured there now: 7 cm on average, 1.8 m at most on tiles
+  whose own error is 28 m. A tile takes one matrix (a few microseconds); its vertices move only where that is more than
+  10 cm and an eighth of the tile's error off, about 8 ms for a cloud tile of 13,000 points.
+- **Set pills, dataset markers, search, city pills, *Auto-zoom* and *Fly to* work there**, in perspective and
+  orthographic views, as do the list of datasets in view, point sizes, colours by height, outlines and terrain behind
+  data. Switching from the globe keeps the markers.
+- **What works on the globe only says so**: snap to ground (a set still snaps, on the server), the crop and transform
+  gizmos, the controls mode, Google 3D and Cesium World Terrain.
+- The camera no longer jumps above a coarse terrain tile that stands in for the ground while the map loads.
+
+### Fixed — 2026-12-15 (viewer: zooming to a dataset in the orthographic view)
+- **Set pills, dataset markers, search results, city pills, shared views and *Fly to* now zoom in the orthographic view
+  too.** They moved the camera but not its scale, and an orthographic view shows the same ground from any distance, so
+  it stayed as wide as before (19,000 km). The view now spans what perspective sees from there, within 5 % on the
+  globe (11 % on a small local scene), and eases to it. The local frame's *Fly to* looks straight down from its range.
+- **A wide orthographic view no longer loads every dataset of a set**: one too small on screen waits, as in perspective.
+
 ### Docs — 2026-12-15 (desktop app pictures)
 - **New pictures of the desktop app**: *Stream live* with a running stream, the update toast on its own, the *Terrain* tab
   with two public sources and its list of sources. The tool list of *Tile raw input* is at the top of its page, with

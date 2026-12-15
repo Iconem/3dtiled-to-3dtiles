@@ -11,15 +11,16 @@
  * would change the distance to the orbit target. `setRayFromCamera` starts a picking ray at that near plane.
  */
 import * as THREE from 'three';
+import { mercScaleAt } from './flatView';
 
 /** Relief kept in view, metres above and below the ellipsoid or the map. */
 const ABOVE = 9000, BELOW = 11000;
 const A = 6378137, B = 6356752.314245;
 
 export interface OrthoGround {
-  /** The Earth centred on the origin, or a flat map of this side (metres) on z = 0; nothing for a local scene. */
+  /** The Earth centred on the origin, or a flat Mercator map of this side (metres) on z = 0; nothing for a local scene. */
   earth?: boolean;
-  map?: { side: number; scale: number };
+  map?: { side: number };
 }
 
 const dir = new THREE.Vector3(), origin = new THREE.Vector3(), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -52,7 +53,14 @@ export function fitOrthoClip(camera: THREE.OrthographicCamera, ground: OrthoGrou
     for (const [x, y] of corners) { start(x, y); add(earthDepth(-BELOW) ?? centre); }
   } else if (ground.map) {
     // a plane: the depth is linear over the screen, so the corners hold the extremes; the map's edge bounds them
-    const { side, scale } = ground.map, top = ABOVE * scale, bottom = -BELOW * scale;
+    // (heights are multiplied by the Mercator scale: the largest one in view is at a corner)
+    const { side } = ground.map;
+    let scale = 1;
+    for (const [x, y] of corners) {
+      start(x, y);
+      scale = Math.max(scale, mercScaleAt(Math.abs(dir.z) < 1e-9 ? origin.y : origin.y - (origin.z / dir.z) * dir.y));
+    }
+    const top = ABOVE * scale, bottom = -BELOW * scale;
     let mapNear = Infinity, mapFar = -Infinity;
     for (const x of [-side / 2, side / 2]) for (const y of [-side / 2, side / 2]) for (const z of [bottom, top]) {
       const d = -v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse).z;

@@ -11,7 +11,7 @@ import type { ViewerHandle, TilesetPlacement } from '@/lib/viewer-handle';
 import { placedStreamUrl, placedTileset } from '../../../../../packages/core/placement.js';
 import { SidebarCollapsibleSection } from './SidebarSection';
 import { isAggregateUrl, readSnap, snapParamFor, withSnap, loadMosaic } from '@/lib/aggregate';
-import { useUrlState } from '@/state/urlState';
+import { GLOBE_ONLY, useFlatMap, useUrlState } from '@/state/urlState';
 
 /**
  * One number of the placement: it shows what the viewer reads, and takes a typed value on Enter or on leaving the
@@ -44,6 +44,7 @@ export default function LocalFrameSection({ activeHandleRef }: { activeHandleRef
   const setGizmoOn = useViewerStore((s) => s.setTilesetGizmoOn);
   const h = () => activeHandleRef.current;
   const [{ renderer }] = useUrlState();
+  const flat = useFlatMap();
   const terrainMode = useViewerStore((s) => s.terrainMode);
   const zOffsetAuto = useViewerStore((s) => s.zOffsetAuto);
   const zOffsetClearance = useViewerStore((s) => s.zOffsetClearance);
@@ -122,23 +123,23 @@ export default function LocalFrameSection({ activeHandleRef }: { activeHandleRef
 
   return (
     <SidebarCollapsibleSection title="Local Frame" defaultOpen={false}>
-      <Label className="text-xs" title="Keep the tileset on the ground, on whichever terrain is selected: the Z offset is re-measured when the terrain mode changes, when a new tileset loads and, on Google 3D or World Terrain, whenever the terrain under it refines — the dataset's own low bins against the terrain, so a scan of a building sits on its ground, not on its roof. On an /aggregate mosaic this turns the server-side per-dataset snap (&snap=) on, and it follows the terrain the same way.">
-        <Checkbox checked={mosaic ? mosaicSnapped : zOffsetAuto} onCheckedChange={(v) => {
+      <Label className="text-xs" title={flat && !mosaic ? GLOBE_ONLY : "Keep the tileset on the ground, on whichever terrain is selected: the Z offset is re-measured when the terrain mode changes, when a new tileset loads and, on Google 3D or World Terrain, whenever the terrain under it refines — the dataset's own low bins against the terrain, so a scan of a building sits on its ground, not on its roof. On an /aggregate mosaic this turns the server-side per-dataset snap (&snap=) on, and it follows the terrain the same way."}>
+        <Checkbox disabled={flat && !mosaic} checked={mosaic ? mosaicSnapped : zOffsetAuto} onCheckedChange={(v) => {
           const on = !!v;
           if (mosaic) { setZOffsetAuto(on, true); if (on !== mosaicSnapped) setMosaicSnap(on); return; }
           const st = useViewerStore.getState();
           if (on && st.zOffsetUndo == null) st.setZOffsetUndo(st.localFrame.zOffset);
           setZOffsetAuto(on, true);
         }} />
-        Auto (follow the terrain)
+        Auto (follow the terrain){flat && !mosaic && ' (globe only)'}
       </Label>
       <div className="flex items-center justify-between">
         <Label className="text-xs">Z offset (m)</Label>
         <Input type="number" className="h-7 w-28" value={lf.zOffset} onChange={(e) => { const v = Number(e.target.value); setLocalFrame({ zOffset: v }); h()?.applyZOffset(v); }} />
       </div>
       <div className="flex items-center gap-1.5">
-        <Button size="sm" variant="outline" className="flex-1"
-          title="Bin the dataset's own top geometry on an 8×8 grid, compare each bin's low points with the active terrain, and set the Z offset to the difference. On an /aggregate mosaic every dataset is snapped separately, server-side (&snap=)."
+        <Button size="sm" variant="outline" className="flex-1" disabled={flat && !mosaic}
+          title={flat && !mosaic ? GLOBE_ONLY : "Bin the dataset's own top geometry on an 8×8 grid, compare each bin's low points with the active terrain, and set the Z offset to the difference. On an /aggregate mosaic every dataset is snapped separately, server-side (&snap=)."}
           onClick={async () => {
             const st = useViewerStore.getState();
             // a mosaic: one offset per dataset, computed by the server and baked into each leaf
@@ -147,7 +148,7 @@ export default function LocalFrameSection({ activeHandleRef }: { activeHandleRef
             st.setStatus('Snapping to ground…');
             st.setStatus((await h()?.snapToGround?.()) ?? 'Not supported by this renderer.');
           }}>
-          ⤓ Snap to ground ({terrainLabel})
+          ⤓ Snap to ground ({flat && !mosaic ? 'globe only' : terrainLabel})
         </Button>
         {(mosaic ? mosaicSnapped : zOffsetUndo != null) && (
           <Button size="sm" variant="ghost" title={mosaic ? 'Remove the server-side snap: every dataset back at its own height' : `Back to the Z offset before the snap (${zOffsetUndo} m)`}
@@ -169,15 +170,15 @@ export default function LocalFrameSection({ activeHandleRef }: { activeHandleRef
         <Input type="number" className="h-7 w-20" value={zOffsetClearance} step={1}
           onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) setZOffsetClearance(v); }} />
       </div>
-      <Label className="text-xs" title="Drag (or press W/E/R to switch translate/rotate/scale) a gizmo on the loaded tileset itself">
-        <Checkbox checked={gizmoOn} onCheckedChange={(v) => {
+      <Label className="text-xs" title={flat ? GLOBE_ONLY : "Drag (or press W/E/R to switch translate/rotate/scale) a gizmo on the loaded tileset itself"}>
+        <Checkbox disabled={flat} checked={gizmoOn} onCheckedChange={(v) => {
           const on = !!v; setGizmoOn(on);
           // placing by hand: the automatic ground snap would put the tileset back where it measured it
           if (on) { if (zOffsetAuto) setZOffsetAuto(false, true); h()?.showTilesetGizmo?.(); } else h()?.hideTilesetGizmo?.();
         }} />
-        Transform gizmo (3DTRJS)
+        Transform gizmo ({flat ? 'globe only' : '3DTRJS'})
       </Label>
-      {gizmoOn && renderer === '3dtrjs' && (
+      {gizmoOn && renderer === '3dtrjs' && !flat && (
         <div className="flex flex-col gap-1.5">
           <div className="flex gap-1">
             {(['translate', 'rotate', 'scale'] as const).map((m) => (

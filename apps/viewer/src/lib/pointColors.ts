@@ -3,10 +3,12 @@
  * `color` attribute, written on the CPU and kept beside the original: any point material draws it
  * (/stream tiles, native Potree leaves, the sprite shapes of PointCloudEffectsPlugin alike), and going
  * back to RGB only restores the attribute. Heights are the tileset's own, before the viewer's Z offset,
- * so a tile looks the same whether or not it has joined the scene yet.
+ * so a tile looks the same whether or not it has joined the scene yet. On the flat map the frame is the map's
+ * (lib/mapProjection.ts; `stop.userData.map`), whose z is the height times the Mercator scale.
  */
 import * as THREE from 'three';
 import { WGS84_ELLIPSOID } from '3d-tiles-renderer';
+import { mercScaleAt } from './flatView';
 
 export type HeightRange = [number, number];
 
@@ -44,7 +46,11 @@ function forEachHeight(o: any, stop: THREE.Object3D | null, step: number, cb: (h
   if (!g.boundingSphere) g.computeBoundingSphere();
   tmpC.copy(g.boundingSphere.center).applyMatrix4(tmpM);
   let h0 = 0;
-  if (tmpC.length() > 6378137 * 0.5) {
+  if (stop?.userData.map) {
+    const k = mercScaleAt(tmpC.y);
+    tmpUp.set(0, 0, 1 / k);
+    h0 = tmpC.z / k;
+  } else if (tmpC.length() > 6378137 * 0.5) {
     WGS84_ELLIPSOID.getPositionToNormal(tmpC, tmpUp);
     h0 = WGS84_ELLIPSOID.getPositionToCartographic(tmpC, carto).height;
   } else tmpUp.set(0, 0, 1);                                    // local content: Z-up (3D Tiles)

@@ -21,8 +21,10 @@ export const mercXY = (lonRad: number, latRad: number) => [
   (lonRad / (2 * Math.PI)) * MERC_SIDE,
   (Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * MERC_SIDE,
 ];
-const mercLonLat = (x: number, y: number) => ({ lon: x / R, lat: 2 * Math.atan(Math.exp(y / R)) - Math.PI / 2 });
+export const mercLonLat = (x: number, y: number) => ({ lon: x / R, lat: 2 * Math.atan(Math.exp(y / R)) - Math.PI / 2 });
 const mercScale = (lat: number) => 1 / Math.cos(lat);
+/** Map metres per metre at a map y, both ways and in height; the map's edge holds beyond it. */
+export const mercScaleAt = (y: number) => Math.cosh(THREE.MathUtils.clamp(y / R, -Math.PI, Math.PI));
 
 export interface GroundView {
   /** Radians and metres: the point of the ground in the middle of the screen. */
@@ -67,12 +69,12 @@ export function viewFromGlobe(camera: THREE.Camera, target: THREE.Vector3): Grou
   return { lon: c.lon, lat, height: c.height, offset, quaternion, orthoHeight: orthoHeightOf(camera) };
 }
 
-/** The view of a camera on the flat map, looking at `target`; `heightScale`: map metres per metre of height. */
-export function viewFromMap(camera: THREE.Camera, target: THREE.Vector3, heightScale: number): GroundView {
+/** The view of a camera on the flat map, looking at `target`. */
+export function viewFromMap(camera: THREE.Camera, target: THREE.Vector3): GroundView {
   const half = MERC_SIDE / 2 * 0.9999;
   const { lon, lat } = mercLonLat(THREE.MathUtils.clamp(target.x, -half, half), THREE.MathUtils.clamp(target.y, -half, half));
   const k = mercScale(lat), h = orthoHeightOf(camera);
-  return { lon, lat, height: target.z / heightScale, offset: camera.position.clone().sub(target).divideScalar(k), quaternion: camera.quaternion.clone(), orthoHeight: h === null ? null : h / k };
+  return { lon, lat, height: target.z / k, offset: camera.position.clone().sub(target).divideScalar(k), quaternion: camera.quaternion.clone(), orthoHeight: h === null ? null : h / k };
 }
 
 /** Put a camera at a view on the globe. Returns the point it looks at. */
@@ -89,9 +91,9 @@ export function applyOnGlobe(view: GroundView, camera: THREE.Camera): THREE.Vect
 }
 
 /** Put a camera at a view on the flat map. Returns the point it looks at. */
-export function applyOnMap(view: GroundView, camera: THREE.Camera, heightScale: number): THREE.Vector3 {
+export function applyOnMap(view: GroundView, camera: THREE.Camera): THREE.Vector3 {
   const [x, y] = mercXY(view.lon, view.lat), k = mercScale(view.lat);
-  const target = new THREE.Vector3(x, y, view.height * heightScale);
+  const target = new THREE.Vector3(x, y, view.height * k);
   camera.position.copy(view.offset).multiplyScalar(k).add(target);
   camera.quaternion.copy(view.quaternion);
   camera.up.set(0, 0, 1);
@@ -105,10 +107,18 @@ function finish(view: GroundView, camera: THREE.Camera, k: number) {
   camera.updateMatrixWorld();
 }
 
-/** The scale of an orthographic camera that shows what a perspective one sees at `distance`. */
-export function setOrthoScale(camera: THREE.Camera, distance: number, fovDeg: number) {
+/** Metres the screen's height spans at `distance` from a perspective camera. */
+export const spanAt = (distance: number, fovDeg: number) => 2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) * distance;
+
+/** Metres the screen's height spans under an orthographic camera; null for a perspective one. */
+export const orthoSpan = orthoHeightOf;
+
+export function setOrthoSpan(camera: THREE.Camera, span: number) {
   const o = camera as THREE.OrthographicCamera;
-  if (!o.isOrthographicCamera) return;
-  o.zoom = (o.top - o.bottom) / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) * distance);
+  if (!o.isOrthographicCamera || !(span > 0)) return;
+  o.zoom = (o.top - o.bottom) / span;
   o.updateProjectionMatrix();
 }
+
+/** The scale of an orthographic camera that shows what a perspective one sees at `distance`. */
+export const setOrthoScale = (camera: THREE.Camera, distance: number, fovDeg: number) => setOrthoSpan(camera, spanAt(distance, fovDeg));

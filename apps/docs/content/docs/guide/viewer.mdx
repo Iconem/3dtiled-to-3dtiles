@@ -554,8 +554,12 @@ Mapbox Satellite:
 
 In 3DTRjs, *Flat map (Web Mercator)* (`?projection=3857`) swaps the globe for a flat map and keeps the place, scale,
 heading and tilt, both ways, with a short crossfade (`lib/flatView.ts`). The library projects the imagery and the
-raster terrain only. The tileset is placed as one rigid block at the Mercator scale of its latitude: right for a site,
-off for data hundreds of km wide, which would need every tile reprojected per vertex, with its bounding volume.
+raster terrain; `lib/mapProjection.ts` does the tilesets, after Garrett Johnson's MapProjectionPlugin (3DTilesRendererJS
+#1704). Each tile gets one matrix, its east, north and up at its own Mercator scale, and its bounding volume and error
+follow. That is off by about r² / 2R at r from the tile's centre (2 cm at 500 m, 2 m at 5 km). Where it is more than 10 cm
+and an eighth of the tile's geometric error, the vertices are moved instead. Splats take the matrix only. A scene without
+coordinates stands at the Local Frame, as on the globe. Latitudes stop at 85.05°. Snap to ground (except on a set), the
+crop and transform gizmos, the controls mode, Google 3D and World Terrain are on the globe only.
 
 ### Debug: cells, or every tile
 
