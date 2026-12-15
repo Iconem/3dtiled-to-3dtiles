@@ -552,10 +552,10 @@ Mapbox Satellite:
   shares one cache of 0.4 GiB by default. At 350 MB counted, the globe left the data 79 MB and Bastia
   stopped refining, so the globes now have their own cache (`GLOBE_LRU_CACHE`).
 
-The planar (EPSG:3857) projection that 3DTRjs offers is for its generated image surface only
-(`GeneratedSurfacePlugin({ shape: 'planar' })`): 3D Tiles content stays in ECEF, and a true Web
-Mercator view would need every loaded tile reprojected per vertex, with the bounding volumes to match.
-Not exposed.
+In 3DTRjs, *Flat map (Web Mercator)* (`?projection=3857`) swaps the globe for a flat map and keeps the place, scale,
+heading and tilt, both ways, with a short crossfade (`lib/flatView.ts`). The library projects the imagery and the
+raster terrain only. The tileset is placed as one rigid block at the Mercator scale of its latitude: right for a site,
+off for data hundreds of km wide, which would need every tile reprojected per vertex, with its bounding volume.
 
 ### Debug: cells, or every tile
 

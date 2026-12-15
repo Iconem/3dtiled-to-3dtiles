@@ -86,3 +86,19 @@ export function setRayFromCamera(raycaster: THREE.Raycaster, ndc: THREE.Vector2,
   const o = camera as THREE.OrthographicCamera;
   if (o.isOrthographicCamera && o.near < 0) raycaster.ray.origin.addScaledVector(raycaster.ray.direction, o.near);
 }
+
+/**
+ * Screen-space error in a scaled tileset under an orthographic camera. TilesRenderer (0.5.5) measures a pixel in world
+ * metres but a tile's error in the tileset's own units, so a group scaled up (the flat map: one unit for the whole
+ * world) never refined past its root. In perspective the camera distance carries the same scale, and it cancels out.
+ */
+export function scaleOrthoError(tiles: any) {
+  if (!tiles || tiles.__orthoErrorScaled) return;
+  tiles.__orthoErrorScaled = true;
+  const original = tiles.prepareForTraversal;
+  tiles.prepareForTraversal = function (this: any) {
+    original.call(this);
+    const k = s.setFromMatrixScale(this.group.matrixWorldInverse).x;
+    for (const info of this.cameraInfo) if (info.isOrthographic) info.pixelSize *= k;
+  };
+}

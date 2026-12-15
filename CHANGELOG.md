@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (viewer: flat map clipping, same view on the globe and the flat map)
+- **Fixed: the flat map was clipped or empty.** Its near and far planes were whatever the globe had last left on the
+  camera: after a zoomed-out globe, nothing closer than 14,000 km was drawn. They now follow the height above the map,
+  the pivot and the map's corners, in perspective and orthographic views.
+- **Switching the flat map on or off keeps the place, scale, heading and tilt**, in both directions, with a short
+  crossfade once the new view has its tiles. It is a crossfade of two matched views, not a morph of the globe. No fade
+  when the system asks for reduced motion.
+- **The flat map has an orthographic camera and the FOV setting**, stays above the terrain, and stops zooming out with
+  the map still in view. In an orthographic view its tiles now refine (the renderer measures them without the map's
+  scale, `scaleOrthoError`).
+- *Auto-zoom to tileset* sets the scale of an orthographic view too.
+
 ### Changed — 2026-12-15 (viewer: middle-drag release, trackball, orthographic orbit)
 - **After a middle-drag zoom the view stays still.** The drag still zooms toward the point under the cursor; on release
   the orbit pivot stays at the screen centre, at the camera's distance to that point. The turn toward the point and the
