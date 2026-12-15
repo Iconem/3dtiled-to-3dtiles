@@ -98,8 +98,8 @@ jobs:
           Stop-Process $app -Force -ErrorAction SilentlyContinue
           # the app itself is cottontail.exe, not the launcher: left running, its window makes the next launch (the
           # portable test) bring it forward and quit, as a second instance does
-          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -match 'com\.iconem\.3dtiled\.desktop' } | Stop-Process -Force
-          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -match 'com\.iconem\.3dtiled\.desktop' } | ForEach-Object { Stop-Process $_.ProcessId -Force }
+          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -match 'com\.iconem\.3dtiled\.desktop' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -match 'com\.iconem\.3dtiled\.desktop' } | ForEach-Object { Stop-Process $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
       - name: Smoke test the portable zip
         working-directory: apps/desktop
@@ -122,7 +122,7 @@ jobs:
           if ($owner.ExecutablePath -notlike "$dir*") { throw "tile-server runs from $($owner.ExecutablePath)" }
           "$title, from $($owner.ExecutablePath)"
           Stop-Process $app -Force -ErrorAction SilentlyContinue
-          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" } | Stop-Process -Force
+          Get-Process cottontail -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" } | Stop-Process -Force -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         if: always()
