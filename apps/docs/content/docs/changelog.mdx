@@ -8,6 +8,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 (viewer: zooming to a dataset in the orthographic view)
+- **Set pills, dataset markers, search results, city pills, shared views and *Fly to* now zoom in the orthographic view
+  too.** They moved the camera but not its scale, and an orthographic view shows the same ground from any distance, so
+  it stayed as wide as before (19,000 km). The view now spans what perspective sees from there, within 5 % (measured on
+  the globe and on a local scene), and eases to it. The local frame's *Fly to* looks straight down from its range.
+- **A wide orthographic view no longer loads every dataset of a set**: one too small on screen waits, as in perspective.
+
 ### Fixed — 2026-12-15 (desktop: "UpdatePreparationBusy" when updating)
 - **An update no longer fails with "UpdatePreparationBusy".** Electrobun's updater works under a lock, and the
   program that installed the last update keeps it while it deletes the old build, about 35 s after the new one has

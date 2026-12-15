@@ -105,10 +105,18 @@ function finish(view: GroundView, camera: THREE.Camera, k: number) {
   camera.updateMatrixWorld();
 }
 
-/** The scale of an orthographic camera that shows what a perspective one sees at `distance`. */
-export function setOrthoScale(camera: THREE.Camera, distance: number, fovDeg: number) {
+/** Metres the screen's height spans at `distance` from a perspective camera. */
+export const spanAt = (distance: number, fovDeg: number) => 2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) * distance;
+
+/** Metres the screen's height spans under an orthographic camera; null for a perspective one. */
+export const orthoSpan = orthoHeightOf;
+
+export function setOrthoSpan(camera: THREE.Camera, span: number) {
   const o = camera as THREE.OrthographicCamera;
-  if (!o.isOrthographicCamera) return;
-  o.zoom = (o.top - o.bottom) / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2) * distance);
+  if (!o.isOrthographicCamera || !(span > 0)) return;
+  o.zoom = (o.top - o.bottom) / span;
   o.updateProjectionMatrix();
 }
+
+/** The scale of an orthographic camera that shows what a perspective one sees at `distance`. */
+export const setOrthoScale = (camera: THREE.Camera, distance: number, fovDeg: number) => setOrthoSpan(camera, spanAt(distance, fovDeg));

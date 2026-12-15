@@ -72,7 +72,7 @@ import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
-import { MERC_SIDE, applyOnGlobe, applyOnMap, mercXY, setOrthoScale, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
+import { MERC_SIDE, applyOnGlobe, applyOnMap, mercXY, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
 import { StaleLoadAbortPlugin } from '@/lib/staleLoads';
 import { MotionLodPlugin, flight, motionLodPlugins, setMotionLodInvalidate } from '@/lib/motionLod';
@@ -1175,7 +1175,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       : dist + sphere.radius * 4;
     if (surfaceUp) camera.up.copy(surfaceUp);
     camera.lookAt(sphere.center);
-    setOrthoScale(camera, dist, store.getState().fov);
+    // (the whole Earth: at its limb, which is nearer than its centre)
+    setOrthoScale(camera, global ? Math.sqrt(dist * dist - 6378137 * 6378137) : dist, store.getState().fov);
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
     // EnvironmentControls.getUpDirection() (unlike GlobeControls, which overrides it with real
     // per-point ellipsoid math) just returns `this.up`, which defaults to world +Y — wrong for
@@ -1242,6 +1243,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     camera.position.copy(E.getCartographicToPosition(ALULA.lat, ALULA.lon, 1.4e7, new THREE.Vector3()));
     camera.up.copy(northAt(ALULA.lat, ALULA.lon));
     camera.lookAt(0, 0, 0);
+    setOrthoScale(camera, camera.position.length(), store.getState().fov);
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
     setControlsPivot(E.getCartographicToPosition(ALULA.lat, ALULA.lon, 0, new THREE.Vector3()), true);
     invalidate();
@@ -1414,10 +1416,12 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // rAF-driven eased camera tween — Canvas runs frameloop="demand", so each step must invalidate() to
   // actually get drawn. Used by double-click-to-zoom below (previously an instant one-frame jump).
   const cameraTweenRef = useRef<number | null>(null);
-  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450, orthoZoomBy = 1) => {
+  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450, toSpan?: number) => {
     if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current);
     const fromPos = camera.position.clone();
-    const orthoCam = (camera as any).isOrthographicCamera ? (camera as THREE.OrthographicCamera) : null, fromZoom = orthoCam?.zoom ?? 1;
+    // An orthographic view comes closer by its scale: the ground it spans goes to what perspective sees from `toPos`,
+    // linearly, as the distance does.
+    const fromSpan = orthoSpan(camera), endSpan = toSpan ?? spanAt(toPos.distanceTo(toLookAt), store.getState().fov);
     const controls = controlsRef.current;
     // Where the camera looks NOW: a point ON the view axis (not the pivot itself, which sits off-axis
     // after a pan or a globe drag), at the pivot's distance. Frame 0 of the tween then reproduces the
@@ -1450,7 +1454,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease-in-out-quad
       camera.up.copy(fromUp).lerp(toUp, eased).normalize();   // the roll eases too, no snap
       camera.position.lerpVectors(fromPos, toPos, eased);
-      if (orthoCam && orthoZoomBy !== 1) { orthoCam.zoom = fromZoom * orthoZoomBy ** eased; orthoCam.updateProjectionMatrix(); }
+      if (fromSpan) setOrthoSpan(camera, THREE.MathUtils.lerp(fromSpan, endSpan, eased));
       const lookAt = new THREE.Vector3().lerpVectors(fromLookAt, toLookAt, eased);
       camera.lookAt(lookAt);
       setControlsPivot(lookAt);
@@ -1485,7 +1489,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       if (!hit) return;
       stopControlsMotion();
       const targetPos = camera.position.clone().lerp(hit.point, 0.5);
-      animateCameraTo(targetPos, hit.point, undefined, 2);   // half the distance; twice the scale in an orthographic view
+      animateCameraTo(targetPos, hit.point, undefined, (orthoSpan(camera) ?? 0) / 2);   // half the distance; half the span in an orthographic view
     }
     dom.addEventListener('dblclick', onDblClick);
     return () => dom.removeEventListener('dblclick', onDblClick);
@@ -2263,15 +2267,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     applyPointShading() { store.getState().setPointAdaptive(store.getState().pointAdaptive); /* the effect above re-applies */ applyEffects(); },
     applyShading() { /* shadeless/brightness is a Cesium-only CustomShader path; splats+meshes here use plain materials */ },
     setFov(deg) { store.getState().setFov(deg); },
-    flyToLocalFrame(lon, lat, alt) {
-      const tiles = tilesRef.current;
-      const ellipsoid = (tiles as any)?.ellipsoid;
-      if (!ellipsoid) return;
-      const pos = new THREE.Vector3();
-      ellipsoid.getCartographicToPosition(THREE.MathUtils.degToRad(lat), THREE.MathUtils.degToRad(lon), alt, pos);
-      camera.position.copy(pos).add(new THREE.Vector3(0, 0, 200));
-      camera.lookAt(pos);
-      invalidate();
+    flyToLocalFrame(lon, lat, alt, range) {
+      flyToLocalFrameInternal(lon, lat, alt, range);
     },
     applyLocalFrame(lon, lat, alt, range) {
       flyToLocalFrameInternal(lon, lat, alt, range);
@@ -2519,7 +2516,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     animateCameraTo(pos, center, 1200);
   }
 
-  function flyToLocalFrameInternal(lon: number, lat: number, alt: number, range: number) {
+  /** Above lon/lat, `range` over `alt`, looking down; `groundAt`: how far below the camera the ground is. */
+  function flyToLocalFrameInternal(lon: number, lat: number, alt: number, range: number, groundAt = range) {
     // WGS84 when no tileset has loaded yet: a preset's fly-to is issued right after load() and must
     // not depend on the tileset having arrived.
     const ellipsoid = (tilesRef.current as any)?.ellipsoid ?? WGS84_ELLIPSOID;
@@ -2531,8 +2529,12 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     const la = THREE.MathUtils.degToRad(lat), lo = THREE.MathUtils.degToRad(lon);
     camera.up.set(-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la));
     camera.lookAt(pos);
+    setOrthoScale(camera, groundAt, store.getState().fov);
     invalidate();
   }
+
+  // A city's height is the camera's, give or take 800 m, not its ground's.
+  const flyToCityInternal = (f: { lon: number; lat: number; height: number }) => flyToLocalFrameInternal(f.lon, f.lat, f.height, 800, f.height + 800);
 
   // An exact camera pose (viewer-handle's setCameraPose): position, direction and up, as given.
   function applyCameraPose(pose: CameraPose) {
@@ -2540,6 +2542,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     camera.position.set(position[0], position[1], position[2]);
     camera.up.set(up[0], up[1], up[2]);
     camera.lookAt(position[0] + direction[0], position[1] + direction[1], position[2] + direction[2]);
+    setOrthoScale(camera, camera.position.distanceTo(groundAhead()), store.getState().fov);
     camera.updateMatrixWorld();
     invalidate();
   }
@@ -2572,7 +2575,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   useEffect(() => {
     if (!pendingFlyTo) return;
     pendingFlyToRef.current = pendingFlyTo;
-    flyToLocalFrameInternal(pendingFlyTo.lon, pendingFlyTo.lat, pendingFlyTo.height, 800);
+    flyToCityInternal(pendingFlyTo);
     setPendingFlyTo(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingFlyTo, loadArgs]);
@@ -2654,7 +2657,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
             const fly = pendingFlyToRef.current;
             pendingFlyToRef.current = null;
             if (fly && loadArgs?.skipAutoFrame) {
-              flyToLocalFrameInternal(fly.lon, fly.lat, fly.height, 800);
+              flyToCityInternal(fly);
               setControlsPivot(groundAhead(), true);
             }
             const pose = pendingPoseRef.current;
