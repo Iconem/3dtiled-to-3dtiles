@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 (desktop: 3d-tiles-tools can open .3dtiles)
+- **The bundled 3d-tiles-tools reads and writes `.3dtiles` again.** It brings an older better-sqlite3, shipped without its
+  compiled module. That copy is left out of the app, and the one the tile server uses takes its place. No feature of the
+  app reached it: packing writes `.3dtiles` with sql.js, and `.3tz` needs no SQLite.
+
 ### Fixed — 2026-12-15 (Cesium: a flat point cloud opens in view)
 - **The Cesium preview and the viewer's Cesium mode frame the points, not the octree's cube.** A COPC or Potree root's box
   is a cube as tall as the cloud is wide, so the camera aimed far above a flat cloud: Autzen Stadium opened on an empty

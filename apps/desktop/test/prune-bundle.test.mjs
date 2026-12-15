@@ -54,3 +54,11 @@ test('a package without this platform\'s binary is left whole', (t) => {
   assert.equal(left(dir, 'webgpu/dist').length, 5);
   assert.equal(left(dir, 'better-sqlite3/prebuilds').length, 6);
 });
+
+test("3d-tiles-tools' better-sqlite3 goes only when it has no compiled module and the other one does", (t) => {
+  const old = '3d-tiles-tools/node_modules/better-sqlite3', hoisted = 'better-sqlite3/prebuilds/linux-x64.node';
+  const gone = (files) => { const dir = tree(t, [`${old}/package.json`, ...files]); prune(dir, { platform: 'linux', arch: 'x64' }); return !fs.existsSync(path.join(dir, old)); };
+  assert.equal(gone([hoisted]), true);
+  assert.equal(gone([hoisted, `${old}/build/Release/better_sqlite3.node`]), false, 'it has its module');
+  assert.equal(gone(['better-sqlite3/prebuilds/win32-x64.node']), false, 'nothing to fall back on');
+});

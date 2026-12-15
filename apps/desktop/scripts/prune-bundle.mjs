@@ -31,6 +31,10 @@ export function dead(modules, { platform = process.platform, arch = process.arch
 
   // C and C++ sources and headers, read by node-gyp only: the bundle carries the compiled modules
   for (const dir of ['better-sqlite3/deps', 'better-sqlite3/src', '3d-tiles-tools/node_modules/better-sqlite3/deps', '3d-tiles-tools/node_modules/better-sqlite3/src', 'sharp/src', 'canvas/src']) add(dir, 'C++ sources');
+  // 3d-tiles-tools brings an older better-sqlite3, which pnpm leaves uncompiled (package.json, onlyBuiltDependencies): it
+  // cannot open a .3dtiles. Without that copy Node finds the one above, whose calls it uses are the same.
+  const old = '3d-tiles-tools/node_modules/better-sqlite3';
+  if (!fs.existsSync(path.join(modules, old, 'build/Release/better_sqlite3.node')) && fs.existsSync(path.join(modules, `better-sqlite3/prebuilds/${platform}-${arch}.node`))) add(old, 'SQLite without its compiled module');
   for (const v of list(path.join(modules, 'sharp/vendor'))) for (const p of list(path.join(modules, 'sharp/vendor', v))) {
     add(`sharp/vendor/${v}/${p}/include`, 'C++ headers');
     // On Windows the install step copies the DLLs beside sharp.node, where Windows looks for them. On Linux and macOS
