@@ -30,7 +30,7 @@ Eleven texts are written and wait for a decision. Each is given in full below it
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 | Roofer: streamed point clouds and footprints from a URL | [3DBAG/roofer](https://github.com/3DBAG/roofer) | Feature request | 2026-12-11 | No existing issue asks for it (checked 2026-12-11). Related: [#8](https://github.com/3DBAG/roofer/issues/8) (large inputs through `crop`, closed) and [#177](https://github.com/3DBAG/roofer/issues/177) (streamed CityJSONSeq output, closed 2026-11-22). |
-| Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. |
+| Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. Rewritten 2026-12-15: the viewer now places tiles one by one. Not posted. |
 
 Neither fork branch was checked against the current upstream `master`. The two branches of 2026-12-05 merge into it cleanly.
 
@@ -487,30 +487,29 @@ pair well with the streamed output.
 <summary>#1704: hints for the 2D map projection (comment)</summary>
 
 ````md
-**TL;DR:** We place 3D Tiles content on the 0.5.4 flat map today, one tileset as a single rigid block. That only
-works for small sites. Placing each tile with a matrix built at its own centre looks like the right step, with the
-vertex warp kept for tiles too wide for one matrix.
+**TL;DR:** We run a variant of this plugin in our viewer, on the 0.5.5 flat map. Each tile gets one matrix built at
+its own centre, and its vertices are only moved when that matrix is too far off for the tile's own error. Most tiles
+need no vertex work.
 
 <details><summary>Details</summary>
 
-**What we do now** (Web Mercator, imagery and terrain on the #1728 surface). The content tileset's east-north-up
-frame at its centre is mapped onto the map's x/y/z and scaled by sec φ (1/cos lat) the same way on all three axes.
-So it is not distorted, and it sits at its lon/lat. That is exact for a site. For a wide dataset the scale is wrong
-away from the centre: about 1.6 % per 100 km north-south at 45°, and the far edges drift.
+**What comes from your example:** bounding volumes projected in `preprocessNode`, content in `processTileModel`, the
+3 × 3 × 3 sampling of a volume, longitudes unwrapped around its centre, and the error scaled by the projection's stretch.
 
-**Per tile.** Give each tile the same kind of matrix, built at its own centre: ENU at the tile centre → Mercator x/y,
-scale sec φ of that tile. That means:
+**One matrix per tile.** It is the map's derivative at the tile's centre (east, north and up there, each at its own
+scale). It costs 1 to 10 µs, leaves compressed and instanced geometry alone, and normals follow by themselves. What it
+leaves out is about r²/2R at r from the centre: 2 cm at 500 m, 2 m at 5 km.
 
-- no vertex work and no geometry copy, just one matrix per tile;
-- an error bounded by the tile's size: about tan φ · half-size / R for the scale, plus d²/2R of curvature for content
-  in ECEF;
-- small seams between neighbours at different scales, which shrink as tiles refine;
-- the bounding volume in map space for free (transform the box), so culling and screen-space error stay right, with
-  the geometric error scaled by the same sec φ.
+**Vertices only where needed.** That error is measured on the tile's volume. The vertices move when it is over 10 cm
+and over 1/8 of the tile's geometric error: about 7.5 ms for a tile of 12,800 points, mostly near the root.
 
-**Warp only the wide tiles.** Keep the per-vertex warp for tiles where one matrix is too far off, for example where
-that error is larger than a fraction of the tile's geometric error. The tiles near the root are few. The many small
-tiles would never need the warp.
+**Measured** against an independent formula: 7 cm on average and 1.8 m at most for a country-wide cloud, 518 km from its
+centre, on tiles whose own error is 28 m. One rigid block for the whole tileset was 46.6 km off there.
+
+**Choices that differ:** heights are multiplied by sec φ like the two horizontal axes, so nothing is stretched
+vertically; the tileset's own volumes and errors are left as they are, because implicit tiling subdivides them.
+
+**Limits:** latitudes stop at 85.05°, and splats take the matrix only.
 
 **What our tile server does for the same problem on the globe.** It places projected point clouds (COPC, Potree)
 that are wider than 20 km exactly: projected → lon/lat → ECEF, per point. To keep that cheap, each tile samples the
