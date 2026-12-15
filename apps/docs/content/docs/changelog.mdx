@@ -18,6 +18,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **One update check at a time**: the check at start and *Check for updates* share one run. Quitting the app already
   stopped its download (checked with Electrobun 2.0.8's own binaries). Tests: `apps/desktop/test/update-prepare.test.mjs`.
 
+### Docs — 2026-12-15 (desktop app pages)
+- **The text of the desktop pages matches the app again**: five tabs, download sizes, the pinned versions, where the
+  library is kept, the number of tools and samples, the theme in Settings, and Roofer as a beta. Their pictures are
+  retaken from the current view with public samples (foldable tool groups, Roofer, the update toast, Cesium preview).
+
 ### Changed — 2026-12-15 (desktop: a smaller app, one update patch)
 - **The app is 29 % smaller on Windows**: 260 MB and 3,156 files fewer, of 904 MB and 16,474. Every update reads, writes
   and checks the whole app, so updates have that much less to do. Gone from the bundled packages: WebGPU, SQLite and

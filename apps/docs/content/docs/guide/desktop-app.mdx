@@ -20,7 +20,7 @@ The desktop companion (`apps/desktop`) is the **run-the-middleware-on-device** a
 `packages/tile-server` locally, then turns a dataset on your disk — or a public URL — into a live OGC
 3D Tiles endpoint you can paste into Cesium for Unreal/Unity, QGIS, or CesiumJS.
 
-Enter a dataset, then pick a tab: **Stream live** gives a URL to copy, and **Export to a folder**
+Enter a dataset, then pick a tab: **Stream live** gives a URL to copy, and **Export**
 writes a finished folder. Input that is not tiled yet has its own tab, [*Tile raw input*](#tile-raw-input). Everything else (format, materialization, placement, export method, CLI
 command) is in a menu, a popover or under *More options*.
 
@@ -29,7 +29,7 @@ previewed or tested, and every export with its folder and how it ended. Both liv
 `%LOCALAPPDATA%\3D Tiled\library.json`, survive updates, and are exported and imported together as JSON.
 That JSON holds any share links or signed URLs you used, so treat it as private.
 
-<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset" caption="The window: four tabs, the dataset bar, and the URL to copy. The screens on this page follow the theme you read the docs in." />
+<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset and an update downloading" caption="The window: five tabs, the dataset bar, and the URL to copy. At the bottom, an update downloads. The screens on this page follow the theme you read the docs in." />
 
 Nothing is uploaded. The conversion happens on your machine, streamed on demand (`cache=none`) or
 cached to the local disk cache (`cache=full`). It is [`3dtiled serve`](/docs/guide/cli-usage) with a
@@ -41,14 +41,15 @@ Download the Windows build from the [`desktop-latest` release](https://github.co
 Node and the tile-server are included, and neither build needs admin rights. They are unsigned, so
 SmartScreen warns on first run.
 
-- **Installer** (`3DTiled-win-x64-Setup-<date>.exe`, about 165 MB): one file. It installs per user under
+- **Installer** (`3DTiled-win-x64-Setup-<date>.exe`, about 208 MB): one file. It installs per user under
   `%LOCALAPPDATA%\com.iconem.3dtiled.desktop` and adds Desktop and Start menu shortcuts, named *3D Tiled*:
   search for "3D Tiled" with the space. It updates itself: at start it looks for a newer build and downloads it in the background, a
   toast showing the progress; then *Restart and install* (in the toast and at the top) closes the app, installs the
   update and opens it again, never on its own, as a conversion may be running. Not applied, it is offered again at
   the next launch; the first launch of the new build says it was updated. The footer shows the
-  build, as `v2026.11.4 · 1trdzhm`: the version is only the build day, so the hash is what tells two builds apart.
-- **Portable** (`3DTiled-win-x64-Portable-<date>.zip`, about 250 MB): unzip anywhere and start `3DTiled.cmd`.
+  build, as `v2026.12.11 · 609af61`: the version is only the build day, so the commit is what tells two builds apart. An update
+  that arrives while the last one is still being cleaned up waits for it: the toast says *Finishing the last update*.
+- **Portable** (`3DTiled-win-x64-Portable-<date>.zip`, about 310 MB): unzip anywhere and start `3DTiled.cmd`.
   It does not update itself.
 
 Your own sets and the mosaic cache live in `%LOCALAPPDATA%\3D Tiled` with both, so updates keep them. The
@@ -95,17 +96,15 @@ node scripts/package-windows.mjs                               # artifacts/Setup
 Test those two, not `build/stable-win-x64/`: `3DTiled-Setup.exe` there has no payload, and
 `3DTiled/bin/launcher.exe` is only the installer stub, so both fail with an invalid installer error.
 
-### Why the Electrobun version is pinned to a beta
+### Why the Electrobun version is pinned
 
-`2.0.1` — the current stable — **cannot package on Windows**. It pins cottontail `0.5.0`, whose
-windows-x64 release ships only `cottontail.exe` and not the `cottontail-core` binary that its own
-build step then copies, so `electrobun build` dies with `CopySourceMissing`. `2.0.2-beta.20` resolves
-cottontail `0.7.0-canary.2`, which does ship it. Both `dev` and `build` were verified on that pin;
-revisit when 2.0.2 ships stable.
+The app is built with Electrobun `2.0.8`, a stable release, and Hutch `0.30.0`. Both are pinned, as other versions
+failed: Electrobun `2.0.1` cannot package on Windows, the updater of `2.0.6` hangs on an app this size, and an app
+packed with Hutch `0.31.0` does not start on macOS.
 
 ### macOS and Linux: built in CI
 
-The release holds Windows files only. A second workflow, `desktop-unix.yml` (on demand), builds the app on Linux
+The Windows files come from the workflow above. A second workflow, `desktop-unix.yml` (on demand), builds the app on Linux
 and macOS, starts it with the system Node hidden, asks its tile-server for a COPC tileset, and keeps what
 Electrobun packed as a workflow artifact for 14 days (Actions, the run, *Artifacts*). Since 2026-11-21 a
 platform that passes also adds its files to the `desktop-latest` release (input `publish`, on by default): their
@@ -118,7 +117,7 @@ true, and the release notes say so. Runs of 2026-11-19:
 | Linux x64 (Ubuntu 24.04) | passes: built, installed for the user, started, the tile-server answers from the bundled Node. Artifact `linux-x64-3DTiled-Setup.tar.gz`, 203 MB |
 | Linux arm64 (Ubuntu 24.04) | passes, the same. 207 MB |
 | macOS arm64 (Apple silicon, M1 and later) | passes since the run of 2026-11-21 (GitHub handed no runner on 2026-11-19): built, started, the tile-server answers from the bundled Node. Since the run of 2026-11-21 (afternoon), `macos-arm64-3DTiled.dmg` (185 MB): open it and drag 3DTiled to Applications. The app is signed ad hoc only (no Apple identity), and macOS refuses a downloaded copy as "damaged" (seen on a Mac on 2026-11-23): drag it to Applications, then run `xattr -cr /Applications/3DTiled.app` in Terminal. Without Terminal: `macos-arm64-3DTiled.pkg`, an unsigned installer. macOS blocks it once; System Settings › Privacy & Security › *Open Anyway* lets it run, and what it installs in Applications carries no quarantine, so 3DTiled then opens normally (CI installs it from a quarantined copy and checks that). Only a Developer ID and notarization remove both steps. `stable-macos-arm64-3DTiled.app.tar.zst` beside it is Electrobun's update archive. Nobody has opened it on a Mac yet |
-| macOS x64 (Intel) | cannot be built: Electrobun 2.0.2 has no development kit for it (`ElectrobunArtifactPlatformMissing`) |
+| macOS x64 (Intel) | cannot be built: Electrobun has no development kit for it (`ElectrobunArtifactPlatformMissing`, last tried with 2.0.2) |
 
 What a pass does not cover: the window was never looked at (the runner has no screen; Linux runs under Xvfb), and
 the native file and folder pickers were not tried off Windows (on Windows they go through PowerShell because
@@ -166,7 +165,7 @@ If a 3dtiled server is already listening on a candidate port (e.g. you have `pnp
 
 ## The five tabs
 
-*Stream live* and *Export to a folder* share one tiled dataset, in a card shown above both: it stays what it was
+*Stream live* and *Export* share one tiled dataset, in a card shown above both: it stays what it was
 when you go from one to the other. *Tile raw input* has its own input field, for files that are not tiled yet.
 *Terrain* turns a DEM into Cesium terrain and analysis tiles. *Library* lists what you kept, with the samples folded at its top. The tabs are drawn as a browser draws them: a
 rule across the window, the open tab underlined on it.
@@ -192,7 +191,7 @@ The window shows controls, not explanations. Since 2026-11-18:
 - **The window keeps its size.** A tab or a tool with more to show scrolls; only a preview makes the window larger,
   and closing it gives the size back.
 - **Settings** (the gear): theme, tile threads (the same setting as *Threads* in the dataset bar), the shared sets
-  folder, and whether Bing Maps 3D is in the format menu. **Help** (the
+  folder, the beta features (Roofer), and whether Bing Maps 3D is in the format menu. **Help** (the
   question mark): the documentation, the web viewer, the hierarchy explorer, the source, and the two local servers.
 - Three text sizes and one accent; green, amber and red only say how something went.
 
@@ -270,15 +269,15 @@ The window shows controls, not explanations. Since 2026-11-18:
   file naming the folder).
 
 <figure className="not-prose my-6">
-  <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="A COPC point cloud previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
-  <figcaption className="mt-2 text-center text-sm text-fd-muted-foreground">Preview in Cesium: the window grows for it, and gets its size back when you close it.</figcaption>
+  <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="The Eiffel Tower in a COPC file of the French LiDAR HD, previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
+  <figcaption className="mt-2 text-center text-sm text-fd-muted-foreground">Preview in Cesium, with the Eiffel sample (LiDAR HD, IGN): the window grows for it, and gets its size back when you close it.</figcaption>
 </figure>
 
 ### Export to a folder
 
-<AppScreen light={exportLight} dark={exportDark} alt="The Export to a folder tab with the offline converter chosen for a COPC" caption="Export with the offline converter: under the method, the options the converter of this format reads." />
+<AppScreen light={exportLight} dark={exportDark} alt="The Export tab with the offline converter chosen for a COPC" caption="Export with the offline converter: under the method, the options the converter of this format reads." />
 
-The **Export to a folder** tab writes a finished, static OGC 3D Tiles tree for the dataset above it
+The **Export** tab writes a finished, static OGC 3D Tiles tree for the dataset above it
 into a local folder: the far end of the [materialization continuum](/docs/guide/architecture-caching),
 after `cache=none | hierarchy | full`. Any web server, S3 bucket or Cesium for Unreal can host the
 folder without this app. Pick an **empty** folder with **Folder…**, optionally a **max depth** (blank =
@@ -419,7 +418,7 @@ starred tool already on the machine is chosen.
 
 It has a page of its own: **[Tile raw input](/docs/guide/desktop-tile-raw-input)**.
 
-<AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with a LAS file as input and PDAL chosen" />
+<AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud" caption="Roofer makes 3D buildings from a classified point cloud. It is a beta: switch it on in Settings, under Beta features." />
 
 ### Terrain
 
@@ -479,17 +478,15 @@ hosts, and firing 30 at once is precisely the unbounded-concurrency pattern that
 [`/aggregate` had to fix](/docs/guide/meta-tilesets#does-it-hold-up-at-middleware-scale).
 
 <Callout type="warn">
-The library lives in the webview's `localStorage`. That makes it durable per install with no RPC, no
-file-permission prompt and no migration story — but it is **not shared** with the CLI or the web
-viewer, and clearing the app's webview data clears it. **Export** / **Import** round-trip it as JSON,
-which is also the seam along which it would move to a real file if it ever needs to be shared.
+The library is the file `%LOCALAPPDATA%\3D Tiled\library.json`. It survives updates, but it is **not shared** with the
+CLI or the web viewer. **Export** and **Import**, in the menu of *Bookmarks*, copy it to another machine as JSON.
 </Callout>
 
 ### Samples
 
 A section at the top of the Library, closed until you open it; *Bookmarks* and *History* fold the same way, and
 each remembers whether it was open. One or more real, publicly-hosted datasets per source format (COPC, Potree, VPC,
-streamed SOG, LCC, LCC2, RAD, I3S, OSGB, Nexus: 29 in all), with the origin in each button's tooltip. A click drops one into
+streamed SOG, LCC, LCC2, RAD, I3S, OSGB, Nexus: 31 in all), with the origin in each button's tooltip. A click drops one into
 *Stream live* with the right format already selected; the star next to the dataset then bookmarks it. The URLs are copied from the viewer app's own
 `FORMATS` preset table, so the desktop app demonstrates exactly the sources the rest of the project
 is tested against.
@@ -525,7 +522,7 @@ Browse buttons off-screen, and **no browser-based preview reveals this** — onl
 
 ## Theme and native controls
 
-The button in the header cycles between following the system, light and dark, and the choice is remembered. An inline
+**Settings** (the gear) holds the theme: the system's, light or dark. The choice is remembered. An inline
 script in `index.html` sets `data-theme` on `<html>` before the first paint, so a light window does not flash dark, and
 Tailwind's `dark:` variant keys on that attribute. The tokens are shadcn's zinc palette, the same the viewer and docs use.
 
