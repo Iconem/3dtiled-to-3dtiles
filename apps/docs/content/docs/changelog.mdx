@@ -8,6 +8,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 (Cesium: a flat point cloud opens in view)
+- **The Cesium preview and the viewer's Cesium mode frame the points, not the octree's cube.** A COPC or Potree root's box
+  is a cube as tall as the cloud is wide, so the camera aimed far above a flat cloud: Autzen Stadium opened on an empty
+  map. They now use the points' own box, which the tile server gives in the root's `extras.tight.box`; a tileset without
+  it is framed as before.
+
 ### Fixed — 2026-12-15 (desktop: Stream live goes 1, 2, 3, 4)
 - **"3 Running streams" is always there.** It was hidden while empty, so the steps read 1, 2, 4. Without a stream it
   says what will appear in it.
