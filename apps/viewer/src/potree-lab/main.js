@@ -1,6 +1,6 @@
 /**
  * Potree lab — test point-cloud datasets one at a time, with the point-rendering controls that
- * 3DTilesRendererJS added in #1742 (released in 0.5.4), plus #1792's adaptive size for 3D Tiles (./vendor).
+ * 3DTilesRendererJS added in #1742 (0.5.4) and #1792 (0.5.5, adaptive size for 3D Tiles).
  *
  * Two ways to load the same Potree dataset, switchable, so they can be compared directly:
  *
@@ -12,8 +12,7 @@
  *            carries no point spacing, so sizing is either fixed, or (toggle) derived per TILE from
  *            its geometric error, or (adaptive) per POINT from the deepest active tile containing it:
  *            the active-node texture keyed from each tile's implicit (level, x, y, z), which
- *            3DTilesRendererJS PR #1792 adds for implicit ADD octrees (vendored in ./vendor until it
- *            is released).
+ *            3DTilesRendererJS builds for implicit ADD octrees since 0.5.5 (#1792).
  *
  *   copc     CopcPlugin (./copcPlugin.js): a .copc.laz read in the browser by range requests, with no
  *            server, on upstream's PotreePlugin (same tiles, same adaptive size). Chunks are decoded
@@ -42,13 +41,12 @@ import { PivotPointMesh } from '3d-tiles-renderer/src/three/renderer/controls/Pi
 import { installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { TilesRenderer, EnvironmentControls, GlobeControls, OBJECT_FRAME } from '3d-tiles-renderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { DebugTilesPlugin, GLTFExtensionsPlugin, ImplicitTilingPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
+import { DebugTilesPlugin, GLTFExtensionsPlugin, ImplicitTilingPlugin, PointCloudEffectsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import { PotreePlugin } from '@/lib/potreePlugin';
 import { CopcPlugin } from './copcPlugin.js';
 import { COLOR_MODES, createColorState, paint, setColorMode } from './colorModes.js';
-import { PointCloudEffectsPlugin } from './vendor/PointCloudEffectsPlugin.js';
 import { MW } from '@/lib/formats';
 
 const POTREE_REPO = 'https://raw.githubusercontent.com/potree/potree/refs/heads/develop/pointclouds/';
@@ -272,8 +270,8 @@ function sizeFor(tile) {
  * restores them whenever its settings change, so update that record too.
  */
 function setWorldSize(material, size) {
-  const original = effects._octreeMaterials?.get(material);
-  if (original) { original.size = size; original.sizeAttenuation = true; }
+  const original = effects._materialInfo.get(material);
+  if (original) { original.originalSize = size; original.originalSizeAttenuation = true; }
   material.size = size;
   if (!material.sizeAttenuation) { material.sizeAttenuation = true; material.needsUpdate = true; }
 }

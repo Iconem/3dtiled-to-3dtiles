@@ -5,6 +5,38 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (viewer: flat map clipping, same view on the globe and the flat map)
+- **Fixed: the flat map was clipped or empty.** Its near and far planes were whatever the globe had last left on the
+  camera: after a zoomed-out globe, nothing closer than 14,000 km was drawn. They now follow the height above the map,
+  the pivot and the map's corners, in perspective and orthographic views.
+- **Switching the flat map on or off keeps the place, scale, heading and tilt**, in both directions, with a short
+  crossfade once the new view has its tiles. It is a crossfade of two matched views, not a morph of the globe. No fade
+  when the system asks for reduced motion.
+- **The flat map has an orthographic camera and the FOV setting**, stays above the terrain, and stops zooming out with
+  the map still in view. In an orthographic view its tiles now refine (the renderer measures them without the map's
+  scale, `scaleOrthoError`).
+- *Auto-zoom to tileset* sets the scale of an orthographic view too.
+
+### Changed — 2026-12-15 (viewer: middle-drag release, trackball, orthographic orbit)
+- **After a middle-drag zoom the view stays still.** The drag still zooms toward the point under the cursor; on release
+  the orbit pivot stays at the screen centre, at the camera's distance to that point. The turn toward the point and the
+  one-off pivot of globe and environment controls (2026-12-11) are gone: those two pick the point under the cursor at
+  each rotation.
+- **Fixed: Trackball controls did not react** to a rotation or the wheel until something else redrew the view.
+- **Fixed: the orthographic camera showed an empty view with Orbit, Trackball and Environment controls** once the scene
+  was more than 2 km away, and double-click and middle-drag found nothing there. Its clip planes now follow the ground
+  and the data in view (`lib/orthoClip.ts`). Double-click also zooms in an orthographic view.
+
+### Changed — 2026-12-15 (viewer: 3d-tiles-renderer 0.5.5)
+- **3d-tiles-renderer 0.5.4 → 0.5.5.** Adaptive point size for octree point clouds (our
+  [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792)) is now in the release, so the copy in
+  `potree-lab/vendor` is gone: the viewer and the Potree lab both use the package. Raster terrain reads every
+  elevation level and draws finer meshes.
+- **Adapted to the release:** splat tiles count in the tile cache again (`lib/splatPlugin.ts`, as 0.5.5 measures memory
+  another way), the child-box sizing follows the new point shader, and changing a point setting no longer fails on
+  mosaics with native Potree leaves.
+- **Fixed: `psizing=tile` in the URL was ignored.**
+
 ### Changed — 2026-12-11 (desktop: Roofer 1.1.0-beta.2, progress, index, Classify first)
 - **Roofer buildings (beta) runs Roofer 1.1.0-beta.2.** It streams each building as soon as it is done; the run
   files it into its 1 km square and counts it. The tool card now shows a progress bar (one block per step) and
@@ -33,10 +65,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   3DTilesRendererJS PR #1792, used by both until the PR is released.
 - **Viewer (3DTRjs): the flat Web Mercator map is a switch**, *Flat map (Web Mercator)*, at the top of *Basemap &
   Terrain*. The URL is still `?projection=3857`.
-- **Viewer (3DTRjs): after a middle-drag zoom, the next rotation turns about the dragged point.** Globe and
-  environment controls used to take the point under the cursor at the start of the rotation instead. With orbit and
-  trackball controls, the view turns smoothly to the point when the button is released, so the point holds still while
-  orbiting; the up is the up of that place. In an orthographic view the middle-drag now zooms too.
+- **Viewer (3DTRjs): in an orthographic view the middle-drag now zooms too.** (The pivot change made here was
+  replaced on 2026-12-15.)
 
 ### Changed — 2026-12-11 (docs: Sankey links, upstream triage)
 - **Docs: the Sankey on *Aggregate sources* links to the page.** Click a set to jump to its row in the summary table,

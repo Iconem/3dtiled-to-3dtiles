@@ -38,7 +38,7 @@ function withChildBoxes(material: any) {
   const base = material.onBeforeCompile;
   material.onBeforeCompile = (shader: any, renderer: any) => {
     base(shader, renderer);
-    const size = 'float worldSize = size / pow( 2.0, activeResult.x + activeResult.z );';
+    const size = 'float worldSize = size / pow( 2.0, activeResult.x );';
     if (!shader.vertexShader.includes(size)) throw new Error('PointCloudMaterial: worldSize line not found');
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `

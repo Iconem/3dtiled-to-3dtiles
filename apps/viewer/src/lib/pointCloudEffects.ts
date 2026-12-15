@@ -1,15 +1,15 @@
 /**
- * The viewer's PointCloudEffectsPlugin: the vendored copy of 3DTilesRendererJS PR #1792 (point shape,
- * EDL, and Potree's adaptive point size for implicit ADD octrees, from an active-nodes texture), shared
- * with the Potree lab. When #1792 is released, import the base class from '3d-tiles-renderer/plugins'
- * and delete src/potree-lab/vendor.
+ * 3d-tiles-renderer's PointCloudEffectsPlugin (point shape, EDL, and since 0.5.5 Potree's adaptive point size for
+ * implicit ADD octrees) with two changes:
  *
- * One addition. With adaptive size off, the vendored plugin puts back each octree material's size as
- * it was loaded (the glTF's 1 px) whenever any of its settings changes (shape, EDL, min/max size). The
- * viewer sizes those points itself (fixed px or the tile's spacing, see applyPointSize in
- * ThreeDTRjsViewer), so the size it set, kept in `material.userData.viewerSize`, wins.
+ * - The viewer's sizes are kept. With adaptive size off, the plugin puts back each octree material's size as it was
+ *   loaded (the glTF's 1 px) whenever any of its settings changes (shape, EDL, min/max size). The viewer sizes those
+ *   points itself (fixed px or the tile's spacing, see applyPointSize in ThreeDTRjsViewer), so the size it set, kept
+ *   in `material.userData.viewerSize`, wins.
+ * - Points of a nested renderer are left to their own plugin. A native mosaic leaf (lib/nativeLeaves.ts) holds the
+ *   groups of child renderers: a change of setting walks into them, and 0.5.5 throws on a material it did not load.
  */
-import { PointCloudEffectsPlugin as VendoredPointCloudEffectsPlugin } from '@/potree-lab/vendor/PointCloudEffectsPlugin.js';
+import { PointCloudEffectsPlugin as BasePointCloudEffectsPlugin } from '3d-tiles-renderer/plugins';
 
 export type ViewerPointSize = { size: number; sizeAttenuation: boolean };
 
@@ -23,15 +23,15 @@ export function setViewerPointSize(material: any, size: number, sizeAttenuation:
   }
 }
 
-export class PointCloudEffectsPlugin extends VendoredPointCloudEffectsPlugin {
-  protected _applyToMaterial(material: any) {
+export class PointCloudEffectsPlugin extends (BasePointCloudEffectsPlugin as any) {
+  constructor(options?: Record<string, unknown>) {
+    super(options);
+  }
+
+  _applyToMaterial(material: any) {
+    if (!this._materialInfo.has(material)) return;
     super._applyToMaterial(material);
     const own: ViewerPointSize | undefined = material.userData?.viewerSize;
-    if (!own || material.activeNodes) return;
-    material.size = own.size;
-    if (material.sizeAttenuation !== own.sizeAttenuation) {
-      material.sizeAttenuation = own.sizeAttenuation;
-      material.needsUpdate = true;
-    }
+    if (own && !material.activeNodes) setViewerPointSize(material, own.size, own.sizeAttenuation);
   }
 }

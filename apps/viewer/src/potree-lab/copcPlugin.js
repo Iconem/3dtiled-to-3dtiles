@@ -381,7 +381,6 @@ export class CopcPlugin extends PotreePlugin {
 		// What was done with the file's CRS once the root has loaded:
 		// `{ placed, note, transform, lon, lat, height, convergence, unit, verticalUnit, crsName }`.
 		this.placement = null;
-		this._unit = 1; // metres per unit of the file once placed: a point size is in the file's unit
 
 	}
 
@@ -432,36 +431,21 @@ export class CopcPlugin extends PotreePlugin {
 
 			// distances are then in metres, so the error must be too; the children halve the root's
 			root.transform = this.placement.transform;
-			this._unit = this.placement.unit;
-			root.geometricError = spacing * this._unit;
+			root.geometricError = spacing * this.placement.unit;
 
 		}
 
 		const tileset = { asset: { version: '1.1' }, geometricError: Infinity, root };
-		tiles.preprocessTileset( tileset, metaUrl.slice( 0, metaUrl.lastIndexOf( '/' ) + 1 ) );
+		await tiles.preprocessTileset( tileset, metaUrl.slice( 0, metaUrl.lastIndexOf( '/' ) + 1 ) );
 		return tileset;
 
 	}
 
-	// PotreePlugin sizes a point from the spacing, in the file's unit; a placed cloud counts in metres.
 	parseToMesh( buffer, tile, extension, uri ) {
 
 		const points = super.parseToMesh( buffer, tile, extension, uri );
-		if ( points ) {
-
-			points.userData.fileZ = points.position.z; // the node centre's own Z, before the tile's transform
-			points.material.size *= this._unit;
-
-		}
-
+		if ( points ) points.userData.fileZ = points.position.z; // the node centre's own Z, before the tile's transform
 		return points;
-
-	}
-
-	_updateMaterials() {
-
-		super._updateMaterials();
-		if ( this._unit !== 1 && this.loader?.metadata ) this.tiles.forEachLoadedModel( scene => scene.material.size *= this._unit );
 
 	}
 

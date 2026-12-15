@@ -613,12 +613,14 @@ space.
 Things seen while working that may deserve a report. Sorted by Jonathan on 2026-12-11.
 
 <details>
-<summary>Four items</summary>
+<summary>Six items</summary>
 
 | Item | Where it would go | What was seen | State |
 | --- | --- | --- | --- |
 | Attenuated per-tile point size | 3DTilesRendererJS | A follow-up to #1792. Only one line in the PR description so far. | #1792 is merged: can be proposed. |
 | Point density per tile | 3DTilesRendererJS | Potree 1.7+ measures each 2.0 node's density at load and corrects the point size. Suggested by Garrett on 2026-12-15. | Follow-up PR, if the reply above is posted. |
+| Point setting changed while a Potree leaf is loaded | 3DTilesRendererJS | 0.5.5 throws when a `PointCloudEffectsPlugin` setting changes with a native Potree leaf loaded. Guarded in the viewer's `lib/pointCloudEffects.ts`. | To reproduce outside the viewer first. |
+| Orthographic error ignores the group's scale | 3DTilesRendererJS | With an orthographic camera, `TilesRenderer` does not count the tiles group's scale, so a scaled scene (the flat map) never refines. Worked around in the viewer. | To reproduce outside the viewer first. |
 | Brotli and LAZ Potree nodes | 3DTilesRendererJS | The two Potree cases the loader refuses. Also: which part of the COPC plugin belongs upstream. | Deferred: each needs an external decoder dependency. |
 | Tangent-plane wording for `3DTILES_georeference` | [CesiumGS/glTF](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0), branch `3d-tiles-2.0` | This project's adapters already implement the east-north-up frame in code. See [future work](/docs/guide/todo-future-work). | Open. |
 
@@ -639,7 +641,7 @@ Expected behaviour of 3DTilesRendererJS. Nothing to report, but an app that uses
 
 | Thread | Kind | State | Why it mattered here |
 | --- | --- | --- | --- |
-| [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792), for [#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) | PR, ours | Merged 2026-12-15 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Released the same day in 0.5.5, so the copy vendored in the viewer can go. Garrett suggests a follow-up: point density measured per tile. |
+| [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792), for [#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) | PR, ours | Merged 2026-12-15 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Released the same day in 0.5.5, which the viewer and the Potree lab now import; the vendored copy is deleted. Garrett suggests a follow-up: point density measured per tile. |
 | [3DTilesRendererJS#1820](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1820) | PR | Merged 2026-12-08 | Fixed the TerrainRGB memory over-count we had found (each tile charged for a clone of the shared elevation grid): textures are now counted once per shared image. Checked on 2026-12-11: two tiles sharing one grid count 2 geometries plus 1 grid. |
 | [BlenderGIS#689](https://github.com/domlysz/BlenderGIS/issues/689) | Issue, ours | Closed 2026-12-03 | 3D Tiles streaming in Blender, asked for in 2022. The `blender_ogc3dtiles` add-on answers it. |
 | [electrobun#605](https://github.com/blackboardsh/electrobun/issues/605) | Issue | Closed 2026-12-02 | The 2.0.6 update helper hung at 100% CPU. The desktop app stayed on 2.0.2 until the fix shipped in 2.0.8, which it now uses. [Our analysis of 2026-11-14](https://github.com/blackboardsh/electrobun/issues/605#issuecomment-6875378103). |

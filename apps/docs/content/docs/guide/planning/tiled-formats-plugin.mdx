@@ -89,8 +89,7 @@ Not needed: `preprocessNode`, `parseTile`, `calculateTileViewError`, `raycastTil
 A point-cloud plugin **extends `PointCloudEffectsPlugin`** as `PotreePlugin` does, so point shape, size clamping,
 eye-dome lighting and the adaptive size come with it. That needs the node's octree key on each tile, which COPC has
 (`depth-x-y-z`). The adaptive size per tile of
-[3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) is not released yet: until it
-is, the plugin builds on the copy vendored in the Potree lab.
+[3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) is released since 0.5.5.
 
 ## What ties each reader to Node
 
@@ -235,6 +234,6 @@ version 1 (parked with its harmonics), writing or converting anything.
 ## To decide before starting
 
 1. **Go or no go on phase 0** (two days, ends with numbers).
-2. **The adaptive point size**: wait for #1792 to be released, or build on the vendored copy and switch later.
+2. ~~**The adaptive point size**: wait for #1792 to be released, or build on the vendored copy.~~ Released in 0.5.5.
 3. **The name and the scope of the package**: `3dtiled-tiles-plugins` under jo-chemla, COPC first, meshes only if
    phase 2 is used by someone.
