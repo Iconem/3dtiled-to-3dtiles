@@ -8,6 +8,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Docs — 2026-12-15 (desktop app pictures)
+- **New pictures of the desktop app**: *Stream live* with a running stream, the update toast on its own, the *Terrain* tab
+  with two public sources and its list of sources. The tool list of *Tile raw input* is at the top of its page, with
+  all four groups in view.
+
+### Changed — 2026-12-15 (desktop: a smaller app, again)
+- **289 MB and 6,464 files fewer on Windows**: the bundled server and its packages go from 554 to 265 MB. Gone: CesiumJS
+  for browsers, the inspector of a splat tiler and its three.js, Spark, canvas, and the builds of sql.js, wa-sqlite,
+  loaders.gl, three.js and PlayCanvas that nothing loads (`apps/desktop/scripts/prune-bundle.mjs`, on every platform). A
+  package is left whole when its files move, or when something else starts to use it.
+- **The bundled splat tools are found by their folder**, not through their entry point, which the app may leave out.
+
+### Fixed — 2026-12-15 (desktop: 3d-tiles-tools can open .3dtiles)
+- **The bundled 3d-tiles-tools reads and writes `.3dtiles` again.** It brings an older better-sqlite3, shipped without its
+  compiled module. That copy is left out of the app, and the one the tile server uses takes its place. No feature of the
+  app reached it: packing writes `.3dtiles` with sql.js, and `.3tz` needs no SQLite.
+
+### Fixed — 2026-12-15 (Cesium: a flat point cloud opens in view)
+- **The Cesium preview and the viewer's Cesium mode frame the points, not the octree's cube.** A COPC or Potree root's box
+  is a cube as tall as the cloud is wide, so the camera aimed far above a flat cloud: Autzen Stadium opened on an empty
+  map. They now use the points' own box, which the tile server gives in the root's `extras.tight.box`; a tileset without
+  it is framed as before.
+
+### Fixed — 2026-12-15 (desktop: Stream live goes 1, 2, 3, 4)
+- **"3 Running streams" is always there.** It was hidden while empty, so the steps read 1, 2, 4. Without a stream it
+  says what will appear in it.
+
 ### Fixed — 2026-12-15 (desktop: "UpdatePreparationBusy" when updating)
 - **An update no longer fails with "UpdatePreparationBusy".** Electrobun's updater works under a lock, and the
   program that installed the last update keeps it while it deletes the old build, about 35 s after the new one has

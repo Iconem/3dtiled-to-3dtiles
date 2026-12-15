@@ -185,18 +185,13 @@ function osgeoEnv(root) {
 
 const require_ = createRequire(import.meta.url);
 
-// A script of one of our own dependencies ({ package, script }): the package is found through its entry point (its
-// `exports` need not list the script), then the script inside it.
+// A script of one of our own dependencies ({ package, script }), looked up in the node_modules folders Node would search.
+// Not through the package's entry point: its `exports` need not list the script, and the desktop app leaves out the
+// builds it does not run (apps/desktop/scripts/prune-bundle.mjs).
 function bundledScript({ package: name, script }) {
-  let dir;
-  try { dir = path.dirname(require_.resolve(`${name}/package.json`)); }
-  catch { try { dir = path.dirname(require_.resolve(name)); } catch { return null; } }
-  for (let i = 0; i < 6; i++) {
-    const pkg = path.join(dir, 'package.json');
-    if (isFile(pkg)) { try { if (JSON.parse(fs.readFileSync(pkg, 'utf8')).name === name) { const f = path.join(dir, script); return isFile(f) ? f : null; } } catch { /* keep walking */ } }
-    const up = path.dirname(dir); if (up === dir) break; dir = up;
-  }
-  return null;
+  const dir = (require_.resolve.paths(name) ?? []).map((d) => path.join(d, name)).find((d) => isFile(path.join(d, 'package.json')));
+  const f = dir && path.join(dir, script);
+  return f && isFile(f) ? f : null;
 }
 
 const mb = (bytes) => `${(bytes / 1e6).toFixed(0)} MB`;

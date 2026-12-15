@@ -22,6 +22,8 @@ it, then opens the result.
 The app writes no tiler. It finds, fetches and calls the official ones: 24 tools, one of them a beta
 ([plan and results](/docs/guide/planning/one-stop-tiler), [what each tool is](/docs/guide/existing-tilers)).
 
+<AppScreen light={tileToolsLight} dark={tileToolsDark} alt="The tool list open: point cloud, mesh, splat and vector feature tilers, the point cloud and splat groups folded" caption="The tools, by what they tile: point clouds, meshes, splats and vector features. The point cloud and splat groups are folded here." />
+
 <AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud" caption="Roofer chosen, no input yet: the field says what the tool takes, and its options are below. Roofer is a beta, switched on in Settings." />
 
 In short:
@@ -51,9 +53,9 @@ The tool is one searchable list, grouped into **point cloud tilers**, **mesh til
 line gives the tool, what it writes, and whether it is ready or how much it downloads. The (i) next to the list says
 what the chosen tool is and reads.
 
-Without an input, the list holds every tool, to look at their options before having a file:
-
-<AppScreen light={tileToolsLight} dark={tileToolsDark} alt="The tool list open without an input: every tool by group, the point cloud tilers folded" caption="No input yet: every tool, by group. Click a group's name to fold it; the list then shows how many tools it holds. Type in the search field to narrow the list by tool name or by output format." />
+Without an input, the list holds every tool (the picture above), to look at their options before
+having a file. Click a group's name to fold it; the list then shows how many tools it holds. Type in the search field to
+narrow the list by tool name or by output format.
 
 With an input, it holds only the tools that take it. A tool already on the machine is offered first, so nothing is
 downloaded unless you pick a tool that needs it:

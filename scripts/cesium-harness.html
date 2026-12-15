@@ -45,6 +45,16 @@ window.PICK = (x, y) => {
   if (!(f instanceof Cesium.Cesium3DTileFeature)) return null;
   return Object.fromEntries(f.getPropertyIds().map((k) => [k, f.getProperty(k)]));
 };
+/** The sphere to frame. The tile server gives an octree's root (COPC, Potree) the octree's cube, as tall as the cloud is
+ *  wide, and the box the points fill in extras.tight.box, in the same frame: a flat cloud is far below the cube's centre. */
+function frameSphere(ts) {
+  const b = ts.root?.extras?.tight?.box;
+  if (b?.length !== 12 || !b.every(Number.isFinite)) return ts.boundingSphere;
+  const m = ts.root.computedTransform;
+  const centre = Cesium.Matrix4.multiplyByPoint(m, new Cesium.Cartesian3(b[0], b[1], b[2]), new Cesium.Cartesian3());
+  const halfAxes = Cesium.Matrix3.multiply(Cesium.Matrix4.getMatrix3(m, new Cesium.Matrix3()), Cesium.Matrix3.fromArray(b, 3), new Cesium.Matrix3());
+  return Cesium.BoundingSphere.fromOrientedBoundingBox(new Cesium.OrientedBoundingBox(centre, halfAxes));
+}
 (async () => {
   try {
     const tilesets = [];
@@ -76,7 +86,14 @@ window.PICK = (x, y) => {
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
       } else {
         const range = q.has('range') ? Number(q.get('range')) : undefined;
-        await viewer.zoomTo(target, range != null ? new Cesium.HeadingPitchRange(hdg, pitch, range) : undefined);
+        const offset = range != null ? new Cesium.HeadingPitchRange(hdg, pitch, range) : undefined;
+        const sphere = frameSphere(target);
+        if (sphere === target.boundingSphere) await viewer.zoomTo(target, offset);
+        else {
+          // the heading and pitch zoomTo starts from
+          viewer.camera.viewBoundingSphere(sphere, offset ?? new Cesium.HeadingPitchRange(0, -0.5, sphere.radius * 2));
+          viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+        }
       }
       for (const t of tilesets) if (t.pointCloudShading) { t.pointCloudShading.attenuation = true; t.pointCloudShading.maximumAttenuation = 4; }
     }
@@ -87,9 +104,9 @@ window.PICK = (x, y) => {
       // /bing with the low-zoom globe shell) genuinely has, its bounding sphere being the earth
       // itself. Guard it: an unhandled throw here used to kill the readiness loop, so window.READY
       // never flipped and screenshots timed out even though the tiles had rendered fine.
-      const cc = Cesium.Cartographic.fromCartesian(t.boundingSphere.center);
-      if (!cc) return `ts${i}: global (r ${Math.round(t.boundingSphere.radius)}m)`;
-      return `ts${i}: lon ${Cesium.Math.toDegrees(cc.longitude).toFixed(4)}° lat ${Cesium.Math.toDegrees(cc.latitude).toFixed(4)}° h ${Math.round(cc.height)}m r ${Math.round(t.boundingSphere.radius)}m`;
+      const s = frameSphere(t), cc = Cesium.Cartographic.fromCartesian(s.center);
+      if (!cc) return `ts${i}: global (r ${Math.round(s.radius)}m)`;
+      return `ts${i}: lon ${Cesium.Math.toDegrees(cc.longitude).toFixed(4)}° lat ${Cesium.Math.toDegrees(cc.latitude).toFixed(4)}° h ${Math.round(cc.height)}m r ${Math.round(s.radius)}m`;
     }).join('  ·  ');
     const check = setInterval(() => {
       const t = tilesets[0];

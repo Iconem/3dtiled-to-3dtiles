@@ -112,21 +112,45 @@ because `paths` replaces the devkit's rather than merging with it.
 
 ## The size of the app, and updates
 
-The app of 2026-12-11 is 16,474 files, 904 MB: `node_modules` 710 MB, Node 87, Electrobun's runtime 64, the rest 43.
-Every update reads, writes and checks all of it, a patch as much as a full one, so the size sets how long an update
-takes. `scripts/prune-bundle.mjs` removes what this platform cannot load: 260 MB and 3,156 files on Windows.
+Every update reads, writes and checks all of the app, a patch as much as a full one, so the size sets how long an update
+takes. The app of 2026-12-11 was 16,474 files, 904 MB: `node_modules` 710 MB, Node 87, Electrobun's runtime 64, the rest
+43. `scripts/prune-bundle.mjs` removes what is never loaded, on every platform. On Windows:
 
-Not removed, as each needs a decision or a closer check (sizes on Windows, after that pruning):
+| `bundle/repo` (the server, its packages and Node) | Files | Size |
+|---|---|---|
+| without the other platforms' binaries and the C++ sources | 13,278 | 554 MB |
+| without what nothing loads either (2026-12-15) | 6,814 | 265 MB |
+
+The second step, by package: CesiumJS for browsers 93 MB, `canvas` 37, the variants of `sql.js` and `@journeyapps/wa-sqlite` 34,
+`@loaders.gl`'s workers and codecs with `texture-compressor` 31, `3dtiles-inspector` 29, `@sparkjsdev/spark` 21, `three` but its
+Basis transcoder 20, unused builds of the splat tools and PlayCanvas 24. Each rule says why, and leaves a package
+whole when its files move or when something else starts to depend on it or import it. **After adding a dependency or an
+import, run the app from a pruned bundle**, not only from the repo.
+
+What is left, and what it would take (sizes on Windows):
 
 | What | Size | What it would take |
 |---|---|---|
-| `cesium` and `@cesium/engine`, used by 3d-tiles-tools | 98 MB | keep one build: `index.cjs` takes the unminified one unless `NODE_ENV=production` |
-| `3dtiles-inspector`, with a second `three` inside | 29 MB | leave the inspector out, or share one `three` |
-| two copies of sharp (`sharp`, `@img/sharp-win32-x64`) | about 35 MB | one version for all packages |
-| `@sparkjsdev/spark`, four builds | 21 MB | keep the one imported |
-| `sql.js`, debug and asm.js variants | 19 MB | keep the one imported |
-| `@journeyapps/wa-sqlite`, every variant | 18 MB | keep the one the tile server opens |
-| `test` folders of packages | 1 MB, 350 files | little to gain |
+| Node | 87 MB | nothing to gain: everything runs on it |
+| two copies of sharp, 0.32 (for 3d-tiles-tools) and 0.34 | 42 MB | one version for all packages: a pnpm override, and a check of 3d-tiles-tools |
+| `webgpu` | 34 MB | fetch it on first use (below) |
+| `cesium`, its two `require` builds | 16 MB | keep only the minified one (5 MB), taken when `NODE_ENV=production` |
+
+### Fetching parts on first use (assessed, not done)
+
+The way tilers are downloaded already: a pinned archive with its SHA-256, kept in the tools folder.
+
+| Rank | Part | Saves | Needed by | Offline before the first use | Effort |
+|---|---|---|---|---|---|
+| 1 | `webgpu` | 34 MB | the splat-transform tiler, its command line only: the tile server does not load it | that tiler does not start, even on the CPU, as it imports `webgpu` first; the two Gaussian Splat Lite tools and 3DGS-PLY-3DTiles-Converter still work | small: one package, one file a platform, and a tiler that already has a "Not installed" state |
+| 2 | `3d-tiles-tools`, with `cesium` and sharp 0.32 | about 43 MB | *upgrade-real*, and the 1.0 to 1.1 upgrade of b3dm tiles with a batch table or `RTC_CENTER` | those upgrades fail; streaming, export and packing work | medium: some hundred small packages, so an archive to build and publish for each platform, and `upgrade-real.js` to import it lazily |
+| 3 | `playcanvas` and `@playcanvas/splat-transform` | 18 MB | every SOG, SPZ, LCC2 and splat extract source, as the server imports them at start | all splat streaming | not worth it |
+
+`3dtiles-inspector` and `canvas` are gone for good rather than fetched: the app never opens the one, and the other is for
+PlayCanvas' own tests. The docs and slides are not in the app: it opens them on the web.
+
+**Recommendation**: do `webgpu`, and only then look at one sharp for all packages, which saves about half of what rank 2 does
+without a download. Leave the rest in: below that, Node is a third of what is left, and an app that works offline is worth more.
 
 ## Not done yet
 
