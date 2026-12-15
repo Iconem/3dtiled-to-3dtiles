@@ -155,9 +155,8 @@ jobs:
           $keep = $assets | ForEach-Object { Split-Path $_ -Leaf }
           $old = gh release view desktop-latest --json assets -q '.assets[].name'
           # only this platform's old files: the macOS and Linux builds (desktop-unix.yml) live in the same release.
-          # Old patches stay: an app a few builds behind follows them one after the other (stable-win-x64-<hash>.patch,
-          # named after the build it starts from). The 8 newest are kept; older apps get the full archive.
-          foreach ($name in $old) { if ($name -match 'win-' -and $name -notlike '*.patch' -and $keep -notcontains $name) { gh release delete-asset desktop-latest $name --yes } }
-          $patches = gh release view desktop-latest --json assets -q '[.assets[] | select(.name | test("^stable-win-x64-.*[.]patch$"))] | sort_by(.createdAt) | reverse | .[8:] | .[].name'
-          foreach ($name in $patches) { gh release delete-asset desktop-latest $name --yes }
+          # Only this build's patch stays (stable-win-x64-<hash>.patch, named after the build it starts from): each patch
+          # makes the updater read and write the whole app, about as long as a full update (measured 210 s and 221 s), so
+          # two in a row only pay off under some 10 Mbit/s. An app further behind gets the full archive at once.
+          foreach ($name in $old) { if ($name -match 'win-' -and $keep -notcontains $name) { gh release delete-asset desktop-latest $name --yes } }
           gh release edit desktop-latest --title "Desktop app ($date)" --notes $notes

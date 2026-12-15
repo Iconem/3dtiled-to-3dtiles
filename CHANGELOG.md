@@ -5,6 +5,35 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 (desktop: "UpdatePreparationBusy" when updating)
+- **An update no longer fails with "UpdatePreparationBusy".** Electrobun's updater works under a lock, and the
+  program that installed the last update keeps it while it deletes the old build, about 35 s after the new one has
+  opened. The app looks for an update 4 s after its start, so a still newer release always met the lock. A download
+  left behind by an app that crashed or was killed holds it too. The app now waits and asks again every 5 s, for up to
+  15 minutes, the toast saying *Finishing the last update* or following the other download, and it uses what that
+  download finished. If the lock never frees, the message is in plain words.
+- **One update check at a time**: the check at start and *Check for updates* share one run. Quitting the app already
+  stopped its download (checked with Electrobun 2.0.8's own binaries). Tests: `apps/desktop/test/update-prepare.test.mjs`.
+
+### Docs — 2026-12-15 (desktop app pages)
+- **The text of the desktop pages matches the app again**: five tabs, download sizes, the pinned versions, where the
+  library is kept, the number of tools and samples, the theme in Settings, and Roofer as a beta. Their pictures are
+  retaken from the current view with public samples (foldable tool groups, Roofer, the update toast, Cesium preview).
+
+### Changed — 2026-12-15 (desktop: a smaller app, one update patch)
+- **The app is 29 % smaller on Windows**: 260 MB and 3,156 files fewer, of 904 MB and 16,474. Every update reads, writes
+  and checks the whole app, so updates have that much less to do. Gone from the bundled packages: WebGPU, SQLite and
+  texture tools of other platforms, C++ sources and headers, a second copy of sharp's DLLs, and playcanvas' debug,
+  profiler and minified builds (`apps/desktop/scripts/prune-bundle.mjs`, also for macOS and Linux). Checked on a copy of
+  the Windows app: each of these packages still does its work, and twelve sources (every sample format) stream.
+- **One update patch is kept on the release instead of eight.** Each patch makes the updater read and write the whole
+  app, about as long as a full update (210 s and 221 s on one machine, its antivirus scanning), so a chain of them was
+  slower than the full download on most connections. An app one build behind uses the patch; older ones download in full.
+
+### Changed — 2026-12-15 (desktop: Roofer's input field)
+- **With Roofer chosen, the input field asks for a "Classified LiDAR point cloud"** (LAS, LAZ or COPC, or a folder of
+  them), so it is clear before you pick a file.
+
 ### Changed — 2026-12-15 (viewer: flat map clipping, same view on the globe and the flat map)
 - **Fixed: the flat map was clipped or empty.** Its near and far planes were whatever the globe had last left on the
   camera: after a zoomed-out globe, nothing closer than 14,000 km was drawn. They now follow the height above the map,

@@ -19,10 +19,10 @@ folder*. Those two take a dataset that is tiled already. This one takes what is 
 mesh or Gaussian splats, as a **file or a folder**, or a table of a PostGIS database. It runs a third-party tiler on
 it, then opens the result.
 
-The app writes no tiler. It finds, fetches and calls the official ones: 21 tools
+The app writes no tiler. It finds, fetches and calls the official ones: 24 tools, one of them a beta
 ([plan and results](/docs/guide/planning/one-stop-tiler), [what each tool is](/docs/guide/existing-tilers)).
 
-<AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with a LAS file as input and PDAL chosen" caption="A LAS file as input: the tab says what it holds, offers the tools that take it, and shows the options of the chosen one." />
+<AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud" caption="Roofer chosen, no input yet: the field says what the tool takes, and its options are below. Roofer is a beta, switched on in Settings." />
 
 In short:
 
@@ -47,18 +47,18 @@ or in the run's record. Without one, `PGPASSWORD` or the machine's pgpass file i
 
 ## The tool
 
-The tool is one searchable list, grouped into **point cloud tilers**, **mesh tilers**, **splat tilers** and **vector feature tilers** (a GeoJSON, GeoPackage, PostGIS table or Shapefile: rusty-tiles `vector`, pg2b3dm, 3dtile `shape`). Each
+The tool is one searchable list, grouped into **point cloud tilers**, **mesh tilers**, **splat tilers** and **vector feature tilers** (a GeoJSON, GeoPackage, PostGIS table or Shapefile: rusty-tiles `vector`, pg2b3dm, 3dtile `shape`), plus **buildings from a point cloud** once the Roofer beta is on. Each
 line gives the tool, what it writes, and whether it is ready or how much it downloads. The (i) next to the list says
 what the chosen tool is and reads.
 
 Without an input, the list holds every tool, to look at their options before having a file:
 
-<AppScreen light={tileToolsLight} dark={tileToolsDark} alt="The tool list open without an input: every tool, in three groups" caption="No input yet: every tool, by group. Type in the search field to narrow the list by tool name or by output format." />
+<AppScreen light={tileToolsLight} dark={tileToolsDark} alt="The tool list open without an input: every tool by group, the point cloud tilers folded" caption="No input yet: every tool, by group. Click a group's name to fold it; the list then shows how many tools it holds. Type in the search field to narrow the list by tool name or by output format." />
 
 With an input, it holds only the tools that take it. A tool already on the machine is offered first, so nothing is
 downloaded unless you pick a tool that needs it:
 
-<AppScreen light={tileToolsInputLight} dark={tileToolsInputDark} alt="The tool list open with a LAS file as input: the point cloud tilers only" caption="A LAS file: the point cloud tilers that read it." />
+<AppScreen light={tileToolsInputLight} dark={tileToolsInputDark} alt="The tool list open with a LAS file as input: point cloud tilers, mago 3DTiler and Roofer" caption="A LAS file: the tools that read it, the starred ones first in each group." />
 
 ### What takes what
 

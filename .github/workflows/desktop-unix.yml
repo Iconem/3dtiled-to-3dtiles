@@ -196,11 +196,11 @@ jobs:
           if [ -z "$files" ]; then echo "nothing to publish"; ls -la artifacts || true; exit 0; fi
           echo "publishing:$files"
           gh release upload desktop-latest $files --clobber
-          # Old patches of this platform (stable-<platform>-<hash>.patch) stay so an app a few builds behind can chain
-          # them; the 8 newest are kept, older apps get the full archive.
+          # Only this build's patch stays for this platform (stable-<platform>-<hash>.patch): each one costs about as much as a
+          # full update (see desktop.yml), so an app further behind gets the full archive.
           gh release view desktop-latest --json assets \
-            -q "[.assets[] | select(.name | test(\"^stable-${{ matrix.name }}-.*[.]patch\$\"))] | sort_by(.createdAt) | reverse | .[8:] | .[].name" |
-            while read -r name; do if [ -n "$name" ]; then gh release delete-asset desktop-latest "$name" --yes; fi; done
+            -q ".assets[].name | select(test(\"^stable-${{ matrix.name }}-.*[.]patch\$\"))" |
+            while read -r name; do case "$files " in *"/$name "*) ;; *) gh release delete-asset desktop-latest "$name" --yes ;; esac; done
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -71,8 +71,11 @@ export interface UpdateStatus {
   state: 'checking' | 'none' | 'downloading' | 'ready' | 'applying' | 'error';
   version: string | null;
   hash: string | null;
-  /** While downloading: what the updater is at. `preparing` and `verifying` have nothing to measure. */
-  step?: 'preparing' | 'downloading' | 'verifying';
+  /**
+   * While downloading: what the updater is at. Only `downloading` can be measured. `waiting`: another process holds the
+   * updater's lock (update-prepare.ts), most often the last update still deleting the old build.
+   */
+  step?: 'waiting' | 'preparing' | 'downloading' | 'verifying';
   /** 0 to 100, when the total is known. */
   progress?: number;
   /** Bytes so far and in all, in the same unit (the download's where its size is known). */

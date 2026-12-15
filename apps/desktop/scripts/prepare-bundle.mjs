@@ -11,6 +11,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prune } from './prune-bundle.mjs';
 
 const desktop = fileURLToPath(new URL('..', import.meta.url));
 const repo = path.resolve(desktop, '../..');
@@ -51,7 +52,7 @@ const modules = path.join(out, 'node_modules');
   }
 })(out);
 
-// Files Node never loads. Packages stay whole: the largest (cesium, playcanvas, webgpu) are real dependencies
+// Files Node never loads. Every package stays: the largest (cesium, playcanvas, webgpu) are real dependencies
 // of 3d-tiles-tools and splat-transform, and a missing one would only show on the converter that needs it.
 (function strip(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -60,6 +61,7 @@ const modules = path.join(out, 'node_modules');
     else if (/\.(map|ts|mts|cts|md|markdown)$/i.test(e.name)) fs.rmSync(p);
   }
 })(modules);
+for (const [why, s] of Object.entries(prune(modules))) console.log(`[prepare-bundle] removed ${s.files} files, ${(s.bytes / 1e6).toFixed(1)} MB: ${why}`);
 
 fs.mkdirSync(path.join(out, 'runtime'));
 fs.copyFileSync(process.execPath, path.join(out, 'runtime', path.basename(process.execPath)));

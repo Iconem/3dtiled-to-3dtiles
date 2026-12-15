@@ -106,7 +106,7 @@ const TAB_LABELS = { stream: 'Stream live', export: 'Export', tile: 'Tile raw in
  * reports nothing while it reads the installed app (before the download) and checks the new one (after it): the bar
  * slides then, with the step's name and how long it has run.
  */
-const STEP_LABEL = { preparing: 'Reading the installed app', verifying: 'Checking the download' } as const;
+const STEP_LABEL = { waiting: 'Finishing the last update', preparing: 'Reading the installed app', verifying: 'Checking the download' } as const;
 export function UpdateProgress({ name, step, progress, done, bytes, eta, since }: Pick<UpdateStatus, 'step' | 'progress' | 'done' | 'bytes' | 'eta' | 'since'> & { name: string }) {
   const measured = step === 'downloading' && (progress != null || done != null);
   const pct = step === 'downloading' && progress != null ? Math.max(0, Math.min(100, progress)) : null;
@@ -117,11 +117,11 @@ export function UpdateProgress({ name, step, progress, done, bytes, eta, since }
     label = [pct != null && `${Math.round(pct)}%`, amount, `${eta != null ? formatSeconds(eta) : '—'} left`].filter(Boolean).join(' · ');
   } else {
     const elapsed = since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : null;
-    label = `${STEP_LABEL[step === 'verifying' ? 'verifying' : 'preparing']}…${elapsed != null && elapsed >= 2 ? ` ${elapsed} s` : ''}`;
+    label = `${STEP_LABEL[step === 'verifying' || step === 'waiting' ? step : 'preparing']}…${elapsed != null && elapsed >= 2 ? ` ${elapsed} s` : ''}`;
   }
   return (
     <div id="update-progress" data-step={step ?? 'preparing'} className="min-w-0 space-y-1.5">
-      <p className="m-0">{name} is {step === 'verifying' ? 'almost ready' : 'downloading'}.</p>
+      <p className="m-0">{name} {step === 'verifying' ? 'is almost ready' : step === 'waiting' ? 'is next' : 'is downloading'}.</p>
       <ProgressPrimitive.Root value={pct} aria-label="Update download" className="w-full">
         <ProgressPrimitive.Track className="h-1.5 overflow-hidden rounded-full bg-muted">
           <ProgressPrimitive.Indicator className={cn('h-full rounded-full bg-primary transition-[width] duration-700 ease-linear', pct == null && 'progress-indeterminate')} />
@@ -143,21 +143,23 @@ function UpdateReady({ name, onRestart }: { name: string; onRestart: () => void 
 }
 
 /**
- * A made-up update for `?fake-update` in `vite` dev: preparing, a 204 MB download at an uneven speed, measured every
- * second or so like the host does, verifying, then ready. The time left runs through the host's estimator.
+ * A made-up update for `?fake-update` in `vite` dev: waiting for the last one, preparing, a 204 MB download at an
+ * uneven speed, measured every second or so like the host does, verifying, then ready. The time left runs through the
+ * host's estimator.
  */
 function fakeUpdateSource() {
   const t0 = Date.now(), total = 204e6, eta = createEtaEstimator();
   let done = 0, last = t0, measured = 0;
   return (): UpdateStatus => {
     const now = Date.now(), t = (now - t0) / 1000, base = { state: 'downloading' as const, version: '0.1.0', hash: 'fake0000' };
-    if (t < 5) return { ...base, step: 'preparing', since: t0 };
+    if (t < 4) return { ...base, step: 'waiting', since: t0 };
+    if (t < 9) return { ...base, step: 'preparing', since: t0 + 4000 };
     if (done < total) {
       // the disk is walked about once a second, so the bytes move in steps; the speed wanders around 6 MB/s
       if (!measured) last = measured = now;
       if (now - measured > 900) { done = Math.min(total, done + ((now - last) / 1000) * (6e6 + 3e6 * Math.sin(t / 3) + 2e6 * (Math.random() - 0.5))); last = measured = now; }
       const left = eta.push(done, total, now);
-      return { ...base, step: 'downloading', since: t0 + 5000, progress: (done / total) * 100, done, bytes: total, ...(left != null ? { eta: left } : {}) };
+      return { ...base, step: 'downloading', since: t0 + 9000, progress: (done / total) * 100, done, bytes: total, ...(left != null ? { eta: left } : {}) };
     }
     const v = last;
     if (now - v < 6000) return { ...base, step: 'verifying', since: v };
