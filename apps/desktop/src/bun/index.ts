@@ -29,6 +29,7 @@ import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
 import { focusRunningInstance } from "./single-instance";
 import { watchStage } from "./update-progress";
+import { downloadPastBusy, singleFlight } from "./update-prepare";
 import { createEtaEstimator } from "../shared/update-eta";
 
 const TILE_PORTS = [3001, 3031, 3032, 3033];
@@ -309,6 +310,8 @@ const libraryFile = `${libraryDir}/library.json`;
 // The update looked for at start (checkForUpdate, below). Declared before the RPC: the view asks for it as soon as
 // the window opens, while this module still awaits the servers further down.
 let update: UpdateStatus = { state: "checking", version: null, hash: null };
+/** The check at start and the one the footer asks for are one and the same while either runs. */
+const checkForUpdateOnce = singleFlight(() => checkForUpdate());
 
 const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 	handlers: {
@@ -419,9 +422,9 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 			updateStatus: () => update,
 			checkUpdate: () => {
 				// a download under way, or one waiting for Restart, is the answer already
-				if (update.state === "checking" || update.state === "downloading" || update.state === "ready" || update.state === "applying") return update;
+				if (checkForUpdateOnce.running() || update.state === "checking" || update.state === "ready" || update.state === "applying") return update;
 				update = { state: "checking", version: null, hash: null };
-				void checkForUpdate();
+				void checkForUpdateOnce();
 				return update;
 			},
 			applyUpdate: async () => {
@@ -509,7 +512,7 @@ async function setWindowIcon(title: string) {
 void setWindowIcon(WINDOW_TITLE);
 
 // The update check does not wait for the servers either (it used to start 4 s after them).
-setTimeout(() => { void checkForUpdate(); }, 4000);
+setTimeout(() => { void checkForUpdateOnce(); }, 4000);
 const t0 = Date.now();
 const { tilePort, staticPort, viewerUrl, docsUrl } = await startServers();
 console.log(`[3dtiled-desktop] tile-server=${tilePort ?? "FAILED"} static=${staticPort ?? "FAILED"} after ${((Date.now() - t0) / 1000).toFixed(1)} s `
@@ -593,7 +596,7 @@ async function checkForUpdate() {
 			const up = (p: string) => p.replace(/[\\/][^\\/]+$/, "");
 			const exeDir = up(String(proc?.execPath ?? ""));
 			const bundle = proc?.platform === "darwin" ? up(up(exeDir)) : up(exeDir);
-			const stopWatch = watchStage({
+			const watch = () => watchStage({
 				bundle,
 				total: () => tarSize,
 				onChange: (p) => {
@@ -613,6 +616,7 @@ async function checkForUpdate() {
 					});
 				},
 			});
+			let stopWatch = watch();
 			Updater.onStatusChange((e) => {
 				// what Electrobun 2.0.2 sent, should a later version send it again: it is exact, the folder is left alone
 				if (e.status === "download-progress" && typeof e.details?.progress === "number") {
@@ -624,11 +628,18 @@ async function checkForUpdate() {
 					show({ step: "verifying" });
 				}
 			});
-			try { await Updater.downloadUpdate(); } finally { stopWatch(); Updater.onStatusChange(null); }
+			try {
+				const result = await downloadPastBusy({
+					download: () => Updater.downloadUpdate(),
+					info: () => Updater.updateInfo(),
+					// The other process may be downloading this very update: its folder is then followed like our own.
+					onBusy: () => { if (step === "preparing") show({ step: "waiting" }); },
+					onStart: () => { stopWatch(); eta.reset(); stopWatch = watch(); },
+				});
+				if (!result.ready) { update = { state: "error", version, hash, message: result.message }; return; }
+			} finally { stopWatch(); Updater.onStatusChange(null); }
 		}
-		update = Updater.updateInfo().updateReady
-			? { state: "ready", version, hash }
-			: { state: "error", version, hash, message: Updater.updateInfo().error || "The download did not finish." };
+		update = { state: "ready", version, hash };
 	} catch (e) {
 		console.warn("[3dtiled-desktop] update check failed:", e);
 		update = { state: "error", version: update.version, hash: update.hash, message: String((e as Error)?.message ?? e) };

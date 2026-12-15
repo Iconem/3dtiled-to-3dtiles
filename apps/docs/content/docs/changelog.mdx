@@ -8,6 +8,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 (desktop: "UpdatePreparationBusy" when updating)
+- **An update no longer fails with "UpdatePreparationBusy".** Electrobun's updater works under a lock, and the
+  program that installed the last update keeps it while it deletes the old build, about 35 s after the new one has
+  opened. The app looks for an update 4 s after its start, so a still newer release always met the lock. A download
+  left behind by an app that crashed or was killed holds it too. The app now waits and asks again every 5 s, for up to
+  15 minutes, the toast saying *Finishing the last update* or following the other download, and it uses what that
+  download finished. If the lock never frees, the message is in plain words.
+- **One update check at a time**: the check at start and *Check for updates* share one run. Quitting the app already
+  stopped its download (checked with Electrobun 2.0.8's own binaries). Tests: `apps/desktop/test/update-prepare.test.mjs`.
+
 ### Changed — 2026-12-11 (desktop: Roofer 1.1.0-beta.2, progress, index, Classify first)
 - **Roofer buildings (beta) runs Roofer 1.1.0-beta.2.** It streams each building as soon as it is done; the run
   files it into its 1 km square and counts it. The tool card now shows a progress bar (one block per step) and
