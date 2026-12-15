@@ -4,7 +4,7 @@ description: "The upstream issues and pull requests this project follows: the on
 ---
 
 This page lists the issues and pull requests in other projects that this one depends on or follows.
-States were read from GitHub on **2026-12-10**; #1792 and glTF-Transform #1877 were checked again on **2026-12-11**. "Ours" means opened by `jo-chemla`.
+States were read from GitHub on **2026-12-10**; glTF-Transform #1877 was checked again on **2026-12-11**, and #1792 on **2026-12-15**. "Ours" means opened by `jo-chemla`.
 The date in each row is the last activity on the thread.
 
 - An issue and the pull request that answers it share one row.
@@ -24,9 +24,9 @@ Eleven texts are written and wait for a decision. Each is given in full below it
 | PR D: perf(functions): Hash and compare welded vertices as 4-byte words | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | PR | 2026-12-10 | Can be posted any time. Fork branch `perf-weld-words` (`411237aa`), from upstream `main`. |
 | CameraTransition: Only disable the controls during a transition | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-12-11 | Local branch `fix-camera-transition-controls` (`ed23dc9d`) from upstream `master`, not pushed. A new test fails on master and passes with the fix; 774 tests pass. |
 | Electrobun update speed: patches measured, file-level deltas proposed | [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Comment | 2026-12-11 | Post only once our CI really publishes patches (branch `chore/electrobun-update-patches`) and the numbers are confirmed: the text says we publish them. |
-| Replies to Garrett's review of #1792 | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#pullrequestreview-6196603614) | Review replies | 2026-12-05 | The fixes are committed on the local branch `adaptive-point-size-implicit-octree` (`a5fbc15c`), not pushed. The PR is still open and its GitHub head is `93eafa38`; with the fixes it merges cleanly into upstream `master` (checked 2026-12-11). Jonathan pushes, posts and resolves. |
+| Reply on point density, after the merge of #1792 | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#discussion_r4922975797) | Review reply | 2026-12-15 | Garrett suggests measuring each tile's density at load, as Potree does. The reply confirms it, says since when, and offers a follow-up PR. |
 | `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Committed on the local branch `potree-uint16-colors` (`1e235b4d`, from upstream `master`), not pushed. |
-| `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 26 commits behind upstream `master`). Not opened. It overlaps #1792, so it would follow it. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
+| `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 26 commits behind upstream `master`). Not opened. It overlaps #1792, now merged, so it has to be rebased on it first. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 | Roofer: streamed point clouds and footprints from a URL | [3DBAG/roofer](https://github.com/3DBAG/roofer) | Feature request | 2026-12-11 | No existing issue asks for it (checked 2026-12-11). Related: [#8](https://github.com/3DBAG/roofer/issues/8) (large inputs through `crop`, closed) and [#177](https://github.com/3DBAG/roofer/issues/177) (streamed CityJSONSeq output, closed 2026-11-22). |
@@ -234,60 +234,34 @@ I can try a beta on Windows 11 x64 with this app and report timings.
 </details>
 
 <details>
-<summary>#1792: replies to the review (one top-level comment, eleven inline replies)</summary>
+<summary>#1792: reply on point density (review comment)</summary>
 
 ````md
-Top-level comment:
+Thanks for merging and for the cleanup, @gkjohnson! Yes, Potree does this, but only for its 2.0 format. I'd be happy to do it as a follow-up PR.
 
-TL;DR: thanks for the review. Everything is addressed in a5fbc15c. The boolean stays, the docs note on 3D Tiles spacing is in, and the lion is in the Potree example with an "adaptive size" toggle.
+TL;DR: by default Potree only halves the root spacing at each level. Since Potree 1.7 (August 2020), it also measures each 2.0 node's density when the node loads, and uses it to correct that node's level. It should help implicit 3D Tiles even more, because there the root `geometricError` stands in for the spacing and isn't a true point spacing.
 
-- `ActiveNodesTexture` extends `DataTexture` and grows in place.
-- `getAdaptiveSizeRoot( tile )` and `getAdaptiveSizeOctant( tile )` are public and overridable. A root of `null` means the tile is not sized adaptively. `PotreePlugin` overrides both and no longer sets up any material state itself.
-- Each octree's texture is released with its last loaded tile.
-- Tiles loaded before the plugin is added are processed in `init`, with the tiles group transform accounted for.
-- `PotreePlugin` defaults `adaptivePointSize` to `true` and respects it.
+<details><summary>How Potree does it, and what I'd change for 3D Tiles</summary>
 
-<details><summary>How it was checked</summary>
+**Spacing only (Potree 1.x formats, EPT).** The file gives one spacing for the root, and each level halves it. The point size follows the deepest visible level around the point. Nothing is measured.
 
-- Lint, types and the unit tests pass. The encoder tests now check that the texture grows in place.
-- The Potree example renders the Potree lion as before. The implicit lion shows octant-aligned depth regions with `debugColorMode: 'depth'`, and turning adaptive size off returns to one size.
-- With the plugin registered 5 s after the tiles had loaded, and the tiles group rotated and moved, the result matches registering it first.
+**Spacing and density (2.0 format, viewer 1.7 and later).** PotreeConverter 2 still writes only the root spacing (cube width / 128) and halves it per level. That is a minimum distance, so sparse areas are sparser than nominal, and leaves can be denser. The viewer corrects for it when a node loads:
+
+1. The decoder worker bins the node's points into a 32³ grid. Density is points / occupied cells.
+2. `PointCloudOctree` stores `lodOffset = log2( density ) / 2 - 1.5` in the alpha byte of the visible nodes texture.
+3. The shader adds it to the level, so the point size is divided by `2^( level + lodOffset )`.
+
+| Points per occupied cell | Offset | Point size |
+| --- | --- | --- |
+| 2 | -1 | 2x larger |
+| 8 | 0 | nominal |
+| 32 | +1 | 2x smaller |
+
+**For this plugin.** Byte 3 of the texture is free for it, as your TODO says. The `-1.5` assumes a root spacing of width / 128, so I wouldn't copy it. I'd estimate the spacing of each tile as `cellSize / sqrt( pointsPerOccupiedCell )` and derive the offset from that and the nominal spacing. It can run once per tile at load, for Potree and 3D Tiles content alike.
 
 </details>
 
 *Drafted with Claude Opus 5.5.*
-
-Inline replies, one per comment:
-
-1. ActiveNodesTexture.js:61 (extend DataTexture)
-Done. It extends `DataTexture`. When it needs more texels it replaces `image` and calls `dispose()`, so the renderer allocates new storage on the next upload. Materials keep the same reference, so the pass that swapped textures on materials is gone.
-
-2. PointCloudEffectsPlugin.js:243 (clearer name)
-Yes, that's what it is. Renamed to `_activeNodesTextures`: octree root → `{ texture, tiles }`, where `tiles` are the loaded tiles using the texture (see the leak comment).
-
-3 and 4. PointCloudEffectsPlugin.js:443 (`_getActiveNodes` naming)
-Now `_getActiveNodesTextureInfo( root )`. It returns the texture and the loaded tiles that use it.
-
-5. PointCloudEffectsPlugin.js:313 (scene parented, plugin added late)
-Done. `init` runs `processTileModel` over `forEachLoadedModel`, as `ImageOverlayPlugin` does. When `scene.parent !== null`, the node transform is multiplied by `tiles.group.matrixWorldInverse`. Checked by registering the plugin 5 s after load, with the group rotated and moved: same result as registering it first.
-
-6. PointCloudEffectsPlugin.js:447 (memory leak)
-Fixed. Each texture keeps the set of loaded tiles that use it. `disposeTile` removes the tile, and the last one disposes the texture and removes the root from the map, so neither the root tile nor the texture is kept.
-
-7. PointCloudEffectsPlugin.js:347 (material life cycle)
-Right, with the generic path no octree node could have `activeNodes` set there: only the Potree loader set it. Reworked as you suggest. `getAdaptiveSizeRoot( tile )` is the check: the base sets up every tile whose root is not `null`, whatever loaded it. `PotreePlugin` overrides it and no longer touches the material's hierarchy.
-
-8. PointCloudEffectsPlugin.js:439 (no new objects)
-Done. `_getOctreeNode` is replaced by `getAdaptiveSizeRoot( tile )` and `getAdaptiveSizeOctant( tile )`. Each returns a value, and `null` means the tile is not part of an octree. Both are in the d.ts.
-
-9. PointCloudEffectsPlugin.js:547 (`octree` is not an octree)
-Renamed. The map is `_adaptiveMaterials`, and each entry is `{ root, originalSize, originalSizeAttenuation }`.
-
-10. PointCloudEffectsPlugin.js:514 (simplify by traversing from the roots)
-Done. `_updateActiveNodes` walks each octree from its root and stops at the first inactive tile. It encodes only active tiles with content. Tiles without content are walked through but not encoded, so the points around them keep their parent's size. With the texture growing in place there is nothing to swap afterwards.
-
-11. PotreePlugin.js:166 (adaptive flag ignored)
-Done. `PotreePlugin` passes `adaptivePointSize: true` by default and respects it. With it off, each node's points take that node's own spacing (`geometricError × 1.7 × pointScale`). It no longer sets the texture or calls private superclass methods: it only overrides the two `getAdaptiveSize*` methods.
 ````
 
 </details>
@@ -588,7 +562,6 @@ space.
 
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
-| [3DTilesRendererJS#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) and [#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792) | Issue and its PR | 2026-12-10 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Reviewed by Garrett on 2026-12-04: fixes committed locally, replies drafted (see the top of this page). Still open on 2026-12-11; with the local fixes it merges cleanly into upstream `master`. A copy is vendored in the viewer's Potree lab until it is released: then delete the copy and import from the package. [Our note of 2026-11-03](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783#issuecomment-6608260724) gives the public test tileset. |
 | [cesium-native#1486](https://github.com/CesiumGS/cesium-native/issues/1486) | Issue | 2026-11-25 | Geometry clipping by box or polygon. The native counterpart of the viewer's crop tools. |
 | [cesium-native#1501](https://github.com/CesiumGS/cesium-native/issues/1501) | Issue | 2026-11-14 | A `ViewState` for panoramic and other projections, so tile selection works for views that are not a plain perspective camera. |
 | [cesium-unreal#1914](https://github.com/CesiumGS/cesium-unreal/issues/1914) | Issue | 2026-11-16 | Adaptive point size for additively refined point clouds in Unreal. Same need as #1783, for the tilesets this server streams from COPC and Potree. [Our note](https://github.com/CesiumGS/cesium-unreal/issues/1914#issuecomment-6917500391) points to #1792. |
@@ -640,11 +613,12 @@ space.
 Things seen while working that may deserve a report. Sorted by Jonathan on 2026-12-11.
 
 <details>
-<summary>Three items</summary>
+<summary>Four items</summary>
 
 | Item | Where it would go | What was seen | State |
 | --- | --- | --- | --- |
-| Attenuated per-tile point size | 3DTilesRendererJS | A follow-up to #1792. Only one line in the PR description so far. | After #1792. |
+| Attenuated per-tile point size | 3DTilesRendererJS | A follow-up to #1792. Only one line in the PR description so far. | #1792 is merged: can be proposed. |
+| Point density per tile | 3DTilesRendererJS | Potree 1.7+ measures each 2.0 node's density at load and corrects the point size. Suggested by Garrett on 2026-12-15. | Follow-up PR, if the reply above is posted. |
 | Brotli and LAZ Potree nodes | 3DTilesRendererJS | The two Potree cases the loader refuses. Also: which part of the COPC plugin belongs upstream. | Deferred: each needs an external decoder dependency. |
 | Tangent-plane wording for `3DTILES_georeference` | [CesiumGS/glTF](https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0), branch `3d-tiles-2.0` | This project's adapters already implement the east-north-up frame in code. See [future work](/docs/guide/todo-future-work). | Open. |
 
@@ -661,10 +635,11 @@ Expected behaviour of 3DTilesRendererJS. Nothing to report, but an app that uses
 ## Closed or merged
 
 <details>
-<summary>Eighteen threads, closed or merged</summary>
+<summary>Nineteen threads, closed or merged</summary>
 
 | Thread | Kind | State | Why it mattered here |
 | --- | --- | --- | --- |
+| [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792), for [#1783](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1783) | PR, ours | Merged 2026-12-15 | Adaptive point size for implicit ADD octrees in `PointCloudEffectsPlugin`. Released the same day in 0.5.5, so the copy vendored in the viewer can go. Garrett suggests a follow-up: point density measured per tile. |
 | [3DTilesRendererJS#1820](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1820) | PR | Merged 2026-12-08 | Fixed the TerrainRGB memory over-count we had found (each tile charged for a clone of the shared elevation grid): textures are now counted once per shared image. Checked on 2026-12-11: two tiles sharing one grid count 2 geometries plus 1 grid. |
 | [BlenderGIS#689](https://github.com/domlysz/BlenderGIS/issues/689) | Issue, ours | Closed 2026-12-03 | 3D Tiles streaming in Blender, asked for in 2022. The `blender_ogc3dtiles` add-on answers it. |
 | [electrobun#605](https://github.com/blackboardsh/electrobun/issues/605) | Issue | Closed 2026-12-02 | The 2.0.6 update helper hung at 100% CPU. The desktop app stayed on 2.0.2 until the fix shipped in 2.0.8, which it now uses. [Our analysis of 2026-11-14](https://github.com/blackboardsh/electrobun/issues/605#issuecomment-6875378103). |
