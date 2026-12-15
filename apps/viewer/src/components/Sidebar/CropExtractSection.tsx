@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useViewerStore } from '@/state/store';
-import { useUrlState } from '@/state/urlState';
+import { GLOBE_ONLY, useFlatMap, useUrlState } from '@/state/urlState';
 import { extractCrop, type ExtractKind } from '@/lib/extract';
 import { runBrowserExtract, canStreamToDisk, BROWSER_SPLAT_FORMATS, type BrowserExtractKind } from '@/lib/browserExtract';
 import { buildMiddlewareUrl, type MiddlewareParams } from '@/lib/middleware';
@@ -16,6 +16,7 @@ import { SidebarCollapsibleSection } from './SidebarSection';
 
 export default function CropExtractSection({ activeHandleRef }: { activeHandleRef: React.RefObject<ViewerHandle | null> }) {
   const [url] = useUrlState();
+  const flat = useFlatMap();
   const s = useViewerStore();
   const h = () => activeHandleRef.current;
   const currentType = useViewerStore((st) => st.currentType);
@@ -105,7 +106,7 @@ export default function CropExtractSection({ activeHandleRef }: { activeHandleRe
 
   return (
     <SidebarCollapsibleSection title="Crop & Extract" defaultOpen={false}>
-        <Button size="sm" variant="outline" onClick={setToView}>⬚ Set box to view (80%)</Button>
+        <Button size="sm" variant="outline" disabled={flat} title={flat ? GLOBE_ONLY : undefined} onClick={setToView}>⬚ Set box to view ({flat ? 'globe only' : '80%'})</Button>
         <div className="flex items-center justify-between">
           <Label className="text-xs">max GE (m)</Label>
           <Input type="number" className="h-7 w-24" value={s.maxGE} onChange={(e) => s.setMaxGE(parseFloat(e.target.value) || 0)} />
@@ -191,11 +192,11 @@ export default function CropExtractSection({ activeHandleRef }: { activeHandleRe
           </div>
         )}
         {url.renderer === '3dtrjs' && (
-          <Button size="sm" variant={s.cropGizmoOn ? 'default' : 'outline'} onClick={() => { const on = !s.cropGizmoOn; s.setCropGizmoOn(on); if (on) h()?.showCropGizmo?.(); else h()?.hideCropGizmo?.(); }}>
-            ⬚ 3D box gizmo (3DTRJS)
+          <Button size="sm" disabled={flat} title={flat ? GLOBE_ONLY : undefined} variant={s.cropGizmoOn ? 'default' : 'outline'} onClick={() => { const on = !s.cropGizmoOn; s.setCropGizmoOn(on); if (on) h()?.showCropGizmo?.(); else h()?.hideCropGizmo?.(); }}>
+            ⬚ 3D box gizmo ({flat ? 'globe only' : '3DTRJS'})
           </Button>
         )}
-        {url.renderer === '3dtrjs' && (s.cropGizmoOn || s.tilesetGizmoOn) && (
+        {url.renderer === '3dtrjs' && !flat && (s.cropGizmoOn || s.tilesetGizmoOn) && (
           // drei's TransformControls only ever does ONE of translate/rotate/scale at a time — W/E/R
           // keyboard shortcuts exist in plain three.js apps, but this canvas has no keyboard-focus
           // story, so it needs an explicit control. Shared between the crop-box and tileset-placement

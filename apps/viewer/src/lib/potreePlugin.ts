@@ -11,8 +11,9 @@
  */
 import { BufferAttribute } from 'three';
 import { PotreePlugin as BasePotreePlugin } from '3d-tiles-renderer/plugins';
+import { withMapScale } from './pointCloudEffects';
 
-export class PotreePlugin extends (BasePotreePlugin as any) {
+export class PotreePlugin extends (withMapScale(BasePotreePlugin) as any) {
   constructor(options?: any) {
     super(options);
   }

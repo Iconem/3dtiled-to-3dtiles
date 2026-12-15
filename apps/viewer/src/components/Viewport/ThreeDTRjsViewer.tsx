@@ -72,7 +72,8 @@ import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
-import { MERC_SIDE, applyOnGlobe, applyOnMap, mercXY, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
+import { MERC_SIDE, applyOnGlobe, applyOnMap, mercLonLat, mercScaleAt, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
+import { MapProjectionPlugin, ecefToMap, mapScaleOf, toMap } from '@/lib/mapProjection';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
 import { StaleLoadAbortPlugin } from '@/lib/staleLoads';
 import { MotionLodPlugin, flight, motionLodPlugins, setMotionLodInvalidate } from '@/lib/motionLod';
@@ -785,12 +786,21 @@ function styleDatasetModel(scene: THREE.Object3D, tile: any, st: DatasetStyle | 
   });
 }
 
+/** An ECEF polyline on the flat map; a local scene's is left as it is. */
+function lineOnMap(line: number[]): number[] {
+  if (Math.hypot(line[0], line[1], line[2]) < 1e6) return line;
+  const p = new THREE.Vector3(), out = new Array<number>(line.length);
+  let lon = Math.atan2(line[1], line[0]);
+  for (let i = 0; i + 2 < line.length; i += 3) { ecefToMap(p.fromArray(line, i), lon, p).toArray(out, i); lon = p.x / 6378137; }
+  return out;
+}
+
 /**
  * Debug 'cells': the loaded tileset's own declared tiles (lib/mosaicOutlines.ts) as line segments,
  * parented to the TilesRenderer group so they follow its placement. Never raycast (double-click and
  * the controls' pivot pick must not land on a debug line).
  */
-function MosaicOutlines({ url, tilesRef, cellsOnly }: { url: string; tilesRef: React.MutableRefObject<TilesRendererImpl | null>; cellsOnly: boolean }) {
+function MosaicOutlines({ url, tilesRef, cellsOnly, flat }: { url: string; tilesRef: React.MutableRefObject<TilesRendererImpl | null>; cellsOnly: boolean; flat: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const [outlines, setOutlines] = useState<TileOutline[] | null>(null);
   useEffect(() => {
@@ -806,7 +816,7 @@ function MosaicOutlines({ url, tilesRef, cellsOnly }: { url: string; tilesRef: R
     for (const o of outlines) {
       if (cellsOnly && o.leaf) continue;
       const pos: number[] = [];
-      for (const line of o.lines) for (let i = 0; i + 5 < line.length; i += 3) pos.push(line[i], line[i + 1], line[i + 2], line[i + 3], line[i + 4], line[i + 5]);
+      for (const line of flat ? o.lines.map(lineOnMap) : o.lines) for (let i = 0; i + 5 < line.length; i += 3) pos.push(line[i], line[i + 1], line[i + 2], line[i + 3], line[i + 4], line[i + 5]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: outlineColor(o), depthTest: false, transparent: true, opacity: o.leaf ? 0.9 : 0.7 }));
@@ -817,7 +827,7 @@ function MosaicOutlines({ url, tilesRef, cellsOnly }: { url: string; tilesRef: R
     }
     invalidate();
     return () => { for (const l of objs) { group.remove(l); l.geometry.dispose(); (l.material as THREE.Material).dispose(); } invalidate(); };
-  }, [outlines, cellsOnly, tilesRef, invalidate]);
+  }, [outlines, cellsOnly, flat, tilesRef, invalidate]);
   return null;
 }
 
@@ -834,169 +844,45 @@ interface ProjectionHandle extends ViewerHandle {
 }
 const idle = (t: any, drawn = false) => !t || (!!t.rootTileset && t.stats.downloading + t.stats.parsing + (t.stats.queued ?? 0) === 0 && (!drawn || t.visibleTiles.size > 0));
 
-const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipChannel; start: StartView }>(function Scene({ loadArgs, tooltip, start }, ref) {
-  const tilesRef = useRef<TilesRendererImpl | null>(null);
-  // Individually-selected (not `const {...} = useThree()`, which subscribes to the ENTIRE R3F root
-  // state — including `pointer`/`viewport`, which update on every mouse move) — that pattern was
-  // re-rendering this whole component, and everything it computes, dozens of times a second while
-  // dragging to orbit, which is very likely most of what read as "3DTRJS is slow".
+const MAP_UP = new THREE.Vector3(0, 0, 1);
+/** Where a ray meets the flat map's plane, when it does within sight. */
+function mapPoint({ origin: o, direction: d }: THREE.Ray): THREE.Vector3 | null {
+  const t = -o.z / d.z;
+  return t > 0 && t < MERC_SIDE ? o.clone().addScaledVector(d, t) : null;
+}
+/** The up of a view of `target` along `view`: the vertical there, or north when the view is nearly vertical. */
+function globeUp(target: THREE.Vector3, view: THREE.Vector3): THREE.Vector3 {
+  if (target.length() <= 1e6) return new THREE.Vector3(0, 1, 0);   // local scenes keep +Y
+  const up = WGS84_ELLIPSOID.getPositionToNormal(target, new THREE.Vector3());
+  if (Math.abs(view.dot(up)) <= 0.95) return up;
+  const c: any = {};
+  WGS84_ELLIPSOID.getPositionToCartographic(target, c);
+  return northAt(c.lat, c.lon);
+}
+const mapUp = (_: THREE.Vector3, view: THREE.Vector3) => (Math.abs(view.z) <= 0.95 ? MAP_UP.clone() : new THREE.Vector3(0, 1, 0));
+
+/**
+ * Moving the camera, the same on the globe and on the flat map (`flat`): the controls' pivot, the eased flights,
+ * double-click to zoom to a point and middle-drag to zoom toward one.
+ */
+function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef, flat = false }: {
+  tilesRef: React.MutableRefObject<TilesRendererImpl | null>;
+  controlsRef: React.MutableRefObject<any>;
+  navSceneRef: React.MutableRefObject<THREE.Object3D | null>;
+  lastSphereCenterRef: React.MutableRefObject<THREE.Vector3 | null>;
+  flat?: boolean;
+}) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const imageAdjusting = useViewerStore((s) => !isIdentityAdjust(s.imageAdjust));
-  const ktxLoader = useMemo(() => {
-    const loader = new KTX2Loader();
-    loader.setTranscoderPath(KTX2_TRANSCODER_PATH);
-    loader.setWorkerLimit(DECODE_WORKERS);
-    loader.detectSupport(gl);
-    return loader;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl]);
   const invalidate = useThree((s) => s.invalidate);
   const store = useViewerStore;
-  const sceneHandleRef = useRef<ProjectionHandle | null>(null);       // the devtools hook's way to the handle
-  const [pendingFlyTo, setPendingFlyTo] = useState<{ lon: number; lat: number; height: number } | null>(null);
-  const [pendingPose, setPendingPose] = useState<CameraPose | null>(null);
-  const [markers, setMarkers] = useState<DatasetMarker[] | null>(null);
-  const controlsRef = useRef<any>(null);
-  // Cached local "up" (ellipsoid surface normal) at the loaded tileset's own location — set once in
-  // frameToTileset, read by applyZOffsetInternal. null for non-georeferenced content (flat world-Y is
-  // already correct "up" there — it's only wrong for content sitting elsewhere on the globe's surface).
-  const upDirRef = useRef<THREE.Vector3 | null>(null);
-  // Base position `applyZOffsetInternal` nudges away from — (0,0,0) normally, or the ENU anchor
-  // `frameToTileset` places a non-georeferenced tileset at (see below) when one has been applied.
-  const localAnchorRef = useRef<THREE.Vector3>(new THREE.Vector3());
-  // Last-framed tileset bounding-sphere center — re-applied as the pivot/target whenever `controlMode`
-  // switches to a control scheme that wasn't mounted at load time (e.g. loading in 'globe' mode, then
-  // switching to 'orbit' afterward). Without this, a freshly-mounted OrbitControls initializes its own
-  // `.target` at the default (0,0,0) — for georeferenced (ECEF-scale) content that's ~Earth's center,
-  // not the tileset ("orbit pivot/target should be the tileset origin, not earth center").
-  const lastSphereCenterRef = useRef<THREE.Vector3 | null>(null);
-  const lastSphereRadiusRef = useRef(0);
-  const framedAtRef = useRef(0);                              // performance.now() of the last frameToTileset
+  const upAtRef = useRef(globeUp);
+  upAtRef.current = flat ? mapUp : globeUp;
   // Where the user is looking now: the orbit target, or globe/env's last zoom/drag pivot, sampled
   // every frame. A control scheme mounting mid-session starts from HERE, not from the tileset's
   // centre (which, after navigating away, could be a continent off: the "huge jump" on switching).
   const lastPivotRef = useRef<THREE.Vector3 | null>(null);
-  // Whether THIS load needed the synthetic ENU anchor below (null = not yet determined). Decided ONCE,
-  // on the fresh-load call, from the tileset's true native bounding sphere (still near local origin at
-  // that point) — and then REUSED as-is on every later re-frame (e.g. "Auto-zoom to tileset"). Re-testing
-  // `sphere.center.length()` on a later call is unsound: by then `tiles.group`'s transform already IS the
-  // anchor we applied, so the (now world-space) sphere sits near the real ellipsoid surface regardless of
-  // whether this content is genuinely georeferenced or was only synthetically anchored here — indistinguishable
-  // from the "real georeferenced" case, so a later call would wrongly take the `else` branch below and
-  // reset `tiles.group.quaternion` to identity, wiping the east/north/up basis while leaving position at
-  // the anchor point. That is the exact mechanism behind "up is wrong after clicking Auto-zoom" even with
-  // zero free navigation in between — reproduces in every controls mode because it happens before any
-  // controls code ever runs.
-  const needsEnuAnchorRef = useRef<boolean | null>(null);
-
-  // Z-offset used to be a flat `group.position.y = v` — correct only for local/non-georeferenced
-  // content near the world origin. For real georeferenced content sitting somewhere else on the
-  // ellipsoid, world +Y isn't "up" at that point (it's only ever "up" relative to Earth's own center),
-  // so a flat Y-set nudged the content sideways/diagonally instead of vertically — reported as "Z
-  // offset applied in the same weird CRS rather than ENU". Move along the cached local-up direction
-  // instead when one is available.
-  const applyZOffsetInternal = useCallback((tiles: TilesRendererImpl, v: number) => {
-    const anchor = localAnchorRef.current;
-    if (upDirRef.current) tiles.group.position.copy(anchor).addScaledVector(upDirRef.current, v);
-    else tiles.group.position.set(anchor.x, anchor.y + v, anchor.z);
-  }, []);
-
-  // 'auto' resolves to a real scheme by height (autoScheme, useFrame below): everything else keys off
-  // the scheme actually mounted, so a switch behaves like the user picking it in the sidebar.
-  const controlSetting = useViewerStore((s) => s.controlMode);
-  const [autoScheme, setAutoScheme] = useState<'globe' | 'orbit'>('globe');
-  const controlMode = controlSetting === 'auto' ? autoScheme : controlSetting;
-  const terrainBehind = useViewerStore((s) => s.terrainBehind);
-  const gizmoOn = useViewerStore((s) => s.cropGizmoOn || s.tilesetGizmoOn);
-  const ortho = useViewerStore((s) => s.ortho);
-  const debugMode = useViewerStore((s) => s.debugMode);
-  const pointAdaptive = useViewerStore((s) => s.pointAdaptive);
-  const pointSizing = useViewerStore((s) => s.pointSizing);
-  const fov = useViewerStore((s) => s.fov);
-  const maxSSE = useViewerStore((s) => s.maxSSE);
-  const assetVisible = useViewerStore((s) => s.assetVisible);
-  const pointSize = useViewerStore((s) => s.pointSize);
-  // Native mosaic leaves (3DTRjs only): an /aggregate URL is ALWAYS requested with &native=1 (the
-  // mosaic is the same either way: the extension sits beside each leaf's /stream link), and the
-  // NativeLeavesPlugin switches each Potree leaf between its PotreePlugin child and its /stream child
-  // in place — so the checkbox never remounts the renderer. See lib/nativeLeaves.ts.
-  const [{ native }] = useUrlState();
-  const tilesUrl = loadArgs ? withNativeLeaves(loadArgs.url) : undefined;
-  // Google Photorealistic 3D Tiles loaded as the DATA (the "Google 3D" pill): its root.json names its children by
-  // root-relative paths with a session, and every one of them must also carry the key, which only
-  // GoogleCloudAuthPlugin appends (seen 2026-11-13: the root loaded, all 37 first tiles failed, a blank globe).
-  const isGoogleData = /tile\.googleapis\.com/.test(tilesUrl ?? '');
-  const basemap = useViewerStore((s) => s.basemap);
-  const terrainMode = useViewerStore((s) => s.terrainMode);
-  const terrain = resolveTerrainMode(terrainMode, '3dtrjs');
-  const globeVisible = useViewerStore((s) => s.globeVisible);
-  const datasetStyleRef = useRef<DatasetStyle | null>(null);
-  // Whether the WGS84-radius wireframe globe is meaningful to show at all — see frameToTileset below.
-  const [showGlobe, setShowGlobe] = useState(true);
-  useEffect(() => { if (!loadArgs) setShowGlobe(true); }, [loadArgs]);
-  // The controls' closest approach to the pivot, from the framed content's size: 1 m on a globe or a building, a
-  // few mm on a scan smaller than a metre (the Stanford dragon, 0.12 m, framed 0.37 m away, was pushed to 1 m).
-  const [minDist, setMinDist] = useState(1);
-  // EnvironmentControls keeps a sphere of `cameraRadius` (5 m by default) around the camera clear of the scene,
-  // terrain included: framed 0.37 m from the dragon, the camera was pushed 7.9 m away once the terrain under it had
-  // loaded, and the dragon left the view. A quarter of the framed radius, 5 m at most.
-  const [camRadius, setCamRadius] = useState(5);
-  // The controls also lift the camera above whatever is under it (`adjustHeight`), terrain included, by raycasting
-  // down from above: a coarse terrain tile that for a moment stands 2.6 m above the camera framed on the dragon
-  // pushed it off the scene for good. Off for a scene under 20 m across, where a terrain tile's error is of the
-  // scene's own size; on for everything else, where it keeps the camera out of the ground.
-  const [adjustHeight, setAdjustHeight] = useState(true);
-  useEffect(() => { setPickScene(null); store.getState().setPointHeightRange(null); }, [tilesUrl]);
-  // colour by intensity: the ramp's range, per tileset (lib/pointColorBy.ts fits it from the first tiles)
-  const colorByState = useMemo(() => createColorByState(), [tilesUrl]);
-
-  // GlobeControls/EnvironmentControls default to raycasting the WHOLE R3F scene (3d-tiles-renderer's
-  // own ControlsBaseComponent falls back to useThree's default scene when no `scene` prop is given) to
-  // find the point under the cursor to orbit/pivot around — which sweeps up our OWN UI furniture too:
-  // the crop/tileset TransformControls gizmo handles, the bottom-right GizmoHelper compass, lights.
-  // That's very likely the "Cannot read properties of null (reading 'layers')" crash reported with
-  // these controls — none of that furniture is meant to be pickable, and TransformControls in
-  // particular churns internal helper objects during a drag. Scope the raycast to just the loaded
-  // content group once it's actually mounted (set from onLoadRootTileset below, so it's never a stale
-  // ref read at render time) instead of the whole scene.
-  const [pickScene, setPickScene] = useState<THREE.Object3D | null>(null);
-  // What the globe/env controls raycast to find the point under the cursor: the content AND the
-  // globe/terrain renderers (one group around both, below). With the content group alone, a drag
-  // that started on the terrain found nothing: EnvironmentControls then fell back to its default
-  // plane (world Y = 0, through the Earth's centre) and did nothing useful ("only middle-drag works").
-  const [navScene, setNavScene] = useState<THREE.Object3D | null>(null);
-  const navSceneRef = useRef<THREE.Object3D | null>(null);
-  navSceneRef.current = navScene;
-
-  // The controls pick with the viewer's rule (lib/picking): no hidden objects, wireframes, transparent
-  // materials or back faces, and the data before the terrain. Re-run whenever a control scheme
-  // (re)mounts; the install is idempotent per instance.
-  useEffect(() => {
-    installFilteredRaycast(controlsRef.current, () => tilesRef.current?.group ?? null, () => navSceneRef.current);
-  }, [controlMode, navScene, pickScene]);
-
-  // Terrain first, then the data on a cleared depth buffer (store.terrainBehind).
-  const clearDepthHook = useMemo(makeClearDepthHook, []);
-  useEffect(() => () => { clearDepthHook.geometry.dispose(); (clearDepthHook.material as THREE.Material).dispose(); }, [clearDepthHook]);
-  useEffect(() => { invalidate(); }, [terrainBehind, invalidate]);
-
-  // Which datasets of a mosaic have tiles on screen right now — the markers hand off to the data only
-  // for these (ThreeDatasetMarkers). Sampled every few frames from the renderer's visible set.
-  const loadedRef = useRef<LoadedDatasets>({ ids: new Set(), version: 0 });
-  const frameCounter = useRef(0);
-
-  useEffect(() => {
-    if ('fov' in camera) (camera as THREE.PerspectiveCamera).fov = fov;
-    (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
-    invalidate();
-  }, [fov, camera, invalidate]);
-
-  useEffect(() => {
-    if (tilesRef.current) tilesRef.current.group.visible = assetVisible;
-    invalidate();
-  }, [assetVisible, invalidate]);
 
   // OrbitControls (drei) orbits around `.target`; GlobeControls/EnvironmentControls (3d-tiles-renderer)
   // orbit around `.pivotPoint`/`.zoomPoint` instead — neither has a dblclick-to-pivot built in, and
@@ -1036,6 +922,741 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     // loop drives it; everything else can be nudged here
     if (!('movementSpeed' in controls)) controls.update?.();
   }, []);
+
+  // Kill whatever motion the controls still carry (a drag's damping, a wheel zoom in flight) before
+  // a scripted camera move; otherwise both drive the camera for the first frames ("the camera jumps
+  // at the start of the animation").
+  const stopControlsMotion = useCallback(() => {
+    const c = controlsRef.current;
+    if (!c) return;
+    if (c.isEnvironmentControls) {
+      c.resetState?.();
+      c.zoomDelta = 0; c.zoomDirectionSet = false; c.zoomPointSet = false;
+      c.dragInertia?.set(0, 0, 0); c.rotationInertia?.set(0, 0);
+    } else {
+      c._sphericalDelta?.set(0, 0, 0); c._panOffset?.set(0, 0, 0);
+      if ('_scale' in c) c._scale = 1;
+    }
+  }, []);
+
+  // rAF-driven eased camera tween — Canvas runs frameloop="demand", so each step must invalidate() to
+  // actually get drawn. Used by double-click-to-zoom below (previously an instant one-frame jump).
+  const cameraTweenRef = useRef<number | null>(null);
+  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450, toSpan?: number) => {
+    if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current);
+    const fromPos = camera.position.clone();
+    // An orthographic view comes closer by its scale: the ground it spans goes to what perspective sees from `toPos`,
+    // linearly, as the distance does.
+    const fromSpan = orthoSpan(camera), endSpan = toSpan ?? spanAt(toPos.distanceTo(toLookAt), store.getState().fov);
+    const controls = controlsRef.current;
+    // Where the camera looks NOW: a point ON the view axis (not the pivot itself, which sits off-axis
+    // after a pan or a globe drag), at the pivot's distance. Frame 0 of the tween then reproduces the
+    // current view exactly. (It used to be the pivot, or 1 m ahead of the camera: the first frames
+    // swung the view direction, "the camera jumps at the start of the animation".)
+    const pivot = new THREE.Vector3();
+    const hasPivot = controls?.target ? !!pivot.copy(controls.target) : !!controls?.getPivotPoint?.(pivot);
+    const fromLookAt = camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),
+      hasPivot ? camera.position.distanceTo(pivot) : camera.position.distanceTo(toLookAt));
+    // lookAt() orients the roll from camera.up, which three defaults to ECEF +Y — an arbitrary
+    // heading on the ground (it read as "facing west"). Use the local up at the target; when the view
+    // is nearly vertical (up ∥ view direction, where lookAt degenerates), north instead.
+    const toUp = upAtRef.current(toLookAt, toLookAt.clone().sub(toPos).normalize());
+    // the camera's REAL up right now, from its orientation: camera.up is only the hint lookAt() last
+    // used, and is stale after a controls switch (the roll snapped on frame 0: "wrong camera up before
+    // the transition")
+    const fromUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    flight.active = true;                                    // coarse tiles while flying (lib/motionLod.ts)
+    const t0 = performance.now();
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / durationMs);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease-in-out-quad
+      camera.up.copy(fromUp).lerp(toUp, eased).normalize();   // the roll eases too, no snap
+      camera.position.lerpVectors(fromPos, toPos, eased);
+      if (fromSpan) setOrthoSpan(camera, THREE.MathUtils.lerp(fromSpan, endSpan, eased));
+      const lookAt = new THREE.Vector3().lerpVectors(fromLookAt, toLookAt, eased);
+      camera.lookAt(lookAt);
+      setControlsPivot(lookAt);
+      if (t >= 1) {
+        flight.active = false;
+        // OrbitControls cached camera.up as a quaternion at construction; EnvironmentControls keeps
+        // its own `up`. Both must follow, or the next drag snaps the roll back.
+        if (controls?._quat && controls._quatInverse) { controls._quat.setFromUnitVectors(camera.up, new THREE.Vector3(0, 1, 0)); controls._quatInverse.copy(controls._quat).invert(); }
+        if (flat) camera.up.copy(MAP_UP);                       // (one up everywhere, which the controls keep)
+        else if (controls?.up && controls.isEnvironmentControls && !controls.isGlobeControls) controls.up.copy(camera.up);
+      }
+      invalidate();
+      cameraTweenRef.current = t < 1 ? requestAnimationFrame(step) : null;
+    };
+    cameraTweenRef.current = requestAnimationFrame(step);
+  }, [camera, invalidate, setControlsPivot, flat]);
+  useEffect(() => () => { if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current); flight.active = false; }, []);
+  useEffect(() => { setMotionLodInvalidate(invalidate); return () => setMotionLodInvalidate(null); }, [invalidate]);
+
+  // Double-click to re-pivot + zoom halfway toward the clicked point — mirrors CesiumViewer's own
+  // LEFT_DOUBLE_CLICK handler (same 50%-lerp-toward-the-pick behavior) for consistency between
+  // renderers, animated with an ease-in/ease-out tween instead of an instant one-frame jump. The
+  // pick follows lib/picking: the data before the ground, never a hidden or back-facing surface.
+  useEffect(() => {
+    if (flat) return;                                              // not on the flat map yet
+    const dom = gl.domElement;
+    function onDblClick(e: MouseEvent) {
+      const raycaster = new THREE.Raycaster();
+      applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
+      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
+      const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current)?.point ?? (flat ? mapPoint(raycaster.ray) : null);
+      if (!hit) return;
+      stopControlsMotion();
+      const targetPos = camera.position.clone().lerp(hit, 0.5);
+      animateCameraTo(targetPos, hit, undefined, (orthoSpan(camera) ?? 0) / 2);   // half the distance; half the span in an orthographic view
+    }
+    dom.addEventListener('dblclick', onDblClick);
+    return () => dom.removeEventListener('dblclick', onDblClick);
+  }, [gl, camera, animateCameraTo, stopControlsMotion, flat]);
+
+  // Middle-mouse-drag to smoothly dolly in/out — a continuous alternative to the mousewheel's
+  // discrete zoom steps. Vertical drag distance maps to a fraction of the current camera-to-pivot
+  // distance moved per frame (not a fixed world-space speed), so it feels consistent whether you're
+  // orbiting a whole city or a single point-cloud sample — exactly how the wheel-zoom step already
+  // scales in these controls. The pivot is resolved ONCE, at drag-start, from the actual clicked
+  // point on the loaded tileset (raycast, like double-click-to-zoom above) rather than re-derived
+  // from controls.target every move — that's what makes it "zoom to that clicked point" instead of
+  // always the screen/orbit center. A PivotPointMesh (the exact same white-ring marker class
+  // GlobeControls/EnvironmentControls use for their own click-to-pivot indicator, deep-imported for
+  // visual consistency — see the ambient .d.ts in src/types) is shown at that point for the duration
+  // of the drag.
+  //
+  // MUST be Pointer Events, not Mouse Events: GlobeControls/EnvironmentControls install their own
+  // `pointerdown` listener on this same element and call `preventDefault()` on it unconditionally (see
+  // EnvironmentControls.js) — per the Pointer Events spec, that suppresses the browser's compatibility
+  // `mousedown`/`mousemove`/`mouseup` events entirely for that interaction, so a mousedown-based handler
+  // here would silently never fire (this was the actual "middle-click drag not working" bug — several
+  // *other* listeners on the same element don't block each other, only the mouse-event fallback does).
+  //
+  // The drag only zooms, toward the picked point, and the release moves nothing on screen:
+  // - Orbit / Trackball controls (perspective or orthographic) always look at `.target`, so it stays on the view
+  //   axis, at the last distance between the camera and the picked point. The next rotation then turns at the
+  //   radius of what was zoomed to, and a wheel step is in proportion to it.
+  // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
+  //   cursor. Nothing to set there.
+  useEffect(() => {
+    if (flat) return;                                              // not on the flat map yet
+    const dom = gl.domElement;
+    let dragging = false;
+    let lastY = 0;
+    const pivot = new THREE.Vector3();
+    const pivotMesh = new PivotPointMesh();
+    pivotMesh.scale.setScalar(0.25); // same scale EnvironmentControls uses for its own indicator
+    pivotMesh.raycast = () => {}; // never itself pickable
+    pivotMesh.visible = false;
+    function resolvePivot(e: PointerEvent): THREE.Vector3 {
+      const raycaster = new THREE.Raycaster();
+      applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
+      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
+      const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current)?.point ?? (flat ? mapPoint(raycaster.ray) : null);
+      if (hit) return hit;
+      const controls = controlsRef.current;
+      if (controls?.target) return controls.target.clone();
+      if (controls?.getPivotPoint) { const p = new THREE.Vector3(); controls.getPivotPoint(p); return p; }
+      return camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100));
+    }
+    // While a middle drag lasts, the controls' zoom point and direction come from the pivot, not from the cursor (which
+    // moves up and down during the drag) nor from a fresh raycast (the controls drop their zoom point at every update
+    // and whenever a tile loads). Their own methods are put back on release.
+    let patched: any = null;
+    let saved: { point: any; dir: any } | null = null;
+    function steerControlsZoom(on: boolean) {
+      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; }
+      patched = null; saved = null;
+      const c = controlsRef.current;
+      if (!on || !c?.isEnvironmentControls) return;
+      patched = c;
+      saved = { point: c._updateZoomPoint, dir: c._updateZoomDirection };
+      c._updateZoomDirection = function (this: any) {
+        this.zoomDirection.subVectors(pivot, this.camera.position).normalize();
+        this.zoomDirectionSet = true;
+      };
+      c._updateZoomPoint = function (this: any) {
+        this.zoomPoint.copy(pivot);
+        this.zoomPointSet = true;
+        this._zoomPointWasSet = true;                                     // getPivotPoint() answers the pivot too
+        return true;
+      };
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (e.button !== 1) return;
+      dragging = true; lastY = e.clientY;
+      pivot.copy(resolvePivot(e));
+      // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
+      // which re-aims the camera at .target: the view would jump to centre the point.)
+      if (!controlsRef.current?.target) setControlsPivot(pivot);
+      steerControlsZoom(true);
+      pivotMesh.position.copy(pivot);
+      pivotMesh.updateMatrixWorld();
+      scene.add(pivotMesh);
+      pivotMesh.visible = true;
+      invalidate();
+      e.preventDefault();
+    }
+    function onPointerMove(e: PointerEvent) {
+      if (!dragging) return;
+      const dy = e.clientY - lastY;
+      lastY = e.clientY;
+      // Globe / Environment controls: the drag feeds the controls' own zoom, the wheel's path, aimed at the point
+      // picked on button down. GlobeControls then keeps the camera's up on the globe's up as it closes in, tilts
+      // toward the Earth's centre and zooms out to the whole globe the way a wheel turn does; moving the camera
+      // ourselves along the line to the point left the horizon rolled once the point was far from the screen centre.
+      const env = controlsRef.current;
+      if (env?.isEnvironmentControls && patched === env) {
+        env.zoomDelta += dy * 0.6;                                        // drag down (+dy) zooms in (a positive delta, like a wheel turn away)
+        env.zoomPointSet = false; env.zoomDirectionSet = false;           // re-aimed at the pivot by the patch below
+        env.needsUpdate = true;
+        invalidate();
+        return;
+      }
+      const toCam = camera.position.clone().sub(pivot);
+      // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
+      const scale = Math.exp(-dy * 0.005);
+      const ortho = (camera as any).isOrthographicCamera;
+      if (!ortho && scale < 1 && toCam.length() * scale < 0.1) return;   // never through the point
+      const delta = toCam.multiplyScalar(scale - 1);                     // camera displacement
+      if (ortho) {
+        // an orthographic view zooms by its scale, not its distance: move sideways only, so the point holds its place
+        const fwd = camera.getWorldDirection(new THREE.Vector3());
+        delta.addScaledVector(fwd, -delta.dot(fwd));
+        (camera as THREE.OrthographicCamera).zoom /= scale;
+        (camera as THREE.OrthographicCamera).updateProjectionMatrix();
+      }
+      camera.position.add(delta);
+      // OrbitControls: slide the target by the same amount, so the view direction holds and the zoom
+      // converges on the CLICKED point rather than the screen centre (its own middle-drag is off, below)
+      const controls = controlsRef.current;
+      if (controls?.target) controls.target.add(delta);
+      if (controls && !('movementSpeed' in controls)) controls.update?.();   // not FlyControls (needs a delta)
+      invalidate();
+    }
+    function onPointerUp(e: PointerEvent) {
+      if (e.button !== 1 || !dragging) return;
+      dragging = false;
+      steerControlsZoom(false);
+      pivotMesh.visible = false;
+      pivotMesh.removeFromParent();
+      const c = controlsRef.current;
+      if (c?.target) {
+        const view = camera.getWorldDirection(new THREE.Vector3());
+        c.target.copy(camera.position).addScaledVector(view, Math.max(camera.position.distanceTo(pivot), 1e-3));
+        (lastPivotRef.current ??= new THREE.Vector3()).copy(c.target);
+        c.update?.();
+      }
+      invalidate();
+    }
+    dom.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      dom.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      steerControlsZoom(false);
+      pivotMesh.removeFromParent();
+      pivotMesh.dispose();
+    };
+  }, [gl, camera, invalidate, scene, setControlsPivot, flat]);
+
+  return { lastPivotRef, setControlsPivot, stopControlsMotion, animateCameraTo };
+}
+
+/**
+ * The loaded tileset's content, the same on the globe and on the flat map (`flat`): its plugins' options, point sizes,
+ * materials, colours and splats, the datasets of a mosaic (style, markers, which are on screen).
+ */
+function useTilesContent({ loadArgs, tilesRef, pickScene, flat = false }: {
+  loadArgs: LoadArgs;
+  tilesRef: React.MutableRefObject<TilesRendererImpl | null>;
+  /** The content's group once it is placed. */
+  pickScene: THREE.Object3D | null;
+  flat?: boolean;
+}) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  const store = useViewerStore;
+  const ktxLoader = useMemo(() => {
+    const loader = new KTX2Loader();
+    loader.setTranscoderPath(KTX2_TRANSCODER_PATH);
+    loader.setWorkerLimit(DECODE_WORKERS);
+    loader.detectSupport(gl);
+    return loader;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl]);
+  const pointAdaptive = useViewerStore((s) => s.pointAdaptive);
+  const pointSizing = useViewerStore((s) => s.pointSizing);
+  const maxSSE = useViewerStore((s) => s.maxSSE);
+  const assetVisible = useViewerStore((s) => s.assetVisible);
+  const pointSize = useViewerStore((s) => s.pointSize);
+  // Native mosaic leaves (3DTRjs only): an /aggregate URL is ALWAYS requested with &native=1 (the
+  // mosaic is the same either way: the extension sits beside each leaf's /stream link), and the
+  // NativeLeavesPlugin switches each Potree leaf between its PotreePlugin child and its /stream child
+  // in place — so the checkbox never remounts the renderer. See lib/nativeLeaves.ts.
+  const [{ native }] = useUrlState();
+  const tilesUrl = loadArgs ? withNativeLeaves(loadArgs.url) : undefined;
+  // Google Photorealistic 3D Tiles loaded as the DATA (the "Google 3D" pill): its root.json names its children by
+  // root-relative paths with a session, and every one of them must also carry the key, which only
+  // GoogleCloudAuthPlugin appends (seen 2026-11-13: the root loaded, all 37 first tiles failed, a blank globe).
+  const isGoogleData = /tile\.googleapis\.com/.test(tilesUrl ?? '');
+  const datasetStyleRef = useRef<DatasetStyle | null>(null);
+  // colour by intensity: the ramp's range, per tileset (lib/pointColorBy.ts fits it from the first tiles)
+  const colorByState = useMemo(() => createColorByState(), [tilesUrl]);
+  useEffect(() => { store.getState().setPointHeightRange(null); }, [tilesUrl]);
+
+  useEffect(() => {
+    if (tilesRef.current) tilesRef.current.group.visible = assetVisible;
+    invalidate();
+  }, [assetVisible, invalidate]);
+
+  const [markers, setMarkers] = useState<DatasetMarker[] | null>(null);
+  // Which datasets of a mosaic have tiles on screen right now — the markers hand off to the data only
+  // for these (ThreeDatasetMarkers). Sampled every few frames from the renderer's visible set.
+  const loadedRef = useRef<LoadedDatasets>({ ids: new Set(), version: 0 });
+  const frameCounter = useRef(0);
+  useFrame(() => {
+    if (!markers || ++frameCounter.current % 10 !== 0) return;
+    const ids = new Set<string>();
+    tilesRef.current?.visibleTiles.forEach((t: any) => { const id = tileDatasetId(t, threeTileId); if (id) ids.add(id); });
+    const cur = loadedRef.current;
+    if (ids.size !== cur.ids.size || [...ids].some((i) => !cur.ids.has(i))) { cur.ids = ids; cur.version++; }
+  });
+  const setDatasetStyle = useCallback((style: DatasetStyle | null) => {
+    datasetStyleRef.current = style;
+    tilesRef.current?.forEachLoadedModel((sc: THREE.Object3D, tile: any) => styleDatasetModel(sc, tile, style));
+    // native Potree leaves: their points live in child renderers, styled per model as they load —
+    // a model that arrived while its dataset was hidden must be re-shown too
+    const nativePlugin = (tilesRef.current as any)?.getPluginByName?.('NATIVE_LEAVES_PLUGIN');
+    nativePlugin?.forEachChildModel((sc: THREE.Object3D, leaf: any) => styleDatasetModel(sc, leaf, style));
+    invalidate();
+  }, [invalidate]);
+
+  const isSplat = loadArgs?.type === 'splat';
+  // The splat plugin is registered for every tileset: it passes any glTF without Gaussian primitives on to the usual
+  // loader. It used to be on only for `type=splat` and mosaics, so an Esri splat tileset opened any other way (a
+  // ?load= link without &type=splat, a custom URL, a dataset of a mosaic opened on its own) loaded its tiles as plain
+  // glTF POINTS: black dots, no splats (CesiumJS reads KHR_gaussian_splatting whatever the type). The scene-level
+  // renderer that draws them starts for a splat or mosaic URL, a root tileset that declares the extension, or the
+  // first splat tile that arrives (splatsSeen).
+  const [splatsSeen, setSplatsSeen] = useState(false);
+  const splatsSeenRef = useRef(false);
+  useEffect(() => { splatsSeenRef.current = false; setSplatsSeen(false); }, [loadArgs?.url]);
+  const withSplats = isSplat || splatsSeen || isAggregateUrl(loadArgs?.url ?? '');
+  const isPoints = loadArgs?.type === 'pointcloud';
+  const defaultSSE = defaultSseFor(loadArgs?.type, loadArgs?.url);   // see CesiumViewer: 2 px for points
+  const errorTarget = loadArgs?.sseOverride ?? maxSSE ?? defaultSSE;
+  const autoSSE = loadArgs ? loadArgs.sseOverride ?? defaultSSE : null;
+  useEffect(() => { store.getState().setAutoSSE(autoSSE); }, [autoSSE]);
+
+  // Read fresh in onLoadContentModel below (called from 3d-tiles-renderer's own event, not a React
+  // effect) — a plain closure over `pointSize` would capture whatever value was current when
+  // TilesRendererR3F itself last remounted, not the slider's current value.
+  const pointSizeRef = useRef(pointSize);
+  pointSizeRef.current = pointSize;
+  const pointAdaptiveRef = useRef(pointAdaptive);
+  pointAdaptiveRef.current = pointAdaptive;
+  const materialMode = useViewerStore((s) => s.materialMode);
+  const xrayOpacity = useViewerStore((s) => s.xrayOpacity);
+  const pointColorMode = useViewerStore((s) => s.pointColorMode);
+  const pointColor = useViewerStore((s) => s.pointColor);
+  const pointHeightRange = useViewerStore((s) => s.pointHeightRange);
+  const materialOpts = useMemo((): MaterialOpts => ({ mode: materialMode, opacity: xrayOpacity, points: pointColorMode, color: pointColor, range: pointHeightRange, stop: tilesRef.current?.group ?? null, colorBy: colorByState }), [materialMode, xrayOpacity, pointColorMode, pointColor, pointHeightRange, pickScene, colorByState]);
+  const materialModeRef = useRef(materialOpts);
+  materialModeRef.current = materialOpts;
+  /**
+   * Point size for one tile. Fixed: `pointSize` px. Adaptive: a world-space size from the tile's
+   * geometric error — for a Potree/COPC-derived tile that is its point spacing — so coarse tiles
+   * close their gaps and fine tiles stay sharp (what the potree lab's "size from tile GE" does, and
+   * Cesium's attenuation approximates). Half the px size acts as the multiplier.
+   */
+  /**
+   * A tile's point spacing. /stream's Potree/COPC tiles say it (geometricError = spacing); a 3D Tiles
+   * point cloud's geometric error is whatever its author chose (Iconem's Angkor: many times the
+   * spacing, so every point drew as a blob). Estimate it from the tile itself (points over a disc of
+   * the geometry's bounding radius) and trust the geometric error only when it agrees.
+   */
+  const pointSpacing = (o: any, tile: any): number => {
+    const g = o.geometry;
+    const n = g?.attributes?.position?.count ?? 0;
+    if (!n) return tile.geometricError;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const est = g.boundingSphere.radius * Math.sqrt(Math.PI / n);
+    const ge = tile.geometricError;
+    return est > 0 && ge > 4 * est ? est : ge;
+  };
+  const applyPointSize = (o: any, tile: any) => {
+    const k = mapScaleOf(tile) * (tilesRef.current?.group.userData.scale ?? 1);   // sizes in metres, on the flat map in its own
+    if (!o.isPoints || !o.material) return;
+    // PotreePlugin, and PointCloudEffectsPlugin in 'octree' mode, size the points per point from
+    // their active-nodes texture
+    if (tile?.internal?.nativeLeaf || o.material.uniforms?.uActiveNodes?.value) return;
+    // The material is PointCloudEffectsPlugin's PointCloudMaterial (swapped in by processTileModel
+    // before this runs): shape, min/max size, EDL and the ADD child boxes live there. Tiles outside
+    // an implicit octree (explicit tilesets, meshes' points) are sized from their tile in both modes.
+    const adaptive = pointAdaptiveRef.current && Number.isFinite(tile?.geometricError) && tile.geometricError > 0;
+    if (o.material.isPointCloudMaterial) setViewerPointSize(o.material, adaptive ? pointSpacing(o, tile) * k * pointSizeRef.current * 0.5 : pointSizeRef.current, adaptive);
+    else {
+      o.material.sizeAttenuation = adaptive;
+      o.material.size = adaptive ? pointSpacing(o, tile) * k * pointSizeRef.current * 0.5 : pointSizeRef.current;
+      o.material.needsUpdate = true;
+    }
+  };
+  /** Potree-style per-point size: adaptive on, 'octree' sizing (the default). */
+  const octreeSizing = () => { const s = store.getState(); return s.pointAdaptive && s.pointSizing === 'octree'; };
+
+  // PointCloudEffectsPlugin options, read from the store at construction (getters), for the parent
+  // renderer, every /stream child and every native Potree leaf (PotreePlugin extends the same class).
+  const effectsArgs = useMemo(() => ({
+    get pointShape() { return store.getState().pointShape; },
+    get edlStrength() { const s = store.getState(); return s.edl ? s.edlStrength : 0; },
+    get minPointSize() { return Math.min(2, store.getState().pointSize); },
+    get maxPointSize() { return THREE.MathUtils.clamp(store.getState().pointSize * 8, 12, 48); },
+    // Potree's adaptive size; the px slider scales the spacing, as it does PotreePlugin's (pointScale = px / 2)
+    get adaptivePointSize() { return octreeSizing(); },
+    get pointScale() { return store.getState().pointSize / 2; },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
+  const applyEffects = useCallback(() => {
+    const tiles = tilesRef.current as any;
+    if (!tiles) return;
+    const s = store.getState();
+    const apply = (p: any) => {
+      if (!p) return;
+      p.pointShape = s.pointShape;
+      p.edlStrength = s.edl ? s.edlStrength : 0;
+      p.minPointSize = Math.min(2, s.pointSize);
+      p.maxPointSize = THREE.MathUtils.clamp(s.pointSize * 8, 12, 48);
+      // PotreePlugin (native leaves) extends the same class and always sizes per point: the size mode is for 3D Tiles
+      if (p.name === 'POINT_CLOUD_EFFECTS_PLUGIN') { p.adaptivePointSize = octreeSizing(); p.pointScale = s.pointSize / 2; }
+    };
+    apply(tiles.getPluginByName?.('POINT_CLOUD_EFFECTS_PLUGIN'));
+    tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachEffects(apply);
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalidate]);
+  const pointShape = useViewerStore((s) => s.pointShape);
+  const edl = useViewerStore((s) => s.edl);
+  const edlStrength = useViewerStore((s) => s.edlStrength);
+  useEffect(() => { applyEffects(); }, [pointShape, edl, edlStrength, pointSize, pointAdaptive, pointSizing, loadArgs, applyEffects]);
+
+  // ONE args object for the plugin's lifetime. <TilesPlugin> re-instantiates its plugin whenever
+  // `args` changes (a shallow compare), and an inline literal with a fresh arrow function did that on
+  // EVERY Scene render: a terrain, point-size or controls change disposed the Potree child renderers,
+  // and the new plugin never re-claims already-parsed leaves ("switching terrain / changing point
+  // size / switching controls disables the Potree tileset" with native leaves on).
+  const gltfArgs = useMemo(() => ({ dracoLoader, ktxLoader, meshoptDecoder: MeshoptDecoder }), [ktxLoader]);
+  const gltfArgsRef = useRef(gltfArgs);
+  gltfArgsRef.current = gltfArgs;
+  const nativeRef = useRef(native);
+  nativeRef.current = native;
+  const nativeArgs = useMemo(() => ({
+    // read at construction: a renderer remount (new URL) picks up the checkbox's current state
+    get mode() { return nativeRef.current ? 'native' : 'stream'; },
+    pointScale: pointSizeRef.current / 2,
+    // a /stream child renderer gets the same plugin set as the parent's own /stream leaves
+    createStreamPlugins: () => [
+      new ImplicitTilingPlugin(),
+      new (GLTFExtensionsPlugin as any)(gltfArgsRef.current),
+      new (PointCloudEffectsPlugin as any)({ ...effectsArgs }),
+      new AddRefinePointSizePlugin(),
+    ],
+    effectOptions: () => ({ ...effectsArgs }),
+    // every child renderer (native and /stream) drops the downloads the camera left behind
+    extraPlugins: () => [new StaleLoadAbortPlugin()],
+    // on the flat map each child projects its own tiles (lib/mapProjection.ts)
+    project: flat ? (frame: THREE.Matrix4, leaf: any) => (leaf.engineData.map ? new MapProjectionPlugin({ frame, lonNear: leaf.engineData.map.lon }) : null) : null,
+    // a child's model is treated like one of the parent's own: pickable, styled, sized
+    onChildModel: (sc: THREE.Object3D, leaf: any, childTile: any) => {
+      buildBoundsTrees(sc);
+      setContentRenderOrder(sc);
+      styleDatasetModel(sc, leaf, datasetStyleRef.current);
+      sc.traverse((o: any) => { applyPointSize(o, childTile); applyMaterialMode(o, materialModeRef.current); });
+      if (store.getState().pointColorMode === 'height' && !store.getState().pointHeightRange) fitPointHeightsRef.current();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
+  // Mosaic dataset roots load only once they span this many pixels (lib/footprintGate.ts)
+  // (a picker-hidden dataset is masked too: no loading, its tiles leave the cache)
+  const gateArgs = useMemo(() => ({ minPixels: 24, idOf: threeTileId, isHidden: (id: string) => !!datasetStyleRef.current?.hidden.has(id) }), []);
+  // the checkbox flips the variant in place (both stay mounted; see lib/nativeLeaves.ts)
+  useEffect(() => {
+    const plugin = (tilesRef.current as any)?.getPluginByName?.('NATIVE_LEAVES_PLUGIN');
+    if (plugin) plugin.mode = native ? 'native' : 'stream';
+    invalidate();
+  }, [native, invalidate]);
+  // The scene-level splat renderer (Gaussian Splat Lite): one for the scene, alive while a splat tileset is loaded.
+  // Without it the tiles load and nothing is drawn. `onDirty` asks for a frame, since the canvas renders on demand
+  // (a sort finishing in its worker changes the image without any React state changing).
+  useEffect(() => {
+    if (!withSplats) return;
+    // blurAmount 0.3 with no pre-blur is the antialiased look the Spark-based plugin drew with (and the legacy page
+    // sets the same); Gaussian Splat Lite's own defaults are the other way round.
+    const splats = new GaussianSplatRenderer({ renderer: gl as any, onDirty: () => invalidate(), maxStdDev: Math.sqrt(8), blurAmount: 0.3, preBlurAmount: 0, focalAdjustment: 2 });
+    scene.add(splats);
+    invalidate();
+    return () => { scene.remove(splats); splats.dispose(); invalidate(); };
+  }, [withSplats, gl, scene, invalidate]);
+
+  // Point size was only ever (re)applied by the rAF-throttled effect below, which fires on slider drag
+  // or on the INITIAL loadArgs change — but tiles for a large point cloud keep streaming in well after
+  // that first effect run finds nothing yet to restyle (`tiles.group` is still empty at that instant).
+  // Every subsequently-loaded tile then rendered at three.js's PointsMaterial default size until the
+  // user nudged the slider by hand. Apply it per newly-loaded tile too, not just on slider changes.
+  const onLoadContentModel = useCallback((e: any) => {
+    buildBoundsTrees(e.scene);
+    setContentRenderOrder(e.scene);
+    // first, so that a dataset's tint and the material modes act on the material that is drawn
+    e.scene.traverse(unlitBakedTexture);
+    styleDatasetModel(e.scene, e.tile, datasetStyleRef.current);
+    // a Gaussian splat in a tileset not typed `splat` (a ?load= link, a custom URL): start the splat renderer
+    if (!splatsSeenRef.current) e.scene.traverse((o: any) => { if (o.name === 'GaussianSplatTileMesh') { splatsSeenRef.current = true; setSplatsSeen(true); } });
+    e.scene.traverse((o: any) => { applyPointSize(o, e.tile); applyMaterialMode(o, materialModeRef.current); });   // any points, whatever the preset's type
+    if (store.getState().pointColorMode === 'height' && !store.getState().pointHeightRange) fitPointHeightsRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // rAF-throttled: the point-size slider's onValueChange fires on every drag tick (dozens of times a
+  // second), and traversing the WHOLE tiles group to restyle every Points mesh is not free for a large
+  // cloud with many loaded tiles — doing that traversal synchronously on every single tick is exactly
+  // why dragging this slider specifically felt slow with 3DTRJS open (Cesium's point-size path is a
+  // single shared style set, not a per-mesh JS traversal, so it doesn't have this cost). Collapse any
+  // number of rapid pointSize changes into at most one traversal per animation frame.
+  // Material mode: every loaded model, the native children included, then redraw.
+  const lastPointColorMode = useRef(materialOpts.points);
+  useEffect(() => {
+    const tiles = tilesRef.current;
+    if (!tiles) return;
+    // picking intensity again fits its range over what is loaded now
+    if (materialOpts.points !== lastPointColorMode.current && isColorBy(materialOpts.points)) {
+      const pts: THREE.Object3D[] = [];
+      tiles.forEachLoadedModel((sc: THREE.Object3D) => sc.traverse((o: any) => { if (o.isPoints) pts.push(o); }));
+      fitColorByRange(materialOpts.colorBy, materialOpts.points, pts);
+    }
+    lastPointColorMode.current = materialOpts.points;
+    tiles.forEachLoadedModel((sc: THREE.Object3D) => sc.traverse((o: any) => applyMaterialMode(o, materialOpts)));
+    (tiles as any).getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachChildModel((sc: THREE.Object3D) => sc.traverse((o: any) => applyMaterialMode(o, materialOpts)));
+    invalidate();
+  }, [materialOpts, loadArgs, invalidate]);
+  // Colour by height: the range comes from what is loaded, when asked (the sidebar's Fit), when the mode
+  // is picked with no range yet, and from the first tiles that arrive if nothing was loaded by then.
+  const fitPointHeights = useCallback(() => {
+    const tiles = tilesRef.current as any;
+    if (!tiles) return false;
+    const pts: THREE.Object3D[] = [];
+    const add = (sc: THREE.Object3D) => sc.traverse((o: any) => { if (o.isPoints) pts.push(o); });
+    tiles.forEachLoadedModel(add);
+    tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachChildModel(add);
+    const range = fitHeightRange(pts, tiles.group);
+    if (range) store.getState().setPointHeightRange(range);
+    return !!range;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const fitPointHeightsRef = useRef(fitPointHeights);
+  fitPointHeightsRef.current = fitPointHeights;
+  useEffect(() => { if (pointColorMode === 'height' && !pointHeightRange) fitPointHeights(); }, [pointColorMode, pointHeightRange, loadArgs, fitPointHeights]);
+
+  const pointSizeRaf = useRef<number | null>(null);
+  useEffect(() => {
+    if (isSplat) return;
+    if (pointSizeRaf.current != null) cancelAnimationFrame(pointSizeRaf.current);
+    pointSizeRaf.current = requestAnimationFrame(() => {
+      pointSizeRaf.current = null;
+      const tiles = tilesRef.current;
+      if (!tiles) return;
+      tiles.forEachLoadedModel((sc: THREE.Object3D, tile: any) => sc.traverse((o: any) => applyPointSize(o, tile)));
+      const nativePlugin = (tiles as any).getPluginByName?.('NATIVE_LEAVES_PLUGIN');
+      if (nativePlugin) {
+        nativePlugin.pointScale = pointSize / 2;
+        nativePlugin.forEachChildModel((sc: THREE.Object3D, _leaf: any, ct: any) => sc.traverse((o: any) => applyPointSize(o, ct)));
+      }
+      invalidate();
+    });
+    return () => { if (pointSizeRaf.current != null) cancelAnimationFrame(pointSizeRaf.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointSize, pointAdaptive, pointSizing, loadArgs, isSplat, invalidate]);
+
+  /** The splat renderer starts at once for a tileset whose root declares splats (Esri: 3DTILES_content_gltf lists KHR_gaussian_splatting). */
+  const onRoot = useCallback(() => {
+    const gltfExt = (tilesRef.current as any)?.rootTileset?.extensions?.['3DTILES_content_gltf'];
+    if ([...(gltfExt?.extensionsUsed ?? []), ...(gltfExt?.extensionsRequired ?? [])].some((x: string) => /^KHR_gaussian_splatting/.test(x))) { splatsSeenRef.current = true; setSplatsSeen(true); }
+  }, []);
+  /** Cache and parse queue of the content renderer. */
+  const setTiles = (t: any) => {
+    (tilesRef as React.MutableRefObject<any>).current = t;
+    if (t?.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
+    if (t?.parseQueue) t.parseQueue.maxJobs = loadArgs?.type === 'mesh' ? 16 : 5;
+  };
+
+  return { ktxLoader, tilesUrl, isGoogleData, isSplat, isPoints, errorTarget, markers, setMarkers, loadedRef, setDatasetStyle, onLoadContentModel, onRoot, setTiles, applyEffects, fitPointHeights,
+    plugins: { isGoogleData, isSplat, gltfArgs, effectsArgs, gateArgs, nativeArgs } };
+}
+
+/** What the loaded tileset's renderer is made of, on the globe and on the flat map alike. */
+function ContentPlugins({ url, tilesRef, isGoogleData, isSplat, gltfArgs, effectsArgs, gateArgs, nativeArgs, flat = false }: {
+  url: string; tilesRef: React.MutableRefObject<TilesRendererImpl | null>; flat?: boolean;
+} & ReturnType<typeof useTilesContent>['plugins']) {
+  const debugMode = useViewerStore((s) => s.debugMode);
+  return (
+    <>
+      {flat && <TilesPlugin plugin={MapProjectionPlugin as any} />}
+      {/* 3D Tiles 1.1 implicit tiling (OCTREE/QUADTREE `.subtree` expansion) — unlike Cesium, 3DTRJS
+          has no built-in support for `implicitTiling` root nodes; without this plugin a tileset that
+          streams with tiling=implicit (COPC/Potree's default, and any 3D Tiles 1.1 source that ships
+          implicit roots) never expands past the root tile. Plug-and-play, no options, and a no-op on
+          explicit tilesets (only triggers on nodes that actually carry `implicitTiling`). */}
+      <TilesPlugin plugin={ImplicitTilingPlugin as any} />
+      {/* a root URL ending in .3tz is read from the archive itself; any other URL is left alone */}
+      <TilesPlugin plugin={Tiles3tzPlugin as any} />
+      {isGoogleData && <TilesPlugin plugin={GoogleCloudAuthPlugin as any} args={{ apiToken: GOOGLE_MAPS_API_KEY, autoRefreshToken: true } as any} />}
+      <TilesPlugin plugin={GLTFExtensionsPlugin as any} args={gltfArgs as any} />
+      <TilesPlugin plugin={DracoPntsPlugin as any} />
+      {/* point sprites: shape, min/max size, EDL — the same plugin the potree lab and the native
+          Potree leaves use, so one sidebar block drives all of them */}
+      {!isSplat && <TilesPlugin plugin={PointCloudEffectsPlugin as any} args={effectsArgs as any} />}
+      <TilesPlugin plugin={AddRefinePointSizePlugin as any} />
+      {/* mosaics: a dataset root loads once it is big enough on screen; downloads the camera left
+          behind are dropped (lib/footprintGate.ts, lib/staleLoads.ts). No motion LOD here: the
+          data keeps its own level of detail while the camera moves (lib/motionLod.ts is for the
+          globe renderers) */}
+      <TilesPlugin plugin={FootprintGatePlugin as any} args={gateArgs as any} />
+      <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
+      <TilesPlugin plugin={NativeLeavesPlugin as any} args={nativeArgs as any} />
+      <TilesPlugin plugin={GaussianSplatPlugin as any} />
+      {debugMode === 'tiles' && <TilesPlugin plugin={DebugTilesPlugin as any} displayBoxBounds colorMode={7} />}
+      {(debugMode === 'cells' || debugMode === 'cells-only') && <MosaicOutlines url={url} tilesRef={tilesRef} cellsOnly={debugMode === 'cells-only'} flat={flat} />}
+    </>
+  );
+}
+
+const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipChannel; start: StartView }>(function Scene({ loadArgs, tooltip, start }, ref) {
+  const tilesRef = useRef<TilesRendererImpl | null>(null);
+  // Individually-selected (not `const {...} = useThree()`, which subscribes to the ENTIRE R3F root
+  // state — including `pointer`/`viewport`, which update on every mouse move) — that pattern was
+  // re-rendering this whole component, and everything it computes, dozens of times a second while
+  // dragging to orbit, which is very likely most of what read as "3DTRJS is slow".
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const imageAdjusting = useViewerStore((s) => !isIdentityAdjust(s.imageAdjust));
+  const invalidate = useThree((s) => s.invalidate);
+  const store = useViewerStore;
+  const sceneHandleRef = useRef<ProjectionHandle | null>(null);       // the devtools hook's way to the handle
+  const [pendingFlyTo, setPendingFlyTo] = useState<{ lon: number; lat: number; height: number } | null>(null);
+  const [pendingPose, setPendingPose] = useState<CameraPose | null>(null);
+  const controlsRef = useRef<any>(null);
+  const [pickScene, setPickScene] = useState<THREE.Object3D | null>(null);
+  const content = useTilesContent({ loadArgs, tilesRef, pickScene });
+  const { ktxLoader, tilesUrl, isPoints, errorTarget, markers, setMarkers, loadedRef, setDatasetStyle, onLoadContentModel, applyEffects, fitPointHeights } = content;
+  // Cached local "up" (ellipsoid surface normal) at the loaded tileset's own location — set once in
+  // frameToTileset, read by applyZOffsetInternal. null for non-georeferenced content (flat world-Y is
+  // already correct "up" there — it's only wrong for content sitting elsewhere on the globe's surface).
+  const upDirRef = useRef<THREE.Vector3 | null>(null);
+  // Base position `applyZOffsetInternal` nudges away from — (0,0,0) normally, or the ENU anchor
+  // `frameToTileset` places a non-georeferenced tileset at (see below) when one has been applied.
+  const localAnchorRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  // Last-framed tileset bounding-sphere center — re-applied as the pivot/target whenever `controlMode`
+  // switches to a control scheme that wasn't mounted at load time (e.g. loading in 'globe' mode, then
+  // switching to 'orbit' afterward). Without this, a freshly-mounted OrbitControls initializes its own
+  // `.target` at the default (0,0,0) — for georeferenced (ECEF-scale) content that's ~Earth's center,
+  // not the tileset ("orbit pivot/target should be the tileset origin, not earth center").
+  const lastSphereCenterRef = useRef<THREE.Vector3 | null>(null);
+  const lastSphereRadiusRef = useRef(0);
+  const framedAtRef = useRef(0);                              // performance.now() of the last frameToTileset
+  // Whether THIS load needed the synthetic ENU anchor below (null = not yet determined). Decided ONCE,
+  // on the fresh-load call, from the tileset's true native bounding sphere (still near local origin at
+  // that point) — and then REUSED as-is on every later re-frame (e.g. "Auto-zoom to tileset"). Re-testing
+  // `sphere.center.length()` on a later call is unsound: by then `tiles.group`'s transform already IS the
+  // anchor we applied, so the (now world-space) sphere sits near the real ellipsoid surface regardless of
+  // whether this content is genuinely georeferenced or was only synthetically anchored here — indistinguishable
+  // from the "real georeferenced" case, so a later call would wrongly take the `else` branch below and
+  // reset `tiles.group.quaternion` to identity, wiping the east/north/up basis while leaving position at
+  // the anchor point. That is the exact mechanism behind "up is wrong after clicking Auto-zoom" even with
+  // zero free navigation in between — reproduces in every controls mode because it happens before any
+  // controls code ever runs.
+  const needsEnuAnchorRef = useRef<boolean | null>(null);
+
+  // Z-offset used to be a flat `group.position.y = v` — correct only for local/non-georeferenced
+  // content near the world origin. For real georeferenced content sitting somewhere else on the
+  // ellipsoid, world +Y isn't "up" at that point (it's only ever "up" relative to Earth's own center),
+  // so a flat Y-set nudged the content sideways/diagonally instead of vertically — reported as "Z
+  // offset applied in the same weird CRS rather than ENU". Move along the cached local-up direction
+  // instead when one is available.
+  const applyZOffsetInternal = useCallback((tiles: TilesRendererImpl, v: number) => {
+    const anchor = localAnchorRef.current;
+    if (upDirRef.current) tiles.group.position.copy(anchor).addScaledVector(upDirRef.current, v);
+    else tiles.group.position.set(anchor.x, anchor.y + v, anchor.z);
+  }, []);
+
+  // 'auto' resolves to a real scheme by height (autoScheme, useFrame below): everything else keys off
+  // the scheme actually mounted, so a switch behaves like the user picking it in the sidebar.
+  const controlSetting = useViewerStore((s) => s.controlMode);
+  const [autoScheme, setAutoScheme] = useState<'globe' | 'orbit'>('globe');
+  const controlMode = controlSetting === 'auto' ? autoScheme : controlSetting;
+  const terrainBehind = useViewerStore((s) => s.terrainBehind);
+  const gizmoOn = useViewerStore((s) => s.cropGizmoOn || s.tilesetGizmoOn);
+  const ortho = useViewerStore((s) => s.ortho);
+  const debugMode = useViewerStore((s) => s.debugMode);
+  const fov = useViewerStore((s) => s.fov);
+  const basemap = useViewerStore((s) => s.basemap);
+  const terrainMode = useViewerStore((s) => s.terrainMode);
+  const terrain = resolveTerrainMode(terrainMode, '3dtrjs');
+  const globeVisible = useViewerStore((s) => s.globeVisible);
+  // Whether the WGS84-radius wireframe globe is meaningful to show at all — see frameToTileset below.
+  const [showGlobe, setShowGlobe] = useState(true);
+  useEffect(() => { if (!loadArgs) setShowGlobe(true); }, [loadArgs]);
+  // The controls' closest approach to the pivot, from the framed content's size: 1 m on a globe or a building, a
+  // few mm on a scan smaller than a metre (the Stanford dragon, 0.12 m, framed 0.37 m away, was pushed to 1 m).
+  const [minDist, setMinDist] = useState(1);
+  // EnvironmentControls keeps a sphere of `cameraRadius` (5 m by default) around the camera clear of the scene,
+  // terrain included: framed 0.37 m from the dragon, the camera was pushed 7.9 m away once the terrain under it had
+  // loaded, and the dragon left the view. A quarter of the framed radius, 5 m at most.
+  const [camRadius, setCamRadius] = useState(5);
+  // The controls also lift the camera above whatever is under it (`adjustHeight`), terrain included, by raycasting
+  // down from above: a coarse terrain tile that for a moment stands 2.6 m above the camera framed on the dragon
+  // pushed it off the scene for good. Off for a scene under 20 m across, where a terrain tile's error is of the
+  // scene's own size; on for everything else, where it keeps the camera out of the ground.
+  const [adjustHeight, setAdjustHeight] = useState(true);
+  useEffect(() => { setPickScene(null); }, [tilesUrl]);
+
+  // GlobeControls/EnvironmentControls default to raycasting the WHOLE R3F scene (3d-tiles-renderer's
+  // own ControlsBaseComponent falls back to useThree's default scene when no `scene` prop is given) to
+  // find the point under the cursor to orbit/pivot around — which sweeps up our OWN UI furniture too:
+  // the crop/tileset TransformControls gizmo handles, the bottom-right GizmoHelper compass, lights.
+  // That's very likely the "Cannot read properties of null (reading 'layers')" crash reported with
+  // these controls — none of that furniture is meant to be pickable, and TransformControls in
+  // particular churns internal helper objects during a drag. Scope the raycast to just the loaded
+  // content group once it's actually mounted (set from onLoadRootTileset below, so it's never a stale
+  // ref read at render time) instead of the whole scene. (`pickScene`, above.)
+  // What the globe/env controls raycast to find the point under the cursor: the content AND the
+  // globe/terrain renderers (one group around both, below). With the content group alone, a drag
+  // that started on the terrain found nothing: EnvironmentControls then fell back to its default
+  // plane (world Y = 0, through the Earth's centre) and did nothing useful ("only middle-drag works").
+  const [navScene, setNavScene] = useState<THREE.Object3D | null>(null);
+  const navSceneRef = useRef<THREE.Object3D | null>(null);
+  navSceneRef.current = navScene;
+  const { lastPivotRef, setControlsPivot, stopControlsMotion, animateCameraTo } = useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef });
+
+  // The controls pick with the viewer's rule (lib/picking): no hidden objects, wireframes, transparent
+  // materials or back faces, and the data before the terrain. Re-run whenever a control scheme
+  // (re)mounts; the install is idempotent per instance.
+  useEffect(() => {
+    installFilteredRaycast(controlsRef.current, () => tilesRef.current?.group ?? null, () => navSceneRef.current);
+  }, [controlMode, navScene, pickScene]);
+
+  // Terrain first, then the data on a cleared depth buffer (store.terrainBehind).
+  const clearDepthHook = useMemo(makeClearDepthHook, []);
+  useEffect(() => () => { clearDepthHook.geometry.dispose(); (clearDepthHook.material as THREE.Material).dispose(); }, [clearDepthHook]);
+  useEffect(() => { invalidate(); }, [terrainBehind, invalidate]);
+
+  useEffect(() => {
+    if ('fov' in camera) (camera as THREE.PerspectiveCamera).fov = fov;
+    (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
+    invalidate();
+  }, [fov, camera, invalidate]);
 
   // Nothing flies the camera to the loaded content otherwise — the Canvas camera starts at a fixed
   // deep-space default (see the `camera` prop below) and stays there, so any tileset not centered
@@ -1249,22 +1870,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     invalidate();
   }, [loadArgs, start, camera, setControlsPivot, invalidate]);
 
-  // Kill whatever motion the controls still carry (a drag's damping, a wheel zoom in flight) before
-  // a scripted camera move; otherwise both drive the camera for the first frames ("the camera jumps
-  // at the start of the animation").
-  const stopControlsMotion = useCallback(() => {
-    const c = controlsRef.current;
-    if (!c) return;
-    if (c.isEnvironmentControls) {
-      c.resetState?.();
-      c.zoomDelta = 0; c.zoomDirectionSet = false; c.zoomPointSet = false;
-      c.dragInertia?.set(0, 0, 0); c.rotationInertia?.set(0, 0);
-    } else {
-      c._sphericalDelta?.set(0, 0, 0); c._panOffset?.set(0, 0, 0);
-      if ('_scale' in c) c._scale = 1;
-    }
-  }, []);
-
   // Controls "Auto": Globe from far away (drag the planet), Orbit near the ground (turn around what is
   // on screen). Two thresholds so a zoom hovering around one doesn't flip back and forth, measured from
   // the ground where the terrain is known. Never mid-gesture or mid-flight: the switch waits for the
@@ -1347,13 +1952,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     if (controls.target) { if (controls.target.lengthSq() > 0) (lastPivotRef.current ??= new THREE.Vector3()).copy(controls.target); }
     else if (controls.getPivotPoint && controls.getPivotPoint(pivotProbe)) (lastPivotRef.current ??= new THREE.Vector3()).copy(pivotProbe);
 
-    // Mosaic markers: which datasets are drawing (every 10th frame; cheap, visibleTiles is small)
-    if (markers && ++frameCounter.current % 10 === 0) {
-      const ids = new Set<string>();
-      tilesRef.current?.visibleTiles.forEach((t: any) => { const id = tileDatasetId(t, threeTileId); if (id) ids.add(id); });
-      const cur = loadedRef.current;
-      if (ids.size !== cur.ids.size || [...ids].some((i) => !cur.ids.has(i))) { cur.ids = ids; cur.version++; }
-    }
 
     // The camera's roll is the controls' own business: GlobeControls keeps the camera up on the local
     // vertical when near the surface and nudges it toward north only from far away (its
@@ -1413,416 +2011,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     fitOrthoClip(cam as THREE.OrthographicCamera, { earth: cam.position.length() > 6378137 * 0.5 }, c ? contentSphere : null, controlsRef.current?.target ?? null);
   }, -0.5);
 
-  // rAF-driven eased camera tween — Canvas runs frameloop="demand", so each step must invalidate() to
-  // actually get drawn. Used by double-click-to-zoom below (previously an instant one-frame jump).
-  const cameraTweenRef = useRef<number | null>(null);
-  const animateCameraTo = useCallback((toPos: THREE.Vector3, toLookAt: THREE.Vector3, durationMs = 450, toSpan?: number) => {
-    if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current);
-    const fromPos = camera.position.clone();
-    // An orthographic view comes closer by its scale: the ground it spans goes to what perspective sees from `toPos`,
-    // linearly, as the distance does.
-    const fromSpan = orthoSpan(camera), endSpan = toSpan ?? spanAt(toPos.distanceTo(toLookAt), store.getState().fov);
-    const controls = controlsRef.current;
-    // Where the camera looks NOW: a point ON the view axis (not the pivot itself, which sits off-axis
-    // after a pan or a globe drag), at the pivot's distance. Frame 0 of the tween then reproduces the
-    // current view exactly. (It used to be the pivot, or 1 m ahead of the camera: the first frames
-    // swung the view direction, "the camera jumps at the start of the animation".)
-    const pivot = new THREE.Vector3();
-    const hasPivot = controls?.target ? !!pivot.copy(controls.target) : !!controls?.getPivotPoint?.(pivot);
-    const fromLookAt = camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),
-      hasPivot ? camera.position.distanceTo(pivot) : camera.position.distanceTo(toLookAt));
-    // lookAt() orients the roll from camera.up, which three defaults to ECEF +Y — an arbitrary
-    // heading on the ground (it read as "facing west"). Use the local up at the target; when the view
-    // is nearly vertical (up ∥ view direction, where lookAt degenerates), north instead.
-    const E = WGS84_ELLIPSOID;
-    const up = E.getPositionToNormal(toLookAt, new THREE.Vector3());
-    const view = toLookAt.clone().sub(toPos).normalize();
-    if (Math.abs(view.dot(up)) > 0.95) {
-      const c: any = {};
-      E.getPositionToCartographic(toLookAt, c);
-      up.set(-Math.sin(c.lat) * Math.cos(c.lon), -Math.sin(c.lat) * Math.sin(c.lon), Math.cos(c.lat));
-    }
-    const toUp = toLookAt.length() > 1e6 ? up : new THREE.Vector3(0, 1, 0);   // local scenes keep +Y
-    // the camera's REAL up right now, from its orientation: camera.up is only the hint lookAt() last
-    // used, and is stale after a controls switch (the roll snapped on frame 0: "wrong camera up before
-    // the transition")
-    const fromUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-    flight.active = true;                                    // coarse tiles while flying (lib/motionLod.ts)
-    const t0 = performance.now();
-    const step = () => {
-      const t = Math.min(1, (performance.now() - t0) / durationMs);
-      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease-in-out-quad
-      camera.up.copy(fromUp).lerp(toUp, eased).normalize();   // the roll eases too, no snap
-      camera.position.lerpVectors(fromPos, toPos, eased);
-      if (fromSpan) setOrthoSpan(camera, THREE.MathUtils.lerp(fromSpan, endSpan, eased));
-      const lookAt = new THREE.Vector3().lerpVectors(fromLookAt, toLookAt, eased);
-      camera.lookAt(lookAt);
-      setControlsPivot(lookAt);
-      if (t >= 1) {
-        flight.active = false;
-        // OrbitControls cached camera.up as a quaternion at construction; EnvironmentControls keeps
-        // its own `up`. Both must follow, or the next drag snaps the roll back.
-        if (controls?._quat && controls._quatInverse) { controls._quat.setFromUnitVectors(camera.up, new THREE.Vector3(0, 1, 0)); controls._quatInverse.copy(controls._quat).invert(); }
-        if (controls?.up && controls.isEnvironmentControls && !controls.isGlobeControls) controls.up.copy(camera.up);
-      }
-      invalidate();
-      cameraTweenRef.current = t < 1 ? requestAnimationFrame(step) : null;
-    };
-    cameraTweenRef.current = requestAnimationFrame(step);
-  }, [camera, invalidate, setControlsPivot]);
-  useEffect(() => () => { if (cameraTweenRef.current != null) cancelAnimationFrame(cameraTweenRef.current); flight.active = false; }, []);
-  useEffect(() => { setMotionLodInvalidate(invalidate); return () => setMotionLodInvalidate(null); }, [invalidate]);
 
-  // Double-click to re-pivot + zoom halfway toward the clicked point — mirrors CesiumViewer's own
-  // LEFT_DOUBLE_CLICK handler (same 50%-lerp-toward-the-pick behavior) for consistency between
-  // renderers, animated with an ease-in/ease-out tween instead of an instant one-frame jump. The
-  // pick follows lib/picking: the data before the ground, never a hidden or back-facing surface.
-  useEffect(() => {
-    const dom = gl.domElement;
-    function onDblClick(e: MouseEvent) {
-      const tiles = tilesRef.current;
-      if (!tiles) return;
-      const raycaster = new THREE.Raycaster();
-      applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
-      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
-      const hit = pickPoint(raycaster, tiles.group, navSceneRef.current);
-      if (!hit) return;
-      stopControlsMotion();
-      const targetPos = camera.position.clone().lerp(hit.point, 0.5);
-      animateCameraTo(targetPos, hit.point, undefined, (orthoSpan(camera) ?? 0) / 2);   // half the distance; half the span in an orthographic view
-    }
-    dom.addEventListener('dblclick', onDblClick);
-    return () => dom.removeEventListener('dblclick', onDblClick);
-  }, [gl, camera, animateCameraTo, stopControlsMotion]);
-
-  // Middle-mouse-drag to smoothly dolly in/out — a continuous alternative to the mousewheel's
-  // discrete zoom steps. Vertical drag distance maps to a fraction of the current camera-to-pivot
-  // distance moved per frame (not a fixed world-space speed), so it feels consistent whether you're
-  // orbiting a whole city or a single point-cloud sample — exactly how the wheel-zoom step already
-  // scales in these controls. The pivot is resolved ONCE, at drag-start, from the actual clicked
-  // point on the loaded tileset (raycast, like double-click-to-zoom above) rather than re-derived
-  // from controls.target every move — that's what makes it "zoom to that clicked point" instead of
-  // always the screen/orbit center. A PivotPointMesh (the exact same white-ring marker class
-  // GlobeControls/EnvironmentControls use for their own click-to-pivot indicator, deep-imported for
-  // visual consistency — see the ambient .d.ts in src/types) is shown at that point for the duration
-  // of the drag.
-  //
-  // MUST be Pointer Events, not Mouse Events: GlobeControls/EnvironmentControls install their own
-  // `pointerdown` listener on this same element and call `preventDefault()` on it unconditionally (see
-  // EnvironmentControls.js) — per the Pointer Events spec, that suppresses the browser's compatibility
-  // `mousedown`/`mousemove`/`mouseup` events entirely for that interaction, so a mousedown-based handler
-  // here would silently never fire (this was the actual "middle-click drag not working" bug — several
-  // *other* listeners on the same element don't block each other, only the mouse-event fallback does).
-  //
-  // The drag only zooms, toward the picked point, and the release moves nothing on screen:
-  // - Orbit / Trackball controls (perspective or orthographic) always look at `.target`, so it stays on the view
-  //   axis, at the last distance between the camera and the picked point. The next rotation then turns at the
-  //   radius of what was zoomed to, and a wheel step is in proportion to it.
-  // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
-  //   cursor. Nothing to set there.
-  useEffect(() => {
-    const dom = gl.domElement;
-    let dragging = false;
-    let lastY = 0;
-    const pivot = new THREE.Vector3();
-    const pivotMesh = new PivotPointMesh();
-    pivotMesh.scale.setScalar(0.25); // same scale EnvironmentControls uses for its own indicator
-    pivotMesh.raycast = () => {}; // never itself pickable
-    pivotMesh.visible = false;
-    function resolvePivot(e: PointerEvent): THREE.Vector3 {
-      const raycaster = new THREE.Raycaster();
-      applyPointsPickTolerance(raycaster, camera, dom, lastSphereCenterRef.current ?? camera.position);
-      setRayFromCamera(raycaster, pointerNdc(e, dom), camera);
-      const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current);
-      if (hit) return hit.point;
-      const controls = controlsRef.current;
-      if (controls?.target) return controls.target.clone();
-      if (controls?.getPivotPoint) { const p = new THREE.Vector3(); controls.getPivotPoint(p); return p; }
-      return camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100));
-    }
-    // While a middle drag lasts, the controls' zoom point and direction come from the pivot, not from the cursor (which
-    // moves up and down during the drag) nor from a fresh raycast (the controls drop their zoom point at every update
-    // and whenever a tile loads). Their own methods are put back on release.
-    let patched: any = null;
-    let saved: { point: any; dir: any } | null = null;
-    function steerControlsZoom(on: boolean) {
-      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; }
-      patched = null; saved = null;
-      const c = controlsRef.current;
-      if (!on || !c?.isEnvironmentControls) return;
-      patched = c;
-      saved = { point: c._updateZoomPoint, dir: c._updateZoomDirection };
-      c._updateZoomDirection = function (this: any) {
-        this.zoomDirection.subVectors(pivot, this.camera.position).normalize();
-        this.zoomDirectionSet = true;
-      };
-      c._updateZoomPoint = function (this: any) {
-        this.zoomPoint.copy(pivot);
-        this.zoomPointSet = true;
-        this._zoomPointWasSet = true;                                     // getPivotPoint() answers the pivot too
-        return true;
-      };
-    }
-    function onPointerDown(e: PointerEvent) {
-      if (e.button !== 1) return;
-      dragging = true; lastY = e.clientY;
-      pivot.copy(resolvePivot(e));
-      // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
-      // which re-aims the camera at .target: the view would jump to centre the point.)
-      if (!controlsRef.current?.target) setControlsPivot(pivot);
-      steerControlsZoom(true);
-      pivotMesh.position.copy(pivot);
-      pivotMesh.updateMatrixWorld();
-      scene.add(pivotMesh);
-      pivotMesh.visible = true;
-      invalidate();
-      e.preventDefault();
-    }
-    function onPointerMove(e: PointerEvent) {
-      if (!dragging) return;
-      const dy = e.clientY - lastY;
-      lastY = e.clientY;
-      // Globe / Environment controls: the drag feeds the controls' own zoom, the wheel's path, aimed at the point
-      // picked on button down. GlobeControls then keeps the camera's up on the globe's up as it closes in, tilts
-      // toward the Earth's centre and zooms out to the whole globe the way a wheel turn does; moving the camera
-      // ourselves along the line to the point left the horizon rolled once the point was far from the screen centre.
-      const env = controlsRef.current;
-      if (env?.isEnvironmentControls && patched === env) {
-        env.zoomDelta += dy * 0.6;                                        // drag down (+dy) zooms in (a positive delta, like a wheel turn away)
-        env.zoomPointSet = false; env.zoomDirectionSet = false;           // re-aimed at the pivot by the patch below
-        env.needsUpdate = true;
-        invalidate();
-        return;
-      }
-      const toCam = camera.position.clone().sub(pivot);
-      // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
-      const scale = Math.exp(-dy * 0.005);
-      const ortho = (camera as any).isOrthographicCamera;
-      if (!ortho && scale < 1 && toCam.length() * scale < 0.1) return;   // never through the point
-      const delta = toCam.multiplyScalar(scale - 1);                     // camera displacement
-      if (ortho) {
-        // an orthographic view zooms by its scale, not its distance: move sideways only, so the point holds its place
-        const fwd = camera.getWorldDirection(new THREE.Vector3());
-        delta.addScaledVector(fwd, -delta.dot(fwd));
-        (camera as THREE.OrthographicCamera).zoom /= scale;
-        (camera as THREE.OrthographicCamera).updateProjectionMatrix();
-      }
-      camera.position.add(delta);
-      // OrbitControls: slide the target by the same amount, so the view direction holds and the zoom
-      // converges on the CLICKED point rather than the screen centre (its own middle-drag is off, below)
-      const controls = controlsRef.current;
-      if (controls?.target) controls.target.add(delta);
-      if (controls && !('movementSpeed' in controls)) controls.update?.();   // not FlyControls (needs a delta)
-      invalidate();
-    }
-    function onPointerUp(e: PointerEvent) {
-      if (e.button !== 1 || !dragging) return;
-      dragging = false;
-      steerControlsZoom(false);
-      pivotMesh.visible = false;
-      pivotMesh.removeFromParent();
-      const c = controlsRef.current;
-      if (c?.target) {
-        const view = camera.getWorldDirection(new THREE.Vector3());
-        c.target.copy(camera.position).addScaledVector(view, Math.max(camera.position.distanceTo(pivot), 1e-3));
-        (lastPivotRef.current ??= new THREE.Vector3()).copy(c.target);
-        c.update?.();
-      }
-      invalidate();
-    }
-    dom.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    return () => {
-      dom.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      steerControlsZoom(false);
-      pivotMesh.removeFromParent();
-      pivotMesh.dispose();
-    };
-  }, [gl, camera, invalidate, scene, setControlsPivot]);
-
-  const isSplat = loadArgs?.type === 'splat';
-  // The splat plugin is registered for every tileset: it passes any glTF without Gaussian primitives on to the usual
-  // loader. It used to be on only for `type=splat` and mosaics, so an Esri splat tileset opened any other way (a
-  // ?load= link without &type=splat, a custom URL, a dataset of a mosaic opened on its own) loaded its tiles as plain
-  // glTF POINTS: black dots, no splats (CesiumJS reads KHR_gaussian_splatting whatever the type). The scene-level
-  // renderer that draws them starts for a splat or mosaic URL, a root tileset that declares the extension, or the
-  // first splat tile that arrives (splatsSeen).
-  const [splatsSeen, setSplatsSeen] = useState(false);
-  const splatsSeenRef = useRef(false);
-  useEffect(() => { splatsSeenRef.current = false; setSplatsSeen(false); }, [loadArgs?.url]);
-  const withSplats = isSplat || splatsSeen || isAggregateUrl(loadArgs?.url ?? '');
-  const isPoints = loadArgs?.type === 'pointcloud';
-  const defaultSSE = defaultSseFor(loadArgs?.type, loadArgs?.url);   // see CesiumViewer: 2 px for points
-  const errorTarget = loadArgs?.sseOverride ?? maxSSE ?? defaultSSE;
-  const autoSSE = loadArgs ? loadArgs.sseOverride ?? defaultSSE : null;
-  useEffect(() => { store.getState().setAutoSSE(autoSSE); }, [autoSSE]);
-
-  // Read fresh in onLoadContentModel below (called from 3d-tiles-renderer's own event, not a React
-  // effect) — a plain closure over `pointSize` would capture whatever value was current when
-  // TilesRendererR3F itself last remounted, not the slider's current value.
-  const pointSizeRef = useRef(pointSize);
-  pointSizeRef.current = pointSize;
-  const pointAdaptiveRef = useRef(pointAdaptive);
-  pointAdaptiveRef.current = pointAdaptive;
-  const materialMode = useViewerStore((s) => s.materialMode);
-  const xrayOpacity = useViewerStore((s) => s.xrayOpacity);
-  const pointColorMode = useViewerStore((s) => s.pointColorMode);
-  const pointColor = useViewerStore((s) => s.pointColor);
-  const pointHeightRange = useViewerStore((s) => s.pointHeightRange);
-  const materialOpts = useMemo((): MaterialOpts => ({ mode: materialMode, opacity: xrayOpacity, points: pointColorMode, color: pointColor, range: pointHeightRange, stop: tilesRef.current?.group ?? null, colorBy: colorByState }), [materialMode, xrayOpacity, pointColorMode, pointColor, pointHeightRange, pickScene, colorByState]);
-  const materialModeRef = useRef(materialOpts);
-  materialModeRef.current = materialOpts;
-  /**
-   * Point size for one tile. Fixed: `pointSize` px. Adaptive: a world-space size from the tile's
-   * geometric error — for a Potree/COPC-derived tile that is its point spacing — so coarse tiles
-   * close their gaps and fine tiles stay sharp (what the potree lab's "size from tile GE" does, and
-   * Cesium's attenuation approximates). Half the px size acts as the multiplier.
-   */
-  /**
-   * A tile's point spacing. /stream's Potree/COPC tiles say it (geometricError = spacing); a 3D Tiles
-   * point cloud's geometric error is whatever its author chose (Iconem's Angkor: many times the
-   * spacing, so every point drew as a blob). Estimate it from the tile itself (points over a disc of
-   * the geometry's bounding radius) and trust the geometric error only when it agrees.
-   */
-  const pointSpacing = (o: any, tile: any): number => {
-    const g = o.geometry;
-    const n = g?.attributes?.position?.count ?? 0;
-    if (!n) return tile.geometricError;
-    if (!g.boundingSphere) g.computeBoundingSphere();
-    const est = g.boundingSphere.radius * Math.sqrt(Math.PI / n);
-    const ge = tile.geometricError;
-    return est > 0 && ge > 4 * est ? est : ge;
-  };
-  const applyPointSize = (o: any, tile: any) => {
-    if (!o.isPoints || !o.material) return;
-    // PotreePlugin, and PointCloudEffectsPlugin in 'octree' mode, size the points per point from
-    // their active-nodes texture
-    if (tile?.internal?.nativeLeaf || o.material.uniforms?.uActiveNodes?.value) return;
-    // The material is PointCloudEffectsPlugin's PointCloudMaterial (swapped in by processTileModel
-    // before this runs): shape, min/max size, EDL and the ADD child boxes live there. Tiles outside
-    // an implicit octree (explicit tilesets, meshes' points) are sized from their tile in both modes.
-    const adaptive = pointAdaptiveRef.current && Number.isFinite(tile?.geometricError) && tile.geometricError > 0;
-    if (o.material.isPointCloudMaterial) setViewerPointSize(o.material, adaptive ? pointSpacing(o, tile) * pointSizeRef.current * 0.5 : pointSizeRef.current, adaptive);
-    else {
-      o.material.sizeAttenuation = adaptive;
-      o.material.size = adaptive ? pointSpacing(o, tile) * pointSizeRef.current * 0.5 : pointSizeRef.current;
-      o.material.needsUpdate = true;
-    }
-  };
-  /** Potree-style per-point size: adaptive on, 'octree' sizing (the default). */
-  const octreeSizing = () => { const s = store.getState(); return s.pointAdaptive && s.pointSizing === 'octree'; };
-
-  // PointCloudEffectsPlugin options, read from the store at construction (getters), for the parent
-  // renderer, every /stream child and every native Potree leaf (PotreePlugin extends the same class).
-  const effectsArgs = useMemo(() => ({
-    get pointShape() { return store.getState().pointShape; },
-    get edlStrength() { const s = store.getState(); return s.edl ? s.edlStrength : 0; },
-    get minPointSize() { return Math.min(2, store.getState().pointSize); },
-    get maxPointSize() { return THREE.MathUtils.clamp(store.getState().pointSize * 8, 12, 48); },
-    // Potree's adaptive size; the px slider scales the spacing, as it does PotreePlugin's (pointScale = px / 2)
-    get adaptivePointSize() { return octreeSizing(); },
-    get pointScale() { return store.getState().pointSize / 2; },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
-  const applyEffects = useCallback(() => {
-    const tiles = tilesRef.current as any;
-    if (!tiles) return;
-    const s = store.getState();
-    const apply = (p: any) => {
-      if (!p) return;
-      p.pointShape = s.pointShape;
-      p.edlStrength = s.edl ? s.edlStrength : 0;
-      p.minPointSize = Math.min(2, s.pointSize);
-      p.maxPointSize = THREE.MathUtils.clamp(s.pointSize * 8, 12, 48);
-      // PotreePlugin (native leaves) extends the same class and always sizes per point: the size mode is for 3D Tiles
-      if (p.name === 'POINT_CLOUD_EFFECTS_PLUGIN') { p.adaptivePointSize = octreeSizing(); p.pointScale = s.pointSize / 2; }
-    };
-    apply(tiles.getPluginByName?.('POINT_CLOUD_EFFECTS_PLUGIN'));
-    tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachEffects(apply);
-    invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invalidate]);
-  const pointShape = useViewerStore((s) => s.pointShape);
-  const edl = useViewerStore((s) => s.edl);
-  const edlStrength = useViewerStore((s) => s.edlStrength);
-  useEffect(() => { applyEffects(); }, [pointShape, edl, edlStrength, pointSize, pointAdaptive, pointSizing, loadArgs, applyEffects]);
-
-  // ONE args object for the plugin's lifetime. <TilesPlugin> re-instantiates its plugin whenever
-  // `args` changes (a shallow compare), and an inline literal with a fresh arrow function did that on
-  // EVERY Scene render: a terrain, point-size or controls change disposed the Potree child renderers,
-  // and the new plugin never re-claims already-parsed leaves ("switching terrain / changing point
-  // size / switching controls disables the Potree tileset" with native leaves on).
-  const gltfArgs = useMemo(() => ({ dracoLoader, ktxLoader, meshoptDecoder: MeshoptDecoder }), [ktxLoader]);
-  const gltfArgsRef = useRef(gltfArgs);
-  gltfArgsRef.current = gltfArgs;
-  const nativeRef = useRef(native);
-  nativeRef.current = native;
-  const nativeArgs = useMemo(() => ({
-    // read at construction: a renderer remount (new URL) picks up the checkbox's current state
-    get mode() { return nativeRef.current ? 'native' : 'stream'; },
-    pointScale: pointSizeRef.current / 2,
-    // a /stream child renderer gets the same plugin set as the parent's own /stream leaves
-    createStreamPlugins: () => [
-      new ImplicitTilingPlugin(),
-      new (GLTFExtensionsPlugin as any)(gltfArgsRef.current),
-      new (PointCloudEffectsPlugin as any)({ ...effectsArgs }),
-      new AddRefinePointSizePlugin(),
-    ],
-    effectOptions: () => ({ ...effectsArgs }),
-    // every child renderer (native and /stream) drops the downloads the camera left behind
-    extraPlugins: () => [new StaleLoadAbortPlugin()],
-    // a child's model is treated like one of the parent's own: pickable, styled, sized
-    onChildModel: (sc: THREE.Object3D, leaf: any, childTile: any) => {
-      buildBoundsTrees(sc);
-      setContentRenderOrder(sc);
-      styleDatasetModel(sc, leaf, datasetStyleRef.current);
-      sc.traverse((o: any) => { applyPointSize(o, childTile); applyMaterialMode(o, materialModeRef.current); });
-      if (store.getState().pointColorMode === 'height' && !store.getState().pointHeightRange) fitPointHeightsRef.current();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
-  // Mosaic dataset roots load only once they span this many pixels (lib/footprintGate.ts)
-  // (a picker-hidden dataset is masked too: no loading, its tiles leave the cache)
-  const gateArgs = useMemo(() => ({ minPixels: 24, idOf: threeTileId, isHidden: (id: string) => !!datasetStyleRef.current?.hidden.has(id) }), []);
-  // the checkbox flips the variant in place (both stay mounted; see lib/nativeLeaves.ts)
-  useEffect(() => {
-    const plugin = (tilesRef.current as any)?.getPluginByName?.('NATIVE_LEAVES_PLUGIN');
-    if (plugin) plugin.mode = native ? 'native' : 'stream';
-    invalidate();
-  }, [native, invalidate]);
-  // The scene-level splat renderer (Gaussian Splat Lite): one for the scene, alive while a splat tileset is loaded.
-  // Without it the tiles load and nothing is drawn. `onDirty` asks for a frame, since the canvas renders on demand
-  // (a sort finishing in its worker changes the image without any React state changing).
-  useEffect(() => {
-    if (!withSplats) return;
-    // blurAmount 0.3 with no pre-blur is the antialiased look the Spark-based plugin drew with (and the legacy page
-    // sets the same); Gaussian Splat Lite's own defaults are the other way round.
-    const splats = new GaussianSplatRenderer({ renderer: gl as any, onDirty: () => invalidate(), maxStdDev: Math.sqrt(8), blurAmount: 0.3, preBlurAmount: 0, focalAdjustment: 2 });
-    scene.add(splats);
-    invalidate();
-    return () => { scene.remove(splats); splats.dispose(); invalidate(); };
-  }, [withSplats, gl, scene, invalidate]);
-
-  // Point size was only ever (re)applied by the rAF-throttled effect below, which fires on slider drag
-  // or on the INITIAL loadArgs change — but tiles for a large point cloud keep streaming in well after
-  // that first effect run finds nothing yet to restyle (`tiles.group` is still empty at that instant).
-  // Every subsequently-loaded tile then rendered at three.js's PointsMaterial default size until the
-  // user nudged the slider by hand. Apply it per newly-loaded tile too, not just on slider changes.
-  const onLoadContentModel = useCallback((e: any) => {
-    buildBoundsTrees(e.scene);
-    setContentRenderOrder(e.scene);
-    // first, so that a dataset's tint and the material modes act on the material that is drawn
-    e.scene.traverse(unlitBakedTexture);
-    styleDatasetModel(e.scene, e.tile, datasetStyleRef.current);
-    // a Gaussian splat in a tileset not typed `splat` (a ?load= link, a custom URL): start the splat renderer
-    if (!splatsSeenRef.current) e.scene.traverse((o: any) => { if (o.name === 'GaussianSplatTileMesh') { splatsSeenRef.current = true; setSplatsSeen(true); } });
-    e.scene.traverse((o: any) => { applyPointSize(o, e.tile); applyMaterialMode(o, materialModeRef.current); });   // any points, whatever the preset's type
-    if (store.getState().pointColorMode === 'height' && !store.getState().pointHeightRange) fitPointHeightsRef.current();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Canvas runs frameloop="demand" (see below) — controls/TilesRenderer/CameraTransition all invalidate()
   // themselves on their own 'change'/'needs-update' events, but a bare controls/plugin remount (switching
@@ -1947,65 +2136,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   }, [controlMode, camera, fov, invalidate, levelFly, verticalAt]);
   useEffect(() => { if (controlSetting === 'auto') invalidate(); }, [controlSetting, invalidate]);
 
-  // rAF-throttled: the point-size slider's onValueChange fires on every drag tick (dozens of times a
-  // second), and traversing the WHOLE tiles group to restyle every Points mesh is not free for a large
-  // cloud with many loaded tiles — doing that traversal synchronously on every single tick is exactly
-  // why dragging this slider specifically felt slow with 3DTRJS open (Cesium's point-size path is a
-  // single shared style set, not a per-mesh JS traversal, so it doesn't have this cost). Collapse any
-  // number of rapid pointSize changes into at most one traversal per animation frame.
-  // Material mode: every loaded model, the native children included, then redraw.
-  const lastPointColorMode = useRef(materialOpts.points);
-  useEffect(() => {
-    const tiles = tilesRef.current;
-    if (!tiles) return;
-    // picking intensity again fits its range over what is loaded now
-    if (materialOpts.points !== lastPointColorMode.current && isColorBy(materialOpts.points)) {
-      const pts: THREE.Object3D[] = [];
-      tiles.forEachLoadedModel((sc: THREE.Object3D) => sc.traverse((o: any) => { if (o.isPoints) pts.push(o); }));
-      fitColorByRange(materialOpts.colorBy, materialOpts.points, pts);
-    }
-    lastPointColorMode.current = materialOpts.points;
-    tiles.forEachLoadedModel((sc: THREE.Object3D) => sc.traverse((o: any) => applyMaterialMode(o, materialOpts)));
-    (tiles as any).getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachChildModel((sc: THREE.Object3D) => sc.traverse((o: any) => applyMaterialMode(o, materialOpts)));
-    invalidate();
-  }, [materialOpts, loadArgs, invalidate]);
-  // Colour by height: the range comes from what is loaded, when asked (the sidebar's Fit), when the mode
-  // is picked with no range yet, and from the first tiles that arrive if nothing was loaded by then.
-  const fitPointHeights = useCallback(() => {
-    const tiles = tilesRef.current as any;
-    if (!tiles) return false;
-    const pts: THREE.Object3D[] = [];
-    const add = (sc: THREE.Object3D) => sc.traverse((o: any) => { if (o.isPoints) pts.push(o); });
-    tiles.forEachLoadedModel(add);
-    tiles.getPluginByName?.('NATIVE_LEAVES_PLUGIN')?.forEachChildModel(add);
-    const range = fitHeightRange(pts, tiles.group);
-    if (range) store.getState().setPointHeightRange(range);
-    return !!range;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const fitPointHeightsRef = useRef(fitPointHeights);
-  fitPointHeightsRef.current = fitPointHeights;
-  useEffect(() => { if (pointColorMode === 'height' && !pointHeightRange) fitPointHeights(); }, [pointColorMode, pointHeightRange, loadArgs, fitPointHeights]);
-
-  const pointSizeRaf = useRef<number | null>(null);
-  useEffect(() => {
-    if (isSplat) return;
-    if (pointSizeRaf.current != null) cancelAnimationFrame(pointSizeRaf.current);
-    pointSizeRaf.current = requestAnimationFrame(() => {
-      pointSizeRaf.current = null;
-      const tiles = tilesRef.current;
-      if (!tiles) return;
-      tiles.forEachLoadedModel((sc: THREE.Object3D, tile: any) => sc.traverse((o: any) => applyPointSize(o, tile)));
-      const nativePlugin = (tiles as any).getPluginByName?.('NATIVE_LEAVES_PLUGIN');
-      if (nativePlugin) {
-        nativePlugin.pointScale = pointSize / 2;
-        nativePlugin.forEachChildModel((sc: THREE.Object3D, _leaf: any, ct: any) => sc.traverse((o: any) => applyPointSize(o, ct)));
-      }
-      invalidate();
-    });
-    return () => { if (pointSizeRaf.current != null) cancelAnimationFrame(pointSizeRaf.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pointSize, pointAdaptive, pointSizing, loadArgs, isSplat, invalidate]);
 
   /**
    * Snap the loaded scene to the ground (the "Snap to ground" button, and the auto mode's re-snaps): ONE Z offset for
@@ -2422,15 +2552,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     },
     setCameraPose(pose) { setPendingPose(pose); },
     setDatasetMarkers(list) { setMarkers(list); },
-    setDatasetStyle(style) {
-      datasetStyleRef.current = style;
-      tilesRef.current?.forEachLoadedModel((sc: THREE.Object3D, tile: any) => styleDatasetModel(sc, tile, style));
-      // native Potree leaves: their points live in child renderers, styled per model as they load —
-      // a model that arrived while its dataset was hidden must be re-shown too
-      const nativePlugin = (tilesRef.current as any)?.getPluginByName?.('NATIVE_LEAVES_PLUGIN');
-      nativePlugin?.forEachChildModel((sc: THREE.Object3D, leaf: any) => styleDatasetModel(sc, leaf, style));
-      invalidate();
-    },
+    setDatasetStyle,
     snapToGround() { return snapToGroundInternal(); },
     flyToSphere(lon, lat, height, radius) { flyToSphereInternal(lon, lat, height, radius); },
     datasetsInView(list, minFraction) {
@@ -2622,11 +2744,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           // and KTX2 workers, so 5 at a time left them idle: Bing 3D drew its view in 60 s, 50 of them a backlog of
           // ~110 decoded tiles draining at 3 a second. 16 for meshes; points and splats parse on the main thread
           // and keep 5.
-          ref={(t: any) => {
-            (tilesRef as React.MutableRefObject<any>).current = t;
-            if (t?.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
-            if (t?.parseQueue) t.parseQueue.maxJobs = loadArgs?.type === 'mesh' ? 16 : 5;
-          }}
+          ref={content.setTiles}
           url={tilesUrl}
           errorTarget={errorTarget}
           // 3d-tiles-renderer's default also loads every sibling of a used tile, in or out of view: a tree whose
@@ -2651,9 +2769,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
               camera.updateMatrixWorld();
               if (was.pivot) { lastPivotRef.current = was.pivot; resyncControls(); }
             } else if (!loadArgs?.skipAutoFrame) frameToTileset(tilesRef.current, true);
-            // a splat tileset says so in its root (Esri: 3DTILES_content_gltf lists KHR_gaussian_splatting)
-            const gltfExt = (tilesRef.current as any)?.rootTileset?.extensions?.['3DTILES_content_gltf'];
-            if ([...(gltfExt?.extensionsUsed ?? []), ...(gltfExt?.extensionsRequired ?? [])].some((x: string) => /^KHR_gaussian_splatting/.test(x))) { splatsSeenRef.current = true; setSplatsSeen(true); }
+            content.onRoot();
             const fly = pendingFlyToRef.current;
             pendingFlyToRef.current = null;
             if (fly && loadArgs?.skipAutoFrame) {
@@ -2680,31 +2796,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
             store.getState().setStatus('Load failed.');
           }}
         >
-          {/* 3D Tiles 1.1 implicit tiling (OCTREE/QUADTREE `.subtree` expansion) — unlike Cesium, 3DTRJS
-              has no built-in support for `implicitTiling` root nodes; without this plugin a tileset that
-              streams with tiling=implicit (COPC/Potree's default, and any 3D Tiles 1.1 source that ships
-              implicit roots) never expands past the root tile. Plug-and-play, no options, and a no-op on
-              explicit tilesets (only triggers on nodes that actually carry `implicitTiling`). */}
-          <TilesPlugin plugin={ImplicitTilingPlugin as any} />
-          {/* a root URL ending in .3tz is read from the archive itself; any other URL is left alone */}
-          <TilesPlugin plugin={Tiles3tzPlugin as any} />
-          {isGoogleData && <TilesPlugin plugin={GoogleCloudAuthPlugin as any} args={{ apiToken: GOOGLE_MAPS_API_KEY, autoRefreshToken: true } as any} />}
-          <TilesPlugin plugin={GLTFExtensionsPlugin as any} args={gltfArgs as any} />
-          <TilesPlugin plugin={DracoPntsPlugin as any} />
-          {/* point sprites: shape, min/max size, EDL — the same plugin the potree lab and the native
-              Potree leaves use, so one sidebar block drives all of them */}
-          {!isSplat && <TilesPlugin plugin={PointCloudEffectsPlugin as any} args={effectsArgs as any} />}
-          <TilesPlugin plugin={AddRefinePointSizePlugin as any} />
-          {/* mosaics: a dataset root loads once it is big enough on screen; downloads the camera left
-              behind are dropped (lib/footprintGate.ts, lib/staleLoads.ts). No motion LOD here: the
-              data keeps its own level of detail while the camera moves (lib/motionLod.ts is for the
-              globe renderers) */}
-          <TilesPlugin plugin={FootprintGatePlugin as any} args={gateArgs as any} />
-          <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
-          <TilesPlugin plugin={NativeLeavesPlugin as any} args={nativeArgs as any} />
-          <TilesPlugin plugin={GaussianSplatPlugin as any} />
-          {debugMode === 'tiles' && <TilesPlugin plugin={DebugTilesPlugin as any} displayBoxBounds colorMode={7} />}
-          {(debugMode === 'cells' || debugMode === 'cells-only') && <MosaicOutlines url={loadArgs.url} tilesRef={tilesRef} cellsOnly={debugMode === 'cells-only'} />}
+          <ContentPlugins url={loadArgs.url} tilesRef={tilesRef} {...content.plugins} />
           {/* enableDoubleTapZoom off: the controls' own double-click zoom raced our animated one
               (it starts on pointerup, ours on dblclick: a jump, then the tween) */}
           {controlMode === 'globe' && <GlobeControls ref={controlsRef} scene={navScene ?? undefined} ellipsoid={WGS84_ELLIPSOID} ellipsoidFrame={WORLD_FRAME as any} enableDamping dampingFactor={0.05} minDistance={minDist} cameraRadius={camRadius} adjustHeight={adjustHeight} enableDoubleTapZoom={false} />}
@@ -2779,48 +2871,93 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
 // ProjectedSurface; NASA-AMMOS/3DTilesRendererJS#1728, demo #1735): the basemap imagery (GeneratedSurfacePlugin) and
 // the raster terrains (TerrariumMeshPlugin) take `projection: 'EPSG:3857'`. Their plane is the projection's
 // normalized square, one unit for the whole world; its group is scaled here to Web Mercator metres (2πR a side).
-// Content tilesets are not reprojected by the library (#1704, the MapProjectionPlugin example, is still open), so the
-// loaded tileset is placed as a rigid block: its own east/north/up frame at its centre onto the map's x/y/z, at the
-// Mercator scale of its latitude (sec φ, the same both ways and vertically, so it is undistorted and sits where the
-// map puts its lon/lat). Exact for a site, increasingly off for a dataset hundreds of km wide; a mosaic is drawn as
-// one block too. Snap to ground, markers, crop and the other globe tools are not wired on the flat map.
-const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: StartView }>(function FlatMapScene({ loadArgs, start }, ref) {
+// Content tilesets are unrolled onto it tile by tile (lib/mapProjection.ts, after #1704); one with no place on Earth
+// stands as a block at the Local Frame. Content, markers, flights, double-click and middle-drag are the globe's own
+// code (useTilesContent, useSceneNavigation). Not here: snap to ground (a mosaic's, done by the server, is), the crop
+// and transform gizmos, World Terrain and Google 3D, the control schemes; the side panel says so.
+
+// The flat map's terrain keeps a tile cache of its own, as the globe's does (GLOBE_LRU_CACHE): planar terrain tiles
+// hold their elevation grid and their imagery, about 4 MB each.
+const FLAT_LRU_CACHE = new tilesCore.LRUCache();
+FLAT_LRU_CACHE.unloadPriorityCallback = (tilesCore as any).DEFAULT_LRU_CACHE.unloadPriorityCallback;
+FLAT_LRU_CACHE.minBytesSize = 0.25 * TILE_CACHE_BYTES;
+FLAT_LRU_CACHE.maxBytesSize = 0.4 * TILE_CACHE_BYTES;
+
+/**
+ * Terrain heights on the flat map, at the Mercator scale of their own latitude (sec φ), as the data's are: with one
+ * scale for the whole map, only the place it was taken from had its hills at their height. The plane's unit normals,
+ * along which the heights are added, take that scale as their length.
+ */
+class MercatorTerrainPlugin extends TerrariumFallbackPlugin {
+  constructor(options: any) { super({ ...options, projection: 'EPSG:3857', heightScale: 1 / MERC_SIDE }); }
+  _createTerrainMesh(tile: any, subview: any) {
+    const mesh = super._createTerrainMesh(tile, subview);
+    const { position, normal } = mesh.geometry.attributes;
+    for (let i = 0; i < position.count; i++) normal.setZ(i, mercScaleAt((position.getY(i) + mesh.position.y) * MERC_SIDE));
+    const m = mesh.material, unit = m.onBeforeCompile;
+    m.onBeforeCompile = (shader: any) => { unit(shader); shader.vertexShader = shader.vertexShader.replace('normalize( normal ) * (', 'normal * ('); };
+    m.customProgramCacheKey = () => 'mercator-terrain';
+    return mesh;
+  }
+  createBoundingVolume(...args: any[]) {
+    const bv = super.createBoundingVolume(...args), b = bv.box;
+    const k = mercScaleAt((Math.abs(b[1]) + b[7]) * MERC_SIDE);
+    b[2] *= k; b[11] *= k;
+    return bv;
+  }
+  _updateBoundingVolume(tile: any) {
+    const b = tile.boundingVolume.box, own = this._heightScale;
+    let min = Infinity, max = -Infinity;
+    for (const k of [mercScaleAt((Math.abs(b[1]) + b[7]) * MERC_SIDE), mercScaleAt(Math.max(Math.abs(b[1]) - b[7], 0) * MERC_SIDE)]) {
+      this._heightScale = own * k;
+      super._updateBoundingVolume(tile);
+      min = Math.min(min, b[2] - b[11]); max = Math.max(max, b[2] + b[11]);
+    }
+    this._heightScale = own;
+    b[2] = (min + max) / 2; b[11] = (max - min) / 2;
+    if (tile.engineData?.boundingVolume) tile.engineData.boundingVolume.setObbData(b, tile.engineData.transform);
+  }
+}
+
+const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipChannel; start: StartView }>(function FlatMapScene({ loadArgs, tooltip, start }, ref) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
+  const store = useViewerStore;
   const basemap = useViewerStore((s) => s.basemap);
   const terrainMode = useViewerStore((s) => s.terrainMode);
   const globeVisible = useViewerStore((s) => s.globeVisible);
-  const maxSSE = useViewerStore((s) => s.maxSSE);
+  const terrainBehind = useViewerStore((s) => s.terrainBehind);
+  const imageAdjusting = useViewerStore((s) => !isIdentityAdjust(s.imageAdjust));
   const raster = globeVisible ? snapRasterFor(resolveTerrainMode(terrainMode, '3dtrjs')) : null;
   const tilesRef = useRef<TilesRendererImpl | null>(null);
   const baseRef = useRef<TilesRendererImpl | null>(null);
   const controlsRef = useRef<any>(null);
   const [navScene, setNavScene] = useState<THREE.Group | null>(null);
-  // Mercator metres per metre where the data is: terrain heights are scaled by it too, so hills match the data
-  const kRef = useRef(start ? 1 / Math.cos(start.view.lat) : 1);
+  const navSceneRef = useRef<THREE.Object3D | null>(null);
+  navSceneRef.current = navScene;
+  const [pickScene, setPickScene] = useState<THREE.Object3D | null>(null);
   const ortho = useViewerStore((s) => s.ortho);
   const fov = useViewerStore((s) => s.fov);
   const probe = useMemo(() => new THREE.Vector3(), []);
   const startRef = useRef(start);                                 // the globe's view, until it is applied
   const viewSetRef = useRef(!!start);                             // the camera has a place of its own: leave it there
-  const sphereRef = useRef<THREE.Sphere | null>(null);
-  const ktxLoader = useMemo(() => {
-    const loader = new KTX2Loader();
-    loader.setTranscoderPath(KTX2_TRANSCODER_PATH);
-    loader.setWorkerLimit(DECODE_WORKERS);
-    loader.detectSupport(gl);
-    return loader;
-  }, [gl]);
-  const gltfArgs = useMemo(() => ({ dracoLoader, ktxLoader, meshoptDecoder: MeshoptDecoder }), [ktxLoader]);
+  const sphereRef = useRef<THREE.Sphere | null>(null);            // the data's bounds on the map
+  const lastSphereCenterRef = useRef<THREE.Vector3 | null>(null);
+  const [small, setSmall] = useState(false);                      // under 20 m, as on the globe: see adjustHeight there
+  const { setControlsPivot, stopControlsMotion, animateCameraTo } = useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef, flat: true });
+  const content = useTilesContent({ loadArgs, tilesRef, pickScene, flat: true });
+  const { markers, setMarkers } = content;
+  const clearDepthHook = useMemo(makeClearDepthHook, []);
+  useEffect(() => () => { clearDepthHook.geometry.dispose(); (clearDepthHook.material as THREE.Material).dispose(); }, [clearDepthHook]);
+  useEffect(() => { invalidate(); }, [terrainBehind, content.errorTarget, invalidate]);
 
   const [baseArgs, baseExtra] = useMemo(() => {
     const [overlay = null, ...rest] = makeBasemapOverlays(basemap);
     const extra = rest.length ? { renderer: gl, overlays: rest } : null;
     if (raster) {
       const src = RASTER_TERRAINS[raster];
-      return [{ url: src.url, maxZoom: src.maxZoom, terrainId: raster, tileDimension: src.tileSize, overlay, applyOverlayTexture: !!overlay, unlit: true,
-        projection: 'EPSG:3857', heightScale: kRef.current / MERC_SIDE, useRecommendedSettings: false }, extra];
+      return [{ url: src.url, maxZoom: src.maxZoom, terrainId: raster, tileDimension: src.tileSize, overlay, applyOverlayTexture: !!overlay, unlit: true, useRecommendedSettings: false }, extra];
     }
     return [overlay ? { overlay, projection: 'EPSG:3857', applyOverlayTexture: true, useRecommendedSettings: false } : null, extra];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2832,70 +2969,88 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
     t.group.scale.setScalar(MERC_SIDE);
     scaleOrthoError(t);
     t.group.updateMatrixWorld(true);
-    // A planar terrain tile keeps its elevation grid and its imagery: the default 0.4 GB cache was full at ~100 tiles
-    // and refused the finer levels, so the map stayed at zoom 6 under a camera 2 km up. The data renderer's budget.
-    if (t.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
+    // its own queue and cache (see GLOBE_PARSE_QUEUE): sharing the data's, a cloud's first tile waited behind ~120 of
+    // the ground's, half a minute
+    t.parseQueue = GLOBE_PARSE_QUEUE;
+    t.lruCache = FLAT_LRU_CACHE;
   }, []);
 
-  const setPivot = useCallback((p: THREE.Vector3) => {
-    const c = controlsRef.current;
-    if (!c) return;
-    c.resetState?.();                                             // no drag or zoom in flight survives a jump
-    c.zoomDelta = 0; c.zoomDirectionSet = false; c.zoomPointSet = false;
-    c.pivotPoint?.copy(p);
-    c.zoomPoint?.copy(p);
-  }, []);
-
-  /** Look at the placed tileset from the south, 30° above the horizon. */
-  const frame = useCallback(() => {
-    const s = sphereRef.current;
-    if (!s) return;
-    const r = Math.max(s.radius, 1);
-    const pos = s.center.clone().add(new THREE.Vector3(0, -2.2 * r, 1.4 * r));
-    camera.up.set(0, 0, 1);
-    camera.position.copy(pos);
-    camera.lookAt(s.center);
-    setOrthoScale(camera, pos.distanceTo(s.center), useViewerStore.getState().fov);
-    camera.updateMatrixWorld();
-    setPivot(s.center);
-    viewSetRef.current = true;
-    invalidate();
-  }, [camera, invalidate, setPivot]);
-
-  /** Put the data on the map: its ENU frame at its centre → map x/y/z at Mercator scale (see above). */
+  /** Put the data on the map: each tile is there already (MapProjectionPlugin), a local scene goes to the Local Frame. */
   const place = useCallback(() => {
     const tiles = tilesRef.current;
     if (!tiles) return;
-    const local = new THREE.Sphere();
-    if (!(tiles as any).getBoundingSphere(local)) return;
-    const lf = useViewerStore.getState().localFrame;
-    const D = THREE.MathUtils.DEG2RAD;
-    let lat: number, lon: number, h: number;
-    const toEnu = new THREE.Matrix4();
-    if (local.center.length() > 1e6) {
-      const c: any = {};
-      WGS84_ELLIPSOID.getPositionToCartographic(local.center, c);
-      lat = c.lat; lon = c.lon; h = c.height;
-      const enu = new THREE.Matrix4();
-      WGS84_ELLIPSOID.getEastNorthUpFrame(lat, lon, h, enu);   // ENU → ECEF at the centre
-      toEnu.copy(enu).invert();
+    const sphere = new THREE.Sphere();
+    if (!(tiles as any).getBoundingSphere(sphere)) return;
+    const { group } = tiles, lf = store.getState().localFrame;
+    const projected = !!(tiles as any).getPluginByName('MAP_PROJECTION_PLUGIN')?.active;
+    let k: number;
+    if (projected) {
+      k = mercScaleAt(sphere.center.y);
+      group.matrix.makeTranslation(0, 0, lf.zOffset * k);
     } else {
-      lat = lf.lat * D; lon = lf.lon * D; h = lf.alt;          // a local tileset: its own frame is already E/N/U
+      // its own frame is east, north, up already; the Mercator scale makes it as large as the map is there
+      const at = toMap(lf.lon * THREE.MathUtils.DEG2RAD, lf.lat * THREE.MathUtils.DEG2RAD, lf.alt + lf.zOffset, new THREE.Vector3());
+      k = mercScaleAt(at.y);
+      group.matrix.makeScale(k, k, k).setPosition(at);
     }
-    const k = 1 / Math.cos(lat);
-    const [x, y] = mercXY(lon, lat);
-    const m = new THREE.Matrix4().makeTranslation(x, y, (h + lf.zOffset) * k)
-      .multiply(new THREE.Matrix4().makeScale(k, k, k))
-      .multiply(toEnu);
-    tiles.group.matrixAutoUpdate = false;
-    tiles.group.matrix.copy(m);
-    tiles.group.updateMatrixWorld(true);
-    kRef.current = k;
-    const base: any = baseRef.current;
-    const plugin: any = base?.getPluginByName?.('TERRARIUM_MESH_PLUGIN') ?? base?.getPluginByName?.('TERRAIN_RGB_MESH_PLUGIN');
-    if (plugin) plugin.heightScale = k / MERC_SIDE;
-    sphereRef.current = local.clone().applyMatrix4(tiles.group.matrixWorld);
-  }, []);
+    group.matrixAutoUpdate = false;
+    group.userData.map = projected;                               // what the group holds: map metres, or the scene's own
+    group.userData.scale = projected ? 1 : k;
+    group.updateMatrixWorld(true);
+    sphereRef.current = sphere.applyMatrix4(group.matrixWorld);
+    lastSphereCenterRef.current = sphere.center.clone();
+    setSmall(sphere.radius < 20);
+    const c = controlsRef.current;
+    if (c) { c.minDistance = THREE.MathUtils.clamp(sphere.radius / 20, 0.005, 0.2); c.cameraRadius = THREE.MathUtils.clamp(sphere.radius / 4, 0.01, 2); }
+    setPickScene(group);
+    invalidate();
+  }, [invalidate, store]);
+
+  /** The whole map from above, north up. */
+  const wholeMap = useCallback((cam: THREE.Camera) => {
+    cam.position.set(0, 0, MERC_SIDE * 0.9);
+    cam.quaternion.identity();
+    cam.up.set(0, 0, 1);
+    setOrthoScale(cam, MERC_SIDE * 0.9, store.getState().fov);
+    cam.updateMatrixWorld();
+    setControlsPivot(new THREE.Vector3(), true);
+  }, [setControlsPivot, store]);
+
+  /** Look at the data as the globe does: from the south, 35° above the horizon; a worldwide set is the whole map. */
+  const frame = useCallback(() => {
+    place();
+    const s = sphereRef.current;
+    if (!s) return;
+    stopControlsMotion();
+    viewSetRef.current = true;
+    invalidate();
+    if (s.radius > MERC_SIDE / 4) { wholeMap(camera); return; }
+    const fovDeg = store.getState().fov, dist = (Math.max(s.radius, 0.01) / Math.sin(THREE.MathUtils.degToRad(fovDeg) / 2)) * 1.5, pitch = THREE.MathUtils.degToRad(35);
+    camera.up.set(0, 0, 1);
+    camera.position.copy(s.center).add(probe.set(0, -Math.cos(pitch) * dist, Math.sin(pitch) * dist));
+    camera.lookAt(s.center);
+    setOrthoScale(camera, dist, fovDeg);
+    camera.updateMatrixWorld();
+    setControlsPivot(s.center, true);
+  }, [camera, invalidate, place, probe, setControlsPivot, stopControlsMotion, store, wholeMap]);
+
+  // A local scene with no height of its own stands on the terrain at its anchor, or the terrain hides it. (The globe
+  // measures it against the ground; here it is its origin that is put there.)
+  const raise = useCallback(async () => {
+    const tiles = tilesRef.current, st = store.getState(), { lon, lat, zOffset, alt } = st.localFrame;
+    if (!tiles || tiles.group.userData.map || !raster || zOffset !== 0 || alt !== 0 || st.zOffsetAutoByUser === false) return;
+    const h = await sampleRasterTerrain(raster, lon, lat);
+    const now = store.getState().localFrame;
+    if (h == null || !Number.isFinite(h) || tilesRef.current !== tiles || now.lon !== lon || now.lat !== lat || now.zOffset !== 0) return;
+    st.setLocalFrame({ zOffset: +h.toFixed(2) });
+    const before = sphereRef.current?.center.clone();
+    place();
+    if (!before) return;
+    const up = probe.subVectors(sphereRef.current!.center, before);   // the view rises with it
+    camera.position.add(up);
+    camera.updateMatrixWorld();
+    setControlsPivot(sphereRef.current!.center, true);
+  }, [camera, place, probe, raster, setControlsPivot, store]);
 
   useEffect(() => {
     const c = controlsRef.current;
@@ -2908,6 +3063,24 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
     c.maxDistance = 2 * MERC_SIDE;                                // zooming out stops with the map still in view
     c.minZoom = 1 / MERC_SIDE;
     camera.up.set(0, 0, 1);
+    installFilteredRaycast(c, () => tilesRef.current?.group ?? null, () => navSceneRef.current);   // the globe's picking rule
+    // The controls keep the camera above what is under it. Not above a coarse tile that stands in for the ground until
+    // its children load: the zoom 1 tile is 270 m up at a seaside, and the camera stayed there, off the dataset. (On
+    // the globe such a tile cuts under the surface.)
+    if (!c.__settledGround) {
+      const below = c._getPointBelowCamera.bind(c);
+      c.__settledGround = true;
+      c._getPointBelowCamera = (...args: any[]) => {
+        const hit = below(...args), base = baseRef.current;
+        if (!hit?.onTerrain || !base) return hit;
+        for (const tile of base.visibleTiles as Set<any>) {
+          let o = hit.object;
+          while (o && o !== tile.engineData.scene) o = o.parent;
+          if (o) return tile.children.length && tile.traversal.error > base.errorTarget ? null : hit;
+        }
+        return hit;
+      };
+    }
     invalidate();
   }, [camera, invalidate, navScene]);
 
@@ -2916,25 +3089,18 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
     invalidate();
   }, [fov, camera, invalidate]);
 
-  // The globe's view, or the whole map from above, north up, when there is neither that nor data: once, on the first
-  // frame with the camera and the controls in place, before the controls' update (-1).
+  // The globe's view, or the whole map from above when there is neither that nor data: once, on the first frame with
+  // the camera and the controls in place, before the controls' update (-1).
   useFrame(({ camera: cam }) => {
     const s = startRef.current;
     if ((!s && viewSetRef.current) || cam !== camera || !controlsRef.current || !!(cam as any).isOrthographicCamera !== ortho) return;
     startRef.current = null;
     viewSetRef.current = true;
-    if (s) {
-      setPivot(applyOnMap(s.view, cam, kRef.current));
-      // the controls tilt no closer than 9° to the horizon: a shallower view (Orbit allows them) keeps its own tilt
-      const tilt = Math.acos(THREE.MathUtils.clamp(-cam.getWorldDirection(probe).z, -1, 1));
-      controlsRef.current.maxAltitude = THREE.MathUtils.clamp(tilt + 1e-3, 0.45 * Math.PI, Math.PI / 2);
-      return;
-    }
-    cam.position.set(0, 0, MERC_SIDE * 0.9);
-    cam.quaternion.identity();
-    setOrthoScale(cam, MERC_SIDE * 0.9, fov);
-    cam.updateMatrixWorld();
-    setPivot(new THREE.Vector3());
+    if (!s) { wholeMap(cam); return; }
+    setControlsPivot(applyOnMap(s.view, cam), true);
+    // the controls tilt no closer than 9° to the horizon: a shallower view (Orbit allows them) keeps its own tilt
+    const tilt = Math.acos(THREE.MathUtils.clamp(-cam.getWorldDirection(probe).z, -1, 1));
+    controlsRef.current.maxAltitude = THREE.MathUtils.clamp(tilt + 1e-3, 0.45 * Math.PI, Math.PI / 2);
   }, -2);
 
   // Clip planes. EnvironmentControls never sets them (GlobeControls does, from the globe's horizon), so the flat map
@@ -2944,12 +3110,12 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
   // so that range costs no precision); for an orthographic camera see lib/orthoClip.ts.
   const fitClip = useCallback((cam: THREE.Camera) => {
     if ((cam as THREE.OrthographicCamera).isOrthographicCamera) {
-      fitOrthoClip(cam as THREE.OrthographicCamera, { map: { side: MERC_SIDE, scale: kRef.current } }, sphereRef.current, null);
+      fitOrthoClip(cam as THREE.OrthographicCamera, { map: { side: MERC_SIDE } }, sphereRef.current, null);
       return;
     }
     const p = cam as THREE.PerspectiveCamera;
     const pivot = controlsRef.current?.getPivotPoint?.(probe) ? probe.distanceTo(p.position) : Infinity;
-    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, 0.02, 1000);
+    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, 0.002, 1000);
     const s = sphereRef.current;
     const far = 1.01 * Math.max(Math.hypot(Math.abs(p.position.x) + MERC_SIDE / 2, Math.abs(p.position.y) + MERC_SIDE / 2, p.position.z),
       s ? s.center.distanceTo(p.position) + s.radius : 0);
@@ -2958,49 +3124,125 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
   useFrame(({ camera: cam }) => fitClip(cam), -0.5);
 
   // devtools / headless inspection, with or without a tileset
+  const sceneHandleRef = useRef<ProjectionHandle | null>(null);
   useEffect(() => {
-    (window as any).tiles3dtr = { flat: true, get tiles() { return tilesRef.current; }, base: () => baseRef.current, get camera() { return controlsRef.current?.camera ?? camera; }, invalidate, store: useViewerStore, controls: () => controlsRef.current, sphere: () => sphereRef.current };
+    (window as any).tiles3dtr = { flat: true, get tiles() { return tilesRef.current; }, base: () => baseRef.current, get camera() { return controlsRef.current?.camera ?? camera; }, invalidate, store: useViewerStore, controls: () => controlsRef.current, sphere: () => sphereRef.current, handle: () => sceneHandleRef.current, flight };
   }, [camera, invalidate]);
 
+  /** A point of the ground on the map, the data's Z offset included. */
+  const onMap = (lon: number, lat: number, h: number) => toMap(THREE.MathUtils.degToRad(lon), THREE.MathUtils.degToRad(lat), h, new THREE.Vector3());
+  /** Above lon/lat, north up: `range` over `alt`, `groundAt` over the ground. */
+  const flyAbove = (lon: number, lat: number, alt: number, range: number, groundAt = range) => {
+    const at = onMap(lon, lat, alt), k = mercScaleAt(at.y);
+    stopControlsMotion();
+    camera.position.copy(at); camera.position.z += range * k;
+    camera.quaternion.identity();
+    camera.up.set(0, 0, 1);
+    setOrthoScale(camera, groundAt * k, store.getState().fov);
+    camera.updateMatrixWorld();
+    viewSetRef.current = true;
+    startRef.current = null;
+    at.z = Math.min(at.z, camera.position.z - groundAt * k);
+    setControlsPivot(at, true);
+    invalidate();
+  };
+  /** Frame a dataset from its bounding sphere: 3 radii out, 35° down, on the heading the view has. */
+  const flyToSphere = (lon: number, lat: number, height: number, radius: number) => {
+    const center = onMap(lon, lat, height).applyMatrix4(tilesRef.current?.group.userData.map ? tilesRef.current.group.matrixWorld : new THREE.Matrix4());
+    const ahead = camera.getWorldDirection(new THREE.Vector3());
+    if (Math.abs(ahead.z) > 0.95) ahead.set(0, 1, 0).applyQuaternion(camera.quaternion);   // from above: what is up on screen
+    ahead.z = 0;
+    ahead.normalize();
+    const range = Math.max(150, radius * 3) * mercScaleAt(center.y), pitch = THREE.MathUtils.degToRad(35);
+    stopControlsMotion();
+    viewSetRef.current = true;
+    startRef.current = null;
+    animateCameraTo(center.clone().addScaledVector(ahead, -range * Math.cos(pitch)).add(probe.set(0, 0, range * Math.sin(pitch))), center, 1200);
+  };
+  /** The camera as a pose on Earth (lib/cameraPose.ts): its place and its height there, its orientation to north and up. */
+  const getPose = (): CameraPose => {
+    const { x, y, z } = camera.position, half = MERC_SIDE / 2;
+    const { lon, lat } = mercLonLat(THREE.MathUtils.euclideanModulo(x + half, MERC_SIDE) - half, THREE.MathUtils.clamp(y, -half, half));
+    const enu = WGS84_ELLIPSOID.getEastNorthUpFrame(lat, lon, z / mercScaleAt(y), new THREE.Matrix4());
+    const p = new THREE.Vector3().setFromMatrixPosition(enu);
+    const d = camera.getWorldDirection(new THREE.Vector3()).transformDirection(enu), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).transformDirection(enu);
+    return ecefToPose([p.x, p.y, p.z], [d.x, d.y, d.z], [u.x, u.y, u.z]);
+  };
+  const setPose = (pose: CameraPose) => {
+    const { direction, up } = poseToEcef(pose);
+    const at = onMap(pose.lon, pose.lat, pose.height);
+    const enu = WGS84_ELLIPSOID.getEastNorthUpFrame(THREE.MathUtils.degToRad(pose.lat), THREE.MathUtils.degToRad(pose.lon), pose.height, new THREE.Matrix4()).invert();
+    const z = new THREE.Vector3(...direction).transformDirection(enu).negate(), y = new THREE.Vector3(...up).transformDirection(enu);
+    stopControlsMotion();
+    camera.position.copy(at);
+    camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+    camera.up.set(0, 0, 1);
+    camera.updateMatrixWorld();
+    const ground = mapPoint(new THREE.Ray(at, z.clone().negate())) ?? at.clone().addScaledVector(z, -Math.max(at.z, 100));
+    setOrthoScale(camera, at.distanceTo(ground), store.getState().fov);
+    viewSetRef.current = true;
+    startRef.current = null;
+    setControlsPivot(ground, true);
+    invalidate();
+  };
+
   useImperativeHandle(ref, () => {
+    const say = (what: string) => store.getState().setStatus(`${what}: on the globe only. Turn off Flat map to use it.`);
     const handle: any = {
-      autoZoomToTileset: frame,
+      autoZoomToTileset() { frame(); void raise(); },
+      flyToSphere,
+      flyToCity: (lon: number, lat: number, height: number) => flyAbove(lon, lat, height, 800, height + 800),   // the camera's height, as on the globe
+      flyToLocalFrame: (lon: number, lat: number, alt: number, range: number) => flyAbove(lon, lat, alt, range),
+      applyLocalFrame(lon: number, lat: number, alt: number, range: number) { place(); flyAbove(lon, lat, alt, range); },
+      applyZOffset: () => place(),
+      setDatasetMarkers: (list: DatasetMarker[] | null) => setMarkers(list),
+      setDatasetStyle: content.setDatasetStyle,
+      datasetsInView: (list: DatasetMarker[], minFraction: number) => datasetsInView3d(list, camera, tilesRef.current?.group.matrixWorld ?? null, minFraction, true),
+      fitPointHeights: content.fitPointHeights,
+      applyPointShading: content.applyEffects,
+      setPointSize: (px: number) => store.getState().setPointSize(px),
+      setDebugMode: (mode: any) => store.getState().setDebugMode(mode),
+      setMaxSSE: (v: number | null) => store.getState().setMaxSSE(v),
+      toggleAssetVisible: (show: boolean) => store.getState().setAssetVisible(show),
+      setOrtho: (on: boolean) => store.getState().setOrtho(on),
+      setFov: (deg: number) => store.getState().setFov(deg),
+      setControlMode: (mode: any) => store.getState().setControlMode(mode),
       captureView() {
         if (startRef.current) return startRef.current.view;
         camera.updateMatrixWorld();
         const raycaster = new THREE.Raycaster();
         setRayFromCamera(raycaster, new THREE.Vector2(0, 0), camera);
-        const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene);
-        const { origin: o, direction: d } = raycaster.ray;
         // past the map's edge, its plane; looking at the sky, the ground under the camera
-        const t = -o.z / d.z;
-        const target = hit?.point ?? (t > 0 && t < MERC_SIDE ? o.clone().addScaledVector(d, t) : new THREE.Vector3(camera.position.x, camera.position.y, 0));
-        return viewFromMap(camera, target, kRef.current);
+        const target = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene)?.point ?? mapPoint(raycaster.ray) ?? new THREE.Vector3(camera.position.x, camera.position.y, 0);
+        return viewFromMap(camera, target);
       },
       settled: () => !startRef.current && idle(baseArgs ? baseRef.current : null, true) && idle(loadArgs ? tilesRef.current : null),
-      snapToGround: () => Promise.resolve('Snap to ground is not available on the flat map (?projection=3857) yet.'),
-      getCameraPose: () => null,
-      useCurrentView: () => null,
-      setCropToView: () => null,
+      getCameraPose: getPose,
+      setCameraPose: setPose,
+      useCurrentView() { const p = getPose(); return { lon: p.lon, lat: p.lat, alt: p.height, range: 200 }; },
+      snapToGround: () => Promise.resolve('Snap to ground: on the globe only. Turn off Flat map to use it.'),
+      setCropToView() { say('Crop from the view'); return null; },
+      showCropGizmo() { say('Crop gizmo'); return false; },
+      showTilesetGizmo() { say('Transform gizmo'); },
       getExtractMatrix: () => null,
-      datasetsInView: () => [],
-      fitPointHeights: () => false,
-      showCropGizmo: () => false,
       getTilesetPlacement: () => null,
       setTilesetPlacement: () => false,
     };
-    // everything else the side panel may call is a no-op here
-    return new Proxy(handle, { get: (t, p) => (p in t ? t[p] : () => undefined) }) as ViewerHandle;
-  }, [frame, camera, navScene, baseArgs, loadArgs]);
+    // the rest (imagery, terrain) is read from the store
+    return (sceneHandleRef.current = new Proxy(handle, { get: (t, p) => (p in t ? t[p] : () => undefined) }) as ProjectionHandle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame, place, raise, camera, navScene, baseArgs, loadArgs, animateCameraTo, setControlsPivot, stopControlsMotion, content.setDatasetStyle, content.fitPointHeights, content.applyEffects]);
 
   return (
     <>
-      <ambientLight intensity={1} />
-      <directionalLight position={[1, -2, 3]} intensity={2} />
+      {/* as on the globe */}
+      <ambientLight intensity={0.6 * Math.PI} />
+      <directionalLight position={[1, -2, 3]} intensity={0.4 * Math.PI} />
       <group ref={setNavScene}>
         {baseArgs && (raster ? (
-          <TilesRendererR3F key={`${basemap}|${raster}`} ref={setBase} errorTarget={2}>
-            <TilesPlugin plugin={TerrariumFallbackPlugin as any} args={baseArgs as any} />
+          <TilesRendererR3F key={`${basemap}|${raster}`} ref={setBase} errorTarget={2}
+            onLoadModel={(e: any) => { if (!(baseArgs as any).overlay) e.scene.traverse((o: any) => { if (o.isMesh && o.material?.color) o.material.color.setRGB(0, 0, 0); }); }}>
+            <TilesPlugin plugin={MercatorTerrainPlugin as any} args={baseArgs as any} />
             {baseExtra && <TilesPlugin plugin={ImageOverlayPlugin as any} args={baseExtra as any} />}
           </TilesRendererR3F>
         ) : (
@@ -3012,40 +3254,50 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; start: Start
         {loadArgs && (
           <TilesRendererR3F
             key={loadArgs.url}
-            ref={(t: any) => { tilesRef.current = t ?? null; scaleOrthoError(t); }}
-            url={withNativeLeaves(loadArgs.url)}
-            errorTarget={loadArgs.sseOverride ?? maxSSE ?? defaultSseFor(loadArgs.type, loadArgs.url)}
+            ref={(t: any) => { content.setTiles(t ?? null); scaleOrthoError(t); }}
+            url={content.tilesUrl}
+            errorTarget={content.errorTarget}
+            loadSiblings={false}
             onLoadRootTileset={() => {
-              place();
+              content.onRoot();
               if (!loadArgs.skipAutoFrame && !(start && start.url === loadArgs.url)) frame();
+              else place();
+              void raise();
+            }}
+            onLoadModel={content.onLoadContentModel}
+            onLoadError={(e: any) => {
+              if (e.tile) return;                                  // one tile of many: see the globe's
+              store.getState().showError(`Failed to load tileset:\n${e.error?.message || String(e.error) || 'unknown error'}`);
+              store.getState().setStatus('Load failed.');
             }}
           >
-            <TilesPlugin plugin={ImplicitTilingPlugin as any} />
-            <TilesPlugin plugin={Tiles3tzPlugin as any} />
-            <TilesPlugin plugin={GLTFExtensionsPlugin as any} args={gltfArgs as any} />
-            <TilesPlugin plugin={DracoPntsPlugin as any} />
-            <TilesPlugin plugin={GaussianSplatPlugin as any} />
+            <ContentPlugins url={loadArgs.url} tilesRef={tilesRef} {...content.plugins} flat />
           </TilesRendererR3F>
         )}
       </group>
-      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!raster} enableDoubleTapZoom={false} />
+      {terrainBehind && <primitive object={clearDepthHook} />}
+      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!raster && !small} enableDoubleTapZoom={false} />
       <CameraTransition
         mode={ortho ? 'orthographic' : 'perspective'}
         onBeforeToggle={(manager: any) => {
           // the scale to keep is the one at the point in the middle of the screen
-          const cam = manager.camera;
           const raycaster = new THREE.Raycaster();
-          setRayFromCamera(raycaster, new THREE.Vector2(0, 0), cam);
-          const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene);
-          const { origin: o, direction: d } = raycaster.ray, t = -o.z / d.z;
-          if (hit) manager.fixedPoint.copy(hit.point);
-          else manager.fixedPoint.copy(o).addScaledVector(d, t > 0 && t < MERC_SIDE ? t : Math.max(Math.abs(o.z), 100));
+          setRayFromCamera(raycaster, new THREE.Vector2(0, 0), manager.camera);
+          const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene)?.point ?? mapPoint(raycaster.ray);
+          if (hit) manager.fixedPoint.copy(hit);
+          else manager.fixedPoint.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, Math.max(Math.abs(raycaster.ray.origin.z), 100));
           manager.syncCameras();
           fitClip(manager.perspectiveCamera);
           fitClip(manager.orthographicCamera);
         }}
       />
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]}>
+      {markers && markers.length > 0 && (
+        <ThreeDatasetMarkers flat list={markers} tilesRef={tilesRef} tooltip={tooltip} loadedRef={content.loadedRef} onPick={(d) => {
+          flyToSphere(d.lon, d.lat, d.height, d.radius);
+          store.getState().setStatus(`${d.name}${d.project ? ` — ${d.project}` : ''} [${d.format}]`);
+        }} />
+      )}
+      <GizmoHelper alignment="bottom-right" margin={[60, 60]} renderPriority={imageAdjusting ? 2 : 1}>
         <GizmoViewport />
       </GizmoHelper>
     </>
@@ -3073,11 +3325,15 @@ const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsView
     if (sceneRef.current) f(sceneRef.current);
     else sceneQueue.current.push(f);
   }, []);
+  const mosaicRef = useRef<{ markers: DatasetMarker[] | null; style: DatasetStyle | null }>({ markers: null, style: null });
   const setSceneRef = useCallback((h: ViewerHandle | null) => {
     sceneRef.current = h;
     if (!h) return;
     const q = sceneQueue.current;
     sceneQueue.current = [];
+    // a scene mounting (the globe or the flat map, on a toggle) has the mosaic's markers and style from the one before
+    h.setDatasetMarkers?.(mosaicRef.current.markers);
+    if (mosaicRef.current.style) h.setDatasetStyle?.(mosaicRef.current.style);
     for (const f of q) f(h);
   }, []);
   const tooltipRef: TooltipChannel = useRef(null);
@@ -3105,8 +3361,8 @@ const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsView
     getCameraPose: () => sceneRef.current?.getCameraPose?.() ?? null,
     setCameraPose: (...a) => whenScene((h) => h.setCameraPose?.(...a)),
     autoZoomToTileset: () => sceneRef.current?.autoZoomToTileset(),
-    setDatasetMarkers: (list) => whenScene((h) => h.setDatasetMarkers?.(list)),
-    setDatasetStyle: (style) => whenScene((h) => h.setDatasetStyle?.(style)),
+    setDatasetMarkers: (list) => { mosaicRef.current.markers = list; sceneRef.current?.setDatasetMarkers?.(list); },
+    setDatasetStyle: (style) => { mosaicRef.current.style = style; sceneRef.current?.setDatasetStyle?.(style); },
     snapToGround: () => sceneRef.current?.snapToGround?.() ?? Promise.resolve('3DTRjs scene not ready.'),
     flyToSphere: (...a) => whenScene((h) => h.flyToSphere?.(...a)),
     datasetsInView: (list, f) => sceneRef.current?.datasetsInView?.(list, f) ?? [],
@@ -3138,13 +3394,11 @@ const ThreeDTRjsViewer = forwardRef<ViewerHandle, Props>(function ThreeDTRjsView
           "hidden brightness multiplier" affecting potree/COPC/mesh content alike. */}
       <Canvas frameloop="demand" flat camera={{ fov: 60, near: 0.1, far: 1e8, position: [0, 0, 1e7] }} gl={{ logarithmicDepthBuffer: true }} onCreated={(s) => { rootRef.current = s; }}>
         {shown.flat ? (
-          <FlatMapScene key="flat" ref={setSceneRef} loadArgs={loadArgs} start={shown.start} />
+          <FlatMapScene key="flat" ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} start={shown.start} />
         ) : (
-          <>
-            <Scene key="globe" ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} start={shown.start} />
-            <ThreeImageAdjust />
-          </>
+          <Scene key="globe" ref={setSceneRef} loadArgs={loadArgs} tooltip={tooltipRef} start={shown.start} />
         )}
+        <ThreeImageAdjust />
       </Canvas>
       <canvas ref={stillRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'none', pointerEvents: 'none' }} />
       <DatasetTooltip channel={tooltipRef} visible={visible} />

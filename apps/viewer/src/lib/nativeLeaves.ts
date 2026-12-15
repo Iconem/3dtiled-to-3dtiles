@@ -97,6 +97,11 @@ export interface NativeLeavesOptions {
    * the child's own tile (geometric error, for point sizing).
    */
   onChildModel?: ((scene: THREE.Object3D, leafTile: any, childTile: any) => void) | null;
+  /**
+   * The flat map (lib/mapProjection.ts): the plugin that projects a child's tiles, given the child's own frame to the
+   * mosaic's (ECEF) and the leaf. The child's group then holds map coordinates and takes no matrix of its own.
+   */
+  project?: ((frame: THREE.Matrix4, leafTile: any) => any | null) | null;
 }
 
 export class NativeLeavesPlugin {
@@ -110,11 +115,12 @@ export class NativeLeavesPlugin {
   extraPlugins: NativeLeavesOptions['extraPlugins'];
   effectOptions: NativeLeavesOptions['effectOptions'];
   onChildModel: NativeLeavesOptions['onChildModel'];
+  project: NativeLeavesOptions['project'];
   private _seq = 0;
   private _onUpdateAfter = () => this._updateChildren();
   private _forward = (e: any) => this.tiles?.dispatchEvent({ type: e.type });
 
-  constructor({ mode = 'native', pointScale = 1, errorTarget = null, createStreamPlugins = null, extraPlugins = null, effectOptions = null, onChildModel = null }: NativeLeavesOptions = {}) {
+  constructor({ mode = 'native', pointScale = 1, errorTarget = null, createStreamPlugins = null, extraPlugins = null, effectOptions = null, onChildModel = null, project = null }: NativeLeavesOptions = {}) {
     this._mode = mode;
     this._pointScale = pointScale;
     this.errorTarget = errorTarget;
@@ -122,6 +128,7 @@ export class NativeLeavesPlugin {
     this.extraPlugins = extraPlugins;
     this.effectOptions = effectOptions;
     this.onChildModel = onChildModel;
+    this.project = project;
   }
 
   /** Every PointCloudEffectsPlugin under this plugin: each native PotreePlugin, each /stream child's. */
@@ -248,6 +255,8 @@ export class NativeLeavesPlugin {
     group.name = 'native-frame';
     group.matrixAutoUpdate = false;
     group.matrix.fromArray(m.src.transform);
+    const projection = this.project?.(m.tile.engineData.transform.clone().multiply(group.matrix), m.tile);
+    if (projection) { child.registerPlugin(projection); group.matrix.identity(); }
     group.add(child.group);
     m.scene.add(group);
     return { child, group, potree };
@@ -256,6 +265,8 @@ export class NativeLeavesPlugin {
   private _mountStream(m: Mounted): Variant {
     const child = this._newChild(m, m.streamUrl);
     for (const p of this.createStreamPlugins?.() ?? []) child.registerPlugin(p);
+    const projection = this.project?.(m.tile.engineData.transform.clone(), m.tile);
+    if (projection) child.registerPlugin(projection);
     // the /stream wrapper's own root transform places it in the leaf frame: nothing to add here
     const group = new THREE.Group();
     group.name = 'stream-frame';

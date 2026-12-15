@@ -98,3 +98,12 @@ const urlStateParsers = {
 export function useUrlState() {
   return useQueryStates(urlStateParsers, { history: 'replace' });
 }
+
+/** Whether the 3DTRjs scene is the flat Web Mercator map. */
+export function useFlatMap() {
+  const [{ renderer, projection }] = useUrlState();
+  return renderer === '3dtrjs' && projection === '3857';
+}
+
+/** Tooltip of a control the flat map does not have. */
+export const GLOBE_ONLY = 'On the globe only. Turn off Flat map to use it.';
