@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 (desktop: a smaller app, again)
+- **289 MB and 6,464 files fewer on Windows**: the bundled server and its packages go from 554 to 265 MB. Gone: CesiumJS
+  for browsers, the inspector of a splat tiler and its three.js, Spark, canvas, and the builds of sql.js, wa-sqlite,
+  loaders.gl, three.js and PlayCanvas that nothing loads (`apps/desktop/scripts/prune-bundle.mjs`, on every platform). A
+  package is left whole when its files move, or when something else starts to use it.
+- **The bundled splat tools are found by their folder**, not through their entry point, which the app may leave out.
+
 ### Fixed — 2026-12-15 (desktop: 3d-tiles-tools can open .3dtiles)
 - **The bundled 3d-tiles-tools reads and writes `.3dtiles` again.** It brings an older better-sqlite3, shipped without its
   compiled module. That copy is left out of the app, and the one the tile server uses takes its place. No feature of the
