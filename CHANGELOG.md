@@ -15,6 +15,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **One update check at a time**: the check at start and *Check for updates* share one run. Quitting the app already
   stopped its download (checked with Electrobun 2.0.8's own binaries). Tests: `apps/desktop/test/update-prepare.test.mjs`.
 
+### Changed — 2026-12-15 (desktop: Roofer's input field)
+- **With Roofer chosen, the input field asks for a "Classified LiDAR point cloud"** (LAS, LAZ or COPC, or a folder of
+  them), so it is clear before you pick a file.
+
 ### Changed — 2026-12-11 (desktop: Roofer 1.1.0-beta.2, progress, index, Classify first)
 - **Roofer buildings (beta) runs Roofer 1.1.0-beta.2.** It streams each building as soon as it is done; the run
   files it into its 1 km square and counts it. The tool card now shows a progress bar (one block per step) and
