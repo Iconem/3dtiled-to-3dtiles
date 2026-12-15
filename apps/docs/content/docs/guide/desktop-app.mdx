@@ -5,6 +5,8 @@ description: "3D Tiled desktop companion — runs the tile-server on-device and 
 
 import streamLight from './img/desktop/stream-light.png';
 import streamDark from './img/desktop/stream-dark.png';
+import streamUpdateLight from './img/desktop/stream-update-light.png';
+import streamUpdateDark from './img/desktop/stream-update-dark.png';
 import exportLight from './img/desktop/export-light.png';
 import exportDark from './img/desktop/export-dark.png';
 import tileLight from './img/desktop/tile-light.png';
@@ -14,6 +16,10 @@ import libraryDark from './img/desktop/library-dark.png';
 import librarySamplesLight from './img/desktop/library-samples-light.png';
 import librarySamplesDark from './img/desktop/library-samples-dark.png';
 import previewShot from './img/desktop/preview.jpg';
+import terrainLight from './img/desktop/terrain-light.png';
+import terrainDark from './img/desktop/terrain-dark.png';
+import terrainSourcesLight from './img/desktop/terrain-sources-light.png';
+import terrainSourcesDark from './img/desktop/terrain-sources-dark.png';
 import terrainBlender from './img/desktop/terrain-blender.jpg';
 
 The desktop companion (`apps/desktop`) is the **run-the-middleware-on-device** app: it starts
@@ -29,7 +35,7 @@ previewed or tested, and every export with its folder and how it ended. Both liv
 `%LOCALAPPDATA%\3D Tiled\library.json`, survive updates, and are exported and imported together as JSON.
 That JSON holds any share links or signed URLs you used, so treat it as private.
 
-<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset and an update downloading" caption="The window: five tabs, the dataset bar, and the URL to copy. At the bottom, an update downloads. The screens on this page follow the theme you read the docs in." />
+<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset and one running stream" caption="The window: five tabs, the dataset, the URL to copy, and the streams that run. The screens on this page follow the theme you read the docs in." />
 
 Nothing is uploaded. The conversion happens on your machine, streamed on demand (`cache=none`) or
 cached to the local disk cache (`cache=full`). It is [`3dtiled serve`](/docs/guide/cli-usage) with a
@@ -51,6 +57,8 @@ SmartScreen warns on first run.
   that arrives while the last one is still being cleaned up waits for it: the toast says *Finishing the last update*.
 - **Portable** (`3DTiled-win-x64-Portable-<date>.zip`, about 310 MB): unzip anywhere and start `3DTiled.cmd`.
   It does not update itself.
+
+<AppScreen light={streamUpdateLight} dark={streamUpdateDark} alt="The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left" caption="An update downloads while you work. Nothing streams yet: Running streams fills when you copy or preview a URL." />
 
 Your own sets and the mosaic cache live in `%LOCALAPPDATA%\3D Tiled` with both, so updates keep them. The
 servers listen on `127.0.0.1` only, so nothing is reachable from the network and Windows asks no firewall question.
@@ -425,6 +433,8 @@ It has a page of its own: **[Tile raw input](/docs/guide/desktop-tile-raw-input)
 A DEM as Cesium terrain and as analysis tiles, computed on this machine by the tile service of
 [Terrain Viewer](https://github.com/jo-chemla/terrain-viewer) (Iconem, MIT).
 
+<AppScreen light={terrainLight} dark={terrainDark} alt="The Terrain tab: the service runs, and two sources stream, Mapterhorn as quantized mesh and AWS Terrain Tiles as hillshade" caption="The service, the source to add, and the sources that stream: Mapterhorn as terrain, AWS Terrain Tiles as hillshade." />
+
 - **Download on first use.** The tab downloads that service's bundle for this platform (Node plus the service,
   about 52 MB) from the latest `tile-service-*` release of Iconem/terrain-viewer, checks it against the SHA-256 GitHub
   computed at upload and keeps it in the tools folder. When GitHub's API cannot be reached, a pinned release is
@@ -442,6 +452,9 @@ A DEM as Cesium terrain and as analysis tiles, computed on this machine by the t
   Each row has a health pill and gives its `layer.json` (quantized-mesh-1.0, heights on the WGS84 ellipsoid), or
   the XYZ tiles of hillshade, slope, aspect, sky-view factor, TPI, TRI or colour relief, or contours as vector
   tiles. The list is kept in the app, like the Streams list.
+
+<AppScreen light={terrainSourcesLight} dark={terrainSourcesDark} alt="The list of terrain sources open: the worldwide defaults, three of them with a key icon" caption="The library sources, the worldwide ones first. A key marks those that need one." />
+
 - **API keys.** A library source that needs one (Mapbox, MapTiler, Cesium ion) gets a key field under it. The key is
   kept on this machine by its name (`mapboxKey`, `maptilerKey`, `cesiumIonKey`), shared by the rows of that provider,
   and sent as that query parameter, which is how the service takes it: it is in the URL you copy.

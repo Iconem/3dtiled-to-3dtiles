@@ -1240,8 +1240,10 @@ async function loadTileset() {
     } else {
       try {
         // Use the actual bounding sphere radius for a sensible camera distance.
-        const range = Math.max(50, bs.radius * 2.5);
-        viewer.camera.flyToBoundingSphere(bs, {
+        // (the points' own box when the tile server gives it: a flat cloud is far below its octree cube's centre)
+        const sphere = frameSphere(tileset);
+        const range = Math.max(50, sphere.radius * 2.5);
+        viewer.camera.flyToBoundingSphere(sphere, {
           offset: new Cesium.HeadingPitchRange(
             Cesium.Math.toRadians(-30),
             Cesium.Math.toRadians(-25),
@@ -1305,6 +1307,15 @@ function useCurrentView() {
    LOCAL REFERENCE FRAME
    Places a non-georeferenced tileset at a given lon/lat/alt.
    ────────────────────────────────────────────── */
+// The sphere to frame, as apps/viewer/src/lib/frameSphere.ts
+function frameSphere(ts) {
+  const b = ts.root?.extras?.tight?.box;
+  if (b?.length !== 12 || !b.every(Number.isFinite)) return ts.boundingSphere;
+  const m = ts.root.computedTransform;
+  const centre = Cesium.Matrix4.multiplyByPoint(m, new Cesium.Cartesian3(b[0], b[1], b[2]), new Cesium.Cartesian3());
+  const halfAxes = Cesium.Matrix3.multiply(Cesium.Matrix4.getMatrix3(m, new Cesium.Matrix3()), Cesium.Matrix3.fromArray(b, 3), new Cesium.Matrix3());
+  return Cesium.BoundingSphere.fromOrientedBoundingBox(new Cesium.OrientedBoundingBox(centre, halfAxes));
+}
 function flyToLocalFrame() {
   if (!viewer) return;
   const lon   = parseFloat(document.getElementById('lf-lon').value);

@@ -14,6 +14,7 @@ import { MARKER_INACTIVE_PX, MARKER_PX } from './ThreeDatasetMarkers';
 import { createRasterTerrainProvider, RASTER_TERRAINS, REEARTH_QM_URL, resolveTerrainMode, sampleRasterTerrain, snapRasterFor } from '@/lib/terrarium';
 import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
+import { frameSphere } from '@/lib/frameSphere';
 import { fetchOutlines, outlineColor } from '@/lib/mosaicOutlines';
 import { datasetGroundSamples, offsetFromSamples } from '@/lib/datasetGround';
 import { SNAP_HALF, SNAP_SAMPLES, SNAP_MIN_HITS } from '@/lib/snapToGround';
@@ -173,8 +174,9 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
           // bounding sphere.
           if (!opts?.skipAutoFrame) {
             try {
-              const range = Math.max(50, bs.radius * 2.5);
-              v.camera.flyToBoundingSphere(bs, {
+              const sphere = frameSphere(tileset);
+              const range = Math.max(50, sphere.radius * 2.5);
+              v.camera.flyToBoundingSphere(sphere, {
                 offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-30), Cesium.Math.toRadians(-25), range),
                 duration: 1.5,
               });
@@ -969,7 +971,7 @@ void main() {
       if (!v) return;
       const tileset = currentTilesetRef.current;
       if (tileset) {
-        const bs = tileset.boundingSphere;
+        const bs = frameSphere(tileset);
         v.camera.flyToBoundingSphere(bs, {
           offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-30), Cesium.Math.toRadians(-25), Math.max(50, bs.radius * 2.5)),
           duration: 1.5,

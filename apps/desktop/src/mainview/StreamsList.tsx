@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Chip, CopyButton, FoldCard, Info, StepTitle, Tip, UrlBar } from './components/bits';
+import { Chip, CopyButton, FoldCard, Hint, Info, StepTitle, Tip, UrlBar } from './components/bits';
 import { newId, type DatasetOptions } from './library';
 import { pickerRpc } from './host';
 import { buildUrlFrom, isOpaqueName, nameFor } from './urls';
@@ -89,7 +89,7 @@ const CONDENSED_KEY = '3dtiled-desktop-streams-condensed';
 export function StreamsCard({ streams, editing, current, onEdit }: { streams: Streams; editing: string | null; current?: string; onEdit: (e: StreamEntry) => void }) {
   const [condensed, setCondensedState] = useState(() => { try { return localStorage.getItem(CONDENSED_KEY) !== '0'; } catch { return true; } });
   const setCondensed = (v: boolean) => { setCondensedState(v); try { localStorage.setItem(CONDENSED_KEY, v ? '1' : '0'); } catch { /* this session */ } };
-  if (!streams.list.length) return null;
+  const empty = !streams.list.length;   // shown all the same: it is step 3 of the tab
   function remove(e: StreamEntry) {
     const at = streams.list.indexOf(e);
     streams.remove(e.id);
@@ -103,18 +103,18 @@ export function StreamsCard({ streams, editing, current, onEdit }: { streams: St
           <p className="m-0"><strong>Settings</strong> loads a stream into the form above; Save there writes it back to its row.</p>
           <p className="m-0"><strong>Pause</strong> greys the row and hides its URL from copy here. The tile-server keeps no per-URL state, so a client that already has the URL still gets tiles until the app quits.</p>
         </Info>
-        <Tip text={condensed ? 'Show each stream’s input and URL' : 'One line a stream'}>
+        {!empty && <Tip text={condensed ? 'Show each stream’s input and URL' : 'One line a stream'}>
           <Button id="streams-condensed" size="icon" variant="ghost" className="size-7" aria-label="Condensed view" aria-pressed={condensed} onClick={() => setCondensed(!condensed)}>
             {condensed ? <Rows2Icon /> : <Rows4Icon />}
           </Button>
-        </Tip>
+        </Tip>}
       </>}>
-      <ul id="streams" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
+      {empty ? <Hint>Nothing yet. A URL you copy or preview above appears here.</Hint> : <ul id="streams" data-condensed={condensed ? 'true' : 'false'} className={cn('m-0 flex list-none flex-col p-0', condensed ? 'gap-1' : 'gap-2')}>
         {streams.list.map((e, i) => (
           <StreamRow key={e.id} entry={e} first={i === 0} last={i === streams.list.length - 1} editing={editing === e.id} current={current === e.id}
             condensed={condensed} streams={streams} onEdit={() => onEdit(e)} onRemove={() => remove(e)} />
         ))}
-      </ul>
+      </ul>}
     </FoldCard>
   );
 }
