@@ -997,7 +997,6 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   // renderers, animated with an ease-in/ease-out tween instead of an instant one-frame jump. The
   // pick follows lib/picking: the data before the ground, never a hidden or back-facing surface.
   useEffect(() => {
-    if (flat) return;                                              // not on the flat map yet
     const dom = gl.domElement;
     function onDblClick(e: MouseEvent) {
       const raycaster = new THREE.Raycaster();
@@ -1039,7 +1038,6 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
   //   cursor. Nothing to set there.
   useEffect(() => {
-    if (flat) return;                                              // not on the flat map yet
     const dom = gl.domElement;
     let dragging = false;
     let lastY = 0;
