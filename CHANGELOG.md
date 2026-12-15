@@ -15,6 +15,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **One update check at a time**: the check at start and *Check for updates* share one run. Quitting the app already
   stopped its download (checked with Electrobun 2.0.8's own binaries). Tests: `apps/desktop/test/update-prepare.test.mjs`.
 
+### Changed — 2026-12-15 (desktop: a smaller app, one update patch)
+- **The app is 29 % smaller on Windows**: 260 MB and 3,156 files fewer, of 904 MB and 16,474. Every update reads, writes
+  and checks the whole app, so updates have that much less to do. Gone from the bundled packages: WebGPU, SQLite and
+  texture tools of other platforms, C++ sources and headers, a second copy of sharp's DLLs, and playcanvas' debug,
+  profiler and minified builds (`apps/desktop/scripts/prune-bundle.mjs`, also for macOS and Linux). Checked on a copy of
+  the Windows app: each of these packages still does its work, and twelve sources (every sample format) stream.
+- **One update patch is kept on the release instead of eight.** Each patch makes the updater read and write the whole
+  app, about as long as a full update (210 s and 221 s on one machine, its antivirus scanning), so a chain of them was
+  slower than the full download on most connections. An app one build behind uses the patch; older ones download in full.
+
 ### Changed — 2026-12-15 (desktop: Roofer's input field)
 - **With Roofer chosen, the input field asks for a "Classified LiDAR point cloud"** (LAS, LAZ or COPC, or a folder of
   them), so it is clear before you pick a file.

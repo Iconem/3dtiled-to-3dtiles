@@ -110,6 +110,24 @@ because `paths` replaces the devkit's rather than merging with it.
   viewport wider than the native frame, so `margin: 0 auto` centres content against a width the user
   cannot see and clips the right-hand side.
 
+## The size of the app, and updates
+
+The app of 2026-12-11 is 16,474 files, 904 MB: `node_modules` 710 MB, Node 87, Electrobun's runtime 64, the rest 43.
+Every update reads, writes and checks all of it, a patch as much as a full one, so the size sets how long an update
+takes. `scripts/prune-bundle.mjs` removes what this platform cannot load: 260 MB and 3,156 files on Windows.
+
+Not removed, as each needs a decision or a closer check (sizes on Windows, after that pruning):
+
+| What | Size | What it would take |
+|---|---|---|
+| `cesium` and `@cesium/engine`, used by 3d-tiles-tools | 98 MB | keep one build: `index.cjs` takes the unminified one unless `NODE_ENV=production` |
+| `3dtiles-inspector`, with a second `three` inside | 29 MB | leave the inspector out, or share one `three` |
+| two copies of sharp (`sharp`, `@img/sharp-win32-x64`) | about 35 MB | one version for all packages |
+| `@sparkjsdev/spark`, four builds | 21 MB | keep the one imported |
+| `sql.js`, debug and asm.js variants | 19 MB | keep the one imported |
+| `@journeyapps/wa-sqlite`, every variant | 18 MB | keep the one the tile server opens |
+| `test` folders of packages | 1 MB, 350 files | little to gain |
+
 ## Not done yet
 
 Packaging/signing/auto-update, a native file-picker (the dataset field is typed or pasted for now),
