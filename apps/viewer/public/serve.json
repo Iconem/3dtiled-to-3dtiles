@@ -3,6 +3,7 @@
     { "source": "/vanilla-viewer", "destination": "/vanilla-viewer.html" },
     { "source": "/hierarchy", "destination": "/hierarchy.html" },
     { "source": "/potree-lab", "destination": "/potree-lab.html" },
-    { "source": "/builder", "destination": "/builder.html" }
+    { "source": "/builder", "destination": "/builder.html" },
+    { "source": "/world", "destination": "/world.html" }
   ]
 }

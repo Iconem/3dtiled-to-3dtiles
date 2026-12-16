@@ -54,7 +54,8 @@ export interface ViewerHandle {
    */
   setDatasetStyle?(style: DatasetStyle | null): void;
   /** Frame a dataset from its bounding sphere (degrees, metres). */
-  flyToSphere?(lon: number, lat: number, height: number, radius: number): void;
+  /** `nearest`: how close the camera may come, in metres (150 unless told otherwise). */
+  flyToSphere?(lon: number, lat: number, height: number, radius: number, nearest?: number): void;
   /**
    * Ids of the datasets whose bounds are inside the view frustum AND span at least `minFraction` of
    * the viewport height — i.e. the ones that are, or are about to be, actually rendering.

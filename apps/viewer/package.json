@@ -10,6 +10,7 @@
     "preview": "vite preview --port 3000"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "3d-tiles-renderer": "0.5.5",
     "3d-tiles-rendererjs-3dgs-plugin": "0.3.1",
     "@gltf-transform/core": "4.4.0",

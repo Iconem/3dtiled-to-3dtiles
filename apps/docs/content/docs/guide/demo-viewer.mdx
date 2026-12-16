@@ -10,6 +10,23 @@ source this repository converts live, in one of two renderers. Pick a format pil
 bar, or paste a URL. This page is the user's guide. For running it from source and the measurements behind
 it, see [Viewer: development notes](/docs/guide/viewer).
 
+## A small demo page: /world [#world]
+
+[demo.3dtiled.iconem.com/world](https://demo.3dtiled.iconem.com/world) is the viewer with almost everything taken away: 11
+open scans on one map, and a few controls. It works on a phone, where the controls fold into the bottom of the screen.
+
+- **A pill per scan** flies there. So does a tap on its marker on the map. The dot tells a mesh, a point cloud and Gaussian
+  splats apart.
+- **Globe or flat map**, **perspective or orthographic**: the view is kept.
+- **The ground**: Google 3D, Cesium World Terrain or Mapterhorn, the last two under Esri's satellite imagery.
+- **Controls**, and the **bounds** of the tiles.
+
+The address keeps the view, so any of it can be sent as a link: `/world?site=palmyra`, `/world?site=opole&projection=3857`.
+The scans are the [`world-sampler`](/docs/guide/meta-tilesets) set, under open licences only. The page draws with 3DTRjs.
+
+**On a phone, the full viewer** also folds: its top bar is one line that opens on a tap, the side panel starts closed, and a
+tap on a marker flies to its dataset.
+
 ## Two renderers
 
 The **Renderer** pill switches between them. The loaded tileset carries over to the other one.

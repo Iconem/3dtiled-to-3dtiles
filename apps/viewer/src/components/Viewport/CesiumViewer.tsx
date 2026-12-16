@@ -354,15 +354,16 @@ const CesiumViewer = forwardRef<ViewerHandle, Props>(function CesiumViewer({ vis
       });
     }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
     // Dataset markers: click flies to the dataset, hover shows its card (DatasetTooltip).
-    const markerOf = (pos: Cesium.Cartesian2): DatasetMarker | null => {
+    // `reach`: the side of the square looked under, in pixels; a finger needs more than a cursor.
+    const markerOf = (pos: Cesium.Cartesian2, reach = 3): DatasetMarker | null => {
       if (!markersRef.current) return null;
       // drillPick, not pick: the marker of a small dataset often sits under a larger one that has
       // already loaded (Canal Grande under the Venice airborne cloud) and must still answer.
-      const hit: any = v.scene.drillPick(pos, 6).find((p: any) => p?.collection === markersRef.current);
+      const hit: any = v.scene.drillPick(pos, 6, reach, reach).find((p: any) => p?.collection === markersRef.current);
       return hit?.id?.dataset ?? null;
     };
     handler.setInputAction((e: any) => {
-      const d = markerOf(e.position);
+      const d = markerOf(e.position, matchMedia('(pointer: coarse)').matches ? 41 : 3);
       if (!d) return;
       flyToSphereInternal(d.lon, d.lat, d.height, d.radius);
       store.getState().setStatus(`${d.name}${d.project ? ` — ${d.project}` : ''} [${d.format}]`);

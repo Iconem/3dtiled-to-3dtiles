@@ -148,6 +148,35 @@ export function sceneAnchor(tree) {
   return { centre: [0, 1, 2].map((a) => axis(a, 0.5)), low: [0, 1, 2].map((a) => axis(a, 0.1)), high: [0, 1, 2].map((a) => axis(a, 0.9)) };
 }
 
+/** Splats in one leaf of the tree singleSogLod makes. */
+export const SINGLE_SOG_RUN = 50_000;
+
+/**
+ * The `lod-meta.json` a SINGLE SOG lacks (a scene published without levels of detail: one `meta.json` and its WebP
+ * planes), so it is served like a streamed one. splat-transform writes splats in Morton order, so consecutive runs
+ * are compact: each run is a leaf with the bound of its own splats, under a binary tree. One level of detail: the root
+ * is a thinned preview (collapseLodTree), which the runs replace.
+ * @param {number} count  splats
+ * @param {{ x:ArrayLike<number>, y:ArrayLike<number>, z:ArrayLike<number> }} centres
+ */
+export function singleSogLod(count, { x, y, z }, runSize = SINGLE_SOG_RUN) {
+  const leaves = [];
+  for (let offset = 0; offset < count; offset += runSize) {
+    const n = Math.min(runSize, count - offset), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = offset; i < offset + n; i++) {
+      [x[i], y[i], z[i]].forEach((v, a) => { if (v < min[a]) min[a] = v; if (v > max[a]) max[a] = v; });
+    }
+    leaves.push({ bound: { min, max }, lods: { 0: { file: 0, offset, count: n } } });
+  }
+  const join = (nodes) => {
+    if (nodes.length === 1) return nodes[0];
+    const half = nodes.length >> 1, children = [join(nodes.slice(0, half)), join(nodes.slice(half))];
+    const pick = (f, k) => [0, 1, 2].map((a) => f(...children.map((c) => c.bound[k][a])));
+    return { bound: { min: pick(Math.min, 'min'), max: pick(Math.max, 'max') }, children };
+  };
+  return { version: 1, count, counts: [count], lodLevels: 1, filenames: ['meta.json'], tree: join(leaves) };
+}
+
 /** The node at `path` (one child index per character, '' the root), or null. */
 export function lodNodeAt(tree, path) {
   let node = tree;

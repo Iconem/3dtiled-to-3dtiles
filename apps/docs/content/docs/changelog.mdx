@@ -8,6 +8,31 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-16 (viewer: /world, a small demo page)
+- **`/world`: 11 open scans on every inhabited continent, on a globe or a flat map.** No top bar, one narrow panel: a pill per
+  scan that flies to it, globe or flat map, perspective or orthographic, the controls, the ground (Google 3D, Cesium World
+  Terrain, Mapterhorn) and the tiles' bounds. On a phone the panel is a sheet at the bottom. Its links keep the view:
+  `/world?site=palmyra&projection=3857`.
+- **`set=world-sampler` holds open licences only**: 5 meshes, 4 point clouds and 2 Gaussian splats, under CC BY or city open
+  data. It replaces the first version, where seven clouds were non-commercial. New in it: the Temple of Bel at Palmyra before
+  2015 and two splats, aligned by hand on the satellite image.
+- Aggregate entries may say what they are and where to look: `kind`, `focus` and `page`, also in `/aggregate/index.json`.
+
+### Added — 2026-12-16 (a single SOG file streams in tiles)
+- **`/stream?format=sog` takes a plain SOG (`meta.json`)**, not only a streamed one: the splats are cut in tiles along a
+  space-filling curve, with coarse levels on top, as a streamed SOG's are.
+
+### Changed — 2026-12-16 (viewer: on a phone)
+- **A tap on a dataset's marker flies to it**, in both renderers. A marker only answered to a mouse before.
+- **The top bar folds** to one line with the dataset's name, and opens on a tap. The side panel and the dataset list start folded.
+- The tile cache is capped at 400 MB on a phone, whose browser closes a heavier page.
+
+### Fixed — 2026-12-16 (viewer: holes in the ground)
+- **A place without Esri's deepest imagery left a hole in the ground** up close (Palmyra under 600 m). The missing image is
+  now cut out of the level above.
+- A terrain server that is busy is asked again, instead of leaving a hole.
+- **A link that opens on the flat map with a camera of its own** opened on the Gulf of Guinea.
+
 ### Fixed — 2026-12-16 (viewer: the compass)
 - **On the flat map, a click on an axis of the compass looks from that side**, or from above for Z, around what is on screen.
   It threw the camera thousands of kilometres away. On the globe the axes are the Earth's: they show the orientation, and a
@@ -19,11 +44,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   under 3,000 m, Map above 6,000 m, in real metres above the terrain. A change of scheme moves nothing on screen.
 - `?controls=` works on both, and *Globe* is kept for when you leave the map.
 - **A double-click on the map seen from straight above** no longer leaves the view tilted to one side.
-
-### Added — 2026-12-16 (aggregate: a small world set for a demo link)
-- **`set=world-sampler`: 11 open scans on every inhabited continent**, meshes and point clouds (3D Tiles, I3S, Potree, EPT),
-  no key needed, with its own pill in the viewer. In neither `open` nor `world`, which hold the same datasets. Non-commercial
-  as a whole: seven of the clouds are CC BY-NC-SA or CC BY-NC.
 
 ### Docs — 2026-12-16 (the flat map, plainer)
 - **Three facts up front**: nothing is unpacked; vertices are moved only in tiles wider than 50 km, once, on the CPU; explicit

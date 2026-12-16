@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { AssetType } from '@/lib/formats';
 import { DEFAULT_BASEMAP, type BasemapId } from '@/lib/basemaps';
 import type { TerrainMode } from '@/lib/terrainModes';
+import type { DatasetMarker } from '@/lib/aggregate';
 import { IMAGE_IDENTITY, type ImageAdjust } from '@/lib/imageAdjust';
 
 export interface CropBbox {
@@ -20,7 +21,7 @@ interface ViewerStore {
   theme: 'light' | 'dark';
   setTheme: (v: 'light' | 'dark') => void;
 
-  // Sidebar fold — UI-only, not persisted; resets open each session.
+  // Sidebar fold — UI-only, not persisted; resets open each session (folded on a phone, where it covers the map).
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
 
@@ -61,6 +62,8 @@ interface ViewerStore {
   autoSSE: number | null;
   setAutoSSE: (v: number | null) => void;
   assetVisible: boolean;
+  /** The mosaic marker last clicked or tapped on the map (3DTRjs). */
+  pickedDataset: DatasetMarker | null;
   ortho: boolean;
   // 'cells' draws the loaded tileset's OWN tiles (a mosaic's quadtree cells and dataset roots);
   // 'tiles' is the renderer's own debug view of every tile it holds (lib/mosaicOutlines.ts).
@@ -195,7 +198,7 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   theme: (localStorage.getItem(THEME_KEY) as 'light' | 'dark' | null) ?? 'dark',
   setTheme: (v) => { applyTheme(v); set({ theme: v }); },
 
-  sidebarCollapsed: false,
+  sidebarCollapsed: typeof matchMedia !== 'undefined' && matchMedia('(max-width: 767px)').matches,
   setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
 
   currentType: 'pointcloud',
@@ -225,6 +228,7 @@ export const useViewerStore = create<ViewerStore>((set, get) => ({
   autoSSE: null,
   setAutoSSE: (v) => set({ autoSSE: v }),
   assetVisible: true,
+  pickedDataset: null,
   ortho: false,
   debugMode: 'off',
   pointAdaptive: true,

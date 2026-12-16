@@ -24,6 +24,12 @@ export interface DatasetMarker {
   lat: number;
   height: number;
   radius: number;
+  /** Where to look at it from, when its own sphere is a poor view (a whole city): lon, lat, height, radius. */
+  focus?: [number, number, number, number];
+  /** What it is, where its manifest says so. */
+  kind?: 'mesh' | 'points' | 'splats';
+  /** The page it comes from. */
+  page?: string;
   licence?: string;
   /** Who the data comes from ("Iconem", "Aerometrex", "CRAIG" …) and the credit line to show for it. */
   provider?: string | null;
@@ -43,6 +49,10 @@ export interface DatasetMarker {
   /** Set by the client: listed in the full index but excluded from the loaded mosaic. */
   inactive?: boolean;
 }
+
+/** The sphere a click flies to, and how near it may go: a focus set by hand may be closer than 150 m. */
+export const datasetFocus = (d: DatasetMarker): [number, number, number, number, number?] =>
+  (d.focus ? [...d.focus, 20] : [d.lon, d.lat, d.height, d.radius]);
 
 export interface AggregateIndex {
   count: number;

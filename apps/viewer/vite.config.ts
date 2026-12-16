@@ -129,6 +129,7 @@ export default defineConfig({
           }
           // The Aggregate Builder takes query params (?import=, ?tileset=), so keep them on the rewrite.
           if (/^\/builder(\?|$)/.test(req.url ?? '')) req.url = '/builder.html' + req.url!.slice('/builder'.length);
+          if (/^\/world(\?|$)/.test(req.url ?? '')) req.url = '/world.html' + req.url!.slice('/world'.length);
           next();
         });
       },
@@ -186,6 +187,8 @@ export default defineConfig({
         // Hand-assembled mosaics (tree editor + export); own entry for the same reason as hierarchy:
         // it needs React and shadcn, not Cesium or three.
         builder: fileURLToPath(new URL('./builder.html', import.meta.url)),
+        // A demo page for anyone, phones included: eleven open scans on a globe or a flat map, a few controls; own entry.
+        world: fileURLToPath(new URL('./world.html', import.meta.url)),
       },
     },
   },

@@ -19,7 +19,7 @@ import { Slider } from '@/components/ui/slider';
 import { useViewerStore } from '@/state/store';
 import type { ViewerHandle } from '@/lib/viewer-handle';
 import {
-  BV_MODES, dateSpan, externalViewerUrl, fetchAggregateIndex, heightForPlace, isAggregateUrl, loadMosaic, pickerBaseUrl, readBv, readPicker, readSnap,
+  BV_MODES, dateSpan, datasetFocus, externalViewerUrl, fetchAggregateIndex, heightForPlace, isAggregateUrl, loadMosaic, pickerBaseUrl, readBv, readPicker, readSnap,
   searchDatasets, searchPlaces, snapsLive, streamSnapOffsets, withBv, withoutSnap, withPicker, withSnap, type AggregateIndex, type SnapRow, type BvMode, type DatasetMarker,
   type PickerState, type Place,
 } from '@/lib/aggregate';
@@ -87,7 +87,7 @@ export default function AggregateSearch({ activeHandleRef, renderer }: {
   const [places, setPlaces] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
-  const [panel, setPanel] = useState(true);
+  const [panel, setPanel] = useState(() => !matchMedia('(max-width: 767px)').matches);
   const [inView, setInView] = useState<string[]>([]);
   const [years, setYears] = useState<number[] | null>(null);
   const [colorMode, setColorMode] = useState<ColorMode>('uniform');
@@ -414,7 +414,7 @@ export default function AggregateSearch({ activeHandleRef, renderer }: {
     if (!h) return;
     if (row.kind === 'dataset') {
       const { lon, lat, height, radius } = row.d;
-      if (h.flyToSphere) h.flyToSphere(lon, lat, height, radius);
+      if (h.flyToSphere) h.flyToSphere(...datasetFocus(row.d));
       else h.flyToLocalFrame(lon, lat, height, Math.max(150, radius * 3));
       useViewerStore.getState().setStatus(`${row.d.name}${row.d.project ? ` — ${row.d.project}` : ''} [${row.d.format}]`);
     } else {

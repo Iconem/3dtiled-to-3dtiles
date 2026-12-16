@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Link } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, Link } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -178,6 +178,7 @@ function CopyButton({ text, icon, label, done, title, testId }: { text: () => st
 
 export default function TopBar({ activeHandleRef }: { activeHandleRef: React.RefObject<ViewerHandle | null> }) {
   const [url, setUrl] = useUrlState();
+  const [folded, setFolded] = useState(true);   // on a phone only (max-md); a wide screen always shows the bar
   const store = useViewerStore;
   const urlField = useViewerStore((s) => s.urlField);
   const rawUrlMode = useViewerStore((s) => s.rawUrlMode);
@@ -320,7 +321,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   // takes the page's `view=`; it can run twice (StrictMode), so the view is dropped by the first click instead.
   // keepView: the same dataset again, streamed another way (point colour, tiling, centroids…): the camera stays.
   function selectPreset(p: Preset, fromStart = false, keepView = false) {
-    if (!fromStart) { startViewRef.current = null; syncLoadParam(null); }
+    if (!fromStart) { startViewRef.current = null; syncLoadParam(null); setFolded(!p.custom); }
     shownRef.current = { datasetKey, depsKey, preset: p.id };
     setUrl({ preset: p.id });
     if (p.custom) {
@@ -487,9 +488,17 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
   );
 
   return (
-    <header className="flex flex-col gap-2 border-b bg-background/95 p-2">
+    <header className="border-b bg-background/95">
+      {/* a phone: one thin bar with what is shown; the controls unfold under it */}
+      <button type="button" aria-expanded={!folded} aria-controls="topbar" data-testid="topbar-fold" onClick={() => setFolded(!folded)}
+        className="flex h-11 w-full items-center gap-2 px-3 text-sm md:hidden">
+        <img src="/logo.svg" alt="3D Tiled" className="size-4" />
+        <span className="min-w-0 flex-1 truncate text-left">{currentPreset?.label ?? '3D Tiled'}</span>
+        {folded ? <ChevronDown className="size-5" /> : <ChevronUp className="size-5" />}
+      </button>
+      <div id="topbar" className={cn('flex flex-col gap-2 p-2 max-md:max-h-[60dvh] max-md:overflow-y-auto', folded && 'max-md:hidden')}>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-1 flex shrink-0 items-center gap-1.5 text-sm font-semibold">
+        <h1 className="mr-1 flex max-md:hidden shrink-0 items-center gap-1.5 text-sm font-semibold">
           <img src="/logo.svg" alt="" className="h-4 w-4" />
           3D Tiled
         </h1>
@@ -776,6 +785,7 @@ export default function TopBar({ activeHandleRef }: { activeHandleRef: React.Ref
         >
           🧱 builder
         </Button>
+      </div>
       </div>
     </header>
   );

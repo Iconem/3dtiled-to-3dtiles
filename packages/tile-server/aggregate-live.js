@@ -1927,7 +1927,7 @@ export async function handleAggregate(req, res, u) {
     const urls = items.map((it) => it.url);
     // `name` (NAME semantic) falls back to the scene, then to a readable piece of the URL: never a share-link token
     const labels = Object.fromEntries(items.map((it) => [it.url, {
-      id: it.id, name: it.name || it.scene || readableNameFromUrl(it.url), description: it.description, project: it.project, scene: it.scene, date: it.date, format: it.fmt, licence: it.licence,
+      id: it.id, name: it.name || it.scene || readableNameFromUrl(it.url), description: it.description, project: it.project, scene: it.scene, date: it.date, format: it.fmt, licence: it.licence, kind: it.kind,
       provider: it.provider, attribution: it.attribution, country: it.country ?? null,
     }]));
 
@@ -1996,6 +1996,10 @@ export async function handleAggregate(req, res, u) {
           // who the data comes from — the library/picker filter on it, and viewers show `attribution`
           provider: it.provider ?? null, set: it.set ?? null, ...(it.attribution ? { attribution: it.attribution } : {}),
           ...countryFields(it.country ?? null),
+          // what the dataset is (mesh, points, splats), where its manifest says so: a 3D Tiles source does not tell
+          ...(it.kind ? { kind: it.kind } : {}),
+          // where a click on it should look, when its own sphere is a poor view (lon, lat, height, radius), and its page
+          ...(Array.isArray(it.focus) && it.focus.length === 4 ? { focus: it.focus } : {}), ...(it.page ? { page: it.page } : {}),
           // where the dataset's external root sits in the mosaic: its quadtree cell, and its depth
           ...(t.extras?.cell ? { cell: t.extras.cell } : {}), depth,
           ...(t.extras?.snap ? { snap: t.extras.snap } : {}),
@@ -2221,13 +2225,13 @@ function selectChildren(req, u, sets) {
   const set = setName ? sets[setName] : null;
   const labelByUrl = new Map((set && !set.manifest ? set.entries : []).map((e) => [e.url, e.label || e.id]));
   const fromManifest = (entries, m) => entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e), approx: approxOf(e),
-        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
+        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence, kind: e.kind, focus: e.focus, page: e.page,
         provider: e.provider ?? m.provider ?? null, attribution: e.attribution ?? m.attribution ?? null, set: m.name, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? m.provider].filter(Boolean).join(' ') }));
   const fromSet = !set ? [] : set.manifest
     ? set.entries.map((e) => ({ id: idOf(e.url), url: childUrl(e), fmt: e.format || '3dtiles', bounds: boundsOf(e), placement: placementOf(e), approx: approxOf(e),
-        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence,
+        name: entryName(e), description: e.description, project: e.project, scene: e.scene, date: e.date ?? null, licence: e.licence, kind: e.kind, focus: e.focus, page: e.page,
         provider: e.provider ?? set.provider ?? null, attribution: e.attribution ?? set.attribution ?? null, set: setName, country: countryOf(e),
         group: e.sceneId != null ? `scene:${e.sceneId}` : e.scene ? `scene:${e.project ?? ''}/${e.scene}` : null,
         text: [e.url, entryName(e), e.project, e.scene, e.date, e.provider ?? set.provider].filter(Boolean).join(' ') }))

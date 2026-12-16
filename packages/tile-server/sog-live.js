@@ -24,7 +24,7 @@ import path from 'node:path';
 import { readSog, MemoryReadFileSystem } from '@playcanvas/splat-transform';
 import { extractRange } from '../sog-to-3dtiles/src/sogChunk.js';
 import { sogMetaFiles } from '../sog-to-3dtiles/src/sogBundle.js';
-import { lodGeometricErrors, collapseLodTree, lodNodeAt, lodRunsUnder, thinSplats, concatSh, DEFAULT_SPLAT_BUDGET, upTransform, upParam, strayFreeBounds, sceneAnchor } from '../sog-to-3dtiles/src/lodMeta.js';
+import { lodGeometricErrors, collapseLodTree, lodNodeAt, lodRunsUnder, thinSplats, concatSh, DEFAULT_SPLAT_BUDGET, upTransform, upParam, strayFreeBounds, sceneAnchor, singleSogLod } from '../sog-to-3dtiles/src/lodMeta.js';
 import { memoizeAsync, fetchSource as fetchBuf, tilePoolFor, runTileTaskOr, ownBytes, shParam, parallelMap } from '../core/index.js';
 import { splatArraysGlb } from './splat-tile.js';
 
@@ -46,6 +46,16 @@ const SPLAT_BUDGET = Number.isFinite(envBudget) && process.env.TILED_SOG_SPLAT_B
 const getCtx = memoizeAsync(async (url) => {
   const base = url.slice(0, url.lastIndexOf('/') + 1);
   const lod = JSON.parse((await fetchBuf(url)).toString('utf8'));
+  // A scene published as one SOG, without levels of detail (its meta.json has the planes' `means`, no `tree`): decoded
+  // once for the bounds of its runs, then served as a streamed one (lodMeta.js singleSogLod).
+  if (lod.means && !lod.tree) {
+    const ctx = { base, lod: { filenames: [url.slice(base.length)] }, chunks: new Map() };
+    const table = await getChunkTable(ctx, 0);
+    const col = (name) => table.getColumnByName(name).data;
+    ctx.lod = { ...singleSogLod(table.numRows, { x: col('x'), y: col('y'), z: col('z') }), filenames: ctx.lod.filenames };
+    console.log(`[sog-live] ${url} → one SOG, ${table.numRows} splats`);
+    return ctx;
+  }
   if (lod.version != null && lod.version > 1) throw new Error(`Unsupported streamed-SOG version ${lod.version} (v1 only)`);
   console.log(`[sog-live] ${url} → ${lod.filenames.length} chunks`);
   return { base, lod, chunks: new Map() };           // chunks: fileIdx → decoded DataTable (LRU)

@@ -32,7 +32,7 @@ export default function Sidebar({ activeHandleRef }: { activeHandleRef: React.Re
   }
 
   return (
-    <div className="flex h-full w-72 shrink-0 flex-col border-l">
+    <div className="flex h-full w-72 shrink-0 flex-col border-l max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:bg-background max-md:shadow-lg">
       <div className="flex items-center justify-between border-b px-2 py-1.5">
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" className="size-7" title="Docs" asChild>

@@ -36,6 +36,8 @@ export const MARKER_HIDE_FRACTION = 0.1;
 export const MARKER_HIDE_ALWAYS_FRACTION = 0.6;
 const MARKER_LIFT_M = 30;
 const PICK_RADIUS_PX = 10;
+/** A finger covers more than a cursor, and moves a little while it taps. */
+const TOUCH_RADIUS_PX = 26, TAP_MOVE_PX = 12, TAP_MS = 500;
 export const MARKER_PX = 13;
 export const MARKER_INACTIVE_PX = 8;
 
@@ -199,13 +201,13 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
     const world = list.map((d) => localPosition(d, MARKER_LIFT_M, flat, new THREE.Vector3()));
     const radius = list.map((d, i) => localRadius(d, world[i], flat));
     const tmp = new THREE.Vector3(), ndc = new THREE.Vector3(), toCam = new THREE.Vector3(), centre = new THREE.Vector3();
-    let raf = 0, down: { x: number; y: number } | null = null, current: DatasetMarker | null = null;
+    let raf = 0, down: { x: number; y: number; t: number } | null = null, current: DatasetMarker | null = null;
 
-    function markerAt(x: number, y: number, w: number, h: number): DatasetMarker | null {
+    function markerAt(x: number, y: number, w: number, h: number, reach = PICK_RADIUS_PX): DatasetMarker | null {
       const m = points.matrix;
       centre.setFromMatrixPosition(m);                    // the Earth's centre in world space
       const loaded = loadedRef?.current.ids;
-      let best: DatasetMarker | null = null, bestD = PICK_RADIUS_PX;
+      let best: DatasetMarker | null = null, bestD = reach;
       for (let i = 0; i < list.length; i++) {
         tmp.copy(world[i]).applyMatrix4(m);
         if (markerHidden(screenFraction(camera, tmp, radius[i]), !!loaded?.has(list[i].id))) continue;
@@ -220,7 +222,7 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
       return best;
     }
     function onMove(e: PointerEvent) {
-      if (e.buttons) return;                              // dragging the globe — not hovering
+      if (e.buttons || e.pointerType === 'touch') return;  // dragging the globe — not hovering
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const r = dom.getBoundingClientRect();
@@ -230,8 +232,16 @@ export default function ThreeDatasetMarkers({ list, tilesRef, tooltip, onPick, l
         tooltip.current?.(current ? { d: current, x, y, w: r.width, h: r.height } : null);
       });
     }
-    function onDown(e: PointerEvent) { down = { x: e.clientX, y: e.clientY }; }
+    function onDown(e: PointerEvent) { down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; }   // a second finger: a pinch, not a tap
     function onUp(e: PointerEvent) {
+      if (e.pointerType === 'touch') {                    // no hover before a tap: look under the finger now
+        const r = dom.getBoundingClientRect();
+        const tapped = down && e.isPrimary && e.timeStamp - down.t < TAP_MS && Math.hypot(e.clientX - down.x, e.clientY - down.y) < TAP_MOVE_PX
+          ? markerAt(e.clientX - r.left, e.clientY - r.top, r.width, r.height, TOUCH_RADIUS_PX) : null;
+        down = null;
+        if (tapped) onPickRef.current(tapped);
+        return;
+      }
       if (down && current && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) onPickRef.current(current);
       down = null;
     }

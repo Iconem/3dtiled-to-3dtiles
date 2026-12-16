@@ -88,7 +88,7 @@ import { AddRefinePointSizePlugin } from '@/lib/addRefinePointSize';
 // Vendored from 3DTilesRendererJS master (unreleased), with local patches (size cap, child boxes).
 import { useUrlState } from '@/state/urlState';
 import { SNAP_HALF, SNAP_SAMPLES, SNAP_MIN_HITS, OPEN_THIN_M, OPEN_SHARE } from '@/lib/snapToGround';
-import { isAggregateUrl, type DatasetMarker } from '@/lib/aggregate';
+import { datasetFocus, isAggregateUrl, type DatasetMarker } from '@/lib/aggregate';
 import { useProjectionSwitch } from './useProjectionSwitch';
 import { GroundSchemes, keepHeading, offNadirOf, useControlSchemes } from './controlSchemes';
 import DatasetTooltip, { type TooltipChannel } from './DatasetTooltip';
@@ -137,7 +137,9 @@ dracoLoader.setWorkerLimit(DECODE_WORKERS);
 // Draco-compressed point tiles (.pnts with 3DTILES_draco_point_compression, Tokyo's open aerial clouds): 3DTRjs's
 // PNTSLoader asks its manager for a `.drc` handler, which no plugin registers. This one hands it the same DRACOLoader.
 const DEVICE_GB = (typeof navigator !== 'undefined' && (navigator as any).deviceMemory) || 4;
-const TILE_CACHE_BYTES = DEVICE_GB >= 8 ? 2.5e9 : DEVICE_GB >= 4 ? 1.5e9 : 1e9;   // content tile cache cap (see the TilesRenderer ref)
+// A phone's browser closes a page that holds much more than half a gigabyte, whatever memory the phone has (Safari does not say).
+const HANDHELD = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+const TILE_CACHE_BYTES = HANDHELD ? 4e8 : DEVICE_GB >= 8 ? 2.5e9 : DEVICE_GB >= 4 ? 1.5e9 : 1e9;   // content tile cache cap (see the TilesRenderer ref)
 const DRC = /\.drc$/i;   // one object: LoadingManager.removeHandler finds a handler by its regex's identity
 class DracoPntsPlugin {
   tiles: any = null;
@@ -356,9 +358,37 @@ type LoadArgs = { url: string; type: AssetType; sseOverride?: number | null; ski
 // `%7B`/`%7D`, and XYZImageSource's placeholder-replace regex (which matches literal `{x}` etc.) then
 // never matches — every tile silently requests the exact same broken literal-`{x}` URL forever. That's
 // almost certainly what "a previous attempt through the proxy fired zero *varying* tile requests" was.
+/**
+ * An imagery overlay that fills a tile the server does not have from the closest coarser one. Esri's deepest level
+ * exists in places only, and a missing image failed the whole ground tile it was for: a hole, at Palmyra under 600 m.
+ */
+class FilledTilesOverlay extends (XYZTilesOverlay as any) {
+  private _template: RegExp;
+  constructor(options: any) {
+    super(options);
+    this._template = new RegExp(options.url.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{([xyz])\}/g, '(?<$1>\\d+)'));
+    this._raw = options.url;
+  }
+  async fetch(url: string, options: any = {}) {
+    const ask = (u: string): Promise<Response | null> => super.fetch(u, options).then((res: Response) => (res.ok ? res : null), (e: Error) => { if (options?.signal?.aborted) throw e; return null; });
+    const res = await ask(url), at = this._template.exec(url)?.groups;
+    if (res || !at) return res ?? Promise.reject(new Error(`No image at ${url}`));
+    for (let up = 1; up <= Math.min(6, +at.z); up++) {
+      const n = 2 ** up, x = Math.floor(+at.x / n), y = Math.floor(+at.y / n);
+      const parent = await ask(this._raw.replace('{z}', String(+at.z - up)).replace('{x}', String(x)).replace('{y}', String(y)));
+      if (!parent) continue;
+      const image = await createImageBitmap(await parent.blob()), w = image.width / n, h = image.height / n;
+      const c = new OffscreenCanvas(image.width, image.height);
+      c.getContext('2d')!.drawImage(image, (+at.x - x * n) * w, (+at.y - y * n) * h, w, h, 0, 0, c.width, c.height);
+      image.close();
+      return new Response(await c.convertToBlob({ type: 'image/png' }));
+    }
+    throw new Error(`No image at ${url}`);
+  }
+}
 /** A basemap's layers as overlays, bottom first (lib/basemaps.ts) — Esri is imagery + a label layer. */
 function makeBasemapOverlays(basemap: BasemapId): any[] {
-  return basemapLayers(basemap).map((l) => new XYZTilesOverlay({
+  return basemapLayers(basemap).map((l) => new FilledTilesOverlay({
     url: l.url,
     levels: l.maxZoom + 1,
     preprocessURL: l.proxy ? (url: string) => `${MW}/proxy?url=${encodeURIComponent(url)}` : undefined,
@@ -461,8 +491,17 @@ class TerrariumFallbackPlugin extends TerrariumMeshPlugin {
     source.fetchData = async (url: string, options: RequestInit) => {
       // Re:Earth answers 500 for its z0 tile (RasterTerrain.rootUrl)
       const root = RASTER_TERRAINS[this.terrainId].rootUrl;
-      const res = await fetchData(root && /\/0\/0\/0\.\w+$/.test(url) ? root : url, options);
-      if (res.status !== 404) return res;
+      const at = root && /\/0\/0\/0\.\w+$/.test(url) ? root : url;
+      // A server that makes its tiles on demand refuses some of them while it is busy (5xx, or no answer at all), and
+      // the renderer asks once: the tile stayed a hole. Asked again, then cut out of an ancestor like a missing one.
+      let res: Response | null = null;
+      for (let wait = 500; ; wait *= 2) {
+        res = await fetchData(at, options).catch((e: Error) => { if (options?.signal?.aborted) throw e; return null; });
+        if ((res && res.status < 500) || wait > 4000) break;
+        await new Promise((done) => setTimeout(done, wait));
+        options?.signal?.throwIfAborted();
+      }
+      if (res && res.status !== 404 && res.status < 500) return res;
       const m = /(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(url);
       const cut = m && await terrariumFromAncestor(this.terrainId, +m[1], +m[2], +m[3]);
       return new Response(cut ?? await flatTerrariumTile(this.tileDimension));
@@ -1527,7 +1566,7 @@ function useTilesContent({ loadArgs, tilesRef, pickScene, flat = false }: {
   /** Cache and parse queue of the content renderer. */
   const setTiles = (t: any) => {
     (tilesRef as React.MutableRefObject<any>).current = t;
-    if (t?.lruCache && t.lruCache.maxBytesSize < TILE_CACHE_BYTES) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
+    if (t?.lruCache && (HANDHELD || t.lruCache.maxBytesSize < TILE_CACHE_BYTES)) { t.lruCache.minBytesSize = 0.6 * TILE_CACHE_BYTES; t.lruCache.maxBytesSize = TILE_CACHE_BYTES; }
     if (t?.parseQueue) t.parseQueue.maxJobs = loadArgs?.type === 'mesh' ? 16 : 5;
   };
 
@@ -2443,7 +2482,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     setDatasetMarkers(list) { setMarkers(list); },
     setDatasetStyle,
     snapToGround() { return snapToGroundInternal(); },
-    flyToSphere(lon, lat, height, radius) { flyToSphereInternal(lon, lat, height, radius); },
+    flyToSphere(lon, lat, height, radius, nearest) { flyToSphereInternal(lon, lat, height, radius, nearest); },
     datasetsInView(list, minFraction) {
       const g = tilesRef.current?.group;
       g?.updateMatrixWorld(true);
@@ -2508,7 +2547,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
    * Frame a dataset from its bounding sphere: 3 radii out, pitched ~35° down, approaching from the
    * side the camera is already on (so a click never swings the view around the globe).
    */
-  function flyToSphereInternal(lon: number, lat: number, height: number, radius: number) {
+  function flyToSphereInternal(lon: number, lat: number, height: number, radius: number, nearest = 150) {
     const g = tilesRef.current?.group;
     g?.updateMatrixWorld(true);
     const lat_ = THREE.MathUtils.degToRad(lat), lon_ = THREE.MathUtils.degToRad(lon);
@@ -2520,7 +2559,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     side.addScaledVector(up, -side.dot(up));
     if (side.lengthSq() < 1e-6) side.set(1, 0, 0).addScaledVector(up, -up.x);
     side.normalize();
-    const range = Math.max(150, radius * 3);
+    const range = Math.max(nearest, radius * 3);
     const pos = center.clone()
       .addScaledVector(up, range * Math.sin(THREE.MathUtils.degToRad(35)))
       .addScaledVector(side, range * Math.cos(THREE.MathUtils.degToRad(35)));
@@ -2726,8 +2765,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       />
       {markers && markers.length > 0 && (
         <ThreeDatasetMarkers list={markers} tilesRef={tilesRef} tooltip={tooltip} loadedRef={loadedRef} onPick={(d) => {
-          flyToSphereInternal(d.lon, d.lat, d.height, d.radius);
+          flyToSphereInternal(...datasetFocus(d));
           store.getState().setStatus(`${d.name}${d.project ? ` — ${d.project}` : ''} [${d.format}]`);
+          store.setState({ pickedDataset: d });
         }} />
       )}
       <CropGizmo tilesRef={tilesRef} pickScene={pickScene} />
@@ -3112,13 +3152,13 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     invalidate();
   };
   /** Frame a dataset from its bounding sphere: 3 radii out, 35° down, on the heading the view has. */
-  const flyToSphere = (lon: number, lat: number, height: number, radius: number) => {
+  const flyToSphere = (lon: number, lat: number, height: number, radius: number, nearest = 150) => {
     const center = onMap(lon, lat, height).applyMatrix4(tilesRef.current?.group.userData.map ? tilesRef.current.group.matrixWorld : new THREE.Matrix4());
     const ahead = camera.getWorldDirection(new THREE.Vector3());
     if (Math.abs(ahead.z) > 0.95) ahead.set(0, 1, 0).applyQuaternion(camera.quaternion);   // from above: what is up on screen
     ahead.z = 0;
     ahead.normalize();
-    const range = Math.max(150, radius * 3) * mercScaleAt(center.y), pitch = THREE.MathUtils.degToRad(35);
+    const range = Math.max(nearest, radius * 3) * mercScaleAt(center.y), pitch = THREE.MathUtils.degToRad(35);
     stopControlsMotion();
     viewSetRef.current = true;
     startRef.current = null;
@@ -3162,13 +3202,31 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     invalidate();
   };
 
+  // A page opened straight on the flat map places the camera before the map's own camera and controls exist: that call
+  // waits here for the first frame with both (placed at once, it moved the canvas's default camera, then thrown away).
+  const placing = { flyToSphere, flyAbove, setPose };
+  const readyRef = useRef(false);
+  const earlyRef = useRef<(() => void) | null>(null);
+  const placingRef = useRef(placing);
+  placingRef.current = placing;
+  const whenReady = <K extends keyof typeof placing>(name: K, ...args: Parameters<(typeof placing)[K]>) => {
+    const go = () => (placingRef.current[name] as (...a: unknown[]) => void)(...args);
+    if (readyRef.current) go(); else { earlyRef.current = go; invalidate(); }
+  };
+  useFrame(({ camera: cam }) => {
+    if (readyRef.current || cam !== camera || !controlsRef.current || !!(cam as any).isOrthographicCamera !== ortho) return;
+    readyRef.current = true;
+    earlyRef.current?.();
+    earlyRef.current = null;
+  }, -2.5);
+
   useImperativeHandle(ref, () => {
     const say = (what: string) => store.getState().setStatus(`${what}: on the globe only. Turn off Flat map to use it.`);
     const handle: any = {
       autoZoomToTileset() { frame(); void raise(); },
-      flyToSphere,
-      flyToCity: (lon: number, lat: number, height: number) => flyAbove(lon, lat, height, 800, height + 800),   // the camera's height, as on the globe
-      flyToLocalFrame: (lon: number, lat: number, alt: number, range: number) => flyAbove(lon, lat, alt, range),
+      flyToSphere: (...a: Parameters<typeof flyToSphere>) => whenReady('flyToSphere', ...a),
+      flyToCity: (lon: number, lat: number, height: number) => whenReady('flyAbove', lon, lat, height, 800, height + 800),   // the camera's height, as on the globe
+      flyToLocalFrame: (lon: number, lat: number, alt: number, range: number) => whenReady('flyAbove', lon, lat, alt, range),
       applyLocalFrame(lon: number, lat: number, alt: number, range: number) { place(); flyAbove(lon, lat, alt, range); },
       applyZOffset: () => place(),
       setDatasetMarkers: (list: DatasetMarker[] | null) => setMarkers(list),
@@ -3194,7 +3252,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
       },
       settled: () => !startRef.current && idle(baseRef.current, true) && idle(loadArgs ? tilesRef.current : null),
       getCameraPose: getPose,
-      setCameraPose: setPose,
+      setCameraPose: (pose: CameraPose) => whenReady('setPose', pose),
       useCurrentView() { const p = getPose(); return { lon: p.lon, lat: p.lat, alt: p.height, range: 200 }; },
       snapToGround: () => Promise.resolve('Snap to ground: on the globe only. Turn off Flat map to use it.'),
       setCropToView() { say('Crop from the view'); return null; },
@@ -3272,8 +3330,9 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
       />
       {markers && markers.length > 0 && (
         <ThreeDatasetMarkers flat list={markers} tilesRef={tilesRef} tooltip={tooltip} loadedRef={content.loadedRef} onPick={(d) => {
-          flyToSphere(d.lon, d.lat, d.height, d.radius);
+          flyToSphere(...datasetFocus(d));
           store.getState().setStatus(`${d.name}${d.project ? ` — ${d.project}` : ''} [${d.format}]`);
+          store.setState({ pickedDataset: d });
         }} />
       )}
       <Compass renderPriority={imageAdjusting ? 2 : 1} onAxis={lookFrom} />

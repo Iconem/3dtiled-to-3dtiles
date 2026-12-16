@@ -2,7 +2,7 @@
 // no tile of splittable nodes exceeds the budget, a merged tile names a node the live route finds again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collapseLodTree, lodNodeAt, lodRunsUnder, strayFreeBounds, sceneAnchor } from '../src/lodMeta.js';
+import { collapseLodTree, lodNodeAt, lodRunsUnder, strayFreeBounds, sceneAnchor, singleSogLod } from '../src/lodMeta.js';
 
 /** A full binary tree `depth` deep; every leaf has `levels` runs, level L of 2^(levels-1-L)... reversed: level 0 the largest. */
 function scene(depth, levels, base = 64) {
@@ -100,4 +100,17 @@ test('a tile\'s error is at most 8 × the spacing of its splats', () => {
   assert.ok(Math.abs(coarse.geometricError - 0.8) < 1e-9, `got ${coarse.geometricError}`);
   assert.ok(root.geometricError >= coarse.geometricError);
   assert.ok(coarse.children.every((c) => c.geometricError <= coarse.geometricError));
+});
+
+test('a single SOG becomes a tree of runs, each with the bound of its own splats', () => {
+  const n = 250, x = Float32Array.from({ length: n }, (_, i) => i), y = x.map((v) => 300 - v), z = new Float32Array(n).fill(2);
+  const lod = singleSogLod(n, { x, y, z }, 100);
+  assert.equal(lod.count, n);
+  assert.equal(lod.lodLevels, 1);
+  assert.deepEqual(lodRunsUnder(lod.tree, 0), [{ file: 0, offset: 0, count: n }], 'the runs cover every splat once, in order');
+  assert.deepEqual(lod.tree.bound, { min: [0, 51, 2], max: [249, 300, 2] });
+  const seen = [];
+  const root = collapseLodTree(lod.tree, 1, 100, { box, content: (runs, path, level, stride = 1) => { seen.push(runs.reduce((m, r) => m + r.count, 0) / stride); return { uri: path }; } });
+  assert.equal(root.children.length, 3, 'a thinned root over the three runs');
+  assert.ok(seen.every((c) => c <= 100));
 });
