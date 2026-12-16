@@ -90,7 +90,8 @@ test('EPSG codes: a compound one, and a horizontal and a vertical one together',
 
 test('I3S: metres for a layer in degrees, as the specification says; else the unit the layer states', () => {
   const US = 1200 / 3937, sr = (o) => ({ spatialReference: o });
-  assert.equal(i3sVerticalUnit(sr({ wkid: 4326, vcsWkid: 8228 }), true), 1);
+  assert.equal(i3sVerticalUnit(sr({ wkid: 4326, vcsWkid: 8228 }), true), 0.3048, 'in degrees, a vertical CRS in feet is used');
+  assert.equal(i3sVerticalUnit({ ...sr({ wkid: 4326, vcsWkid: 3855 }), heightModelInfo: { heightUnit: 'foot' } }, true), 1, 'a label beside a CRS in metres is not');
   assert.equal(i3sVerticalUnit({ ...sr({ wkid: 4326 }), heightModelInfo: { heightUnit: 'us-foot' } }, true), 1);
   assert.equal(i3sVerticalUnit(sr({ wkid: 2230, vcsWkid: 6360 }), false), US);
   assert.equal(i3sVerticalUnit(sr({ wkid: 2230, vcsWkid: 105703 }), false), US, "Esri's own code");

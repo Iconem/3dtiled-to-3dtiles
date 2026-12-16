@@ -252,11 +252,15 @@ const getCtx = memoizeAsync(async (url) => {
   const wkid = sr?.latestWkid ?? sr?.wkid;
   // WGS84 and the geographic datums within a metre or so of it (CGCS2000, ETRS89, GDA94/2020, NAD83, JGD2011, …)
   const isGeographic = [4326, 4490, 4258, 4283, 7844, 4269, 6668, 4612].includes(wkid);
+  // Metres per unit of a layer in degrees: 1, but for the few that name a vertical CRS in feet (a projected one: below).
+  const zUnit = isGeographic ? i3sVerticalUnit(sl, true) : 1;
   // Heights above sea level (EGM96 for most ArcGIS meshes, DHHN2016, NAP, …) get the EGM96 geoid height added (core/geoid.js).
   const geoid = i3sHeightsAreGravity(sl);
   // Node boxes no bigger than the layer itself (i3sObbCap): one broken layer (Lota House: a 5 km extent, node boxes of
   // 400 to 5 600 km, a root of 162 000 km) otherwise drew from every view on Earth and, in a mosaic, starved the rest.
   const obbCap = i3sObbCap(sl, isGeographic);
+  // the box's centre in metres; its half-sizes follow its own axes, and as they are they still hold the node
+  const readObb = (obb) => { clampObb(obb, obbCap); if (zUnit !== 1 && obb?.center) obb.center[2] *= zUnit; return obb; };
 
   // PointCloud RGB (when present) is NOT part of DefaultGeometrySchema — it's a separate per-node
   // resource, `nodes/<res>/attributes/<key>` (see lepccDecode.js's header comment for the URL
@@ -271,7 +275,7 @@ const getCtx = memoizeAsync(async (url) => {
   const parse = (b) => JSON.parse(b.toString('utf8'));
   let rootKey = 0, getNode, loadAllPages = async () => {};
   if (!legacy) {
-    const addNodes = (pg) => { pg.nodes.forEach((n, i) => { n.key = Number.isInteger(n.index) ? n.index : pg.first + i; clampObb(n.obb, obbCap); nodes[n.key] = n; }); };
+    const addNodes = (pg) => { pg.nodes.forEach((n, i) => { n.key = Number.isInteger(n.index) ? n.index : pg.first + i; readObb(n.obb); nodes[n.key] = n; }); };
     const pages = new Map();
     // A page that could not be read is forgotten, so the next request asks for it again. Some SceneServers answer a
     // missing page with HTTP 200 and an ArcGIS error envelope (`{error:{code:404}}`): a page with no `nodes` is empty.
@@ -309,7 +313,7 @@ const getCtx = memoizeAsync(async (url) => {
       const tex = d.textureData?.[0]?.href;
       return {
         key: String(d.id), index: String(d.id),
-        obb: clampObb(d.obb ?? { center: [x, y, z], halfSize: [r, r, r], quaternion: [0, 0, 0, 1] }, obbCap),
+        obb: readObb(d.obb ?? { center: [x, y, z], halfSize: [r, r, r], quaternion: [0, 0, 0, 1] }),
         children: (d.children || []).map((c) => String(c.id)),
         lodSelection: d.lodSelection,
         mesh: d.geometryData?.length ? { geometry: { resource: String(d.id) }, material: tex ? { resource: String(d.id), legacyTexture: tex.split('/').pop() } : undefined } : undefined,
@@ -353,7 +357,7 @@ const getCtx = memoizeAsync(async (url) => {
   console.log(`[i3s-live] ${url} → ${layerType} v${sl.store?.version}, ${legacy ? 'node documents' : `node pages of ${nodesPerPage}`}, `
     + `${isGeographic ? 'WGS84' : projected ? `EPSG:${wkid}` : 'local'}${geoid && (isGeographic || projected) ? ', heights above sea level (+ EGM96 geoid)' : ''}`);
   return {
-    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, projected, geoid, layerType, textureFormatFor, rgbAttrKey,
+    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, zUnit, projected, geoid, layerType, textureFormatFor, rgbAttrKey,
     textureEncoding: sl.store?.textureEncoding || [],
     isPoint: POINT_TYPES.has(layerType),
     // how a node's lodThreshold reads (mesh layers: nodePages; point clouds: store.index), for &ge=density
@@ -588,7 +592,7 @@ async function serveTileGlb(ctx, key) {
   const res = node.mesh?.geometry ? node.mesh.geometry.resource : node.resourceId;
 
   const layout = ctx.geometryOf(node);
-  const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
+  const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, zUnit: ctx.zUnit, center: node.obb?.center, originEcef: ctx.originEcef,
     EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, geoid: ctx.geoid,
     projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, zUnit: ctx.projected.zUnit, sc: obbSourceBox(node.obb), geoid: ctx.geoid } : null };
   const getTexture = async () => {

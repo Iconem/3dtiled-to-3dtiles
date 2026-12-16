@@ -415,7 +415,7 @@ PROJJSON, `+vunits=` or `+vto_meter=` in a proj string, or a vertical EPSG code 
 | EPT | `srs.vertical`, else `srs.wkt` |
 | Potree 1 and 2 | the `projection` (a proj string, a WKT, `EPSG:<h>+<v>`) |
 | I3S, in a projected CRS | `vcsWkid`, else `heightModelInfo.heightUnit`, else the WKT |
-| I3S, in degrees | metres, always: the I3S specification says so |
+| I3S, in degrees | `vcsWkid` only; metres otherwise, as the I3S specification asks |
 | 3MX, OSGB | the `SRS`: a WKT, `EPSG:<h>+<v>`, or a compound code |
 | OSGB with an `ENU:` SRS, LCC, splats, Nexus | metres: these formats have no field for a unit |
 | CityJSON from Roofer | the CRS given, else the one the file names |
@@ -427,8 +427,9 @@ PROJJSON, `+vunits=` or `+vto_meter=` in a proj string, or a vertical EPSG code 
   column, as it carries the horizontal one in x and y. A crop to LAS, COPC or glTF goes through that transform, so it is in
   metres. With `&placement=none` there is no root transform and coordinates are the file's own, feet included.
 - Of the 7,802 I3S layers in the shipped sets, 16 state feet. Three are in a projected CRS and their feet are used. The other
-  13 are in degrees, so they are read in metres. Of those, 8 can be told from the ground under them: 7 do hold metres, and 1
-  holds feet against the specification (the I 64 Poplar Street bridge in East Saint Louis, `vcsWkid` 8228). It is drawn too high.
+  13 are in degrees. One names a vertical CRS in feet (the I 64 Poplar Street bridge in East Saint Louis, `vcsWkid` 8228), and
+  its feet are used. The other 12 only say "foot" in `heightUnit`, beside a vertical CRS in metres or none: 7 of them can be
+  told from the ground under them, and all 7 hold metres. That label is not used.
 - A LAS or COPC crop holds metres in earth-centred coordinates, and the file states no CRS.
 - LAS files whose CRS is only in GeoTIFF keys have no CRS here, so no vertical unit either.
 

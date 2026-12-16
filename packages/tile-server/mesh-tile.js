@@ -24,7 +24,7 @@ function projectedLocalizer({ crs, origin, transform, geoid, zUnit = 1 }) {
 /**
  * One I3S node's geometry buffer → GLB bytes, or null when it holds no vertices.
  * @param buf the node's uncompressed geometry (DefaultGeometrySchema, or LEPCC for point clouds)
- * @param spec plain data from the layer's context: { schema, isGeographic, center (the node's OBB centre),
+ * @param spec plain data from the layer's context: { schema, isGeographic, zUnit (metres per unit of height, in degrees), center (the node's OBB centre),
  *             originEcef, EAST, NORTH, UP (the shared ENU frame), isPoint, wantsRgb, geoid (heights above sea level: add
  *             the EGM96 geoid height) }, and for a layer in a projected CRS `projected`: { crs, origin, transform (the
  *             layer's root frame), sc (the node's box in the CRS), geoid }
@@ -42,7 +42,10 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
     // Uncompressed DefaultGeometrySchema stores per-vertex offsets relative to the node OBB centre;
     // LEPCC (g.absolutePosition) decodes straight to absolute (lon, lat, height) — see
     // decodeDefaultGeometry's doc comment in i3sParse.js.
-    positions = geodeticToEnuYUp(g.position, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP, spec.geoid ? geoidHeight : undefined);   // glTF (E, U, −N)
+    // heights in feet (zUnit, the centre is in metres already): on a copy, the buffer may be a cached one
+    let source = g.position;
+    if (spec.zUnit && spec.zUnit !== 1) { source = source.slice(); for (let k = 2; k < g.vertexCount * 3; k += 3) source[k] *= spec.zUnit; }
+    positions = geodeticToEnuYUp(source, g.vertexCount, g.absolutePosition ? null : spec.center, originEcef, EAST, NORTH, UP, spec.geoid ? geoidHeight : undefined);   // glTF (E, U, −N)
     // A geographic layer's normals are in Earth-centred axes (ECEF), as the I3S spec puts them for global scenes:
     // checked on Dresden's LOD3 layer, where read as east-north-up they shaded flat roofs as if tilted by 90° minus
     // the latitude (39°), and rotated into the frame they match the geometry on all but a handful of triangles.

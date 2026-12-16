@@ -90,15 +90,17 @@ const I3S_HEIGHT_UNITS = {
 /**
  * Metres per unit of height of an I3S layer.
  *
- * For a layer in geographic coordinates the specification fixes it: "elevation (Z) in meters", whatever its vertical CRS is
- * called (obb.cmn.md, "global scene layer"). A vertical CRS in feet there names the datum: of 13 published layers
- * that name one, the 7 that can be told from the ground hold metres. Any other layer is in the units of its CRS: the
- * vertical one it names (`vcsWkid`), its `heightUnit`, or the vertical part of its WKT; metres when it states none.
+ * A layer is in the unit of the vertical CRS it names (`vcsWkid`), else of its `heightUnit`, or of the vertical part of its
+ * WKT; metres when it states none. For a layer in geographic coordinates the specification asks for metres
+ * (obb.cmn.md, "global scene layer"), and there only the vertical CRS counts: of the 13 shipped ones that mention feet,
+ * 12 do so in `heightUnit` alone, beside a vertical CRS in metres or none, and those that can be told from the ground hold
+ * metres. The other names a CRS in feet (EPSG:8228, the I-64 Poplar Street bridge in Saint Louis), and its heights are feet.
  */
 export function i3sVerticalUnit(layer, isGeographic) {
-  if (isGeographic) return 1;
   const sr = layer?.spatialReference || layer?.store?.spatialReference;
-  return verticalCodeUnit(sr?.latestVcsWkid) ?? verticalCodeUnit(sr?.vcsWkid) ?? I3S_HEIGHT_UNITS[String(layer?.heightModelInfo?.heightUnit ?? '').toLowerCase()]
+  const stated = verticalCodeUnit(sr?.latestVcsWkid) ?? verticalCodeUnit(sr?.vcsWkid);
+  if (isGeographic) return stated ?? 1;
+  return stated ?? I3S_HEIGHT_UNITS[String(layer?.heightModelInfo?.heightUnit ?? '').toLowerCase()]
     ?? verticalUnitOf(sr?.wkt) ?? 1;
 }
 
