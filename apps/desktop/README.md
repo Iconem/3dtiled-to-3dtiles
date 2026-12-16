@@ -7,9 +7,12 @@ window, plus the placement params and a stock-CesiumJS preview.
 
 ## Installing it
 
-Windows builds are on the [`desktop-latest` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest).
-One installer that updates itself, and a portable zip. See the
-[desktop app guide](../docs/content/docs/guide/desktop-app.mdx), which also covers building one.
+Windows and Linux builds are on the
+[`desktop-latest` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest), Mac builds on the
+[same release of the Iconem fork](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest) only.
+On Windows: one installer that updates itself, and a portable zip. See the
+[desktop app guide](../docs/content/docs/guide/desktop-app.mdx), and
+[Building the desktop app](../docs/content/docs/guide/desktop-app-development.mdx) to build one.
 
 ## Running it
 

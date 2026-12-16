@@ -8,10 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Docs — 2026-12-16 (desktop app page: features first, all the screens, download buttons)
+- **[The desktop app's page](/docs/guide/desktop-app) starts with what the app does**: the five tabs, then installing,
+  updates, the previews, and the rest. The developer part has its own page,
+  [Building the desktop app](/docs/guide/desktop-app-development).
+- **All 14 screens in one grid at the top**, light or dark with the page. A click opens one large; the arrow keys go to the
+  next, Esc closes. The grid loads small pictures, made by `docs-media.mjs pull`, and a full one only once opened.
+- **Download buttons at the top**, for Windows and Linux, and for macOS on the Iconem fork. File sizes are up to date.
+- **The open list of tilers is on the main page too**, under *Tile raw input*.
+
 ### Changed — 2026-12-16 (desktop: Mac builds on the Iconem fork only)
 - **The Mac app is published on one release only**, the
   [Iconem fork's](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest). The notes of the jo-chemla
   release say so. GitHub often had no Mac runner free for the second copy. Windows and Linux stay on both.
+- On a Mac, the version in the app's footer opens that release.
 
 ### Docs — 2026-12-16 (upstream threads)
 - **Every thread and draft checked again on GitHub.** glTF-Transform now asks for PR texts written by a person, the five draft branches
