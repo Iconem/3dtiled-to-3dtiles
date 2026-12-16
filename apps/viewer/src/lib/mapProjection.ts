@@ -65,6 +65,14 @@ export function toMap(lon: number, lat: number, h: number, out: THREE.Vector3): 
   return out.set(A * lon, A * Math.asinh(Math.tan(la)), h / Math.cos(la));
 }
 
+/** A point of the map back to longitude, latitude (radians) and height. */
+export function mapToGeo(p: THREE.Vector3, out: { lon: number; lat: number; h: number }) {
+  out.lon = p.x / A;
+  out.lat = 2 * Math.atan(Math.exp(p.y / A)) - Math.PI / 2;
+  out.h = p.z * Math.cos(out.lat);
+  return out;
+}
+
 /** An ECEF point onto the map, on the side of the antimeridian `lonNear` is on. */
 export function ecefToMap(p: THREE.Vector3, lonNear: number, out: THREE.Vector3): THREE.Vector3 {
   toGeo(p.x, p.y, p.z, geo);
@@ -121,11 +129,16 @@ export class MapProjectionPlugin {
   stats = { tiles: 0, moved: 0, vertices: 0, matrixMs: 0, movedMs: 0, volumeMs: 0, volumes: 0 };
   private frame: THREE.Matrix4 | null;
   private lonNear: number;
+  private content: boolean;
 
-  /** `frame`: the renderer's group to ECEF (identity when left out), and the longitude it is near. */
-  constructor({ frame = null, lonNear = 0 }: { frame?: THREE.Matrix4 | null; lonNear?: number } = {}) {
+  /**
+   * `frame`: the renderer's group to ECEF (identity when left out), and the longitude it is near. `content: false`:
+   * another plugin puts the content on the map (lib/flatWorldTerrain.ts), only volumes and errors are projected here.
+   */
+  constructor({ frame = null, lonNear = 0, content = true }: { frame?: THREE.Matrix4 | null; lonNear?: number; content?: boolean } = {}) {
     this.frame = frame;
     this.lonNear = lonNear;
+    this.content = content;
   }
 
   init(tiles: any) {
@@ -156,7 +169,8 @@ export class MapProjectionPlugin {
   /** A tile another plugin parsed (the splat plugin) never goes through `processTileModel`. */
   private onLoad = ({ scene, tile }: any) => { if (!scene.userData.onMap) this.processTileModel(scene, tile); };
 
-  private projectVolume(tile: any, parent: any) {
+  /** The renderer's volume of a tile, on the map. Again when the tile's own volume changes (terrain heights). */
+  projectVolume(tile: any, parent: any) {
     const bv = tile.engineData.boundingVolume;
     const region: number[] | undefined = tile.boundingVolume.region;
     const toEcef = this.frame ?? IDENTITY;
@@ -272,7 +286,7 @@ export class MapProjectionPlugin {
 
   processTileModel(scene: THREE.Object3D, tile: any) {
     const map: MapTile | undefined = tile.engineData.map;
-    if (!map) return;
+    if (!map || !this.content) return;
     scene.userData.onMap = true;
     const t0 = performance.now();
     const move = map.off > Math.max(TOLERANCE_M, tile.geometricError * TOLERANCE_OF_ERROR);
@@ -332,7 +346,7 @@ export class MapProjectionPlugin {
       }
       sources.set(g, pos);
       g.setAttribute('position', new THREE.BufferAttribute(out, 3));
-      if (o.isMesh && map.width > Math.PI) cutAtSeam(g, toEcef, pos);
+      if (o.isMesh && map.width > Math.PI) wrapSeam(g, toEcef, back, pos);
       g.boundingBox = null;
       g.computeBoundingSphere();
       this.stats.vertices += pos.count;
@@ -340,16 +354,41 @@ export class MapProjectionPlugin {
   }
 }
 
-/** Drop the triangles of a world-wide mesh that cross the antimeridian: they would stretch over the whole map. */
-function cutAtSeam(g: THREE.BufferGeometry, toEcef: THREE.Matrix4, pos: any) {
-  const n = g.index ? g.index.count : pos.count, keep: number[] = [], lon = [0, 0, 0], id = [0, 0, 0];
-  for (let i = 0; i + 2 < n; i += 3) {
-    for (let j = 0; j < 3; j++) {
-      id[j] = g.index ? g.index.getX(i + j) : i + j;
-      v.set(pos.getX(id[j]), pos.getY(id[j]), pos.getZ(id[j])).applyMatrix4(toEcef);
-      lon[j] = Math.atan2(v.y, v.x);
-    }
-    if (Math.max(...lon) - Math.min(...lon) < Math.PI) keep.push(...id);
+/**
+ * The triangles of a world-wide mesh that cross the antimeridian would stretch over the whole map: each is drawn at both
+ * edges instead, whole, with copies of its vertices one map width away. One around a pole has no place on the map.
+ */
+function wrapSeam(g: THREE.BufferGeometry, toEcef: THREE.Matrix4, back: THREE.Matrix4, pos: any) {
+  if (g.groups.length > 1) return;
+  const lons = new Float64Array(pos.count), n = g.index ? g.index.count : pos.count;
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toEcef);
+    lons[i] = Math.atan2(v.y, v.x);
   }
-  if (keep.length < n && g.groups.length < 2) { g.setIndex(keep); g.clearGroups(); }
+  const index: number[] = [], copies = new Map<string, number>(), from: number[] = [], by: number[] = [];
+  const copyOf = (id: number, turns: number) => {
+    if (!turns) return id;
+    const key = `${id}:${turns}`;
+    if (!copies.has(key)) { copies.set(key, pos.count + from.length); from.push(id); by.push(turns); }
+    return copies.get(key)!;
+  };
+  for (let i = 0; i + 2 < n; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => (g.index ? g.index.getX(i + j) : i + j)) as [number, number, number];
+    const lon = lons[a]!, tb = Math.round((lon - lons[b]!) / TAU), tc = Math.round((lon - lons[c]!) / TAU), side = tb || tc;
+    if (Math.abs(lons[b]! + tb * TAU - lons[c]! - tc * TAU) > Math.PI) continue;
+    index.push(a, copyOf(b, tb), copyOf(c, tc));
+    if (side) index.push(copyOf(a, -side), copyOf(b, tb - side), copyOf(c, tc - side));
+  }
+  g.setIndex(index);
+  g.clearGroups();
+  if (!from.length) return;
+  const turn = v.set(TAU * A, 0, 0).applyMatrix4(back).sub(q.setFromMatrixPosition(back));
+  for (const [name, a] of Object.entries(g.attributes) as [string, any][]) {
+    const out = new Float32Array((pos.count + from.length) * a.itemSize);
+    for (let i = 0; i < pos.count + from.length; i++) for (let j = 0; j < a.itemSize; j++) {
+      const c = i - pos.count;
+      out[i * a.itemSize + j] = c < 0 ? a.getComponent(i, j) : a.getComponent(from[c], j) + (name === 'position' ? by[c] * turn.getComponent(j) : 0);
+    }
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
 }
