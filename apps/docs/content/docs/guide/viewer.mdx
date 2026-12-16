@@ -552,14 +552,48 @@ Mapbox Satellite:
   shares one cache of 0.4 GiB by default. At 350 MB counted, the globe left the data 79 MB and Bastia
   stopped refining, so the globes now have their own cache (`GLOBE_LRU_CACHE`).
 
-In 3DTRjs, *Flat map (Web Mercator)* (`?projection=3857`) swaps the globe for a flat map and keeps the place, scale,
-heading and tilt, both ways, with a short crossfade (`lib/flatView.ts`). The library projects the imagery and the
-raster terrain; `lib/mapProjection.ts` does the tilesets, after Garrett Johnson's MapProjectionPlugin (3DTilesRendererJS
-#1704). Each tile gets one matrix, its east, north and up at its own Mercator scale, and its bounding volume and error
-follow. That is off by about r² / 2R at r from the tile's centre (2 cm at 500 m, 2 m at 5 km). Where it is more than 10 cm
-and an eighth of the tile's geometric error, the vertices are moved instead. Splats take the matrix only. A scene without
-coordinates stands at the Local Frame, as on the globe. Latitudes stop at 85.05°. Snap to ground (except on a set), the
-crop and transform gizmos, the controls mode, Google 3D and World Terrain are on the globe only.
+### Flat map (Web Mercator)
+
+In 3DTRjs, the **Flat map (Web Mercator)** switch, first in *Basemap & Terrain*, swaps the globe for a flat map. The
+place, scale, heading and tilt are kept, both ways. In a link it is **`?projection=3857`**:
+
+```text
+/?renderer=3dtrjs&projection=3857&load=<encoded tileset URL>
+```
+
+**What it shows.** Everything the globe shows, unrolled onto the map while it streams. No file is converted first:
+
+- a single tileset: meshes, point clouds, buildings;
+- whole-earth sets, with every dataset at its place;
+- native Potree and COPC clouds inside a set (*Native Potree leaves*);
+- Gaussian splats;
+- Google Photorealistic 3D Tiles, as the terrain or as the dataset, and Cesium World Terrain.
+
+**How it works.** 3D Tiles are placed on a round Earth. When a tile loads, the viewer works out where its centre falls on
+the map, and which way east, north and up point there. That gives one matrix, which moves, turns and scales the whole tile.
+Neighbours each get their own, so a whole country lies flat. The tile's bounding volume and its error follow, so the viewer
+still loads the right tiles.
+
+A matrix keeps a tile's own curve: at its edge, a tile 1 km wide is 2 cm off, and one 10 km wide 2 m. Wide tiles are the
+coarse ones, seen from afar, so this stays under a pixel up to 50 km. Only wider tiles also have their vertices moved. On
+most sites that is none at all.
+
+Heights are scaled like the map around them, so nothing looks stretched. The code is in `lib/mapProjection.ts`, and in
+`lib/flatWorldTerrain.ts` for World Terrain.
+
+**Credit.** The idea comes from Garrett Johnson's MapProjectionPlugin for 3DTilesRendererJS
+([#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704)): project the bounding volumes first, then the
+content. The flat imagery and raster terrain are the library's own.
+
+**Limits.**
+
+- The map stops at 85.05° north and south, as every Web Mercator map does.
+- Web Mercator enlarges what is far from the equator: at 60° a kilometre is drawn twice as long.
+- Splats are placed tile by tile, but a single splat is not bent.
+- Seen whole, Google's coarsest tiles overhang the left and right edges of the map a little.
+- A scene without coordinates stands at the *Local Frame*, as on the globe.
+- Snap to ground (except on a set), the crop and transform gizmos and the controls mode are on the globe only.
+- CesiumJS has no flat map here.
 
 ### Debug: cells, or every tile
 

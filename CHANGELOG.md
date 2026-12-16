@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Docs — 2026-12-16 (the flat map)
+- **The viewer page has a section on the flat map**: what it unrolls (single tilesets, whole-earth sets, native clouds,
+  splats, Google 3D, World Terrain), how, its limits, the `?projection=3857` link, and credit to Garrett Johnson's
+  MapProjectionPlugin (3DTilesRendererJS #1704). The user guide links to it.
+
 ### Changed — 2026-12-16 (viewer: no vertex work on the flat map, but for very wide tiles)
 - **Only tiles wider than 50 km have their vertices moved** to lie flat; every other tile takes one matrix and nothing
   else. The old rule compared two error estimates on each tile. Measured with the matrix alone: 0.7 px off at most on
