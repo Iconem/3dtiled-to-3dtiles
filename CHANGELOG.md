@@ -5,6 +5,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-16 (viewer: the controls mode works on the flat map)
+- **Auto, Orbit, Map, Trackball and Fly on the flat map**, where the *Controls mode* select was off. *Map* is the drag-the-ground
+  scheme, in place of Globe. Auto uses it from far away and Orbit near the ground, at the same heights as on the globe: Orbit
+  under 3,000 m, Map above 6,000 m, in real metres above the terrain. A change of scheme moves nothing on screen.
+- `?controls=` works on both, and *Globe* is kept for when you leave the map.
+- **A double-click on the map seen from straight above** no longer leaves the view tilted to one side.
+
+### Added — 2026-12-16 (aggregate: a small world set for a demo link)
+- **`set=world-sampler`: 11 open scans on every inhabited continent**, meshes and point clouds (3D Tiles, I3S, Potree, EPT),
+  no key needed, with its own pill in the viewer. In neither `open` nor `world`, which hold the same datasets. Non-commercial
+  as a whole: seven of the clouds are CC BY-NC-SA or CC BY-NC.
+
+### Docs — 2026-12-16 (the flat map, plainer)
+- **Three facts up front**: nothing is unpacked; vertices are moved only in tiles wider than 50 km, once, on the CPU; explicit
+  and implicit tilesets behave the same. And how to move around on the map.
+
 ### Fixed — 2026-12-16 (point clouds: heights in feet, and a COPC's heights above sea level)
 - **A vertical unit the source states is used.** Autzen Stadium (heights in US survey feet, NAVD88) was drawn 3.28 times
   too tall: the COPC reader cut the vertical part off the CRS before anything read it. Its ground now sits 106.4 m above
