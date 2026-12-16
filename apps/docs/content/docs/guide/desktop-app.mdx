@@ -11,6 +11,8 @@ import exportLight from './img/desktop/export-light.png';
 import exportDark from './img/desktop/export-dark.png';
 import tileLight from './img/desktop/tile-light.png';
 import tileDark from './img/desktop/tile-dark.png';
+import tileToolsLight from './img/desktop/tile-tools-light.png';
+import tileToolsDark from './img/desktop/tile-tools-dark.png';
 import libraryLight from './img/desktop/library-light.png';
 import libraryDark from './img/desktop/library-dark.png';
 import librarySamplesLight from './img/desktop/library-samples-light.png';
@@ -22,188 +24,54 @@ import terrainSourcesLight from './img/desktop/terrain-sources-light.png';
 import terrainSourcesDark from './img/desktop/terrain-sources-dark.png';
 import terrainBlender from './img/desktop/terrain-blender.jpg';
 
-The desktop companion (`apps/desktop`) is the **run-the-middleware-on-device** app: it starts
-`packages/tile-server` locally, then turns a dataset on your disk — or a public URL — into a live OGC
-3D Tiles endpoint you can paste into Cesium for Unreal/Unity, QGIS, or CesiumJS.
+<LinkButtons links={[
+  { href: "https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest", label: "Download for Windows and Linux", icon: "download" },
+  { href: "https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest", label: "Download for macOS", icon: "download" },
+]} />
 
-Enter a dataset, then pick a tab: **Stream live** gives a URL to copy, and **Export**
-writes a finished folder. Input that is not tiled yet has its own tab, [*Tile raw input*](#tile-raw-input). Everything else (format, materialization, placement, export method, CLI
-command) is in a menu, a popover or under *More options*.
+The desktop app turns a dataset on your disk, or a public URL, into an OGC 3D Tiles address you can paste into Cesium
+for Unreal or Unity, QGIS, or CesiumJS. It can also write the tiles to a folder, tile raw files, and serve terrain.
 
-The **Library** tab holds your bookmarks, and a history of what you served or exported: a URL you copied,
-previewed or tested, and every export with its folder and how it ended. Both live in
-`%LOCALAPPDATA%\3D Tiled\library.json`, survive updates, and are exported and imported together as JSON.
-That JSON holds any share links or signed URLs you used, so treat it as private.
+Nothing is uploaded. The conversion happens on your machine, streamed on demand (`cache=none`) or cached to the local
+disk (`cache=full`). It is [`3dtiled serve`](/docs/guide/cli-usage) with a window: the app (`apps/desktop`) starts
+`packages/tile-server` locally, and adds the placement on the globe and a preview in stock CesiumJS.
 
-<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset and one running stream" caption="The window: five tabs, the dataset, the URL to copy, and the streams that run. The screens on this page follow the theme you read the docs in." />
+## All the screens
 
-Nothing is uploaded. The conversion happens on your machine, streamed on demand (`cache=none`) or
-cached to the local disk cache (`cache=full`). It is [`3dtiled serve`](/docs/guide/cli-usage) with a
-window, plus the globe-placement params and a stock-CesiumJS preview.
+Click a picture to see it large; the arrow keys go to the next one. The app's own screens follow the theme you read the
+docs in.
 
-## Installing it
-
-Download the Windows build from the [`desktop-latest` release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest).
-Node and the tile-server are included, and neither build needs admin rights. They are unsigned, so
-SmartScreen warns on first run.
-
-- **Installer** (`3DTiled-win-x64-Setup-<date>.exe`, about 208 MB): one file. It installs per user under
-  `%LOCALAPPDATA%\com.iconem.3dtiled.desktop` and adds Desktop and Start menu shortcuts, named *3D Tiled*:
-  search for "3D Tiled" with the space. It updates itself: at start it looks for a newer build and downloads it in the background, a
-  toast showing the progress; then *Restart and install* (in the toast and at the top) closes the app, installs the
-  update and opens it again, never on its own, as a conversion may be running. Not applied, it is offered again at
-  the next launch; the first launch of the new build says it was updated. The footer shows the
-  build, as `v2026.12.11 · 609af61`: the version is only the build day, so the commit is what tells two builds apart. An update
-  that arrives while the last one is still being cleaned up waits for it: the toast says *Finishing the last update*.
-- **Portable** (`3DTiled-win-x64-Portable-<date>.zip`, about 310 MB): unzip anywhere and start `3DTiled.cmd`.
-  It does not update itself.
-
-<AppScreen light={streamUpdateLight} dark={streamUpdateDark} alt="The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left" caption="An update downloads while you work. Nothing streams yet: Running streams fills when you copy or preview a URL." />
-
-Your own sets and the mosaic cache live in `%LOCALAPPDATA%\3D Tiled` with both, so updates keep them. The
-servers listen on `127.0.0.1` only, so nothing is reachable from the network and Windows asks no firewall question.
-
-The [`Desktop app (Windows)` workflow](https://github.com/jo-chemla/3dtiled-to-3dtiles/actions/workflows/desktop.yml)
-builds it on demand or on a `desktop-v*` tag, installs it on the runner with the system Node hidden, checks
-its tile-server serves a tileset, and replaces the release.
-
-## Running it from the repo
-
-```powershell
-cd apps/desktop
-$env:HUTCH_HOME = "$env:LOCALAPPDATA\hutch-home"   # Windows: give Hutch an explicit home
-hutch install --frozen-lockfile --ignore-workspace # the view's dependencies (pnpm, the app's own lockfile)
-hutch run dev                                      # Vite builds the view, then electrobun dev --watch
-hutch run build                                    # Vite, then electrobun build --env=stable → build/stable-<target>/ + artifacts/
-```
-
-The view is a React 19 app with Tailwind CSS v4 and shadcn/ui on Base UI, built by Vite into `dist/`,
-which `electrobun.config.ts` copies into the app: Electrobun's own view bundler takes no plugins.
-`hutch run view` runs that Vite build alone, which a bare `hutch electrobun build` needs to have run
-first. `electrobun/view` comes from the Electrobun API Hutch unpacks into `.hutch/devkit/`, aliased in
-`vite.config.ts`; see `apps/desktop/README.md`.
-
-<Callout type="warn">
-**Run the build from PowerShell, not Git Bash/MSYS.** Hutch shells out to `tar`, and MSYS `tar`
-reads a `C:\…` path as a *remote host* spec — the build fails with
-`tar: Cannot connect to C: resolve failed`. Windows' own `tar.exe` handles it fine.
-</Callout>
-
-A Windows `build --env=stable` produces in `artifacts/`: `win-x64-3DTiled-Setup.zip`, the update bundle
-`stable-win-x64-3DTiled.tar.zst`, and `stable-win-x64-update.json`. Plain it is ~20 MB, and needs this repo and
-a system Node at run time. For what the release ships, bundle them first, then package:
-
-```powershell
-node scripts/prepare-bundle.mjs                                # bundle/: production tile-server + Node
-$env:DESKTOP_BUNDLE_MAP = "$PWD\bundle\copy-map.json"
-hutch run view                                                 # dist/: the view, built by Vite
-hutch electrobun build --env=stable
-node scripts/package-windows.mjs                               # artifacts/Setup.exe and Portable.zip
-```
-
-Test those two, not `build/stable-win-x64/`: `3DTiled-Setup.exe` there has no payload, and
-`3DTiled/bin/launcher.exe` is only the installer stub, so both fail with an invalid installer error.
-
-### Why the Electrobun version is pinned
-
-The app is built with Electrobun `2.0.8`, a stable release, and Hutch `0.30.0`. Both are pinned, as other versions
-failed: Electrobun `2.0.1` cannot package on Windows, the updater of `2.0.6` hangs on an app this size, and an app
-packed with Hutch `0.31.0` does not start on macOS.
-
-### macOS and Linux: built in CI
-
-The Windows files come from the workflow above. A second workflow, `desktop-unix.yml` (on demand), builds the app on Linux
-and macOS, starts it with the system Node hidden, asks its tile-server for a COPC tileset, and keeps what
-Electrobun packed as a workflow artifact for 14 days (Actions, the run, *Artifacts*). Since 2026-11-21 a
-platform that passes also adds its files to the `desktop-latest` release (input `publish`, on by default): their
-names start with the platform (`linux-x64-…`, `stable-linux-x64-…`), and the Windows workflow leaves them alone.
-The first runs kept them out of the release because nobody had opened the app on those systems; that is still
-true, and the release notes say so. Runs of 2026-11-19:
-
-| Platform | Result |
-|---|---|
-| Linux x64 (Ubuntu 24.04) | passes: built, installed for the user, started, the tile-server answers from the bundled Node. Artifact `linux-x64-3DTiled-Setup.tar.gz`, 203 MB |
-| Linux arm64 (Ubuntu 24.04) | passes, the same. 207 MB |
-| macOS arm64 (Apple silicon, M1 and later) | passes since the run of 2026-11-21 (GitHub handed no runner on 2026-11-19): built, started, the tile-server answers from the bundled Node. Since the run of 2026-11-21 (afternoon), `macos-arm64-3DTiled.dmg` (185 MB): open it and drag 3DTiled to Applications. The app is signed ad hoc only (no Apple identity), and macOS refuses a downloaded copy as "damaged" (seen on a Mac on 2026-11-23): drag it to Applications, then run `xattr -cr /Applications/3DTiled.app` in Terminal. Without Terminal: `macos-arm64-3DTiled.pkg`, an unsigned installer. macOS blocks it once; System Settings › Privacy & Security › *Open Anyway* lets it run, and what it installs in Applications carries no quarantine, so 3DTiled then opens normally (CI installs it from a quarantined copy and checks that). Only a Developer ID and notarization remove both steps. `stable-macos-arm64-3DTiled.app.tar.zst` beside it is Electrobun's update archive. Nobody has opened it on a Mac yet |
-| macOS x64 (Intel) | cannot be built: Electrobun has no development kit for it (`ElectrobunArtifactPlatformMissing`, last tried with 2.0.2) |
-
-What a pass does not cover: the window was never looked at (the runner has no screen; Linux runs under Xvfb), and
-the native file and folder pickers were not tried off Windows (on Windows they go through PowerShell because
-Electrobun's own did not answer; the other platforms still call Electrobun's). On Linux the app needs the system
-webview: `libwebkit2gtk-4.1-0`, `libgtk-3-0`, `libayatana-appindicator3-1`. An unsigned macOS app downloaded
-with a browser is refused as "damaged" until `xattr -cr 3DTiled.app`; the unsigned `.pkg` asks for *Open Anyway* instead.
-Only a Developer ID and notarization remove that step (see below).
-
-### Signing — configured, not done
-
-Signing is **opt-in and off by default**, because turning it on without credentials makes the build
-fail, which is better than silently shipping an unsigned app:
-
-- **macOS** — set `ELECTROBUN_CODESIGN=1` (and `ELECTROBUN_NOTARIZE=1`) on a machine with a Developer
-  ID in its keychain plus notarization credentials in the environment. That also switches the DMG on.
-- **Windows** — Electrobun exposes no signing option. Authenticode is a post-build step against the
-  produced `.exe` (`signtool sign /fd sha256 /tr <timestamp-url> …`).
-
-This repo holds no code-signing certificate, so **no signed artifact has been produced or tested** —
-only the configuration and the unsigned installer above.
-
-## Why Electrobun rather than Tauri or Electron
-
-| | |
-|---|---|
-| **Tauri** | needs a Rust + MSVC toolchain this repo has no other use for |
-| **Electron** | ~200 MB dependency in a monorepo whose CI runs `pnpm install` on every build |
-| **Electrobun** ✅ | small native host (Hutch + the Cottontail JSC runtime), official Windows 11 / macOS 14 / Ubuntu 24.04 support, toolchain lands in `.hutch/` (gitignored) |
-
-`apps/desktop` is deliberately **excluded from the pnpm workspace**, so
-`pnpm install --frozen-lockfile` — which the Dockerfile and every CI job run — is entirely unaffected
-by the desktop app. Its view dependencies (React, Tailwind, shadcn, Vite) have their own
-`pnpm-lock.yaml` there, installed with `--ignore-workspace`.
-
-## Process model
-
-Two Node children, both reusing scripts already in this repo:
-
-- `packages/tile-server/server.js` — the middleware.
-- `scripts/static-server.mjs` over `scripts/` — serves `cesium-harness.html`, so **Preview in Cesium**
-  is a plain `http://` page rather than depending on `views://` query-string handling.
-
-If a 3dtiled server is already listening on a candidate port (e.g. you have `pnpm dev` up), the app
-**adopts** it instead of starting a second copy, and leaves it running on quit.
+<ScreenGallery screens={[
+  { name: "stream", title: "Stream live", alt: "The Stream live tab, with a COPC URL as dataset and one running stream", caption: "Stream live: the dataset, the URL to copy, and the streams that run." },
+  { name: "stream-update", title: "An update on its way", alt: "The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left", caption: "An update downloads in the background while you work.", crop: "bottom" },
+  { name: "export", title: "Export", alt: "The Export tab with the offline converter chosen for a COPC", caption: "Export: the method, its options and the output folder." },
+  { name: "tile", title: "Tile raw input", alt: "The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud", caption: "Tile raw input: the input, the tool and its options. Here Roofer, a beta that makes 3D buildings from a point cloud." },
+  { name: "tile-tools", title: "Choosing the tiler", alt: "The tool list open: point cloud, mesh, splat and vector feature tilers, the point cloud and splat groups folded", caption: "The tool list of Tile raw input, open: every tiler, grouped by what it tiles." },
+  { name: "tile-tools-input", title: "The tilers for one file", alt: "The tool list open with a LAS file as input: point cloud tilers, mago 3DTiler and Roofer", caption: "With a LAS file as input, the list only holds the tools that read it." },
+  { name: "tile-attributes", title: "Attributes to keep", alt: "PotreeConverter 2 with three attributes chosen as chips and the list of attributes open", caption: "The point attributes to keep, as chips. Here for PotreeConverter 2." },
+  { name: "tile-done", title: "A finished run", alt: "The end of a PDAL run: the COPC file written and the Stream it button", caption: "A PDAL run that ended: the file written, the tool output, and Stream it." },
+  { name: "terrain", title: "Terrain", alt: "The Terrain tab: the service runs, and two sources stream, Mapterhorn as quantized mesh and AWS Terrain Tiles as hillshade", caption: "Terrain: the service, the source to add, and the sources that stream." },
+  { name: "terrain-sources", title: "Terrain sources", alt: "The list of terrain sources open: the worldwide defaults, three of them with a key icon", caption: "The library of terrain sources. A key marks those that need an API key." },
+  { name: "library", title: "Library", alt: "The Library tab: Samples folded, three bookmarks and the history", caption: "Library: bookmarks and history." },
+  { name: "library-samples", title: "Samples", alt: "The Samples section of the Library open, with its groups by format", caption: "Samples, at the top of the Library: public datasets by format, one click to try." },
+  { name: "preview.jpg", title: "Preview in Cesium", alt: "The Eiffel Tower in a COPC file of the French LiDAR HD, previewed in Cesium inside the app", caption: "A LiDAR HD point cloud (IGN) previewed in Cesium, inside the app." },
+  { name: "terrain-blender.jpg", title: "Terrain in Blender", alt: "The Terrain tab next to Blender: the Matterhorn as quantized-mesh terrain, with sky-view factor and hypsometric tiles draped on it", caption: "Terrain from the app in Blender, through blender_ogc3dtiles: the Matterhorn." },
+]} />
 
 ## The five tabs
 
-*Stream live* and *Export* share one tiled dataset, in a card shown above both: it stays what it was
-when you go from one to the other. *Tile raw input* has its own input field, for files that are not tiled yet.
-*Terrain* turns a DEM into Cesium terrain and analysis tiles. *Library* lists what you kept, with the samples folded at its top. The tabs are drawn as a browser draws them: a
-rule across the window, the open tab underlined on it.
+Enter a dataset, then pick a tab: **Stream live** gives a URL to copy, and **Export** writes a finished folder. The two
+share that dataset, in a card shown above both: it stays what it was when you go from one to the other. It is tiled
+already; files that are not tiled yet go to [**Tile raw input**](#tile-raw-input), which has its own input field.
+**Terrain** turns a DEM into Cesium terrain and analysis tiles. **Library** lists what you kept, with the samples folded
+at its top.
 
-### How the window is laid out
-
-The window shows controls, not explanations. Since 2026-11-18:
-
-- **An explanation is behind an (i)** next to the title or the label it explains, or in a tooltip (the app's own,
-  not the system's). Nothing on the page is a paragraph.
-- **A choice between two or three things is a row of buttons**, all visible (stream or convert once, the export
-  method, the renderer of a preview). Longer lists stay selects.
-- **What is rarely needed is in a menu**: *More* on the stream card (test the endpoint, hierarchy graph, API
-  playground), the row menu of a library entry, *Copy* after an export.
-- **A passing message is a toast**; what a run says (progress, how it ended, the tool's output) stays in its card.
-- **The dataset bar**: the field, **Paste**, **File…**, a star that bookmarks it (filled once the dataset is in the
-  Library; a second click takes it out). After **Paste** or **File…**, Ctrl+Z in the field gives back what it held.
-  Under it, the **format** (what the name says, or the one you choose; a pasted or picked dataset starts from
-  detection again) and **Threads** (the tile threads, for streaming and for exports alike) on the left; on the
-  right, how it is served (*Stream*, *Index first* (`cache=hierarchy`) or *Convert once* (`cache=full`)), then
-  **Place on globe** (a popover with longitude, latitude, altitude, heading and scale; *Paste placed URL* fills
-  them from a URL copied with the viewer's *Copy placed URL*, after placing the dataset there with the gizmo).
-- **The window keeps its size.** A tab or a tool with more to show scrolls; only a preview makes the window larger,
-  and closing it gives the size back.
-- **Settings** (the gear): theme, tile threads (the same setting as *Threads* in the dataset bar), the shared sets
-  folder, the beta features (Roofer), and whether Bing Maps 3D is in the format menu. **Help** (the
-  question mark): the documentation, the web viewer, the hierarchy explorer, the source, and the two local servers.
-- Three text sizes and one accent; green, amber and red only say how something went.
+Everything else (format, materialization, placement, export method, CLI command) is in a menu, a popover or under *More
+options*; see [how the window is laid out](#how-the-window-is-laid-out).
 
 ### Stream live
+
+<AppScreen light={streamLight} dark={streamDark} alt="The desktop app on its Stream live tab, with a COPC URL as dataset and one running stream" caption="The window: five tabs, the dataset, the URL to copy, and the streams that run." />
 
 - **Paste** replaces the dataset field with the clipboard's first line: most datasets are a URL. The main
   process reads the clipboard, as a webview would first ask for a permission.
@@ -252,11 +120,7 @@ The window shows controls, not explanations. Since 2026-11-18:
 - **Test the endpoint** (under *More*) fetches the tileset and reports asset version, geometric error, bounding-volume
   kind, root children, and whether a root transform was applied — a fast sanity check before you paste
   the URL into a heavier client.
-- **Preview**, with **Cesium** chosen next to it, opens the stock-CesiumJS harness, which has zero viewer-side
-  fix-ups: whatever it shows is what any 3D Tiles client gets from the tileset alone. With **3DTRjs** it opens the
-  [demo viewer](/docs/guide/demo-viewer) with the tileset loaded, which needs an internet connection for
-  the page itself. Both open over the launcher: **Back to menu** returns to it, a bar switches renderer,
-  and *Open in browser* hands the same page to your default browser.
+- **Preview** shows the tileset inside the app, in [Cesium or 3DTRjs](#previewing-in-cesium-or-3dtrjs).
 - **Hierarchy graph** opens the [hierarchy explorer](/docs/guide/hierarchy-explorer) — the viewer
   app's multi-tileset one when a viewer is reachable, otherwise the tile-server's own single-tileset
   page.
@@ -275,11 +139,6 @@ The window shows controls, not explanations. Since 2026-11-18:
   (a NAS share, a synced folder), served by file name beside the app's own sets and read again at each request; a
   set of the same name in the app's folder wins (the server reads it through `AGGREGATE_SETS_EXTRA`, a small JSON
   file naming the folder).
-
-<figure className="not-prose my-6">
-  <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="The Eiffel Tower in a COPC file of the French LiDAR HD, previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
-  <figcaption className="mt-2 text-center text-sm text-fd-muted-foreground">Preview in Cesium, with the Eiffel sample (LiDAR HD, IGN): the window grows for it, and gets its size back when you close it.</figcaption>
-</figure>
 
 ### Export to a folder
 
@@ -424,7 +283,10 @@ and rusty-tiles for meshes, splat-transform and Gaussian Splat Lite build-sog fo
 none of the common mesh formats says what it reads in the list: fanvanzh's 3dtile is *OSGB only*. With an input, the first
 starred tool already on the machine is chosen.
 
-It has a page of its own: **[Tile raw input](/docs/guide/desktop-tile-raw-input)**.
+<AppScreen light={tileToolsLight} dark={tileToolsDark} alt="The tool list open: point cloud, mesh, splat and vector feature tilers, the point cloud and splat groups folded" caption="Choosing the tiler: the list is grouped by what the tools tile, and can be searched. The point cloud and splat groups are folded here." />
+
+It has a page of its own, with what each tool takes and the options:
+**[Tile raw input](/docs/guide/desktop-tile-raw-input)**.
 
 <AppScreen light={tileLight} dark={tileDark} alt="The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud" caption="Roofer makes 3D buildings from a classified point cloud. It is a beta: switch it on in Settings, under Beta features." />
 
@@ -479,7 +341,10 @@ A DEM as Cesium terrain and as analysis tiles, computed on this machine by the t
 
 <AppScreen light={libraryLight} dark={libraryDark} alt="The Library tab: Samples folded, three bookmarks and the history" caption="Bookmarks and history; Samples is folded until you open it." />
 
-Datasets you want to keep: local paths and remote URLs, each stored as its **source plus options**
+The **Library** holds your bookmarks, and a history of what you served or exported: a URL you copied, previewed or
+tested, and every export with its folder and how it ended.
+
+Bookmarks are the datasets you want to keep: local paths and remote URLs, each stored as its **source plus options**
 rather than a built URL, so an entry can be re-opened into *Stream live* and edited (and so a future change
 to URL building doesn't strand the library).
 
@@ -491,8 +356,9 @@ hosts, and firing 30 at once is precisely the unbounded-concurrency pattern that
 [`/aggregate` had to fix](/docs/guide/meta-tilesets#does-it-hold-up-at-middleware-scale).
 
 <Callout type="warn">
-The library is the file `%LOCALAPPDATA%\3D Tiled\library.json`. It survives updates, but it is **not shared** with the
-CLI or the web viewer. **Export** and **Import**, in the menu of *Bookmarks*, copy it to another machine as JSON.
+Bookmarks and history are one file, `%LOCALAPPDATA%\3D Tiled\library.json`. It survives updates, but it is **not
+shared** with the CLI or the web viewer. **Export** and **Import**, in the menu of *Bookmarks*, copy both to another
+machine as JSON. That JSON holds any share links or signed URLs you used, so treat it as private.
 </Callout>
 
 ### Samples
@@ -510,39 +376,109 @@ The row icons are **generated format glyphs, not thumbnails**. A real preview wo
 tileset in a hidden Cesium view, which is far too expensive for a list; the glyph encodes the one
 thing knowable without fetching anything — whether it is a point cloud, splats or a mesh.
 
-## Window sizing, and why the width is conservative
+## Installing it
 
-The view measures its content and asks the host to resize (`fitWindow` over RPC) — only the view can
-measure, only the host can resize. Height auto-grows so a long tab needs less scrolling; it never
-shrinks below the default, so switching back to a short tab doesn't collapse a window you're using.
+Windows and Linux builds are on the
+[`desktop-latest` release of jo-chemla/3dtiled-to-3dtiles](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest).
+Mac builds are on the
+[same release of the Iconem fork](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest), and only
+there since 2026-12-16. Node and the tile-server are included. No build is signed, so Windows and macOS warn on
+first run.
 
-**Width is deliberately left generous rather than fitted**, because the scale factor is not
-observable from inside the app. Measured on the same machine, same code, two runs:
+Your own sets and the mosaic cache live in `%LOCALAPPDATA%\3D Tiled` on Windows, whichever build you use, so updates
+keep them. The servers listen on `127.0.0.1` only: nothing is reachable from the network, and Windows asks no firewall
+question.
 
-- one run laid out at **1:1** — `innerWidth: 1104`, `devicePixelRatio: 1`, content 744 px, text at
-  normal size, with empty space to the right;
-- another rendered the *same* layout ~1.5× larger and clipped at ~747 px.
+### Windows
 
-That second case is **Windows DPI virtualization**: the launcher is DPI-unaware, so the compositor
-scales its output and only `viewport ÷ scale` CSS px are ever on screen. Both the webview and the
-host report numbers that agree with each other and are wrong about what's visible —
-`devicePixelRatio` says `1`. So the app cannot compute the correction, and fitting the width to the
-content would silently clip it whenever virtualization is active. A little dead space on an unscaled
-display is the price of never losing the right-hand column.
+Neither build needs admin rights. SmartScreen warns on first run (*More info*, then *Run anyway*).
 
-The same constraint is why the content column is a fixed 720 px. Widening it to 1000 px did clip the
-Browse buttons off-screen, and **no browser-based preview reveals this** — only running the real app.
+- **Installer** (`3DTiled-win-x64-Setup-<date>.exe`, about 93 MB): one file. It installs per user under
+  `%LOCALAPPDATA%\com.iconem.3dtiled.desktop` and adds Desktop and Start menu shortcuts, named *3D Tiled*: search for
+  "3D Tiled" with the space. It [updates itself](#updates).
+- **Portable** (`3DTiled-win-x64-Portable-<date>.zip`, about 128 MB): unzip anywhere and start `3DTiled.cmd`. It does
+  not update itself.
 
-## Theme and native controls
+If the app does not start, or an update fails, see
+[If Windows Defender quarantines the app](#if-windows-defender-quarantines-the-app).
 
-**Settings** (the gear) holds the theme: the system's, light or dark. The choice is remembered. An inline
-script in `index.html` sets `data-theme` on `<html>` before the first paint, so a light window does not flash dark, and
-Tailwind's `dark:` variant keys on that attribute. The tokens are shadcn's zinc palette, the same the viewer and docs use.
+### macOS
 
-`color-scheme` in the CSS is load-bearing, not decoration: it follows the theme, and without it WebView2 renders
-scrollbars, form controls and any native popup with the **light** default — a white popup of pale options over a dark
-app, effectively unreadable. The selects are Base UI popups (page content, styled by the page), but the scrollbars of the
-window, the log and the textarea are still the engine's.
+Apple silicon (M1 and later) only. There are two files, and each needs one extra step, as the app has no Apple identity
+(it is signed ad hoc only):
+
+- **`macos-arm64-3DTiled.dmg`** (about 86 MB): open it and drag 3DTiled to Applications. macOS refuses a downloaded copy
+  as "damaged" (seen on a Mac on 2026-11-23): run `xattr -cr /Applications/3DTiled.app` in Terminal, then open it.
+- **`macos-arm64-3DTiled.pkg`** (about 84 MB), without Terminal: an unsigned installer. macOS blocks it once; System
+  Settings › Privacy & Security › *Open Anyway* lets it run. What it installs in Applications carries no quarantine, so
+  3DTiled then opens normally (CI installs it from a quarantined copy and checks that).
+
+### Linux
+
+`linux-x64-3DTiled-Setup.tar.gz` (about 107 MB) or `linux-arm64-3DTiled-Setup.tar.gz` (about 105 MB): unpack it and run
+`installer`, which installs the app for your user. The app needs the system webview: `libwebkit2gtk-4.1-0`, `libgtk-3-0`,
+`libayatana-appindicator3-1`.
+
+## Updates
+
+The installed app looks for a newer build at start and downloads it in the background, with a toast showing the
+progress. *Restart and install* (in the toast and at the top) then closes the app, installs the update and opens it
+again. It never does so on its own, as a conversion may be running. An update you did not apply is offered again at the
+next launch, and the first launch of the new build says it was updated.
+
+<AppScreen light={streamUpdateLight} dark={streamUpdateDark} alt="The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left" caption="An update downloads while you work. Nothing streams yet: Running streams fills when you copy or preview a URL." />
+
+- **Which build you have** is in the footer, as `v2026.12.11 · 609af61`. The version is only the build day, so the
+  commit is what tells two builds apart.
+- **One update at a time.** An update that arrives while the last one is still being cleaned up waits for it: the toast
+  says *Finishing the last update*.
+- **Where updates come from**: the release of the repository that built the app. A Mac app installed from the jo-chemla
+  release keeps looking there, where no new Mac build arrives: install it once more from the
+  [Iconem release](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest).
+
+## Previewing in Cesium or 3DTRjs
+
+**Preview**, on the *Stream live* tab, opens the tileset inside the app, in the renderer chosen next to it:
+
+- **Cesium**: the stock-CesiumJS harness. It has zero viewer-side fix-ups: whatever it shows is what any 3D Tiles client
+  gets from the tileset alone.
+- **3DTRjs**: the [demo viewer](/docs/guide/demo-viewer) with the tileset loaded. The page itself needs an internet
+  connection.
+
+Both open over the launcher: **Back to menu** returns to it, a bar switches renderer, and *Open in browser* hands the
+same page to your default browser. A finished [export](#export-to-a-folder) is previewed in
+Cesium, and a [tileset made from raw input](/docs/guide/desktop-tile-raw-input#the-run-and-what-comes-after) in either.
+
+<figure className="not-prose my-6">
+  <img src={previewShot.src} width={previewShot.width} height={previewShot.height} alt="The Eiffel Tower in a COPC file of the French LiDAR HD, previewed in Cesium inside the app" loading="lazy" className="mx-auto h-auto max-w-full rounded-lg border border-fd-border shadow-sm" />
+  <figcaption className="mt-2 text-center text-sm text-fd-muted-foreground">Preview in Cesium, with the Eiffel sample (LiDAR HD, IGN): the window grows for it, and gets its size back when you close it.</figcaption>
+</figure>
+
+## How the window is laid out
+
+The window shows controls, not explanations. Since 2026-11-18:
+
+- **An explanation is behind an (i)** next to the title or the label it explains, or in a tooltip (the app's own,
+  not the system's). Nothing on the page is a paragraph.
+- **The tabs are drawn as a browser draws them**: a rule across the window, the open tab underlined on it.
+- **A choice between two or three things is a row of buttons**, all visible (stream or convert once, the export
+  method, the renderer of a preview). Longer lists stay selects.
+- **What is rarely needed is in a menu**: *More* on the stream card (test the endpoint, hierarchy graph, API
+  playground), the row menu of a library entry, *Copy* after an export.
+- **A passing message is a toast**; what a run says (progress, how it ended, the tool's output) stays in its card.
+- **The dataset bar**: the field, **Paste**, **File…**, a star that bookmarks it (filled once the dataset is in the
+  Library; a second click takes it out). After **Paste** or **File…**, Ctrl+Z in the field gives back what it held.
+  Under it, the **format** (what the name says, or the one you choose; a pasted or picked dataset starts from
+  detection again) and **Threads** (the tile threads, for streaming and for exports alike) on the left; on the
+  right, how it is served (*Stream*, *Index first* (`cache=hierarchy`) or *Convert once* (`cache=full`)), then
+  **Place on globe** (a popover with longitude, latitude, altitude, heading and scale; *Paste placed URL* fills
+  them from a URL copied with the viewer's *Copy placed URL*, after placing the dataset there with the gizmo).
+- **The window keeps its size.** A tab or a tool with more to show scrolls; only a preview makes the window larger,
+  and closing it gives the size back.
+- **Settings** (the gear): theme, tile threads (the same setting as *Threads* in the dataset bar), the shared sets
+  folder, the beta features (Roofer), and whether Bing Maps 3D is in the format menu. **Help** (the
+  question mark): the documentation, the web viewer, the hierarchy explorer, the source, and the two local servers.
+- Three text sizes and one accent; green, amber and red only say how something went.
 
 ## Where its links point
 
@@ -550,10 +486,6 @@ window, the log and the textarea are still the engine's.
 and docs (`:3002/docs`) and falls back to the public deployment. A developer with `pnpm dev` up gets
 *their* build; someone who installed only this app still gets working links instead of a dead
 localhost URL.
-
-## Not done yet
-
-Signing, and **pushing** an export to remote storage (S3, Azure, the Iconem platform) rather than a local folder.
 
 ## If Windows Defender quarantines the app
 
@@ -573,3 +505,22 @@ Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\com.iconem.3dtiled.desktop"
 
 A dev build needs the same for `apps\desktop\build`. Signing (`signtool`, an Authenticode certificate) is the real fix;
 the repo has none.
+
+## Platforms
+
+| Platform | Build | State |
+|---|---|---|
+| Windows x64 | [jo-chemla release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest) | installed and checked in CI, and used |
+| Linux x64 and arm64 (Ubuntu 24.04) | [jo-chemla release](https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest) | built, installed and started by a script; nobody has opened it by hand yet |
+| macOS arm64 (Apple silicon, M1 and later) | [Iconem release](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest) | built and started by a script; nobody has used it on a Mac yet |
+| macOS x64 (Intel) | none | cannot be built: Electrobun has no development kit for it |
+
+What the script does not cover, on Linux and macOS: the window was never looked at (the runner has no screen; Linux runs
+under Xvfb), and the native file and folder pickers were not tried. On Windows they go through PowerShell because
+Electrobun's own did not answer; the other platforms still call Electrobun's.
+
+## Building it
+
+[Building the desktop app](/docs/guide/desktop-app-development) is for developers: running it from the repo, the pinned
+Electrobun version, the CI builds, signing, why Electrobun, the process model, window sizing, the theme, and what is
+not done yet.

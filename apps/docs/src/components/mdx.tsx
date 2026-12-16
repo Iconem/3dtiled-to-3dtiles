@@ -4,6 +4,8 @@ import { Mermaid } from './mermaid';
 import { GltfLayers } from './gltf-layers';
 import { AppScreen } from './app-screen';
 import { Gallery } from './gallery';
+import { ScreenGallery } from './screen-gallery';
+import { LinkButtons } from './link-buttons';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -14,6 +16,8 @@ export function getMDXComponents(components?: MDXComponents) {
     InlineTOC,
     AppScreen,
     Gallery,
+    ScreenGallery,
+    LinkButtons,
     ...components,
   } satisfies MDXComponents;
 }

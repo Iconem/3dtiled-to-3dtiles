@@ -27,4 +27,6 @@ next-env.d.ts
 
 # docs screenshots: on the docs-media release, pulled by scripts/docs-media.mjs (media-screenshots.lock)
 /content/docs/guide/img/
+# their small versions for the desktop app's gallery, made by the same script
+/content/docs/guide/img-thumbs/
 /.cache/
