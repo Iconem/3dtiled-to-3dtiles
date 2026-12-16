@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume } from '../core/index.js';
-import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
+import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume, buildSpzBuffer, buildSpzGlb } from '../core/index.js';
+import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, extractSplats, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
 import { zipDirectory, zipEntries } from '../sog-to-3dtiles/src/sogBundle.js';
 import { crc32 as nodeCrc32 } from 'node:zlib';
 
@@ -313,4 +313,57 @@ test('implicitVolume: a turned box is cut along its own axes, a QUADTREE keeps t
   const box = [10, 20, 30, 0, 8, 0, -4, 0, 0, 0, 0, 6];      // turned 90°: x axis along +y, y axis along −x
   assert.deepEqual(implicitVolume({ box }, 'QUADTREE', 1, 1, 0, 0).box, [12, 24, 30, 0, 4, 0, -2, 0, 0, 0, 0, 6]);
   assert.deepEqual(implicitVolume({ box }, 'OCTREE', 1, 1, 0, 1).box, [12, 24, 33, 0, 4, 0, -2, 0, 0, 0, 0, 3]);
+});
+
+// ── splats → LAS ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+const SPLATS = [[-60, 0, 2], [10, 5, 1], [20, -5, 3]];                    // east, north, up; the first one outside the box
+const SPLAT_RGB = [[1, 0, 0], [0.5, 0.25, 0.75], [0, 1, 0]], SPLAT_OPACITY = [1, 0.5, 1];
+const yUp = ([e, n, u]) => [e, u, -n];
+
+/** The same splats as our converters write them: an SPZ payload in a GLB that REQUIRES the splat extensions. */
+async function spzGlb() {
+  const n = SPLATS.length, pos = Float32Array.from(SPLATS.flatMap(yUp));
+  const spz = await buildSpzBuffer(pos, Float32Array.from(SPLAT_OPACITY), Float32Array.from(SPLAT_RGB.flat()), new Float32Array(n * 3).fill(0.1), Float32Array.from(SPLATS.flatMap(() => [0, 0, 0, 1])), n);
+  return buildSpzGlb(spz, n, { minX: -60, minY: 0, minZ: -5, maxX: 60, maxY: 5, maxZ: 5 });
+}
+/** And uncompressed: KHR_gaussian_splatting with one accessor per attribute, under a node that moves them. */
+function plainSplatGlb({ withDc = true } = {}) {
+  const C0 = 0.28209479177387814, n = SPLATS.length;
+  const cols = [SPLATS.flatMap((p) => yUp([p[0] - 5, p[1], p[2]])), withDc ? SPLAT_RGB.flat().map((v) => (v - 0.5) / C0) : SPLAT_RGB.flat(), SPLAT_OPACITY].map((a) => Float32Array.from(a));
+  const bin = Buffer.concat(cols.map((a) => Buffer.from(a.buffer))); let at = 0;
+  const gltf = { asset: { version: '2.0' }, extensionsUsed: ['KHR_gaussian_splatting'], extensionsRequired: ['KHR_gaussian_splatting'],
+    buffers: [{ byteLength: bin.length }], bufferViews: cols.map((a) => { const v = { buffer: 0, byteOffset: at, byteLength: a.byteLength }; at += a.byteLength; return v; }),
+    accessors: cols.map((a, i) => ({ bufferView: i, componentType: 5126, count: n, type: i === 2 ? 'SCALAR' : 'VEC3' })),
+    meshes: [{ primitives: [{ mode: 0, attributes: { POSITION: 0, [withDc ? 'KHR_gaussian_splatting:SH_DEGREE_0_COEF_0' : 'COLOR_0']: 1, 'KHR_gaussian_splatting:OPACITY': 2 }, extensions: { KHR_gaussian_splatting: { kernel: 'ellipse' } } }] }],
+    nodes: [{ children: [1], translation: [2, 0, 0] }, { mesh: 0, translation: [3, 0, 0] }], scenes: [{ nodes: [0] }], scene: 0 };
+  const js = Buffer.from(JSON.stringify(gltf)), jp = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 0x20)]);
+  const head = Buffer.alloc(20); head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + jp.length + bin.length, 8); head.writeUInt32LE(jp.length, 12); head.write('JSON', 16);
+  const bh = Buffer.alloc(8); bh.writeUInt32LE(bin.length, 0); bh.write('BIN\0', 4);
+  return new Uint8Array(Buffer.concat([head, jp, bh, bin]));
+}
+const splatTree = (glb, name = 'ts.json') => memory(new Map([
+  [B + name, json({ asset: { version: '1.1' }, geometricError: 20, root: { transform: ROOT_M, boundingVolume: { box: box(0, 0, 100) }, geometricError: 0, refine: 'ADD', content: { uri: 'splats.glb' } } })],
+  [B + 'splats.glb', new Uint8Array(glb)],
+]));
+
+for (const [name, make] of [['SPZ in glTF', spzGlb], ['KHR_gaussian_splatting', plainSplatGlb], ['KHR_gaussian_splatting with only COLOR_0', () => plainSplatGlb({ withDc: false })]]) {
+  test(`LAS from splats (${name}): a point per centre in the box, its colour, its opacity as intensity`, async () => {
+    const m = splatTree(await make()), out = chunksSink(), skipped = [];
+    const r = await extractLas({ url: B + 'ts.json', bb: boxM(-40, -40, 40, 40), enu: true, deps: m.deps, onSkip: (u, e) => skipped.push(e.message) }, out.sink);
+    assert.deepEqual(skipped, []); assert.equal(r.points, 2);
+    const buf = out.bytes(), pts = lasPoints(buf), near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} for ${b}`);
+    near(pts[1][0] - pts[0][0], 10, 0.01, 'east'); near(pts[1][1] - pts[0][1], -10, 0.01, 'north'); near(pts[1][2] - pts[0][2], 2, 0.01, 'up');
+    SPLAT_RGB.slice(1).forEach((rgb, i) => rgb.forEach((v, k) => near(pts[i][3 + k] / 65535, v, 0.01, 'colour')));
+    near(buf.readUInt16LE(375 + 12) / 65535, 0.5, 0.01, 'opacity'); assert.equal(buf.readUInt16LE(375 + 36 + 12), 65535);
+  });
+}
+
+test('splats are placed the same way whatever format the tileset was streamed from', async () => {
+  const glb = await spzGlb(), splat = await import('@playcanvas/splat-transform');
+  for (const name of ['ts.json', 'ts.json?format=lcc', 'ts.json?format=sog', 'ts.json?format=rad']) {
+    const m = splatTree(glb, name);
+    const r = await extractSplats({ url: B + name, bb: [...boxM(-40, -40, 40, 40).slice(0, 2), H + 0.5, ...boxM(-40, -40, 40, 40).slice(3, 5), H + 4], format: 'ply', deps: { ...m.deps, splat } });
+    assert.equal(r?.splats, 2, name);
+  }
 });

@@ -4,7 +4,7 @@
  * /threemx, or an external tileset) and branches by content type:
  *   • POINTS / splat centres → LAS, COPC   (GET /extract/las, /extract/copc)
  *   • TRIANGLES (mesh)       → merged GLB  (GET /extract/glb)
- *   • splats                 → SPZ, GLB, SOG, PLY (GET /extract/splat)
+ *   • splats                 → SPZ, GLB, SOG, PLY (GET /extract/splat); in a LAS their opacity is the Intensity
  *   • anything               → a cropped tileset.json, or a zip of the tiles (GET /extract/tileset, /extract/zip)
  *
  *   GET /extract/{las|copc|glb|splat|tileset|zip}?url=<tileset.json>&bbox=<west,south,minH,east,north,maxH>[&heading=<deg>][&maxGE=<m>][&maxDepth=N]

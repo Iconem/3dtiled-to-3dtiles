@@ -91,11 +91,17 @@ tileset, keeps what is inside the box and sends a file.
 
 | Output | Endpoint | Made with |
 |---|---|---|
-| LAS | `/extract/las` | our LAS writer |
+| LAS (points, or the centres of splats) | `/extract/las` | our LAS writer |
 | COPC | `/extract/copc` | PDAL, which must be installed beside the server |
 | merged GLB (meshes) | `/extract/glb` | glTF-Transform |
 | splats (SPZ, GLB, SOG, PLY) | `/extract/splat` | `@playcanvas/splat-transform` |
 | a cropped tileset, a zip | `/extract/tileset`, `/extract/zip` | the same walk, tiles copied |
+
+**Splats in a LAS or a COPC** (since 2026-12-16): one point per splat, at its centre, with its degree 0 colour. LAS has no
+field for an opacity, so it is written to **Intensity**: 0 is clear, 65535 is solid. The shape of the splat (scale,
+rotation) and the colours that change with the view are left out. Both forms of splat tile are read: SPZ in glTF, and
+plain `KHR_gaussian_splatting`. Checked against the raw tiles, splats in the box and points written: 29 421 for both
+(RAD), 33 166 for both (streamed SOG), 1 564 535 for both (LCC).
 
 It needs the server, so it does not work in a statically hosted viewer, nor for someone who opened a public tileset
 and just wants the part in front of them.

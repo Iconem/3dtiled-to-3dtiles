@@ -22,11 +22,12 @@
  */
 import { llhToEcef, ecefToLlh, enuFrame } from './ecef.js';
 import { implicitVolume } from './implicit-volume.js';
+import { splatCentres, splitGlb, spzExtension, nodeMatrix } from './splat-centres.js';
 import { lasHeaderBytes, writeLasRecord, LAS_RECORD_LEN } from './las-format.js';
 
 export const IDENT = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 // 3D Tiles glTF content is Y-up; Cesium applies RX(+90): (x,y,z)→(x,−z,y). `YUP_ZUP` is that matrix (verified against
-// a real `Cesium.Axis.Y_UP_TO_Z_UP`), `YUP_ZUP_P90` its inverse, (x,y,z)→(x,z,−y).
+// a real `Cesium.Axis.Y_UP_TO_Z_UP`), `YUP_ZUP_P90` its inverse, (x,y,z)→(x,z,−y), only for `?rx=90`.
 export const YUP_ZUP     = [1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1];
 export const YUP_ZUP_P90 = [1,0,0,0, 0,0,-1,0, 0,1,0,0, 0,0,0,1];
 const R2D = 180 / Math.PI;
@@ -381,10 +382,35 @@ export function tilePointRecords(doc, worldM, bb, las) {
   return all;
 }
 
+/**
+ * The same for the splats of one tile (splat-centres.js): a record per splat whose centre is inside the box. The colour is
+ * the degree 0 colour. LAS has no field for an opacity: it goes to Intensity, 0 (clear) to 65535 (solid).
+ */
+export function splatPointRecords(splats, worldM, bb, las) {
+  const { proj, scale, offset, stats, countOnly = false } = las;
+  const out = countOnly ? null : new Uint8Array(splats.reduce((n, s) => n + s.count, 0) * LAS_RECORD_LEN), view = out && new DataView(out.buffer);
+  let o = 0;
+  for (const { matrix, count, positions, rgb, opacity } of splats) {
+    const M = matMul(matMul(worldM, YUP_ZUP), matrix);
+    for (let i = 0; i < count; i++) {
+      const w = xform(M, positions[i*3], positions[i*3+1], positions[i*3+2]);
+      const ll = ecefToLlh(w[0], w[1], w[2]); if (!inBbox(ll[0], ll[1], ll[2], bb)) continue;
+      const q = proj(w[0], w[1], w[2]);
+      stats.count++;
+      for (let k = 0; k < 3; k++) { if (q[k] < stats.min[k]) stats.min[k] = q[k]; if (q[k] > stats.max[k]) stats.max[k] = q[k]; }
+      if (!out) continue;
+      writeLasRecord(view, o, Math.round((q[0] - offset[0]) / scale[0]), Math.round((q[1] - offset[1]) / scale[1]), Math.round((q[2] - offset[2]) / scale[2]),
+        opacity[i], rgb[i*3], rgb[i*3+1], rgb[i*3+2]);
+      o += LAS_RECORD_LEN;
+    }
+  }
+  return o ? out.subarray(0, o) : null;
+}
+
 const newStats = () => ({ count: 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] });
 
 /**
- * The points inside the box → a LAS 1.4 file, written tile by tile: memory stays one tile whatever the size.
+ * The points inside the box (for splats, their centres) → a LAS 1.4 file, written tile by tile: memory stays one tile whatever the size.
  *
  * The header holds the point count and the bounds, known only at the end. With a sink that can `rewrite`, it is
  * written first as a placeholder and again at the end (one walk). Without, or with `twoPass`, the tileset is walked
@@ -402,9 +428,15 @@ export async function extractLas(o, sink) {
   const pass = async (stats, countOnly) => {
     tiles = 0;
     await walkTileset(o.url, o.bb, walkOpts, async (tileUrl, worldM) => {
-      let doc; try { doc = await o.deps.readGlb(await o.deps.fetchBytes(tileUrl)); } catch (e) { (countOnly ? o.onCountSkip : o.onSkip)?.(tileUrl, e); return; }
+      const las = { proj, scale, offset, stats, countOnly };
+      let doc, splats;
+      try {
+        const bytes = await o.deps.fetchBytes(tileUrl);
+        splats = await splatCentres(bytes);                  // before glTF-Transform, which refuses a splat tile
+        if (!splats) doc = await o.deps.readGlb(bytes);
+      } catch (e) { (countOnly ? o.onCountSkip : o.onSkip)?.(tileUrl, e); return; }
       tiles++;
-      const records = tilePointRecords(doc, worldM, o.bb, { proj, scale, offset, stats, countOnly });
+      const records = splats ? splatPointRecords(splats, worldM, o.bb, las) : tilePointRecords(doc, worldM, o.bb, las);
       if (records) await sink.write(records);
       o.onProgress?.({ tiles, points: stats.count, pass: countOnly ? 'count' : 'write' });
     });
@@ -490,49 +522,11 @@ export async function extractMeshDocument(o) {
 // Also the splat node's local matrix: SPZ positions are node-local, so per-splat clipping needs
 // worldM·flip·nodeM, the chain the mesh path uses. Null when the tile is not an SPZ splat GLB.
 export function spzOfTile(glbBytes) {
-  const glb = bytesOf(glbBytes);
-  if (glb.length < 28 || glb[0] !== 0x67 || glb[1] !== 0x6c || glb[2] !== 0x54 || glb[3] !== 0x46) return null;   // 'glTF'
-  const jl = viewOf(glb).getUint32(12, true);
-  let json; try { json = JSON.parse(text(glb.subarray(20, 20 + jl))); } catch { return null; }
-  const prim = json.meshes?.[0]?.primitives?.[0];
-  const ext = prim?.extensions?.KHR_gaussian_splatting?.extensions?.KHR_gaussian_splatting_compression_spz_2;
-  if (!ext || ext.bufferView == null) return null;
-  const bv = json.bufferViews?.[ext.bufferView]; if (!bv) return null;
-  const binStart = 28 + jl;                                  // 12 B header + JSON chunk (8 B + jl) + BIN chunk header (8 B)
-  const blob = glb.subarray(binStart + (bv.byteOffset || 0), binStart + (bv.byteOffset || 0) + bv.byteLength);
+  const glb = splitGlb(glbBytes); if (!glb) return null;
+  const { json, bin } = glb, ext = spzExtension(json.meshes?.[0]?.primitives?.[0]), bv = json.bufferViews?.[ext?.bufferView];
+  if (!bv) return null;
   const node = (json.nodes || []).find((n) => n.mesh === 0) || json.nodes?.[0];
-  return { blob, nodeM: nodeMatrix(node), hasNodeMatrix: Array.isArray(node?.matrix) && node.matrix.length === 16 };
-}
-
-// Local matrix of the GLB node that carries the splat mesh: its `matrix`, else its TRS, else identity. Column-major.
-function nodeMatrix(node) {
-  if (!node) return IDENT;
-  if (Array.isArray(node.matrix) && node.matrix.length === 16) return node.matrix;
-  const t = node.translation || [0, 0, 0], r = node.rotation || [0, 0, 0, 1], s = node.scale || [1, 1, 1];
-  const [x, y, z, w] = r, x2 = x+x, y2 = y+y, z2 = z+z;
-  const xx = x*x2, xy = x*y2, xz = x*z2, yy = y*y2, yz = y*z2, zz = z*z2, wx = w*x2, wy = w*y2, wz = w*z2;
-  return [ (1-(yy+zz))*s[0], (xy+wz)*s[0], (xz-wy)*s[0], 0,
-           (xy-wz)*s[1], (1-(xx+zz))*s[1], (yz+wx)*s[1], 0,
-           (xz+wy)*s[2], (yz-wx)*s[2], (1-(xx+yy))*s[2], 0,
-           t[0], t[1], t[2], 1 ];
-}
-
-// Which flip a splat tile without a node matrix needs depends on what that FORMAT's own root transform already
-// assumes, which the GLB alone does not say; so this is a per-format table. Two conventions among our converters:
-//  'auto'  (default): the root transform assumes a renderer applies the real Y_UP_TO_Z_UP (RX+90°) to content; no
-//           renderer here, so it is supplied (`YUP_ZUP`). RAD is here (its root transform is an RX(180°) on top of
-//           that assumption), and so are third-party splat GLBs with their OWN node matrix.
-//  'baked': the root transform bakes the FULL Y-up→Z-up correction itself, so the INVERSE is supplied
-//           (`YUP_ZUP_P90`) or it is turned twice. LCC (`lccGeoref`'s [East,−Up,North] columns), LCC2 (LCC's
-//           transform) and streamed SOG (a fixed RX90 root transform). Each was found by sampling real tiles and
-//           comparing the placed splat centroid to the tile's own box.
-const SPLAT_FLIP_BAKED = new Set(['lcc', 'lcc2', 'sog']);
-// `srcFormat` is the nested /stream URL's own `format=`; absent for a prebuilt tileset.json, so the well-known
-// per-format sample-data path segment is sniffed instead.
-function splatFlip(srcFormat, hasNodeMatrix, url) {
-  if (hasNodeMatrix) return YUP_ZUP;
-  const fmt = srcFormat || (/\/lcc\//i.test(url) ? 'lcc' : /\/sog\//i.test(url) ? 'sog' : null);
-  return SPLAT_FLIP_BAKED.has(fmt) ? YUP_ZUP_P90 : YUP_ZUP;
+  return { blob: bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength), nodeM: nodeMatrix(node) };
 }
 
 // A column-major 4×4 (rigid + uniform scale) → a splat-transform TRS `Transform`. Setting each tile's
@@ -574,8 +568,8 @@ export async function extractSplats(o) {
   const st = o.deps.splat, { bb, url } = o, initM = o.initM ?? IDENT;
   const fmt = SPLAT_FORMATS.includes(o.format) && o.format !== 'spz' ? o.format : 'spz';
   const clip = o.clip !== false;
-  let srcFormat = null; try { srcFormat = new URL(url).searchParams.get('format'); } catch {}
-  const rxPick = (hasNodeMatrix) => (o.rx === '90' ? YUP_ZUP_P90 : o.rx === '-90' ? YUP_ZUP : splatFlip(srcFormat, hasNodeMatrix, url));
+  // glTF content is Y-up, splats included, and every converter here places its tiles on that: one rotation for all.
+  const flip = o.rx === '90' ? YUP_ZUP_P90 : YUP_ZUP;
   const c = (await rootOriginEcef(url, initM, o.deps.fetchBytes)) || llhToEcef((bb[0]+bb[3])/2, (bb[1]+bb[4])/2, (bb[2]+bb[5])/2);
   const [refLon, refLat] = ecefToLlh(c[0], c[1], c[2]);
   const { EAST: E, NORTH: N, UP: U } = enuFrame(refLon, refLat);
@@ -589,7 +583,7 @@ export async function extractSplats(o) {
     const rfs = new st.MemoryReadFileSystem(); rfs.set('t.spz', new Uint8Array(sp.blob));
     let dt; try { const src = await st.readSpz(await rfs.createSource('t.spz'), pool); dt = await st.materializeToDataTable(src, pool); await src.close?.(); } catch (e) { return void o.deps.warn?.(`readSpz: ${e.message}`); }
     totRaw += dt.numRows;
-    const Mfull = matMul(matMul(worldM, rxPick(sp.hasNodeMatrix)), sp.nodeM);
+    const Mfull = matMul(matMul(worldM, flip), sp.nodeM);
     if (clip) {                                              // drop splats whose centre is outside the box
       const xs = dt.getColumnByName('x')?.data, ys = dt.getColumnByName('y')?.data, zs = dt.getColumnByName('z')?.data;
       if (xs && ys && zs) {
