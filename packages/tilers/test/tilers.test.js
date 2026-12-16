@@ -199,8 +199,8 @@ test('commands: each tool is called the way it documents', () => {
   assert.deepEqual(p1.steps[0].cmd, ['t.exe', las, '-o', out, '--output-format', 'LAZ', '--output-attributes', 'RGB', 'INTENSITY', '--projection', '+proj=utm +zone=31']);
   assert.deepEqual([p1.output.path, path.basename(p1.output.proof)], [out, 'cloud.js']);
   const py = planRun('py3dtiles', las, out, { srsIn: 32631 }, exe);
-  assert.deepEqual(py.steps[0].cmd, ['t.exe', 'convert', las, '--out', out, '--overwrite', '--spec-version', '1.0', '--srs_in', '32631', '--srs_out', '4978']);
-  assert.deepEqual(planRun('py3dtiles', las, out, {}, exe).steps[0].cmd.slice(-2), ['--srs_out', '4978'], 'the CRS of a LAS header is reprojected only when --srs_out is given');
+  assert.deepEqual(py.steps[0].cmd, ['t.exe', 'convert', las, '--out', out, '--overwrite', '--spec-version', '1.0', '--srs_in', '32631', '--srs_out', '4978', '--jobs', '4']);
+  assert.deepEqual(planRun('py3dtiles', las, out, {}, exe).steps[0].cmd.slice(-4), ['--srs_out', '4978', '--jobs', '4'], 'the CRS of a LAS header is reprojected only when --srs_out is given');
   assert.ok(!planRun('py3dtiles', las, out, { srsOut: 'local' }, exe).steps[0].cmd.includes('--srs_out'), '"local" keeps the input coordinates');
   assert.ok(!planRun('py3dtiles', path.join(dir, 'c.xyz'), out, {}, exe).steps[0].cmd.includes('--srs_out'), 'an .xyz carries no CRS: nothing to reproject from');
   const m = planRun('mago-3d-tiler', obj, out, { crs: 'EPSG:5186', rotateX: 90 }, found(['java', '-jar', 'mago.jar']));

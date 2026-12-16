@@ -18,9 +18,10 @@
 // older commit still builds. The pull is a public download, no login; the push needs `gh` with write access.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -28,6 +29,7 @@ import { pipeline } from 'node:stream/promises';
 const DOCS = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FOLDER = 'content/docs/guide/img';          // relative to apps/docs, as the archive stores it
 const DIR = join(DOCS, FOLDER);
+const THUMBS = join(DOCS, 'content/docs/guide/img-thumbs'); // not in the archive: made here from the pictures
 const CACHE = join(DOCS, '.cache', 'docs-media');
 const LOCK = join(DOCS, 'media-screenshots.lock');
 const STAMP = join(DIR, '.media-sha');
@@ -60,6 +62,27 @@ async function files() {
 // relative paths and a cwd: GNU tar (Git Bash) reads "C:\..." as a remote host
 const tar = (args) => execFileSync('tar', args, { cwd: DOCS, stdio: ['ignore', 'inherit', 'inherit'] });
 
+// Small WebP versions of the desktop app's screens, for the grid of <ScreenGallery>, so that the page does not fetch the
+// full pictures before one is opened. Remade when the picture is newer. sharp comes with Next (an optional dependency):
+// without it the full picture stands in.
+async function thumbs() {
+  const from = join(DIR, 'desktop'), to = join(THUMBS, 'desktop');
+  if (!existsSync(from)) return;
+  await mkdir(to, { recursive: true });
+  let sharp = null;
+  try { sharp = createRequire(createRequire(import.meta.url).resolve('next/package.json'))('sharp'); }
+  catch { console.warn('docs-media: sharp is not installed, the gallery uses the full pictures'); }
+  let made = 0;
+  for (const name of await readdir(from)) {
+    const source = join(from, name), target = join(to, `${parse(name).name}.webp`);
+    if (existsSync(target) && (await stat(target)).mtimeMs >= (await stat(source)).mtimeMs) continue;
+    if (sharp) await sharp(source).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 80 }).toFile(target);
+    else await copyFile(source, target);
+    made++;
+  }
+  if (made) console.log(`docs-media: made ${made} thumbnails in apps/docs/content/docs/guide/img-thumbs`);
+}
+
 async function pull() {
   const lock = await readLock();
   if (!lock) { console.log('docs-media: no media-screenshots.lock, nothing to pull'); return; }
@@ -77,6 +100,7 @@ async function pull() {
   }
   // a clean folder: a retake may have removed a picture
   await rm(DIR, { recursive: true, force: true });
+  await rm(THUMBS, { recursive: true, force: true });
   await mkdir(DIR, { recursive: true });
   tar(['-xf', `.cache/docs-media/${lock.asset}`]);
   await writeFile(STAMP, lock.sha256 + '\n');
@@ -118,7 +142,7 @@ async function status() {
 }
 
 try {
-  if (mode === 'pull') await pull();
+  if (mode === 'pull') { await pull(); await thumbs(); }
   else if (mode === 'push') await push();
   else if (mode === 'status') await status();
   else throw new Error(`unknown mode "${mode}" (pull, push, status)`);

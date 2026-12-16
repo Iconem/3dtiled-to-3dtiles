@@ -13,7 +13,7 @@
  *
  * The tile server's /extract routes (tile-server/extract-live.js) and the viewer's "in the browser" extract
  * (apps/viewer/src/lib/browserExtract.ts) are both thin callers of this module. A tile that cannot be fetched or
- * read is skipped, and reported through `onSkip(tileUrl, error)` when given; a cancelled `signal` stops the walk.
+ * read is skipped, and reported through `onSkip(tileUrl, error)` when given (`onCountSkip` in the counting pass of a two-pass LAS); a cancelled `signal` stops the walk.
  *
  * `bb` is GEOGRAPHIC: [west°, south°, minH m, east°, north°, maxH m], optionally turned about its centre
  * (`orientBox(bb, heading)`: an oriented box, for a street or a building that does not run north-south). The walk honours each tile's refine: **ADD**
@@ -407,7 +407,7 @@ export async function extractLas(o, sink) {
   const pass = async (stats, countOnly) => {
     tiles = 0;
     await walkTileset(o.url, o.bb, walkOpts, async (tileUrl, worldM) => {
-      let doc; try { doc = await o.deps.readGlb(await o.deps.fetchBytes(tileUrl)); } catch (e) { if (!countOnly) o.onSkip?.(tileUrl, e); return; }
+      let doc; try { doc = await o.deps.readGlb(await o.deps.fetchBytes(tileUrl)); } catch (e) { (countOnly ? o.onCountSkip : o.onSkip)?.(tileUrl, e); return; }
       tiles++;
       const records = tilePointRecords(doc, worldM, o.bb, { proj, scale, offset, stats, countOnly });
       if (records) await sink.write(records);

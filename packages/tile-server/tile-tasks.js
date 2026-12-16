@@ -19,9 +19,9 @@ const asBuffer = (u8) => Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength);
 // A curved placement is a proj4 closure, which cannot cross to a worker: it is rebuilt here from what made it,
 // once per dataset and CRS.
 const localizers = new Map();
-function localizerFor({ origin, crs, transform, geoid }) {
-  const k = `${origin.join(',')}|${crs}|${geoid ? 'geoid' : ''}`;
-  if (!localizers.has(k)) { if (localizers.size > 64) localizers.clear(); localizers.set(k, curvedLocalizer(origin, crs, transform, 'copc-live', { undulation: geoid ? geoidHeight : undefined })); }
+function localizerFor({ origin, crs, transform, geoid, zUnit }) {
+  const k = `${origin.join(',')}|${crs}|${geoid ? 'geoid' : ''}|${zUnit ?? ''}`;
+  if (!localizers.has(k)) { if (localizers.size > 64) localizers.clear(); localizers.set(k, curvedLocalizer(origin, crs, transform, 'copc-live', { undulation: geoid ? geoidHeight : undefined, zUnit })); }
   return localizers.get(k);
 }
 

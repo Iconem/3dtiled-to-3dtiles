@@ -16,17 +16,9 @@ import proj4 from 'proj4';
 import { Vector3 } from 'three';
 import { WGS84_ELLIPSOID } from '3d-tiles-renderer';
 import { crsDefinition, unwrapCompoundWkt } from '../../../../packages/core/geo.js';
+import { verticalUnitOf } from '../../../../packages/core/vertical.js';
 
 const DEG = Math.PI / 180;
-
-/** Metres per vertical unit, from the vertical part of a compound WKT; null when there is none. */
-export function verticalUnit( wkt ) {
-
-	const at = String( wkt ).search( /VERT_CS\[|VERTCRS\[|VERTICALCRS\[/i );
-	const m = at < 0 ? null : /(?:LENGTHUNIT|UNIT)\[\s*"([^"]*)"\s*,\s*([0-9.eE+-]+)/i.exec( String( wkt ).slice( at ) );
-	return m && Number( m[ 2 ] ) > 0 ? { name: m[ 1 ], toMetre: Number( m[ 2 ] ) } : null;
-
-}
 
 /**
  * @param {string|undefined} crs  WKT of the file, or anything else proj4 reads (a proj string, `EPSG:<n>`).
@@ -80,8 +72,8 @@ export function placementFromCrs( crs, cube, zRange = [ 0, 0 ] ) {
 
 		}
 
-		const vertical = verticalUnit( crs );
-		const zUnit = vertical?.toMetre ?? ( geographic ? 1 : toMetre );
+		const vertical = verticalUnitOf( crs );                 // as the tile server reads it
+		const zUnit = vertical ?? ( geographic ? 1 : toMetre );
 		const colZ = up.multiplyScalar( zUnit );
 		// file ( x, y, z ) → origin + colX ( x − cx ) + colY ( y − cy ) + colZ z
 		const t = origin.addScaledVector( colX, - cx ).addScaledVector( colY, - cy );

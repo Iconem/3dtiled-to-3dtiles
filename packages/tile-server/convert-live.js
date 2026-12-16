@@ -40,7 +40,9 @@ const exists = async p => !!(await fs.stat(p).catch(() => null));
 // rendered washed out in every spec-following client) — caches from before that must not be reused.
 // v3: Potree 1.8 nodes decode again - v2-era caches of 1.8 datasets hold empty tiles.
 // v5: Potree 1.x leaves recorded with a count of 0 are converted - v4-era caches lack about 3/4 of such a cloud.
-const OUTPUT_VERSION = 'v5';                  // v4: projected-CRS placement includes grid convergence + scale
+// v6: heights in the vertical unit the CRS advertises, and above sea level when it says so - v5-era caches of a COPC or
+// Potree in feet are 3.28 times too tall.
+const OUTPUT_VERSION = 'v6';                  // v4: projected-CRS placement includes grid convergence + scale
 const keyFor = (src, fmt, centroids, tiling) => crypto.createHash('sha1').update(`${OUTPUT_VERSION}|${fmt || ''}|${centroids ? 'c|' : ''}${tiling || ''}|${src}`).digest('hex').slice(0, 16);
 
 const MIME = {

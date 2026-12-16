@@ -43,7 +43,7 @@ function coordsOfBox(box, rootBox, depth) {
 }
 
 // The placement fields of a context: the CRS, whether its heights are above sea level (a WKT with a vertical part:
-// + EGM96 geoid height, as for COPC), the frame root transform, and the curved placements made from it (curvedFor).
+// + EGM96 geoid height, as for COPC; the unit of its heights, when it states one, is read by georefFromCrs), the frame root transform, and the curved placements made from it (curvedFor).
 const placeCtx = (origin, crs) => {
   crs = crs || null;
   const geoid = wktHeightsAreGravity(crs);

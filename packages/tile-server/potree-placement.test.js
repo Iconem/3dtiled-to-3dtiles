@@ -193,6 +193,28 @@ test('Potree 2: a CRS whose heights are above sea level gets the EGM96 geoid, fr
   assert.ok(Math.abs(ch - (50 + geoidHeight(clon, clat))) < 0.05, `corner height ${ch}`);
 });
 
+test('Potree 2, heights in feet: the tiles and the octree keep the source units, the root transform scales z', async (t) => {
+  const FT = 0.3048006096012192;
+  const metres = '+proj=lcc +lat_1=49 +lat_2=44 +lat_0=46.5 +lon_0=3 +x_0=700000 +y_0=6600000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+  const m = await setup(t, potree2Cloud({ projection: metres }), 'vm'), f = await setup(t, potree2Cloud({ projection: `${metres} +vunits=us-ft` }), 'vft');
+  const a = await m.ts('&placement=frame'), b = await f.ts('&placement=frame');
+  assert.deepEqual(b.root.boundingVolume, a.root.boundingVolume, 'the implicit cube is the source octree');
+  assert.equal(b.root.geometricError, a.root.geometricError);
+  const tile = (s) => tilePoints(`${s.stream}/stream/tile/0-0-0-0.glb?${s.q}&placement=frame`);
+  const pts = await tile(f);
+  assert.deepEqual(pts, await tile(m), 'the same tile');
+  for (const p of pts) assert.ok(inBox(b.root.boundingVolume.box, p));
+  const oz = b.root.extras.native.origin[2];
+  assert.ok(Math.abs(ecefToLlh(...a.root.transform.slice(12, 15))[2] - oz) < 1e-3);
+  assert.ok(Math.abs(ecefToLlh(...b.root.transform.slice(12, 15))[2] - oz * FT) < 1e-3);
+  // curved, 60 km wide: every point at its height in metres, inside the box of its tile
+  const c = await f.ts('&placement=curved');
+  for (const p of await tilePoints(`${f.stream}/stream/${c.root.content.uri}`)) {
+    assert.ok(inBox(c.root.boundingVolume.box, p), `${p} outside ${c.root.boundingVolume.box}`);
+    assert.ok(Math.abs(llh(c.root.transform, p)[2] - 50 * FT) < 0.05, `height ${llh(c.root.transform, p)[2]}`);
+  }
+});
+
 // Potree 1.x with a lazy .hrc hierarchy, one level per chunk: the root chunk, and child 0 in a chunk of its own.
 function potree1Cloud() {
   const cloud = {

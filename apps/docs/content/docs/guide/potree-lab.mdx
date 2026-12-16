@@ -132,7 +132,8 @@ decode time per million points and the time the page itself was held.
   computed with proj4 from the WKT the file declares, by the method of the server's `georefFromCrs`: the centre
   of the octree goes to longitude and latitude, and the frame there is measured through the projection, which
   accounts for the unit (Autzen is in feet), the grid convergence and the scale factor at once. The vertical
-  unit is read from the vertical part of a compound CRS. The lab has no globe: it turns that place back to its
+  unit is read from the vertical part of a compound CRS; without one the lab takes the horizontal unit, and says so,
+  where `/stream` reads metres. The lab has no globe: it turns that place back to its
   own frame (Y up, metres) and writes the longitude, latitude, height, unit and convergence in the bar. On
   Autzen (EPSG:2992, feet, with heights in US survey feet) the mean point of the root tile lands at 123.06870°W
   44.05610°N, 135 m, which is Autzen Stadium in Eugene; the matrix is 5 mm from proj4 applied to that point, and

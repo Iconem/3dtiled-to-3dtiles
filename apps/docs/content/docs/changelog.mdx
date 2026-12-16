@@ -8,6 +8,49 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (point clouds: heights in feet, and a COPC's heights above sea level)
+- **A vertical unit the source states is used.** Autzen Stadium (heights in US survey feet, NAVD88) was drawn 3.28 times
+  too tall: the COPC reader cut the vertical part off the CRS before anything read it. Its ground now sits 106.4 m above
+  the ellipsoid, 0.25 m from the terrain tiles; it was at 422.9 m. This holds for COPC, EPT, Potree, VPC boxes and the
+  offline converters, from WKT1, WKT2, Esri WKT, PROJJSON, proj strings and EPT vertical codes.
+- **Nothing is guessed**: a source that states no vertical unit keeps its heights in metres, also when its horizontal unit
+  is the foot (`packages/core/vertical.js`, and *Heights in feet* in the supported formats).
+- **COPC files that state heights above sea level in a WKT1 get the geoid correction**, as EPT and Potree did: 22 m down in
+  Oregon, 45 to 50 m up in France and Germany. The same cut had dropped it. Prebuilt COPC and Potree tilesets and VPC
+  boxes now get it too, and a vertical datum marked ellipsoidal (WKT1 type 2002) does not.
+- Tiles do not change, except curved ones: the root transform carries the unit. Kept conversions and kept mosaic bounds of
+  point clouds are rebuilt. None of the 615 point clouds of the shipped sets that could be read is affected.
+
+### Docs — 2026-12-16 (desktop app page: features first, all the screens, download buttons)
+- **[The desktop app's page](/docs/guide/desktop-app) starts with what the app does**: the five tabs, then installing,
+  updates, the previews, and the rest. The developer part has its own page,
+  [Building the desktop app](/docs/guide/desktop-app-development).
+- **All 14 screens in one grid at the top**, light or dark with the page. A click opens one large; the arrow keys go to the
+  next, Esc closes. The grid loads small pictures, made by `docs-media.mjs pull`, and a full one only once opened.
+- **Download buttons at the top**, for Windows and Linux, and for macOS on the Iconem fork. File sizes are up to date.
+- **The open list of tilers is on the main page too**, under *Tile raw input*.
+
+### Changed — 2026-12-16 (desktop: Mac builds on the Iconem fork only)
+- **The Mac app is published on one release only**, the
+  [Iconem fork's](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest). The notes of the jo-chemla
+  release say so. GitHub often had no Mac runner free for the second copy. Windows and Linux stay on both.
+- On a Mac, the version in the app's footer opens that release.
+
+### Docs — 2026-12-16 (upstream threads)
+- **Every thread and draft checked again on GitHub.** glTF-Transform now asks for PR texts written by a person, the five draft branches
+  were tested against the current upstream code, and two threads wait for an answer from us.
+
+### Fixed — 2026-12-16 (extract: empty crops)
+- **Cropping to GLB, LAS or COPC no longer comes back empty when the tiles use a glTF extension** (quantized or unlit
+  tiles, as gocesiumtiler and rusty-tiles write). The tile-server did not declare `@gltf-transform/extensions` and got
+  an older copy that cannot work with the glTF-Transform it uses, so each such tile was skipped. Both are declared now.
+- **A crop where no tile could be read is now an error** that says why, not an empty file with a success code. A crop that
+  lost only some tiles says how many in `X-Extract-Skipped`.
+
+### Changed — 2026-12-16 (tilers: py3dtiles uses 4 jobs)
+- **py3dtiles starts 4 jobs instead of one per core.** Each one is a whole Python process: with 18 of them Windows ran out
+  of page file and the conversion hung. *Parallel jobs* still takes any number.
+
 ### Docs — 2026-12-16 (the flat map)
 - **The viewer page has a section on the flat map**: what it unrolls (single tilesets, whole-earth sets, native clouds,
   splats, Google 3D, World Terrain), how, its limits, the `?projection=3857` link, and credit to Garrett Johnson's

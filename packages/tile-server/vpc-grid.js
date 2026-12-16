@@ -35,7 +35,8 @@
  * It is NOT a VPC that PDAL or QGIS open: `scripts/vpc-to-grid.mjs` writes one from a VPC, and the split
  * STAC VPCs remain for those readers.
  */
-import { crsToEcef, ensureCrs } from '../core/index.js';
+import { crsToEcef, ensureCrs, verticalUnitOf } from '../core/index.js';
+import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 
 // ── the regular grids a tile name encodes ────────────────────────────────────────────────────────
 //
@@ -102,7 +103,9 @@ export function parseGridVpc(doc, base, { boxBounds }) {
   if (!Array.isArray(doc.rows) || !doc.rows.every((r) => typeof r === 'string')) throw bad('"rows" must be an array of strings');
   if (![doc.x0, doc.y0].every(Number.isInteger)) throw bad('"x0" and "y0" must be integers');
   if (typeof doc.crs !== 'string' || !ensureCrs(doc.crs, doc.wkt ?? null)) throw bad(`the CRS ${doc.crs} is not one this server reads (give "wkt")`);
-  const toEcef = crsToEcef(doc.crs);
+  // "crs" is a code, for the horizontal part; heights are what "wkt" says of them, as in the files' own streams
+  const zUnit = verticalUnitOf(doc.wkt) ?? 1;
+  const toEcef = crsToEcef(doc.crs, { zUnit, undulation: wktHeightsAreGravity(doc.wkt) ? geoidHeight : undefined });
   if (!toEcef) throw bad(`the CRS ${doc.crs} does not project`);
   // a relative template resolves against the descriptor's own folder (braces must not go through URL())
   let template = doc.url;
@@ -113,7 +116,7 @@ export function parseGridVpc(doc, base, { boxBounds }) {
   const variants = Array.isArray(doc.variants) && doc.variants.length ? doc.variants.map(String) : [''];
   const pad = Number.isInteger(doc.pad) ? doc.pad : 0;
   const zMin = doc.z?.min, zMax = doc.z?.max, counts = doc.points?.counts, pUnit = doc.points?.unit ?? 1;
-  const zRange = Array.isArray(doc.zRange) && doc.zRange.length === 2 ? doc.zRange : [0, 500];
+  const zRange = Array.isArray(doc.zRange) && doc.zRange.length === 2 ? doc.zRange : [0, 500 / zUnit];
   const entries = [];
   const entry = (url, box, points, from) => {
     const b = boxBounds(box, toEcef);

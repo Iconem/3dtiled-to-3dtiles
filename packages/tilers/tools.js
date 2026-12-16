@@ -622,7 +622,7 @@ export const TOOLS = [
       // not marked as normalized, so they show saturated; one dot in CesiumJS, a misplaced cloud in 3DTilesRendererJS).
       { key: 'specVersion', label: '3D Tiles version', type: 'enum', values: ['1.0', '1.1'], default: '1.0', help: '--spec-version: 1.0 writes .pnts tiles, the tool\'s default. 1.1 writes glTF tiles, which did not display correctly with py3dtiles 12.1.1 when tried here.' },
       { key: 'noRgb', label: 'Drop colours', type: 'bool', default: false, advanced: true, help: '--no-rgb' },
-      { key: 'jobs', label: 'Parallel jobs', type: 'int', threads: true, min: 1, max: 256, default: '', advanced: true, placeholder: 'all cores', help: '--jobs' },
+      { key: 'jobs', label: 'Parallel jobs', type: 'int', threads: true, min: 1, max: 256, default: 4, advanced: true, help: '--jobs: one Python process each, which takes a lot of memory. The tool itself would start one per core.' },
       { key: 'extraFields', label: 'Extra fields', type: 'text', default: '', advanced: true, placeholder: 'classification', help: '--extra-fields: one more field of the source to keep in the tiles.' },
     ],
     steps(ctx) {

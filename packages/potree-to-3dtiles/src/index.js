@@ -25,6 +25,7 @@ import { loadPotree1 } from './potree1.js';
 import { nodeGlb } from './tile-task.js';
 import { defaultConcurrency, convertTiles, georefFromCrs,
          coordsToKey, octreeSubCube, cubeToBox, buildSubtreeBuffer, subtreeRootKeys } from '../../core/index.js';
+import { geoidHeight, wktHeightsAreGravity } from '../../core/geoid.js';
 
 const TILE_TASK = new URL('./tile-task.js', import.meta.url).href;   // what a tile worker runs
 const SUBTREE_LEVELS = 3;
@@ -69,7 +70,7 @@ export async function convert(inDir, outDir, opts = {}) {
   // that frame on the globe via the cloud's CRS (cloud.js `projection` / metadata WKT) — same origin
   // and same georefFromCrs() the live /potree adapter uses, so prebuilt == live placement. null when
   // the cloud carries no CRS (stays at local origin, as before).
-  const transform = georefFromCrs(gc, src.crs, 'potree-offline');
+  const transform = georefFromCrs(gc, src.crs, 'potree-offline', { undulation: wktHeightsAreGravity(src.crs) ? geoidHeight : undefined });
 
   // Z-up box (dataset is Z-up) relative to global centre.
   const boxOf = (b) => {

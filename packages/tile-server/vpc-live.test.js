@@ -80,6 +80,15 @@ test('items of one VPC may each have their own CRS', () => {
   assert.ok(dist(de.sphere, nl.sphere) > 300000);
 });
 
+test('heights are read in the unit and datum the CRS of the item advertises', () => {
+  const H = (v) => `COMPD_CS["x",${UTM32},VERT_CS["h",VERT_DATUM["d",2005],UNIT[${v}]]]`;
+  const at = (wkt, z) => itemBounds(item('./a.copc.laz', { 'proj:wkt2': wkt, 'proj:bbox': [547000, 5724000, z[0], 548000, 5725000, z[1]] }));
+  const m = at(H('"metre",1'), [304.8, 609.6]), ft = at(H('"foot",0.3048'), [1000, 2000]), plain = at(UTM32, [304.8, 609.6]);
+  assert.deepEqual(ft, m);
+  // above sea level: up by the geoid height, 46 m in central Germany, as the COPC stream of the same file
+  assert.ok(Math.abs(dist(m.sphere, plain.sphere) - 46) < 2, `${dist(m.sphere, plain.sphere)}`);
+});
+
 test('a 2D proj:bbox takes its heights from the WGS 84 bbox', () => {
   const b = itemBounds(item('./a.copc.laz', { 'proj:epsg': 25832, 'proj:bbox': [547000, 5724000, 548000, 5725000] }, { bbox: [9.68, 51.66, 222, 9.70, 51.68, 316] }));
   assert.equal(b.from, 'proj:bbox');

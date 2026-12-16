@@ -48,8 +48,8 @@ export const docsUrl = params.get('docsUrl') || '';
 // The version is only the build day, so two builds of one day differ by their hash alone.
 export const buildLabel = (version: string, hash: string | null) => (hash ? `${version} · ${hash.slice(0, 7)}` : version);
 
-/** The release the installed app updates from: what the version in the footer links to. */
-export const RELEASE_URL = 'https://github.com/jo-chemla/3dtiled-to-3dtiles/releases/tag/desktop-latest';
+/** The release the version in the footer links to. Mac builds are published on the Iconem fork only. */
+export const RELEASE_URL = `https://github.com/${/Mac/.test(navigator.userAgent) ? 'Iconem' : 'jo-chemla'}/3dtiled-to-3dtiles/releases/tag/desktop-latest`;
 
 /**
  * Tell the app's tile-server how many worker threads to build tiles on ('' = one thread, 'auto', or a count):

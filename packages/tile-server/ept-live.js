@@ -15,6 +15,7 @@
  */
 import { fetchSource, fetchSourceJson, tilePoolFor, runTileTaskOr, ownBytes, keyToCoords, buildSubtreeBuffer, keptSubtree, georefFromCrs, buildImplicitTileset, memoizeAsync } from '../core/index.js';
 import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
+import { verticalUnitOf, verticalCodeUnit } from '../core/vertical.js';
 import { proj4ForCode } from '../core/epsg.js';
 import { curvedFor, curvedBox, subCube, withCrsOverride } from './copc-live.js';
 import { eptTileGlb } from './points-tile.js';
@@ -35,6 +36,9 @@ export function eptHeightsAreGravity(srs) {
   }
   return wktHeightsAreGravity(srs?.wkt);
 }
+
+/** Metres per unit of an EPT's heights, as its `srs` advertises it (the WKT's vertical part, else the vertical code), else 1. */
+export const eptVerticalUnit = (srs) => verticalUnitOf(srs?.wkt) ?? verticalCodeUnit(srs?.vertical) ?? 1;
 
 /** The CRS of an EPT `srs`, as georefFromCrs reads it: its WKT, else a definition for its EPSG code. Null when it has none. */
 export function eptCrs(srs) {
@@ -118,10 +122,10 @@ const getCtx = memoizeAsync(async (url) => {
 
   const origin = [(cube[0]+cube[3])/2, (cube[1]+cube[4])/2, (cube[2]+cube[5])/2];
   let transform = null, geoid = false;
-  const crs = eptCrs(info.srs);
+  const crs = eptCrs(info.srs), zUnit = eptVerticalUnit(info.srs);
   if (crs) {
     geoid = eptHeightsAreGravity(info.srs);
-    transform = georefFromCrs(origin, crs, 'ept-live', { undulation: geoid ? geoidHeight : undefined });
+    transform = georefFromCrs(origin, crs, 'ept-live', { undulation: geoid ? geoidHeight : undefined, zUnit });
     if (!transform) console.warn(`[ept-live] CRS of ${url} not read by proj4 — local-origin`);
   } else console.warn(`[ept-live] no srs in ${url} — local-origin (not geo-referenced)`);
   const rootDiag = Math.hypot(cube[3]-cube[0], cube[4]-cube[1], cube[5]-cube[2]);
@@ -151,7 +155,7 @@ const getCtx = memoizeAsync(async (url) => {
   let warmed = false;
   console.log(`[ept-live] ${url} → root page read (${nodeMap.size} nodes, ${pendingPages.size} pages under it), ${dataType}, georef=${!!transform}${geoid ? ' +geoid' : ''}`);
   return { tag: 'ept-live', info, dataType, at, keyPath, cube, conf, nodeMap, pageRoots, loadPage, ensureForSubtree, drainAll,
-    origin, transform, crs: transform ? crs : null, geoid, rootDiag, spacing,
+    origin, transform, crs: transform ? crs : null, geoid, zUnit, rootDiag, spacing,
     extent: Math.hypot(conf[3]-conf[0], conf[4]-conf[1]), curvedCache: new Map(), fragments: new Map(),
     // 16-bit colours holding 8-bit values, or no colour at all (Lille's RGB is all zeros): the schema's statistics say
     // so when it has them, else each tile looks
