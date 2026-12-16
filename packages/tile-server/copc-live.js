@@ -12,6 +12,7 @@
 import { Copc, Las } from 'copc';
 import { rangeGetter } from './range-getter.js';
 import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
+import { verticalUnitOf } from '../core/vertical.js';
 import { copcViewGlb, lasScalarAttributes } from './points-tile.js';
 
 export { lasScalarAttributes };
@@ -20,19 +21,15 @@ import { tilePoolFor, runTileTaskOr, ownBytes, keyToCoords, coordsToKey, buildSu
 
 const SUBTREE_LEVELS = 3;
 
-// Read the LASF_Projection/2112 WKT VLR via a range read (copc exposes offset+length, not bytes).
+// Read the LASF_Projection/2112 WKT VLR via a range read (copc exposes offset+length, not bytes). Whole: a compound
+// WKT's vertical part says the unit of the heights and whether they are above sea level. Cutting it off here drew
+// Autzen (heights in US feet, NAVD88) 3.28 times too tall and without its geoid correction. geo.js takes the
+// horizontal part out for proj4 (unwrapCompoundWkt).
 async function readWkt(getter, copc) {
   const vlr = (copc.vlrs ?? []).find(v => v.userId === 'LASF_Projection' && v.recordId === 2112);
   if (!vlr || !vlr.contentOffset || !vlr.contentLength) return null;
   const buf = await getter(vlr.contentOffset, vlr.contentOffset + vlr.contentLength);
-  let raw = Buffer.from(buf).toString('utf8').replace(/\0/g, '').trim();
-  if (raw.startsWith('COMPD_CS[')) {                       // strip vertical CRS; proj4 wants the 2D part
-    const inner = raw.slice(raw.indexOf(',') + 1).trim();
-    let depth = 0, end = 0;
-    for (let i = 0; i < inner.length; i++) { if (inner[i]==='[') depth++; else if (inner[i]===']' && --depth===0) { end = i+1; break; } }
-    if (end > 0) raw = inner.slice(0, end);
-  }
-  return raw || null;
+  return Buffer.from(buf).toString('utf8').replace(/\0/g, '').trim() || null;
 }
 
 /**
@@ -186,6 +183,12 @@ const EARTH_R = 6378137;
 export const curvedMode = (opts = {}) => (opts.placement === 'curved' ? 'on' : opts.placement === 'frame' || opts.placement === 'none' ? 'off' : (opts.curved ?? null));
 
 /**
+ * Metres per unit of a context's heights: what its source advertises (`ctx.zUnit`, where that is not said by the CRS
+ * itself, as an EPT's vertical code; else the source's own CRS), else what the CRS it is placed with does, else 1.
+ */
+const zUnitOf = (ctx, crs) => ctx.zUnit ?? verticalUnitOf(ctx.crs) ?? verticalUnitOf(crs) ?? 1;
+
+/**
  * The curved placement of a context for a CRS (the file's own, or the &crs= override), or null.
  * `ctx` needs { crs, geoid, origin, rootDiag, transform, curvedCache }. Also used by potree-live.js and ept-live.js:
  * an EPT context may give `extent`, the width of its data (an EPT cube is as tall as it is wide, so its diagonal says
@@ -198,9 +201,10 @@ export function curvedFor(ctx, crsOverride, mode = null, tagArg = null) {
   if (ctx.curvedCache.has(crs)) return ctx.curvedCache.get(crs);
   // the file's own CRS may say its heights are above sea level; an &crs= override says nothing about heights
   const undulation = ctx.geoid && crs === ctx.crs ? geoidHeight : undefined;
-  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, tag);
-  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, tag, { undulation });
-  const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation } } : null;   // spec: what a tile worker rebuilds toLocal from
+  const zUnit = zUnitOf(ctx, crs);
+  const transform = ctx.transform ?? georefFromCrs(ctx.origin, crs, tag, { zUnit });
+  const toLocal = transform && curvedLocalizer(ctx.origin, crs, transform, tag, { undulation, zUnit });
+  const curved = toLocal ? { transform, toLocal, spec: { origin: ctx.origin, crs, transform, geoid: !!undulation, zUnit } } : null;   // spec: what a tile worker rebuilds toLocal from
   ctx.curvedCache.set(crs, curved);
   if (curved) console.log(`[${tag}] curved placement on (${Math.round((ctx.extent ?? ctx.rootDiag) / 1000)} km extent)`);
   return curved;
@@ -220,6 +224,7 @@ function unplaced(ts) {
  * whole cost of a curved tileset (one proj4 round-trip per sample over 15–25 k tiles): 50 samples per
  * tile took ~1 s per national overview locally and ~8 s on prod, and the `flai` mosaic builds 113 of
  * them back to back on the event loop.
+ * The local frame's z is in the source's vertical unit (georefFromCrs), so the sag, in metres, is taken to it.
  */
 const CURVED_FINE_GRID = 20000;
 export function curvedBox(sc, toLocal) {
@@ -231,7 +236,7 @@ export function curvedBox(sc, toLocal) {
     for (let k = 0; k < 3; k++) { if (p[k] < min[k]) min[k] = p[k]; if (p[k] > max[k]) max[k] = p[k]; }
   }
   const step = Math.max(sc[3]-sc[0], sc[4]-sc[1]) / N;
-  const sag = (step / 2) ** 2 / (2 * EARTH_R) + 1;  // the surface between two samples dips below their chord
+  const sag = ((step / 2) ** 2 / (2 * EARTH_R) + 1) / (toLocal.zUnit ?? 1);  // the surface between two samples dips below their chord
   min[2] -= sag; max[2] += sag;
   const c = [0,1,2].map((k) => (min[k] + max[k]) / 2), h = [0,1,2].map((k) => Math.max((max[k] - min[k]) / 2, 0.01));
   return [c[0],c[1],c[2], h[0],0,0, 0,h[1],0, 0,0,h[2]];
@@ -373,7 +378,7 @@ async function copcTilesetInner(url, opts) {
  */
 export function withCrsOverride(ts, ctx, crs, tag) {
   if (!crs || ctx.transform) return ts;
-  const transform = georefFromCrs(ctx.origin, crs, tag);
+  const transform = georefFromCrs(ctx.origin, crs, tag, { zUnit: zUnitOf(ctx, crs) });
   if (transform) ts.root.transform = transform;
   return ts;
 }

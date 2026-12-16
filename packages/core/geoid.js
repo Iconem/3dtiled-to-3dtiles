@@ -60,13 +60,5 @@ export function i3sHeightsAreGravity(layer) {
   return Number.isInteger(vcs) && !(vcs >= 115700 && vcs <= 115999);
 }
 
-/**
- * Whether a WKT (or compound WKT) carries a vertical CRS of heights above sea level, as COPC and LAS files write it:
- * a VERT_CS / VERTCRS part that is not an ellipsoidal height.
- */
-export function wktHeightsAreGravity(wkt) {
-  if (typeof wkt !== 'string') return false;
-  const i = wkt.search(/VERT_CS\[|VERTCRS\[|VERTICALCRS\[/i);
-  if (i < 0) return false;
-  return !/ellipsoid(al)?[ _-]?height/i.test(wkt.slice(i, i + 200));
-}
+// whether a WKT's heights are above sea level: vertical.js, which the browser can load too
+export { wktHeightsAreGravity } from './vertical.js';

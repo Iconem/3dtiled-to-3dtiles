@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { zstdCompressSync } from 'node:zlib';
 import { httpStatusOf, detectFormatByName } from '../core/index.js';
 import { handleStream } from './stream-live.js';
-import { eptHeightsAreGravity, eptColourDepth, eptCrs } from './ept-live.js';
+import { eptHeightsAreGravity, eptVerticalUnit, eptColourDepth, eptCrs } from './ept-live.js';
 
 const quiet = (t) => { t.mock.method(console, 'log', () => {}); t.mock.method(console, 'warn', () => {}); };
 
@@ -109,6 +109,13 @@ test('ept: the srs gives the CRS, and heights above sea level take the geoid', (
   assert.match(eptCrs({ authority: 'EPSG', horizontal: '31983' }), /\+proj=utm \+zone=23 \+south/);
   assert.equal(eptCrs({ wkt: 'PROJCS["a"]', horizontal: '2154' }), 'PROJCS["a"]');
   assert.equal(eptCrs({}), null);
+});
+
+test('ept: the vertical unit comes from the WKT, else from the vertical code, else metres', () => {
+  assert.equal(eptVerticalUnit({ authority: 'EPSG', horizontal: '2992', vertical: '6360' }), 1200 / 3937);
+  assert.equal(eptVerticalUnit({ wkt: 'COMPD_CS["x",PROJCS["y"],VERT_CS["NAVD88",VERT_DATUM["North American Vertical Datum 1988",2005],UNIT["foot",0.3048]]]', vertical: '5703' }), 0.3048);
+  assert.equal(eptVerticalUnit({ wkt: 'PROJCS["y",UNIT["foot",0.3048]]' }), 1, 'a horizontal unit says nothing about heights');
+  assert.equal(eptVerticalUnit(undefined), 1);
 });
 
 test('ept: the colour depth comes from the schema statistics when it has them', () => {

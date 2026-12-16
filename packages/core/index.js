@@ -11,6 +11,7 @@ export { keyToCoords, coordsToKey, octreeChildKeys, octreeSubCube, cubeToBox,
          buildExplicitTree, buildSubtreeBuffer, keptSubtree, subtreeRootKeys,
          parseSubtreeBuffer, loadSubtree, subtreeBufferUri, morton2Decode, morton3Decode } from './tiling.js';
 export { DEG, llhToEcef, ecefToLlh, enuFrame, enuMatrix, georefFromCrs, crsToEcef, epsgOfCrs, ensureCrs, crsDefinition, curvedLocalizer, curvedTileLocalizer, curvedParam, placementParam, mat4Invert, cgcs2000Lon0, lccGeoref, LCC_LOCAL_UPRIGHT, mat4Multiply, placementMatrix, isEcefPlaced, applyPlacement, applyVerticalOffset, georeferenceOf, stampGeoreference } from './geo.js';
+export { verticalUnitOf, verticalCodeUnit, wktHeightsAreGravity } from './vertical.js';
 export { Source } from './source.js';
 export { CORS, sendJson, sendGlb, sendBin, sendErr } from './http.js';
 export { buildImplicitTileset } from './octree.js';
