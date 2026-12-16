@@ -8,7 +8,7 @@ import { useViewerStore } from '@/state/store';
 import type { ViewerHandle } from '@/lib/viewer-handle';
 import { SidebarCollapsibleSection } from './SidebarSection';
 import { BASEMAPS } from '@/lib/basemaps';
-import { GLOBE_ONLY, useFlatMap, useUrlState } from '@/state/urlState';
+import { useUrlState } from '@/state/urlState';
 import { CESIUM_ION_TOKEN } from '@/lib/ion';
 import { GOOGLE_MAPS_API_KEY } from '@/lib/google';
 
@@ -26,7 +26,6 @@ export default function BasemapSection({ activeHandleRef }: { activeHandleRef: R
   const terrainBehind = useViewerStore((s) => s.terrainBehind);
   const setTerrainBehind = useViewerStore((s) => s.setTerrainBehind);
   const [url, setUrl] = useUrlState();
-  const flat = useFlatMap();
 
   useEffect(() => { activeHandleRef.current?.setBasemap(basemap); }, [basemap, activeHandleRef]);
   useEffect(() => { activeHandleRef.current?.setTerrainMode(terrainMode); }, [terrainMode, activeHandleRef]);
@@ -35,7 +34,7 @@ export default function BasemapSection({ activeHandleRef }: { activeHandleRef: R
     <SidebarCollapsibleSection title="Basemap & Terrain" defaultOpen>
       {url.renderer === '3dtrjs' && (
         <div className="flex items-center justify-between">
-          <Label htmlFor="flat-map" className="text-xs" title="A flat Web Mercator map (EPSG:3857) instead of the globe. Snap to ground, the crop and transform gizmos, Google 3D and World Terrain work on the globe only.">Flat map (Web Mercator)</Label>
+          <Label htmlFor="flat-map" className="text-xs" title="A flat Web Mercator map (EPSG:3857) instead of the globe. Snap to ground, the crop and transform gizmos work on the globe only.">Flat map (Web Mercator)</Label>
           <Switch id="flat-map" checked={url.projection === '3857'} onCheckedChange={(on) => setUrl({ projection: on ? '3857' : null })} />
         </div>
       )}
@@ -58,11 +57,11 @@ export default function BasemapSection({ activeHandleRef }: { activeHandleRef: R
           <SelectTrigger size="sm" className="text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="wgs84">WGS84 ellipsoid (flat)</SelectItem>
-            <SelectItem value="google" disabled={flat || !(url.renderer === 'cesium' ? CESIUM_ION_TOKEN : GOOGLE_MAPS_API_KEY)} title={flat ? GLOBE_ONLY : NEEDS_KEY}>Google 3D{flat && ' (globe only)'}</SelectItem>
+            <SelectItem value="google" disabled={!(url.renderer === 'cesium' ? CESIUM_ION_TOKEN : GOOGLE_MAPS_API_KEY)} title={NEEDS_KEY}>Google 3D</SelectItem>
             <SelectItem value="auto" title="3DTRjs: mapterhorn.com's Terrarium webp tiles, heights above sea level. Cesium: the same DEM on the ellipsoid, as a quantized mesh.">Mapterhorn</SelectItem>
             <SelectItem value="mapterhorn-ellipsoid" title="Re:Earth Terrain's copy of Mapterhorn with the EGM2008 geoid added: heights above the WGS84 ellipsoid, so correctly georeferenced data sits on it without snapping. Stops at z14.">Re:Earth (Mapterhorn geoid)</SelectItem>
             <SelectItem value="terrarium" title="Mapzen / AWS Open Data Terrarium tiles, heights above sea level">AWS Terrain Tiles</SelectItem>
-            <SelectItem value="cesium" disabled={flat || !CESIUM_ION_TOKEN} title={flat ? GLOBE_ONLY : NEEDS_KEY}>Cesium World Terrain{flat && ' (globe only)'}</SelectItem>
+            <SelectItem value="cesium" disabled={!CESIUM_ION_TOKEN} title={NEEDS_KEY}>Cesium World Terrain</SelectItem>
           </SelectContent>
         </Select>
       </div>

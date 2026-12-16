@@ -32,7 +32,7 @@ Eleven texts are written and wait for a decision. Each is given in full below it
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. Not done upstream yet; merges cleanly (2026-12-16). |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 | Roofer: streamed point clouds and footprints from a URL | [3DBAG/roofer](https://github.com/3DBAG/roofer) | Feature request | 2026-12-11 | No existing issue asks for it (checked 2026-12-16). Related: [#8](https://github.com/3DBAG/roofer/issues/8) (large inputs through `crop`, closed) and [#177](https://github.com/3DBAG/roofer/issues/177) (streamed CityJSONSeq output, closed 2026-11-22). |
-| Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. Rewritten 2026-12-15: the viewer now places tiles one by one. Not posted. #1704 is Garrett's own pull request, which conflicts with `master` in one file (2026-12-16); a PR from us would follow their answer. |
+| Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. Rewritten 2026-12-16 with measured numbers: the viewer now places tiles one by one, Google 3D and Cesium terrain included. Not posted. #1704 is Garrett's own pull request, which conflicts with `master` in one file (2026-12-16); a PR from us would follow their answer. |
 
 Two other writer changes were dropped on 2026-12-10 and will not be offered upstream: views of the source arrays instead of copies, and one allocation for the whole binary chunk. The local patch was trimmed to #1877 and PR A, with the same bytes out.
 
@@ -487,10 +487,11 @@ pair well with the streamed output.
 <summary>#1704: hints for the 2D map projection (comment)</summary>
 
 ````md
-**TL;DR:** We run a variant of this plugin in our viewer, on the 0.5.5 flat map. It works for single tilesets and for
-aggregates that cover the whole earth (one root tileset pointing to scans on every continent): each one lands at its
-place. Each tile gets one matrix built at its own centre, and its vertices are only moved when that matrix is too far
-off for the tile's own error. Happy to turn it into a PR on this branch, or a separate one, if you want it here.
+**TL;DR:** We run a variant of this plugin in our viewer, on the 0.5.5 flat map. It works for single tilesets, for
+aggregates that cover the whole earth (one root tileset pointing to scans on every continent), and for Google 3D Tiles
+and quantized-mesh terrain. Each tile gets one matrix built at its own centre. Only tiles wider than 50 km also have
+their vertices moved: ordinary tilesets need no vertex work. Happy to turn it into a PR on this branch, or a separate
+one, if you want it here.
 
 <details><summary>Details</summary>
 
@@ -498,17 +499,31 @@ off for the tile's own error. Happy to turn it into a PR on this branch, or a se
 3 × 3 × 3 sampling of a volume, longitudes unwrapped around its centre, and the error scaled by the projection's stretch.
 
 **One matrix per tile.** It is the map's derivative at the tile's centre (east, north and up there, each at its own
-scale). It costs 1 to 10 µs, leaves compressed and instanced geometry alone, and normals follow by themselves. What it
+scale). It costs 1 to 10 µs, moves compressed and instanced geometry without unpacking it, and
+normals follow by themselves. What it
 leaves out is about r²/2R at r from the centre: 2 cm at 500 m, 2 m at 5 km.
 
-**Vertices only where needed.** That error is measured on the tile's volume. The vertices move when it is over 10 cm
-and over 1/8 of the tile's geometric error: about 7.5 ms for a tile of 12,800 points, mostly near the root.
+**Vertices only in very wide tiles.** Coarse tiles are the wide ones, and they are seen from afar. So we measured the
+error on screen with the matrix alone, at our default error targets (2 px for clouds, 16 for meshes, 20 for Google):
 
-**Measured** against an independent formula: 7 cm on average and 1.8 m at most for a country-wide cloud, 518 km from its
-centre, on tiles whose own error is 28 m. One rigid block for the whole tileset was 46.6 km off there.
+| On screen, matrix alone | Worst error | With vertices moved above 50 km |
+|---|---|---|
+| Autzen, a 1.4 km cloud | 0.6 px | same, no tile moved |
+| A world set of city meshes, over Paris and Strasbourg | 0.7 px | 0.5 px |
+| Google 3D, from 100 km up | 9 px | 0 px |
+| Google 3D, over a city | 984 px, on the distant tiles | 0.8 px |
+| Finland, a 1,200 km cloud, from 900 km up | 45 px | 0 px |
+| Finland, from 20 km up | 2,150 px: ghosts of the coarse points | 0.6 px |
+
+("0 px": every tile on screen was moved, each vertex to its exact place.)
+
+The work is 0.4 to 0.7 µs per point, once, at load: 24 of the 37 tiles loaded over Finland
+(355,000 points, 0.12 to 0.24 s in all), and 208 of 342 over a city in Google 3D (37,000 vertices, 22 to 33 ms). An additive cloud needs
+it most, as its root stays on screen however close you get.
 
 **Choices that differ:** heights are multiplied by sec φ like the two horizontal axes, so nothing is stretched
-vertically; the tileset's own volumes and errors are left as they are, because implicit tiling subdivides them.
+vertically; only the renderer's volume of each tile is
+replaced, not the tileset's own, because implicit tiling divides those. Implicit and explicit tilesets behave the same.
 
 **Limits:** latitudes stop at 85.05°, and splats take the matrix only.
 

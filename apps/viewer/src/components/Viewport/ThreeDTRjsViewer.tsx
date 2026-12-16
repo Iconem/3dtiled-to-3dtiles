@@ -72,8 +72,10 @@ import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
+import { CLOSEST, holdOnScreen, installRelativeZoomLimits, screenOf } from '@/lib/zoomLimits';
 import { MERC_SIDE, applyOnGlobe, applyOnMap, mercLonLat, mercScaleAt, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
 import { MapProjectionPlugin, ecefToMap, mapScaleOf, toMap } from '@/lib/mapProjection';
+import { FlatQuantizedMeshPlugin } from '@/lib/flatWorldTerrain';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
 import { StaleLoadAbortPlugin } from '@/lib/staleLoads';
 import { MotionLodPlugin, flight, motionLodPlugins, setMotionLodInvalidate } from '@/lib/motionLod';
@@ -160,11 +162,14 @@ const KTX2_TRANSCODER_PATH = 'https://unpkg.com/three@0.180.0/examples/jsm/libs/
 // producing the malformed `.../assets/<id>/layer.json` request (real symptom: a 405 from Cesium Ion's
 // API, which has no such route) — Ion's own endpoint-resolution never gets a chance to run first. Force
 // a lower priority than QuantizedMeshPlugin's so CesiumIonAuthPlugin always wins that one hook.
-class PrioritizedCesiumIonAuthPlugin extends CesiumIonAuthPlugin {
+class PrioritizedCesiumIonAuthPlugin extends (CesiumIonAuthPlugin as any) {
   constructor(...args: ConstructorParameters<typeof CesiumIonAuthPlugin>) {
     super(...args);
-    (this as any).priority = -2000;
+    this.priority = -2000;
   }
+  // Tiles cut out of their parent in the page (the last terrain level under finer imagery, a child the server does not
+  // have) are answered by the plugin that cuts them: asked of ion, they came back 404 and left holes near the camera.
+  fetchData(url: any, options: any) { return /_tile_split\b/.test(String(url)) ? undefined : super.fetchData(url, options); }
 }
 
 // Controls "Auto": camera height above the ground (m) at which it changes scheme, and how long after
@@ -407,14 +412,17 @@ function Globe({ basemap, gl }: { basemap: BasemapId; gl: THREE.WebGLRenderer })
 // fight with QuantizedMeshPlugin's real one) drapes the SAME basemap imagery on top of that real
 // geometry when a basemap is selected; terrain itself still renders (bare, Cesium's own material) with
 // basemap 'none'. This is the 3DTRJS equivalent of CesiumViewer's terrainMode==='cesium'.
-function TerrainGlobe({ basemap, gl }: { basemap: BasemapId; gl: THREE.WebGLRenderer }) {
+// On the flat map (`flat`) the mesh is laid on the plane as it is built (lib/flatWorldTerrain.ts), and its imagery is
+// unlit, as the raster terrains' is.
+function TerrainGlobe({ basemap, gl, flat = false, onTiles }: { basemap: BasemapId; gl: THREE.WebGLRenderer; flat?: boolean; onTiles?: (t: any) => void }) {
   const overlays = useMemo(() => makeBasemapOverlays(basemap),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [basemap]);
   return (
-    <TilesRendererR3F key={basemap} ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
+    <TilesRendererR3F key={basemap} ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); onTiles?.(t ?? null); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
       <TilesPlugin plugin={PrioritizedCesiumIonAuthPlugin as any} args={{ apiToken: CESIUM_ION_TOKEN, assetId: '1', autoRefreshToken: true } as any} />
-      <TilesPlugin plugin={QuantizedMeshPlugin as any} />
+      {flat && <TilesPlugin plugin={MapProjectionPlugin as any} args={{ content: false } as any} />}
+      {flat ? <TilesPlugin plugin={FlatQuantizedMeshPlugin as any} args={{ unlit: overlays.length > 0 } as any} /> : <TilesPlugin plugin={QuantizedMeshPlugin as any} />}
       {overlays.length > 0 && <TilesPlugin plugin={ImageOverlayPlugin as any} args={{ renderer: gl, overlays } as any} />}
       <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
       <TilesPlugin plugin={MotionLodPlugin as any} />
@@ -500,9 +508,10 @@ function TerrariumGlobe({ basemap, source, gl }: { basemap: BasemapId; source: R
 // self-resolving pattern as CesiumIonAuthPlugin above — no separate `url` prop needed. Already fully
 // textured (real photos baked into the mesh) — no separate basemap imagery overlay needed or wanted
 // here, unlike TerrainGlobe above.
-function GoogleGlobe({ ktxLoader }: { ktxLoader: KTX2Loader }) {
+function GoogleGlobe({ ktxLoader, flat = false, onTiles }: { ktxLoader: KTX2Loader; flat?: boolean; onTiles?: (t: any) => void }) {
   return (
-    <TilesRendererR3F ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
+    <TilesRendererR3F ref={(t: any) => { terrainTiles = t ?? null; useGlobeCache(t); onTiles?.(t ?? null); }} onLoadModel={(e: any) => buildBoundsTrees(e.scene)}>
+      {flat && <TilesPlugin plugin={MapProjectionPlugin as any} />}
       <TilesPlugin plugin={GoogleCloudAuthPlugin as any} args={{ apiToken: GOOGLE_MAPS_API_KEY, autoRefreshToken: true } as any} />
       {/* Google Photorealistic 3D Tiles ships Draco-compressed (and sometimes KTX2-textured) geometry —
           same decoders as content below. */}
@@ -1037,6 +1046,11 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   //   radius of what was zoomed to, and a wheel step is in proportion to it.
   // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
   //   cursor. Nothing to set there.
+  //
+  // The picked point stays where it is on screen. The controls do not see to that: in an orthographic view they hold
+  // what is under the cursor, which has left the point, and levelling the camera turns it about another one. So after
+  // each of their updates the camera slides in its own plane until the point is back (lib/zoomLimits.ts). Not once the
+  // whole Earth is in view: GlobeControls then brings the globe back to the middle, and so it should.
   useEffect(() => {
     const dom = gl.domElement;
     let dragging = false;
@@ -1062,8 +1076,9 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     // and whenever a tile loads). Their own methods are put back on release.
     let patched: any = null;
     let saved: { point: any; dir: any } | null = null;
+    const place = new THREE.Vector2();                                    // the picked point on screen
     function steerControlsZoom(on: boolean) {
-      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; }
+      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; delete patched.update; }
       patched = null; saved = null;
       const c = controlsRef.current;
       if (!on || !c?.isEnvironmentControls) return;
@@ -1079,11 +1094,18 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
         this._zoomPointWasSet = true;                                     // getPivotPoint() answers the pivot too
         return true;
       };
+      const update = c.update;                                            // the class's own
+      c.update = function (this: any, dt?: number) {
+        update.call(this, dt);
+        if (this.isGlobeControls && !this._isNearControls()) screenOf(pivot, this.camera, place);
+        else holdOnScreen(pivot, this.camera, place);
+      };
     }
     function onPointerDown(e: PointerEvent) {
       if (e.button !== 1) return;
       dragging = true; lastY = e.clientY;
       pivot.copy(resolvePivot(e));
+      screenOf(pivot, camera, place);
       // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
       // which re-aims the camera at .target: the view would jump to centre the point.)
       if (!controlsRef.current?.target) setControlsPivot(pivot);
@@ -1115,7 +1137,9 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
       // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
       const scale = Math.exp(-dy * 0.005);
       const ortho = (camera as any).isOrthographicCamera;
-      if (!ortho && scale < 1 && toCam.length() * scale < 0.1) return;   // never through the point
+      // never onto the point, nor out of sight of the Earth; each step is a share of what is left, so nothing else stops it
+      const size = (ortho ? orthoSpan(camera)! : toCam.length()) * scale;
+      if (scale < 1 ? size < CLOSEST : size > 1e8) return;
       const delta = toCam.multiplyScalar(scale - 1);                     // camera displacement
       if (ortho) {
         // an orthographic view zooms by its scale, not its distance: move sideways only, so the point holds its place
@@ -1135,6 +1159,7 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     function onPointerUp(e: PointerEvent) {
       if (e.button !== 1 || !dragging) return;
       dragging = false;
+      if (patched?.zoomDelta) patched.update(1 / 60);                     // the last move's zoom, while it is still aimed
       steerControlsZoom(false);
       pivotMesh.visible = false;
       pivotMesh.removeFromParent();
@@ -1643,6 +1668,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // (re)mounts; the install is idempotent per instance.
   useEffect(() => {
     installFilteredRaycast(controlsRef.current, () => tilesRef.current?.group ?? null, () => navSceneRef.current);
+    installRelativeZoomLimits(controlsRef.current);
   }, [controlMode, navScene, pickScene]);
 
   // Terrain first, then the data on a cleared depth buffer (store.terrainBehind).
@@ -1936,9 +1962,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       controls.adjustCamera = (cam: any) => {
         orig(cam);
         const c = lastSphereCenterRef.current;
-        if (!cam.isPerspectiveCamera || !c) return;
-        const d = Math.min(cam.position.distanceTo(c), controls.pivotPoint ? cam.position.distanceTo(controls.pivotPoint) : Infinity);
-        if (d < 100 && cam.near > d * 0.01) { cam.near = Math.max(d * 0.01, 0.002); cam.updateProjectionMatrix(); }
+        if (!cam.isPerspectiveCamera) return;
+        const d = Math.min(c ? cam.position.distanceTo(c) : Infinity, cam.position.distanceTo(controls.pivotPoint), cam.position.distanceTo(controls.zoomPoint));
+        if (d < 100 && cam.near > d * 0.01) { cam.near = Math.max(d * 0.01, CLOSEST / 10); cam.updateProjectionMatrix(); }
       };
     }
     // Safety net for "the controls froze until I switched them": drei's TransformControls disables
@@ -1990,7 +2016,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     let base = d;
     if (geo) { WGS84_ELLIPSOID.getPositionToCartographic(camera.position, cartoProbe); base = Math.min(d, Math.max(cartoProbe.height, 1)); }
     // logarithmicDepthBuffer is on (see <Canvas>), so a near:far ratio of 1e9 costs no precision
-    const near = THREE.MathUtils.clamp(base * 2e-4, 0.02, 1000);
+    const near = THREE.MathUtils.clamp(base * 2e-4, Math.max(Math.min(0.02, d * 0.01), CLOSEST / 10), 1000);
     const far = geo ? camera.position.length() + 6378137 * 2.5 : Math.max(d * 200, 1e4);
     if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.far - far) > far * 0.05) {
       camera.near = near;
@@ -2871,8 +2897,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
 // normalized square, one unit for the whole world; its group is scaled here to Web Mercator metres (2πR a side).
 // Content tilesets are unrolled onto it tile by tile (lib/mapProjection.ts, after #1704); one with no place on Earth
 // stands as a block at the Local Frame. Content, markers, flights, double-click and middle-drag are the globe's own
-// code (useTilesContent, useSceneNavigation). Not here: snap to ground (a mosaic's, done by the server, is), the crop
-// and transform gizmos, World Terrain and Google 3D, the control schemes; the side panel says so.
+// code (useTilesContent, useSceneNavigation), and so are Cesium World Terrain and Google 3D (TerrainGlobe and
+// GoogleGlobe, `flat`). Not here: snap to ground (a mosaic's, done by the server, is), the crop and transform gizmos,
+// the control schemes; the side panel says so.
 
 // The flat map's terrain keeps a tile cache of its own, as the globe's does (GLOBE_LRU_CACHE): planar terrain tiles
 // hold their elevation grid and their imagery, about 4 MB each.
@@ -2927,7 +2954,10 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
   const globeVisible = useViewerStore((s) => s.globeVisible);
   const terrainBehind = useViewerStore((s) => s.terrainBehind);
   const imageAdjusting = useViewerStore((s) => !isIdentityAdjust(s.imageAdjust));
-  const raster = globeVisible ? snapRasterFor(resolveTerrainMode(terrainMode, '3dtrjs')) : null;
+  const ground = globeVisible ? resolveTerrainMode(terrainMode, '3dtrjs') : 'wgs84';
+  const raster = snapRasterFor(ground);
+  /** Terrain made of real tiles, with their own renderer. */
+  const solid = ground === 'cesium' || ground === 'google' ? ground : null;
   const tilesRef = useRef<TilesRendererImpl | null>(null);
   const baseRef = useRef<TilesRendererImpl | null>(null);
   const controlsRef = useRef<any>(null);
@@ -2972,6 +3002,8 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     t.parseQueue = GLOBE_PARSE_QUEUE;
     t.lruCache = FLAT_LRU_CACHE;
   }, []);
+
+  const setSolid = useCallback((t: any) => { baseRef.current = t; }, []);
 
   /** Put the data on the map: each tile is there already (MapProjectionPlugin), a local scene goes to the Local Frame. */
   const place = useCallback(() => {
@@ -3036,8 +3068,9 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
   // measures it against the ground; here it is its origin that is put there.)
   const raise = useCallback(async () => {
     const tiles = tilesRef.current, st = store.getState(), { lon, lat, zOffset, alt } = st.localFrame;
-    if (!tiles || tiles.group.userData.map || !raster || zOffset !== 0 || alt !== 0 || st.zOffsetAutoByUser === false) return;
-    const h = await sampleRasterTerrain(raster, lon, lat);
+    const under = raster ?? (solid && 'mapterhorn-ellipsoid');     // World Terrain and Google 3D: heights on the ellipsoid
+    if (!tiles || tiles.group.userData.map || !under || zOffset !== 0 || alt !== 0 || st.zOffsetAutoByUser === false) return;
+    const h = await sampleRasterTerrain(under, lon, lat);
     const now = store.getState().localFrame;
     if (h == null || !Number.isFinite(h) || tilesRef.current !== tiles || now.lon !== lon || now.lat !== lat || now.zOffset !== 0) return;
     st.setLocalFrame({ zOffset: +h.toFixed(2) });
@@ -3048,7 +3081,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     camera.position.add(up);
     camera.updateMatrixWorld();
     setControlsPivot(sphereRef.current!.center, true);
-  }, [camera, place, probe, raster, setControlsPivot, store]);
+  }, [camera, place, probe, raster, solid, setControlsPivot, store]);
 
   useEffect(() => {
     const c = controlsRef.current;
@@ -3062,6 +3095,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     c.minZoom = 1 / MERC_SIDE;
     camera.up.set(0, 0, 1);
     installFilteredRaycast(c, () => tilesRef.current?.group ?? null, () => navSceneRef.current);   // the globe's picking rule
+    installRelativeZoomLimits(c);
     // The controls keep the camera above what is under it. Not above a coarse tile that stands in for the ground until
     // its children load: the zoom 1 tile is 270 m up at a seaside, and the camera stayed there, off the dataset. (On
     // the globe such a tile cuts under the surface.)
@@ -3113,7 +3147,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     }
     const p = cam as THREE.PerspectiveCamera;
     const pivot = controlsRef.current?.getPivotPoint?.(probe) ? probe.distanceTo(p.position) : Infinity;
-    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, 0.002, 1000);
+    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, CLOSEST / 10, 1000);
     const s = sphereRef.current;
     const far = 1.01 * Math.max(Math.hypot(Math.abs(p.position.x) + MERC_SIDE / 2, Math.abs(p.position.y) + MERC_SIDE / 2, p.position.z),
       s ? s.center.distanceTo(p.position) + s.radius : 0);
@@ -3214,7 +3248,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
         const target = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene)?.point ?? mapPoint(raycaster.ray) ?? new THREE.Vector3(camera.position.x, camera.position.y, 0);
         return viewFromMap(camera, target);
       },
-      settled: () => !startRef.current && idle(baseArgs ? baseRef.current : null, true) && idle(loadArgs ? tilesRef.current : null),
+      settled: () => !startRef.current && idle(baseRef.current, true) && idle(loadArgs ? tilesRef.current : null),
       getCameraPose: getPose,
       setCameraPose: setPose,
       useCurrentView() { const p = getPose(); return { lon: p.lon, lat: p.lat, alt: p.height, range: 200 }; },
@@ -3237,7 +3271,11 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
       <ambientLight intensity={0.6 * Math.PI} />
       <directionalLight position={[1, -2, 3]} intensity={0.4 * Math.PI} />
       <group ref={setNavScene}>
-        {baseArgs && (raster ? (
+        {ground === 'cesium' ? (
+          <TerrainGlobe flat basemap={basemap} gl={gl} onTiles={setSolid} />
+        ) : ground === 'google' ? (
+          <GoogleGlobe flat ktxLoader={content.ktxLoader} onTiles={setSolid} />
+        ) : baseArgs && (raster ? (
           <TilesRendererR3F key={`${basemap}|${raster}`} ref={setBase} errorTarget={2}
             onLoadModel={(e: any) => { if (!(baseArgs as any).overlay) e.scene.traverse((o: any) => { if (o.isMesh && o.material?.color) o.material.color.setRGB(0, 0, 0); }); }}>
             <TilesPlugin plugin={MercatorTerrainPlugin as any} args={baseArgs as any} />
@@ -3274,7 +3312,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
         )}
       </group>
       {terrainBehind && <primitive object={clearDepthHook} />}
-      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!raster && !small} enableDoubleTapZoom={false} />
+      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!(raster || solid) && !small} enableDoubleTapZoom={false} />
       <CameraTransition
         mode={ortho ? 'orthographic' : 'perspective'}
         onBeforeToggle={(manager: any) => {

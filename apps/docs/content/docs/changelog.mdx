@@ -51,6 +51,38 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **py3dtiles starts 4 jobs instead of one per core.** Each one is a whole Python process: with 18 of them Windows ran out
   of page file and the conversion hung. *Parallel jobs* still takes any number.
 
+### Docs — 2026-12-16 (the flat map)
+- **The viewer page has a section on the flat map**: what it unrolls (single tilesets, whole-earth sets, native clouds,
+  splats, Google 3D, World Terrain), how, its limits, the `?projection=3857` link, and credit to Garrett Johnson's
+  MapProjectionPlugin (3DTilesRendererJS #1704). The user guide links to it.
+
+### Changed — 2026-12-16 (viewer: no vertex work on the flat map, but for very wide tiles)
+- **Only tiles wider than 50 km have their vertices moved** to lie flat; every other tile takes one matrix and nothing
+  else. The old rule compared two error estimates on each tile. Measured with the matrix alone: 0.7 px off at most on
+  Autzen and on the city meshes of Paris and Strasbourg, which nobody can see, but up to thousands of pixels on a
+  national cloud, whose coarse points were drawn twice. With the new rule no scene measured is more than 1 px off.
+
+### Added — 2026-12-16 (viewer: Google 3D and Cesium World Terrain on the flat map)
+- **The flat map now takes Google Photorealistic 3D Tiles and Cesium World Terrain** as its ground, as the globe does.
+  Google's tiles are unrolled one by one like any other tileset; World Terrain is put on the map as each tile is built
+  (`lib/flatWorldTerrain.ts`), so imagery is draped on it as before. Seen from straight above in an orthographic view,
+  both match the flat map's own terrain to the pixel. Google 3D also works as a dataset.
+- **World-wide tiles no longer leave gaps at the edges of the map.** A triangle across the antimeridian is drawn at both
+  edges instead of being dropped, so coarse Google tiles overhang the map a little when it is seen whole.
+
+### Fixed — 2026-12-16 (viewer: holes in Cesium World Terrain)
+- **No more holes near the camera, on the globe either.** With imagery on, the terrain's finest tiles are split in four
+  for sharper images; the Cesium ion plugin took those splits for files and asked the server for them, which has none.
+
+### Fixed — 2026-12-16 (viewer: zooming in no longer stops, and stays on the point)
+- **Middle-drag, the wheel and double-click zoom in as far as you like**, on the globe and on the flat map. In the
+  orthographic view the globe stopped at 200 m across, and in perspective both stopped 4 to 5 m from the point. Each
+  step now covers a share of the distance left, so the zoom slows down and stops only at a millimetre
+  (`lib/zoomLimits.ts`).
+- **The point picked on button down keeps its place on screen for the whole middle-drag.** In the orthographic view it
+  slid by up to 128 px over a long drag, as the zoom followed the cursor; in perspective, by up to 210 px once at the
+  limit. Measured now, with real mouse events: under 0.01 px, from 60 km away to 1 cm, and nothing moves on release.
+
 ### Changed — 2026-12-15 (viewer: middle-drag and double-click on the flat map)
 - **The flat map has the globe's middle-drag and double-click zoom**: toward the point under the cursor, on the data, the
   terrain or the bare map, in perspective and orthographic views, with no jump on release. Both scenes share the code.

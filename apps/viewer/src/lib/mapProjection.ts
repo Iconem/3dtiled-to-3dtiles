@@ -13,10 +13,11 @@
  * - A tile gets ONE matrix: the map's derivative at its centre (its east, north, up there, each at its own scale), exact
  *   to the first order. It costs microseconds, keeps compressed and instanced geometry as it is, and normals follow by
  *   themselves. What it leaves out is of second order, about r² / 2R up and down at r from the centre (2 cm at 500 m,
- *   8 cm at 1 km, 2 m at 5 km) and as much sideways at mid latitudes. It is measured on each tile's volume, and only
- *   where it exceeds TOLERANCE_M and an eighth of the tile's geometric error (2 px when the target is 16 px, a quarter
- *   of one at 2 px) are the vertices moved by that remainder, in their own frame. Normals turn by r / R at most (0.1° at
- *   10 km), so they are never recomputed.
+ *   2 m at 5 km) and as much sideways at mid latitudes. Coarse tiles are the wide ones, and are seen from afar: up to
+ *   MOVE_M across, that is under a pixel at the viewer's error targets (measured: 0.9 px at most, on a national cloud,
+ *   city meshes and Google 3D), so nothing else is done. Wider tiles also have their vertices moved by that remainder,
+ *   in their own frame: without it a country's coarse points are drawn tens of kilometres off. Normals turn by r / R at
+ *   most, so they are never recomputed.
  * - The tileset's own volumes, transforms and errors are left alone: implicit tiling divides them, and the octree point
  *   sizes measure against them. Only the renderer's volume of each tile is replaced, and the error it compares.
  * - Splats take the matrix only: a Gaussian has no vertices to move.
@@ -33,9 +34,8 @@ const E2 = 1 - (B * B) / (A * A), EP2 = (A * A) / (B * B) - 1;
 const TAU = 2 * Math.PI;
 /** The map's last latitude, where it is as high as it is wide. */
 const MAX_LAT = 2 * Math.atan(Math.exp(Math.PI)) - Math.PI / 2;
-/** A tile's matrix may be this far off (metres on the ground) before its vertices are moved. */
-export const TOLERANCE_M = 0.1;
-const TOLERANCE_OF_ERROR = 1 / 8;
+/** Tiles wider than this (metres on the ground) have their vertices moved too. */
+const MOVE_M = 50000;
 /** Volumes past this radius, or around the Earth's centre, are bounded by their longitudes and latitudes. */
 const WIDE_M = 5e5;
 /** Volumes under this radius are straight on the map (6 mm off at most). */
@@ -63,6 +63,14 @@ const unwrap = (lon: number, near: number) => lon + TAU * Math.round((near - lon
 export function toMap(lon: number, lat: number, h: number, out: THREE.Vector3): THREE.Vector3 {
   const la = clampLat(lat);
   return out.set(A * lon, A * Math.asinh(Math.tan(la)), h / Math.cos(la));
+}
+
+/** A point of the map back to longitude, latitude (radians) and height. */
+export function mapToGeo(p: THREE.Vector3, out: { lon: number; lat: number; h: number }) {
+  out.lon = p.x / A;
+  out.lat = 2 * Math.atan(Math.exp(p.y / A)) - Math.PI / 2;
+  out.h = p.z * Math.cos(out.lat);
+  return out;
 }
 
 /** An ECEF point onto the map, on the side of the antimeridian `lonNear` is on. */
@@ -97,8 +105,10 @@ export interface MapTile {
   lon: number; width: number;
   /** Map metres per metre (sec φ). */
   k: number;
-  /** ECEF → map around the tile's centre, and how far off it is within the tile's volume, in metres. */
-  matrix: THREE.Matrix4; off: number;
+  /** Metres across, on the ground. */
+  size: number;
+  /** ECEF → map around the tile's centre. */
+  matrix: THREE.Matrix4;
 }
 /** Map metres per metre at a tile: 1 anywhere but on the flat map. */
 export const mapScaleOf = (tile: any): number => tile?.engineData?.map?.k ?? 1;
@@ -121,11 +131,16 @@ export class MapProjectionPlugin {
   stats = { tiles: 0, moved: 0, vertices: 0, matrixMs: 0, movedMs: 0, volumeMs: 0, volumes: 0 };
   private frame: THREE.Matrix4 | null;
   private lonNear: number;
+  private content: boolean;
 
-  /** `frame`: the renderer's group to ECEF (identity when left out), and the longitude it is near. */
-  constructor({ frame = null, lonNear = 0 }: { frame?: THREE.Matrix4 | null; lonNear?: number } = {}) {
+  /**
+   * `frame`: the renderer's group to ECEF (identity when left out), and the longitude it is near. `content: false`:
+   * another plugin puts the content on the map (lib/flatWorldTerrain.ts), only volumes and errors are projected here.
+   */
+  constructor({ frame = null, lonNear = 0, content = true }: { frame?: THREE.Matrix4 | null; lonNear?: number; content?: boolean } = {}) {
     this.frame = frame;
     this.lonNear = lonNear;
+    this.content = content;
   }
 
   init(tiles: any) {
@@ -156,7 +171,8 @@ export class MapProjectionPlugin {
   /** A tile another plugin parsed (the splat plugin) never goes through `processTileModel`. */
   private onLoad = ({ scene, tile }: any) => { if (!scene.userData.onMap) this.processTileModel(scene, tile); };
 
-  private projectVolume(tile: any, parent: any) {
+  /** The renderer's volume of a tile, on the map. Again when the tile's own volume changes (terrain heights). */
+  projectVolume(tile: any, parent: any) {
     const bv = tile.engineData.boundingVolume;
     const region: number[] | undefined = tile.boundingVolume.region;
     const toEcef = this.frame ?? IDENTITY;
@@ -199,16 +215,8 @@ export class MapProjectionPlugin {
       this.setBox(bv, [(x0 + hi.x) / 2, (y0 + hi.y) / 2, (z0 + z1) / 2, (hi.x - x0) / 2, 0, 0, 0, (hi.y - y0) / 2, 0, 0, 0, (z1 - z0) / 2]);
       WGS84_ELLIPSOID.getCartographicToPosition(lat, lon, h, c);
       const matrix = mapMatrixAt(c, lon + shift, new THREE.Matrix4());
-      // how far off, at the corners, the middle of the sides and both heights, on the ground
-      let off = 0;
-      const kc = 1 / Math.cos(clampLat(lat));
-      if (range[2] - range[0] > 0.5 || range[3] - range[1] > 0.5) off = Infinity;
-      else for (const i of STEPS) for (const j of STEPS) for (const l of STEPS) {
-        const lo2 = lon + (i * (range[2] - range[0])) / 2, la2 = lat + (j * (range[3] - range[1])) / 2, h2 = h + (l * (range[5] - range[4])) / 2;
-        WGS84_ELLIPSOID.getCartographicToPosition(la2, lo2, h2, a).applyMatrix4(matrix);
-        off = Math.max(off, a.distanceTo(toMap(lo2 + shift, la2, h2, q)) / kc);
-      }
-      tile.engineData.map = { lon: lon + shift, width: range[2] - range[0], k: kc, matrix, off } satisfies MapTile;
+      const width = range[2] - range[0], kc = 1 / Math.cos(clampLat(lat));
+      tile.engineData.map = { lon: lon + shift, width, k: kc, size: A * Math.max(width / kc, range[3] - range[1]), matrix } satisfies MapTile;
       return;
     }
 
@@ -226,7 +234,7 @@ export class MapProjectionPlugin {
       // the matrix is exact to millimetres here: most of a tileset's tiles, at a fraction of the cost
       const size = half.map((h) => h.length() * k * 1.01);
       this.setBox(bv, [o.x, o.y, o.z, ...axes[0].multiplyScalar(size[0]), ...axes[1].multiplyScalar(size[1]), ...axes[2].multiplyScalar(size[2])]);
-      tile.engineData.map = { lon, width: (2 * radius * k) / A, k, matrix, off: (radius * radius) / A } satisfies MapTile;
+      tile.engineData.map = { lon, width: (2 * radius * k) / A, k, size: 2 * radius, matrix } satisfies MapTile;
       return;
     }
     box.makeEmpty();
@@ -242,7 +250,7 @@ export class MapProjectionPlugin {
     box.getCenter(a); box.getSize(v).multiplyScalar(0.5);
     o.addScaledVector(axes[0], a.x).addScaledVector(axes[1], a.y).addScaledVector(axes[2], a.z);
     this.setBox(bv, [o.x, o.y, o.z, ...axes[0].multiplyScalar(v.x), ...axes[1].multiplyScalar(v.y), ...axes[2].multiplyScalar(v.z)]);
-    tile.engineData.map = { lon, width: (2 * radius * k) / A, k, matrix, off } satisfies MapTile;
+    tile.engineData.map = { lon, width: (2 * radius * k) / A, k, size: 2 * radius, matrix } satisfies MapTile;
   }
 
   private setBox(bv: any, data: number[]) {
@@ -272,10 +280,10 @@ export class MapProjectionPlugin {
 
   processTileModel(scene: THREE.Object3D, tile: any) {
     const map: MapTile | undefined = tile.engineData.map;
-    if (!map) return;
+    if (!map || !this.content) return;
     scene.userData.onMap = true;
     const t0 = performance.now();
-    const move = map.off > Math.max(TOLERANCE_M, tile.geometricError * TOLERANCE_OF_ERROR);
+    const move = map.size > MOVE_M;
     if (tile.internal.nativeLeaf) scene.matrix.identity();       // its nested renderers draw on the map themselves
     else {
       if (this.frame) scene.matrix.premultiply(this.frame);
@@ -332,7 +340,7 @@ export class MapProjectionPlugin {
       }
       sources.set(g, pos);
       g.setAttribute('position', new THREE.BufferAttribute(out, 3));
-      if (o.isMesh && map.width > Math.PI) cutAtSeam(g, toEcef, pos);
+      if (o.isMesh && map.width > Math.PI) wrapSeam(g, toEcef, back, pos);
       g.boundingBox = null;
       g.computeBoundingSphere();
       this.stats.vertices += pos.count;
@@ -340,16 +348,41 @@ export class MapProjectionPlugin {
   }
 }
 
-/** Drop the triangles of a world-wide mesh that cross the antimeridian: they would stretch over the whole map. */
-function cutAtSeam(g: THREE.BufferGeometry, toEcef: THREE.Matrix4, pos: any) {
-  const n = g.index ? g.index.count : pos.count, keep: number[] = [], lon = [0, 0, 0], id = [0, 0, 0];
-  for (let i = 0; i + 2 < n; i += 3) {
-    for (let j = 0; j < 3; j++) {
-      id[j] = g.index ? g.index.getX(i + j) : i + j;
-      v.set(pos.getX(id[j]), pos.getY(id[j]), pos.getZ(id[j])).applyMatrix4(toEcef);
-      lon[j] = Math.atan2(v.y, v.x);
-    }
-    if (Math.max(...lon) - Math.min(...lon) < Math.PI) keep.push(...id);
+/**
+ * The triangles of a world-wide mesh that cross the antimeridian would stretch over the whole map: each is drawn at both
+ * edges instead, whole, with copies of its vertices one map width away. One around a pole has no place on the map.
+ */
+function wrapSeam(g: THREE.BufferGeometry, toEcef: THREE.Matrix4, back: THREE.Matrix4, pos: any) {
+  if (g.groups.length > 1) return;
+  const lons = new Float64Array(pos.count), n = g.index ? g.index.count : pos.count;
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toEcef);
+    lons[i] = Math.atan2(v.y, v.x);
   }
-  if (keep.length < n && g.groups.length < 2) { g.setIndex(keep); g.clearGroups(); }
+  const index: number[] = [], copies = new Map<string, number>(), from: number[] = [], by: number[] = [];
+  const copyOf = (id: number, turns: number) => {
+    if (!turns) return id;
+    const key = `${id}:${turns}`;
+    if (!copies.has(key)) { copies.set(key, pos.count + from.length); from.push(id); by.push(turns); }
+    return copies.get(key)!;
+  };
+  for (let i = 0; i + 2 < n; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => (g.index ? g.index.getX(i + j) : i + j)) as [number, number, number];
+    const lon = lons[a]!, tb = Math.round((lon - lons[b]!) / TAU), tc = Math.round((lon - lons[c]!) / TAU), side = tb || tc;
+    if (Math.abs(lons[b]! + tb * TAU - lons[c]! - tc * TAU) > Math.PI) continue;
+    index.push(a, copyOf(b, tb), copyOf(c, tc));
+    if (side) index.push(copyOf(a, -side), copyOf(b, tb - side), copyOf(c, tc - side));
+  }
+  g.setIndex(index);
+  g.clearGroups();
+  if (!from.length) return;
+  const turn = v.set(TAU * A, 0, 0).applyMatrix4(back).sub(q.setFromMatrixPosition(back));
+  for (const [name, a] of Object.entries(g.attributes) as [string, any][]) {
+    const out = new Float32Array((pos.count + from.length) * a.itemSize);
+    for (let i = 0; i < pos.count + from.length; i++) for (let j = 0; j < a.itemSize; j++) {
+      const c = i - pos.count;
+      out[i * a.itemSize + j] = c < 0 ? a.getComponent(i, j) : a.getComponent(from[c], j) + (name === 'position' ? by[c] * turn.getComponent(j) : 0);
+    }
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
 }
