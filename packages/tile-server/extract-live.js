@@ -74,7 +74,11 @@ export async function handleExtract(req, res, u) {
   let initM = IDENT;
   const mStr = u.searchParams.get('matrix');
   if (mStr) { const m = mStr.split(',').map(Number); if (m.length === 16 && !m.some(Number.isNaN)) initM = m; }
-  const o = { url, bb, maxGE, maxDepth, initM, deps };
+  // Tiles that could not be read are skipped. If nothing is left, that is an error, not an empty file.
+  let skipped = 0, firstSkip = '';
+  const onSkip = (tile, e) => { if (!skipped++) firstSkip = `${String(tile).split('?')[0].split('/').pop()}: ${e?.message ?? e}`; };
+  const o = { url, bb, maxGE, maxDepth, initM, deps, onSkip };
+  const nothingRead = (found) => { if (!found && skipped) throw new Error(`none of the ${skipped} tiles in the box could be read (${firstSkip})`); };
 
   try {
     // tileset mode: no decode/merge — a filtered tileset referencing only the in-bbox tiles (each leaf keeps its
@@ -112,7 +116,8 @@ export async function handleExtract(req, res, u) {
     // Disk-free out-of-core LAS: 2-pass (pass 1 counts + bbox for the header, pass 2 streams records).
     // No temp file, O(1) RAM — at the cost of traversing/decoding tiles twice. (?stream=1 on /extract/las)
     if (kind === 'las' && (u.searchParams.get('stream') === '1' || u.searchParams.get('stream') === 'true')) {
-      await extractLas({ ...o, enu, twoPass: true, onCounted: ({ points }) => {
+      await extractLas({ ...o, enu, twoPass: true, onSkip: undefined, onCountSkip: onSkip, onCounted: ({ points }) => {
+        nothingRead(points);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="crop.las"',
           'X-Extract-Points': String(points), 'Access-Control-Expose-Headers': 'X-Extract-Points', ...CORS });
       } }, { write: (b) => writeChunk(res, b) });
@@ -127,7 +132,8 @@ export async function handleExtract(req, res, u) {
       let r;
       try { r = await extractLas({ ...o, enu }, { write: async (b) => { await fh.write(b); }, rewrite: async (pos, b) => { await fh.write(b, 0, b.length, pos); } }); }
       finally { await fh.close(); }
-      const hdr = { 'X-Extract-Points': String(r.points), 'X-Extract-Tiles': String(r.tiles), 'Access-Control-Expose-Headers': 'X-Extract-Points,X-Extract-Tiles,X-Extract-Primitives', ...CORS };
+      try { nothingRead(r.points); } catch (e) { await unlink(tmp).catch(() => {}); throw e; }
+      const hdr = { 'X-Extract-Points': String(r.points), 'X-Extract-Tiles': String(r.tiles), 'X-Extract-Skipped': String(skipped), 'Access-Control-Expose-Headers': 'X-Extract-Points,X-Extract-Tiles,X-Extract-Primitives,X-Extract-Skipped', ...CORS };
       if (kind === 'las') {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="crop.las"', ...hdr });
         const stream = createReadStream(tmp); stream.pipe(res); stream.on('close', () => unlink(tmp).catch(() => {}));
@@ -150,10 +156,11 @@ export async function handleExtract(req, res, u) {
 
     // glb: the triangle primitives that touch the box, merged (in memory), vertices in ECEF.
     const { document, primitives, tiles } = await extractMeshDocument(o);
+    nothingRead(primitives);
     const out = await io.writeBinary(document);
     const merged = Buffer.from(out.buffer, out.byteOffset, out.byteLength);   // a view, not a copy
     res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Disposition': 'attachment; filename="crop.glb"',
-      'X-Extract-Primitives': String(primitives), 'X-Extract-Tiles': String(tiles), 'Access-Control-Expose-Headers': 'X-Extract-Points,X-Extract-Tiles,X-Extract-Primitives', ...CORS });
+      'X-Extract-Primitives': String(primitives), 'X-Extract-Tiles': String(tiles), 'X-Extract-Skipped': String(skipped), 'Access-Control-Expose-Headers': 'X-Extract-Points,X-Extract-Tiles,X-Extract-Primitives,X-Extract-Skipped', ...CORS });
     res.end(merged);
   } catch (e) { fail(res, e); }
   return true;

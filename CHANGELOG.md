@@ -14,6 +14,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **Every thread and draft checked again on GitHub.** glTF-Transform now asks for PR texts written by a person, the five draft branches
   were tested against the current upstream code, and two threads wait for an answer from us.
 
+### Fixed — 2026-12-16 (extract: empty crops)
+- **Cropping to GLB, LAS or COPC no longer comes back empty when the tiles use a glTF extension** (quantized or unlit
+  tiles, as gocesiumtiler and rusty-tiles write). The tile-server did not declare `@gltf-transform/extensions` and got
+  an older copy that cannot work with the glTF-Transform it uses, so each such tile was skipped. Both are declared now.
+- **A crop where no tile could be read is now an error** that says why, not an empty file with a success code. A crop that
+  lost only some tiles says how many in `X-Extract-Skipped`.
+
+### Changed — 2026-12-16 (tilers: py3dtiles uses 4 jobs)
+- **py3dtiles starts 4 jobs instead of one per core.** Each one is a whole Python process: with 18 of them Windows ran out
+  of page file and the conversion hung. *Parallel jobs* still takes any number.
+
 ### Changed — 2026-12-15 (viewer: middle-drag and double-click on the flat map)
 - **The flat map has the globe's middle-drag and double-click zoom**: toward the point under the cursor, on the data, the
   terrain or the bare map, in perspective and orthographic views, with no jump on release. Both scenes share the code.

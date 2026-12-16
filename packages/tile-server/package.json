@@ -11,6 +11,8 @@
     "3dtiled-tilers": "workspace:*",
     "3dtiles-convert-core": "workspace:*",
     "3dtiles-tools": "workspace:*",
+    "@gltf-transform/core": "^4.4.0",
+    "@gltf-transform/extensions": "^4.4.0",
     "@journeyapps/wa-sqlite": "2.0.10",
     "@loaders.gl/i3s": "^4.4.3",
     "@loaders.gl/zip": "^4.4.3",
