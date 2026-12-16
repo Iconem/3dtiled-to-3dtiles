@@ -64,7 +64,7 @@ function nativeFrameAt(centre, epsg) {
     try {
       if (ensureCrs(code)) {
         const [x, y] = proj4('WGS84', code).forward([lon, lat]);
-        const g = georefFromCrs([x, y, h], code, 'aggregate-placement');
+        const g = georefFromCrs([x, y, h], code, 'aggregate-placement', { zUnit: 1 });   // h is metres
         if (g) return mat4Multiply(g, translation(-x, -y, -h));   // native (x, y, h) → ECEF
       }
     } catch { /* fall through to ENU */ }

@@ -15,9 +15,9 @@ import { geoidHeight } from '../core/geoid.js';
 
 // A projected layer's exact placement, per layer frame (its CRS and root origin): built once per process or worker.
 const localizers = new Map();
-function projectedLocalizer({ crs, origin, transform, geoid }) {
-  const key = `${crs}|${origin.join(',')}|${geoid ? 'geoid' : ''}`;
-  if (!localizers.has(key)) localizers.set(key, curvedLocalizer(origin, crs, transform, 'i3s', { undulation: geoid ? geoidHeight : undefined }));
+function projectedLocalizer({ crs, origin, transform, geoid, zUnit = 1 }) {
+  const key = `${crs}|${origin.join(',')}|${geoid ? 'geoid' : ''}|${zUnit}`;
+  if (!localizers.has(key)) localizers.set(key, curvedLocalizer(origin, crs, transform, 'i3s', { undulation: geoid ? geoidHeight : undefined, zUnit }));
   return localizers.get(key);
 }
 

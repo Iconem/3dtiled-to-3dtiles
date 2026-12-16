@@ -18,6 +18,8 @@ export const EPSG_DEFS = {
   2177: '+proj=tmerc +lat_0=0 +lon_0=18 +k=0.999923 +x_0=6500000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
   2178: '+proj=tmerc +lat_0=0 +lon_0=21 +k=0.999923 +x_0=7500000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',   // PL-2000 zone 7
   2179: '+proj=tmerc +lat_0=0 +lon_0=24 +k=0.999923 +x_0=8500000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',   // PL-2000 zone 8
+  2230: '+proj=lcc +lat_0=32.1666666666667 +lon_0=-116.25 +lat_1=33.8833333333333 +lat_2=32.7833333333333 +x_0=2000000.0001016 +y_0=500000.0001016 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs',   // NAD83 / California zone 6 (ftUS)
+  3089: '+proj=lcc +lat_0=36.3333333333333 +lon_0=-85.75 +lat_1=37.0833333333333 +lat_2=38.6666666666667 +x_0=1500000 +y_0=999999.999898399 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs',   // NAD83 / Kentucky Single Zone (ftUS)
   2193: '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
   2180: '+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
   3006: '+proj=utm +zone=33 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
@@ -50,11 +52,13 @@ export const EPSG_DEFS = {
 
 /**
  * `EPSG:<n>` → a proj4 definition. Also derives the UTM families by rule: WGS84 (326xx north,
- * 327xx south) and ETRS89 (258xx), and CGCS2000 Gauss-Krüger (4491-4554). Anything else (WKT, a proj string) passes through unchanged.
+ * 327xx south) and ETRS89 (258xx), CGCS2000 Gauss-Krüger (4491-4554), and the local ones of Sweden, Finland and Germany. Anything else (WKT, a proj string) passes through unchanged.
  */
 export function crsDefinition(crs) {
-  const m = /^\s*EPSG:(\d+)\s*$/i.exec(String(crs));
+  // `EPSG:<horizontal>+<vertical>`: the horizontal part, as proj4 has no vertical datums (vertical.js reads the other)
+  const m = /^\s*EPSG:(\d+)(\+(?:EPSG:)?\d+)?\s*$/i.exec(String(crs));
   if (!m) return crs;
+  if (m[2]) crs = `EPSG:${m[1]}`;
   const code = +m[1];
   if (EPSG_DEFS[code]) return EPSG_DEFS[code];
   if (code >= 32601 && code <= 32660) return `+proj=utm +zone=${code - 32600} +datum=WGS84 +units=m +no_defs`;
@@ -68,6 +72,14 @@ export function crsDefinition(crs) {
   if (code >= 4513 && code <= 4533) return gk(3 * (code - 4488), (code - 4488) * 1e6 + 5e5);
   if (code >= 4534 && code <= 4554) return gk(75 + 3 * (code - 4534), 5e5);
   if (code >= 25828 && code <= 25838) return `+proj=utm +zone=${code - 25800} +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`;
+  // the transverse Mercators of cities and counties: SWEREF99 (3007-3018), ETRS-GKn of Finland (3873-3885, the zone in
+  // the easting), and Germany's DHDN Gauss-Krüger zones 2-5 (31466-31469, and their withdrawn codes 31462-31465)
+  if (code >= 3007 && code <= 3018) return gk([12, 13.5, 15, 16.5, 18, 14.25, 15.75, 17.25, 18.75, 20.25, 21.75, 23.25][code - 3007], 150000);
+  if (code >= 3873 && code <= 3885) return gk(code - 3854, (code - 3854) * 1e6 + 5e5);
+  if (code >= 31462 && code <= 31469) {
+    const zone = code <= 31465 ? code - 31460 : code - 31464;
+    return `+proj=tmerc +lat_0=0 +lon_0=${zone * 3} +k=1 +x_0=${zone * 1e6 + 5e5} +y_0=0 +ellps=bessel +towgs84=598.1,73.7,418.2,0.202,0.045,-2.455,6.7 +units=m +no_defs`;
+  }
   return crs;                                   // EPSG:4326 / 3857 — proj4 knows them already
 }
 

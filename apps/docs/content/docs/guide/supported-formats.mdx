@@ -151,7 +151,7 @@ Formats that carry (or wrap) a general node/mesh hierarchy rather than a point- 
 
 | Format  | Hierarchy / subdivision | Node (leaf) content | Refine | Intermediate nodes | Metadata location | HTTP range |
 |--------|-------------------------|---------------------|:------:|--------------------|-------------------|:----------:|
-| <span id="format-3tz" className="scroll-mt-28" />**3D Tiles packages** `.3tz`/`.3dtiles` — [3tz spec](https://github.com/erikdahlstrom/3tz-specification) · [.3dtiles proposal #727](https://github.com/CesiumGS/3d-tiles/issues/727) | passthrough — whatever the wrapped `tileset.json` declares (explicit or implicit) | the wrapped tileset's own tile content, unchanged | (wrapped tileset's own) | (wrapped tileset's own) | `.3tz`: ZIP + `@3dtilesIndex1@` binary index (path→offset) · `.3dtiles`: SQLite `key TEXT, content BLOB` | N/A — O(1) offset read / SQLite key lookup, not source-file byte-ranges |
+| <span id="format-3tz" className="scroll-mt-28" />**3D Tiles packages** `.3tz`/`.3dtiles` — [3tz spec](https://github.com/erikdahlstrom/3tz-specification) · [.3dtiles proposal #727](https://github.com/CesiumGS/3d-tiles/issues/727) | passthrough — whatever the wrapped `tileset.json` declares (explicit or implicit) | the wrapped tileset's own tile content, unchanged | (wrapped tileset's own) | (wrapped tileset's own) | `.3tz`: ZIP + `@3dtilesIndex1@` binary index (MD5 of the path → offset) · `.3dtiles`: SQLite `key TEXT, content BLOB` | on disk or hosted: one byte range per tile (`.3tz`), SQLite pages by ranges (`.3dtiles`) |
 | <span id="format-i3s" className="scroll-mt-28" />**[I3S](https://github.com/esri/i3s-spec)** (Esri, OGC Community Standard) | node tree (**always explicit** — no implicit/template scheme), OBB/MBS LoD (SLPK or REST) | nodes/geometry/textures; `DefaultGeometrySchema` = **PerAttributeArray** (pos `f32×3` · normal `f32×3` · uv0 `f32×2` · color `u8×4`, sequential) or Draco | REPLACE | node pages (`nodepages/*.json`) | `3dSceneLayer.json` + node pages | ✅ REST/range |
 | <span id="format-3mx" className="scroll-mt-28" />**[3MX](https://docs.bentley.com/LiveContent/web/ContextCapture%20Help-v18/en/GUID-569C1E44-D86A-4942-9ABE-36C33FB5A7EB.html)** (Bentley/Acute3D) | master `Scene.3mx` JSON → `3MXBO` binary node tree | OpenCTM (MG1/LZMA) mesh + JPEG baseColor → transcoded to glTF | REPLACE | `3MXBO` node-tree levels | `Scene.3mx` + per-node `.3mxb` | ➖ per-file GET (lazy external-tileset fragments per `.3mxb`) |
 | <span id="format-osgb" className="scroll-mt-28" />**[OSGB](/docs/references/mesh-generic/osgb)** (OpenSceneGraph binary: ContextCapture, DJI Terra, Smart3D) | `osg::PagedLOD` nodes spread over one `.osgb` per level of each tile, each naming the file that refines it | `osg::Geometry` meshes + an embedded JPEG (or DDS/S3TC, re-encoded) → glTF | REPLACE | every level holds its own coarse mesh | `metadata.xml` (SRS + origin); bounding spheres and pixel ranges in each `.osgb` | ➖ per-file GET (lazy external-tileset fragments per `.osgb`) |
@@ -407,9 +407,18 @@ Nexus sources, a `&crs=` override (it says nothing about heights), and the brows
 
 **Heights in feet.** A vertical unit the source states is used, and none is guessed. It is read from the vertical part of
 its CRS: `VERT_CS[…, UNIT["US survey foot",0.3048…]]` in a WKT1, `VERTCRS[…, LENGTHUNIT[…]]` in a WKT2, Esri's `VERTCS[…]`,
-PROJJSON, `+vunits=` or `+vto_meter=` in a proj string, and an EPT's `srs.vertical` code (EPSG:6360 is NAVD88 in US survey
-feet). This holds for COPC, EPT, Potree, the boxes of a VPC, the offline converters, and any other source placed from a
-WKT with a vertical part (3MX, OSGB).
+PROJJSON, `+vunits=` or `+vto_meter=` in a proj string, or a vertical EPSG code (EPSG:6360 is NAVD88 in US survey feet).
+
+| Source | Where its vertical unit is read |
+| --- | --- |
+| COPC, LAS and LAZ, the boxes of a VPC | the WKT of the file or of the VPC |
+| EPT | `srs.vertical`, else `srs.wkt` |
+| Potree 1 and 2 | the `projection` (a proj string, a WKT, `EPSG:<h>+<v>`) |
+| I3S, in a projected CRS | `vcsWkid`, else `heightModelInfo.heightUnit`, else the WKT |
+| I3S, in degrees | metres, always: the I3S specification says so |
+| 3MX, OSGB | the `SRS`: a WKT, `EPSG:<h>+<v>`, or a compound code |
+| OSGB with an `ENU:` SRS, LCC, splats, Nexus | metres: these formats have no field for a unit |
+| CityJSON from Roofer | the CRS given, else the one the file names |
 
 - **No vertical unit stated: heights are metres**, also when the horizontal unit is the foot. Such a file's heights are
   often in feet too, and the cloud is then drawn 3.28 times too tall; some are in metres, and nothing in the file tells
@@ -417,8 +426,10 @@ WKT with a vertical part (3MX, OSGB).
 - Tiles, tile boxes and the octree stay in the source's own units: the root transform carries the vertical unit in its z
   column, as it carries the horizontal one in x and y. A crop to LAS, COPC or glTF goes through that transform, so it is in
   metres. With `&placement=none` there is no root transform and coordinates are the file's own, feet included.
-- I3S layers are read in metres whatever they state. Of the 16 layers in the shipped sets that state feet, 8 can be told
-  from the ground under them: 7 hold metres, 1 holds feet (the I 64 Poplar Street bridge in East Saint Louis, EPSG:8228).
+- Of the 7,802 I3S layers in the shipped sets, 16 state feet. Three are in a projected CRS and their feet are used. The other
+  13 are in degrees, so they are read in metres. Of those, 8 can be told from the ground under them: 7 do hold metres, and 1
+  holds feet against the specification (the I 64 Poplar Street bridge in East Saint Louis, `vcsWkid` 8228). It is drawn too high.
+- A LAS or COPC crop holds metres in earth-centred coordinates, and the file states no CRS.
 - LAS files whose CRS is only in GeoTIFF keys have no CRS here, so no vertical unit either.
 
 The rule is in `packages/core/vertical.js`.

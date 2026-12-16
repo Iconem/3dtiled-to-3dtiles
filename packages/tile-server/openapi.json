@@ -621,7 +621,7 @@
           "transforms"
         ],
         "summary": "GET /3dtiles-self-contained/{key} — serve a .3tz / .3dtiles self-contained package",
-        "description": "`{key}` is a path within the archive (`tileset.json` for the root, or any tile path the root references) — the FIRST path segment is treated as the archive locator.",
+        "description": "`{key}` is a path within the archive (`tileset.json` for the root, or any tile path the root references) — addresses inside a tileset are resolved against its own folder in the archive. A remote package is read by HTTP range requests, never downloaded whole: for a `.3tz`, its end and its index once, then one range per tile; for a `.3dtiles`, a few SQLite pages per tile. A host that ignores Range is refused with a 502 that says so.",
         "parameters": [
           {
             "name": "key",
@@ -640,6 +640,18 @@
               "type": "string"
             },
             "description": "Path or URL to the .3tz/.3dtiles archive."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "3tz",
+                "3dtiles"
+              ]
+            },
+            "description": "Which container it is, for an address that does not end in .3tz or .3dtiles (a download link)."
           },
           {
             "name": "name",
@@ -725,7 +737,7 @@
           "transforms"
         ],
         "summary": "GET /gltf/tileset.json — per-tile glTF-Transform pipeline over an existing tileset",
-        "description": "Proxies an existing tileset.json, rewriting content URIs through /gltf/tile.glb so each glTF/GLB tile is decoded (Draco, meshopt, KTX2 → PNG/JPEG) on the fly — useful for renderers that can't decode one of those encodings natively.",
+        "description": "Proxies an existing tileset.json, explicit or implicit, rewriting content URIs through /gltf/tile.glb so each glTF/GLB tile is decoded (Draco, meshopt, KTX2 → PNG/JPEG) on the fly — useful for renderers that can't decode one of those encodings natively.",
         "parameters": [
           {
             "name": "url",
@@ -785,6 +797,31 @@
         "responses": {
           "200": {
             "description": "A tileset.json with rewritten content URIs"
+          }
+        }
+      }
+    },
+    "/gltf/subtree.subtree": {
+      "get": {
+        "tags": [
+          "transforms"
+        ],
+        "summary": "GET /gltf/subtree.subtree — a subtree of an implicit tileset read through /gltf",
+        "description": "What /gltf/tileset.json's rewritten `subtrees.uri` points at: the source's subtree file, passed on. Its `{level}`, `{x}`, `{y}` and `{z}` stay literal inside `url` for the client to fill in. `/gltf/buffer.bin` and `/gltf/schema.json` pass on, in the same way, a subtree's external buffers and a metadata schema.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtree file"
           }
         }
       }

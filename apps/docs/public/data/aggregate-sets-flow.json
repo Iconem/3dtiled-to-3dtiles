@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10T15:17:20.170Z",
+ "generatedAt": "2026-12-16T16:11:53.235Z",
  "splitKm": 50,
  "totals": {
   "world-all": 9520,
@@ -33,7 +33,7 @@
     ],
     [
      "vendor-meshes",
-     2291
+     2292
     ],
     [
      "photomeshes-world",
@@ -45,7 +45,7 @@
     ],
     [
      "pointclouds-world",
-     385
+     384
     ],
     [
      "splats-world",
@@ -100,7 +100,7 @@
    "breakdown": [
     [
      "pointclouds-world",
-     37
+     38
     ],
     [
      "buildings-3d",
@@ -111,11 +111,11 @@
      18
     ],
     [
-     "vendor-meshes",
-     9
+     "japan-pointclouds",
+     8
     ],
     [
-     "japan-pointclouds",
+     "vendor-meshes",
      8
     ],
     [
@@ -400,25 +400,25 @@
   {
    "source": "world-small",
    "target": "open",
-   "value": 6922,
+   "value": 6921,
    "group": "open"
   },
   {
    "source": "world-small",
    "target": "non-open",
-   "value": 2382,
+   "value": 2383,
    "group": "non-open"
   },
   {
    "source": "world-large",
    "target": "open",
-   "value": 94,
+   "value": 95,
    "group": "open"
   },
   {
    "source": "world-large",
    "target": "non-open",
-   "value": 9,
+   "value": 8,
    "group": "non-open"
   },
   {

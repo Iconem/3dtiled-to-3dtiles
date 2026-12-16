@@ -48,10 +48,10 @@
 import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import proj4 from 'proj4';
-import { georefFromCrs, crsDefinition, crsToEcef, llhToEcef, ecefToLlh, enuMatrix, mat4Multiply, mat4Invert, memoizeAsync, sizedLru, fetchSource, requestSource, isAbsent, parallelMap, tilePoolFor, runTileTaskOr, ownBytes, openZip } from '../core/index.js';
+import { georefFromCrs, crsToEcef, llhToEcef, ecefToLlh, enuMatrix, mat4Multiply, mat4Invert, memoizeAsync, sizedLru, fetchSource, requestSource, isAbsent, parallelMap, tilePoolFor, runTileTaskOr, ownBytes, openZip } from '../core/index.js';
 import { parseOsgb, osgbUnits } from '../osgb-to-3dtiles/src/osgb-reader.js';
 import { osgbParsedUnitGlb } from './mesh-tile.js';
+import { sourceCrs } from './source-crs.js';
 
 const isHttp = (u) => /^https?:\/\//i.test(u);
 const joinRel = (relDir, child) => path.posix.normalize(path.posix.join(relDir, child));
@@ -102,14 +102,6 @@ export function parseOsgbMetadata(xml) {
   return { srs, origin: origin.slice(0, 3) };
 }
 
-// proj4 knows two EPSG codes and core/geo.js a few dozen; an export's metadata.xml can name any. The definition of a
-// code met for the first time is asked from epsg.io, once per process; without an answer the dataset is served local.
-const epsgDef = memoizeAsync(async (code) => {
-  const def = (await fetchSource(`https://epsg.io/${code}.proj4`, { timeoutMs: 8000, attempts: 1 })).toString('utf8').trim();
-  if (!def.startsWith('+proj')) throw new Error(`no proj4 definition for EPSG:${code}`);
-  return def;
-});
-
 /** The root transform of a dataset from its metadata, or null when it has no (usable) georeference. */
 export async function osgbGeoref({ srs, origin }) {
   if (!srs) return null;
@@ -120,13 +112,9 @@ export async function osgbGeoref({ srs, origin }) {
   }
   const epsg = /^EPSG\s*:\s*(\d+)/i.exec(srs);
   if (epsg && +epsg[1] === 4978) return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, origin[0], origin[1], origin[2], 1];   // geocentric: the model is in ECEF already
-  let crs = epsg ? `EPSG:${epsg[1]}` : srs;                                  // "EPSG:32650+5773" → the horizontal part
-  if (epsg) {
-    let known = crsDefinition(crs) !== crs;
-    if (!known) try { proj4(crs); known = true; } catch { /* not one proj4 was born with */ }
-    if (!known) try { crs = await epsgDef(+epsg[1]); } catch (e) { console.warn(`[osgb-live] EPSG:${epsg[1]} has no definition here (${e.message}): served without georeference`); return null; }
-  }
-  return georefFromCrs(origin, crs, 'osgb-live');
+  let of;
+  try { of = await sourceCrs(srs); } catch (e) { console.warn(`[osgb-live] ${srs} has no definition here (${e.message}): served without georeference`); return null; }
+  return georefFromCrs(origin, of.crs, 'osgb-live', { zUnit: of.zUnit });
 }
 
 // ── finding the top tiles ────────────────────────────────────────────────────────────────────────────────────────
@@ -298,7 +286,7 @@ async function buildCollection(url) {
   const { http, clean, hints, query } = splitSourceUrl(url);
   const rows = parseTileIndex(http ? await fetchSource(clean) : await fs.readFile(clean));
   if (!rows.length) throw Object.assign(new Error('osgb: the tile index names no zip'), { status: 404 });
-  const toEcef = rows[0].lon ? null : crsToEcef(hints.srs);
+  const toEcef = rows[0].lon ? null : crsToEcef(hints.srs, { zUnit: 1 });   // HEIGHTS are metres
   if (!rows[0].lon && !toEcef) throw Object.assign(new Error(`osgb: the tile index gives projected extents: name their CRS with &srs=EPSG:<n> on the dataset URL${hints.srs ? ` (${hints.srs} is unknown here)` : ''}`), { status: 400 });
   // the root frame: east-north-up at the middle of the collection; a tile's corners go through its inverse
   const corners = (r) => {

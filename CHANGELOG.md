@@ -5,6 +5,67 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (heights in feet, every format)
+- **A stated vertical unit is now used by I3S layers in a projected CRS, by 3MX and OSGB exports whose SRS is a pair of codes
+  (`EPSG:2230+6360`), and by the CityJSON step of Roofer.** They were read in metres, and a 3MX with such an SRS was not placed
+  at all. Checked on a quarry in Orange, California, published twice: in feet, and in metres. The two now agree within 0.6 m.
+- I3S layers in degrees stay in metres, as their specification says. Nothing is guessed when a source states no unit.
+- Compound EPSG codes in feet (8700 to 8800, 7406, 7407) and Esri's own codes are known.
+- The heights of an aggregate's placement table and of an OSGB index are metres, and stay so when the CRS is in feet.
+
+### Fixed — 2026-12-16 (31 datasets that were in the sea)
+- **More CRSs are known without a network**: the local ones of Sweden (EPSG:3007 to 3018), Finland (3873 to 3885) and Germany
+  (31462 to 31469), and 2230 and 3089 in the USA. An I3S or 3MX in another code is looked up at epsg.io, as OSGB was.
+- 31 datasets of the shipped sets had no known CRS and were drawn at the equator. They are back in place, and their bounds
+  were read again: 22 in Sweden, 5 in Germany, 2 in California, 1 in Finland, 1 in Kentucky.
+
+### Fixed — 2026-12-16 (point-tiler keeps every point when asked; colours of LAS crops)
+- **Tile raw input, point-tiler: a *Keep every point* option**, and the finest zoom says what it costs. The tool keeps one
+  point per cell of about 1 m at its default zoom (18): 4 179 of our 20 000 sample points. That is its design, not a fault.
+- **Colours of a LAS or COPC crop are the source's again.** They were written as the linear values a glTF tile holds, so a
+  crop looked too dark.
+- PotreeConverter 2's output was compared with its input, point by point: nothing is lost or changed.
+
+### Fixed — 2026-12-16 (implicit tilesets through `/gltf` and `/proxy`)
+- **`/gltf` reads implicit tilesets.** Their tile and subtree addresses were left as they were, so the client asked this
+  server for them and got `missing ?url=`. They now go through `/gltf`, with `{level}`, `{x}`, `{y}` and `{z}` kept for the
+  client to fill in: 60 of 60 tiles of a pg2b3dm sample, 456 of 456 of a streamed COPC, where there were none.
+- **Both routes keep the variables of a template that has them in its query**, and follow tiles with several contents, a
+  metadata schema, the 1.0 extensions for implicit tiling and several contents, and addresses that start with `/`.
+- Exports and statistics fill in a template that names the same variable twice.
+
+### Fixed — 2026-12-16 (crops to COPC)
+- **A crop to COPC uses the PDAL that QGIS ships**, with the folders and data that one needs. It only knew `PDAL_BIN`, pixi and
+  `PATH`; it now asks the same lookup as the tiler. Without any, the answer (501) says where it looked, before reading tiles.
+- A LAS or COPC crop of a very wide box (over 10 degrees) no longer gets wrong coordinates: they overflowed when the box's
+  centre was more than 2 147 km from the data.
+
+### Fixed — 2026-12-16 (crops of splats)
+- **Splats crop to LAS and COPC**: one point per splat centre, with its degree 0 colour. It gave 0 points, or an error. LAS
+  has no field for an opacity: it goes to Intensity (0 clear, 65535 solid). SPZ in glTF and plain `KHR_gaussian_splatting`
+  tiles are read, on the server and in the browser.
+- **Splat crops of LCC and streamed SOG sources keep the right splats.** They were turned half a turn before they were
+  compared with the box: a crop of the Guan Temple sample kept 866 013 splats of the 1 564 535 inside, and a crop of
+  Skatepark kept none of 33 166. The saved scene was turned too.
+
+### Fixed — 2026-12-16 (crops of implicit tilesets bounded by a region)
+- **A crop of an implicit tileset whose root volume is a `region` finds its tiles.** pg2b3dm writes such tilesets: a crop of
+  its Delaware sample gave 0 tiles, it now gives 60. A quadtree cuts longitude and latitude, an octree heights too. On the
+  server and in the browser.
+- A cropped tileset keeps each tile's own region or sphere. It wrote a box of 1 m in its place.
+- **Implicit to explicit, and the exports that use it, place the tiles of a root box that is not centred on the origin**, cut
+  a turned box along its own axes, and keep a quadtree's height.
+
+### Fixed — 2026-12-16 (hosted `.3tz` archives)
+- **A `.3tz` at a URL is served in place**, by range requests, as a hosted `.3dtiles` already was. It answered 501. The end
+  of the archive and its index are read once, then one range per tile. `/3dtiles-self-contained`, `/stream`, crops and
+  exports all take it. ZIP64, deflated and Zstandard entries are read, and an archive without an index. A host that ignores
+  Range is refused, with an error that says so.
+- **Our `.3tz` files now carry the index of the specification.** The packer wrote records of its own, which
+  `3d-tiles-tools` refused ("Bad index buffer length"). Archives packed before still open here.
+- A tileset in a folder of a package names its tiles from that folder, and files packed gzipped are served unpacked.
+- Unpacking a package (`cache=full`) refuses an entry that would be written outside the output folder.
+
 ### Changed — 2026-12-16 (desktop: the tool list shows which tilers take the input)
 - **Tile raw input: every tiler stays in the list, those that do not take the input greyed out**, each with what it reads.
   A group with no tool for the input starts folded and says so. For an FBX, that leaves mago 3DTiler.

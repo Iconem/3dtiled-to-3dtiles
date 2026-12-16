@@ -17,7 +17,7 @@
 
 import fs   from 'fs/promises';
 import path from 'path';
-import { keyToCoords, coordsToKey, cubeToBox, octreeSubCube, buildExplicitTree, loadSubtree, subtreeBufferUri, fetchSource, fetchSourceJson } from '3dtiles-convert-core';
+import { keyToCoords, coordsToKey, implicitVolume, loadSubtree, subtreeBufferUri, fetchSource, fetchSourceJson } from '3dtiles-convert-core';
 
 // ── Morton decode (BigInt, safe for any level) ─────────────────────────────────
 
@@ -73,8 +73,8 @@ async function collectAvailability(uriTemplate, scheme, subtreeLevels, available
     signal?.throwIfAborted();
 
     const uri = uriTemplate
-      .replace('{level}', rootLevel).replace('{x}', rootX)
-      .replace('{y}', rootY).replace('{z}', rootZ);
+      .replace(/\{level\}/g, rootLevel).replace(/\{x\}/g, rootX)
+      .replace(/\{y\}/g, rootY).replace(/\{z\}/g, rootZ);
 
     const rootKey = coordsToKey(rootLevel, rootX, rootY, rootZ);
     await acquire();
@@ -129,26 +129,7 @@ async function collectAvailability(uriTemplate, scheme, subtreeLevels, available
   return { avail, content, subtrees, buffers };
 }
 
-// ── Bounding volume helpers ────────────────────────────────────────────────────
-
-function regionSubRect(rootRegion, level, x, y) {
-  const [west, south, east, north, minH, maxH] = rootRegion;
-  const dLon = (east  - west)  / (2 ** level);
-  const dLat = (north - south) / (2 ** level);
-  return [west + x*dLon, south + y*dLat, west + (x+1)*dLon, south + (y+1)*dLat, minH, maxH];
-}
-
 // ── Explicit tree builder ──────────────────────────────────────────────────────
-
-function quadtreeChildKeys(key) {
-  const { level, x, y } = keyToCoords(key);
-  return [
-    coordsToKey(level+1, 2*x,   2*y,   0),
-    coordsToKey(level+1, 2*x+1, 2*y,   0),
-    coordsToKey(level+1, 2*x,   2*y+1, 0),
-    coordsToKey(level+1, 2*x+1, 2*y+1, 0),
-  ];
-}
 
 /**
  * Build an explicit tile tree from an implicit tileset object + availability set.
@@ -161,74 +142,29 @@ function quadtreeChildKeys(key) {
  * @returns {object} explicit root tile
  */
 function buildExplicit(imp, bv, root, avail, contentUriOf) {
-  const scheme = imp.subdivisionScheme;
-  const isQuad = scheme === 'QUADTREE';
-  const childKeysOf = isQuad ? quadtreeChildKeys : undefined; // undefined → octreeChildKeys default
-
-  const callbacks = {
-    refine: root.refine || 'ADD',
-    exists: (key) => avail.has(key),
-    contentUriOf,
-    childKeysOf,
-    geometricErrorOf: (key) => {
-      const { level } = keyToCoords(key);
-      return (root.geometricError || 0) / (2 ** level);
-    },
-  };
-
-  if (bv.region) {
-    const rootRegion = bv.region;
-    callbacks.boxOf = (key) => {
-      const { level, x, y } = keyToCoords(key);
-      const [w, s, e, n, minH, maxH] = regionSubRect(rootRegion, level, x, y);
-      return { region: [w, s, e, n, minH, maxH] };
-    };
-    // buildExplicitTree uses box, but we need region — do it manually
-    return buildExplicitTreeRegion('0-0-0-0', callbacks);
-  } else {
-    // box bounding volume (OCTREE local-frame datasets)
-    const box = bv.box;
-    const cx = box[0], cy = box[1], cz = box[2];
-    const hx = box[3], hy = box[7], hz = box[11];
-    const rootCube = [cx-hx, cy-hy, cz-hz, cx+hx, cy+hy, cz+hz];
-    callbacks.boxOf = (key) => {
-      const { level, x, y, z } = keyToCoords(key);
-      return cubeToBox(octreeSubCube(rootCube, level, x, y, z), [cx, cy, cz]);
-    };
-    return buildExplicitTree('0-0-0-0', callbacks);
-  }
-}
-
-/** Like buildExplicitTree but supports region bounding volumes. */
-function buildExplicitTreeRegion(rootKey, cb) {
-  const childKeysOf = cb.childKeysOf || octreeChildKeysDefault;
-  const refine = cb.refine || 'ADD';
+  const scheme = imp.subdivisionScheme, children = scheme === 'QUADTREE' ? 4 : 8, refine = root.refine || 'ADD';
   const make = (key) => {
-    const bvRaw = cb.boxOf(key); // may be {region:[...]} or {box:[...]}
-    const bv = bvRaw.region ? { region: bvRaw.region } : { box: bvRaw };
-    const tile = { boundingVolume: bv, geometricError: cb.geometricErrorOf(key), refine };
-    const uri = cb.contentUriOf(key);
+    const { level, x, y, z } = keyToCoords(key);
+    const tile = { boundingVolume: implicitVolume(bv, scheme, level, x, y, z) ?? bv, geometricError: (root.geometricError || 0) / 2 ** level, refine };
+    const uri = contentUriOf(key);
     if (uri) tile.content = { uri };
     const kids = [];
-    for (const ck of childKeysOf(key)) if (cb.exists(ck)) kids.push(make(ck));
+    for (let i = 0; i < children; i++) {
+      const child = coordsToKey(level + 1, 2 * x + (i & 1), 2 * y + ((i >> 1) & 1), children === 8 ? 2 * z + ((i >> 2) & 1) : 0);
+      if (avail.has(child)) kids.push(make(child));
+    }
     if (kids.length) tile.children = kids;
     return tile;
   };
-  return make(rootKey);
-}
-function octreeChildKeysDefault(key) {
-  const { level, x, y, z } = keyToCoords(key);
-  const out = [];
-  for (let i = 0; i < 8; i++) out.push(coordsToKey(level+1, 2*x+(i&1), 2*y+((i>>1)&1), 2*z+((i>>2)&1)));
-  return out;
+  return make('0-0-0-0');
 }
 
 // ── Content URI template expansion ────────────────────────────────────────────
 
 function expandContentUri(template, level, x, y, z) {
   return template
-    .replace('{level}', level).replace('{x}', x)
-    .replace('{y}', y).replace('{z}', z);
+    .replace(/\{level\}/g, level).replace(/\{x\}/g, x)
+    .replace(/\{y\}/g, y).replace(/\{z\}/g, z);
 }
 
 // ── Local tileset transcoder ──────────────────────────────────────────────────

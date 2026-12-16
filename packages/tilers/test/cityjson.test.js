@@ -63,6 +63,19 @@ test('a building: a closed solid of the right volume, its LoD chosen, coloured b
   assert.ok(Math.abs(ell.llh.minH) < 0.01);
 });
 
+test('heights in feet: the unit the CRS states is used, in the mesh and in the height table', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cityjson-test-'));
+  seqFile(dir);
+  const heights = async (crs) => {
+    const out = path.join(dir, crs.replace(/\W/g, '')); await cityjsonToTileset(dir, out, { crs, seaLevel: false });
+    const r = JSON.parse(fs.readFileSync(path.join(out, 'tileset.json'))).root.boundingVolume.region; return r[5] - r[4] - 2;   // the region has a metre of margin on both sides
+  };
+  const m = await heights('EPSG:28992'), ft = await heights('EPSG:28992+6360');
+  assert.ok(Math.abs(m - 9) < 0.01 && Math.abs(ft - 9 * 1200 / 3937) < 0.01, `${m} m, ${ft} m`);
+  const t = await tileOfSeq(readSeq(path.join(dir, '122000_486000.city.jsonl')), { project: projector('EPSG:7415'), zUnit: 0.3048 });
+  assert.ok(Math.abs(solidChecks(trianglesOf(t.mesh)).volume - 1500 * 0.3048) < 0.5);
+});
+
 test('a folder of CityJSONSeq files → tileset.json, one leaf per file with its own frame', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cityjson-test-')), out = path.join(dir, 'out');
   seqFile(dir);

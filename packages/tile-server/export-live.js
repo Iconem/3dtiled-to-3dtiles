@@ -172,7 +172,7 @@ export async function exportTileset(rootUrl, outDir, { maxDepth = Infinity, conc
       const dir = `implicit/${hash(url)}`;
       const expand = (template, key) => {
         const { level, x, y, z } = keyToCoords(key);
-        return template.replace('{level}', level).replace('{x}', x).replace('{y}', y).replace('{z}', z);
+        return template.replaceAll('{level}', level).replaceAll('{x}', x).replaceAll('{y}', y).replaceAll('{z}', z);
       };
       const subT = imp.subtrees.uri;
       // Same encoding as the source: a JSON subtree stays JSON. External buffers are named relative to their

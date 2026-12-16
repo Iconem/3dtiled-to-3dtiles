@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { enuMatrix, llhToEcef, ecefToLlh } from '../core/index.js';
-import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
+import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume, srgbToLinear, buildSpzBuffer, buildSpzGlb } from '../core/index.js';
+import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, extractSplats, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
 import { zipDirectory, zipEntries } from '../sog-to-3dtiles/src/sogBundle.js';
 import { crc32 as nodeCrc32 } from 'node:zlib';
 
@@ -122,6 +122,15 @@ test('LAS: the points inside the box, once each, in ECEF, with their colours', a
   assert.deepEqual(pts.find((_, i) => local[i][0] === 30).slice(3), [0, 0, 65535], 'east is blue');
   const head = out.bytes();
   assert.ok(head.readDoubleLE(179) >= head.readDoubleLE(187), 'bounds written');
+});
+
+test('LAS: colours are written as the source held them, not as the linear values a glTF stores', async () => {
+  const m = await addTree(), c = [200, 100, 20], out = chunksSink();
+  const { buildPointsGlb } = await import('../core/index.js');
+  const tile = await buildPointsGlb(new Float32Array([0, 0, 0]), new Float32Array([...c.map((v) => v / 255), 1]), 1);
+  const fetchBytes = async (u) => (u.endsWith('.glb') ? tile : m.fetchBytes(u));
+  await extractLas({ url: B + 'ts.json', bb: boxM(-5, -5, 5, 5), maxGE: 10, deps: { ...m.deps, fetchBytes } }, out.sink);
+  lasPoints(out.bytes())[0].slice(3).forEach((v, k) => assert.ok(Math.abs(v - c[k] * 257) <= 64, `${v} for ${c[k] * 257}`));
 });
 
 test('LAS: one walk with a rewritten header and two walks give the same file; heights are clipped too', async () => {
@@ -255,4 +264,122 @@ test('zip: more than 65 535 entries end with the ZIP64 records, fewer do not', a
   const cdStart = Number(f.readBigUInt64LE(z + 48));
   assert.equal(f.readUInt32LE(cdStart), 0x02014b50, 'the central directory is where the record says');
   assert.equal(f.readUInt32LE(eocd + 16), cdStart, 'and still fits the 32-bit field here');
+});
+
+// ── implicit tilesets bounded by a region (pg2b3dm writes those) ────────────────────────────────────────────────────
+const RAD = Math.PI / 180;
+/** One point at (lon, lat, h), as a tile whose vertices are ECEF minus the tileset's origin. */
+const pointTile = (o, lon, lat, h) => { const p = llhToEcef(lon, lat, h), [x, y, z] = [0, 1, 2].map((i) => p[i] - o[i]); return pointsGlb([[x, y, z]]); };
+/** An implicit tree of `levels` levels over a region (degrees): one point at the centre of every cell of the last level. */
+async function regionTree(scheme, levels, [w, s, e, n, h0, h1]) {
+  const octree = scheme === 'OCTREE', origin = llhToEcef(w, s, h0), files = new Map(), N = 2 ** (levels - 1);
+  const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...origin, 1];
+  files.set(B + 'ts.json', json({ asset: { version: '1.1' }, geometricError: 100, root: { transform, refine: 'ADD', geometricError: 64,
+    boundingVolume: { region: [w * RAD, s * RAD, (e > 180 ? e - 360 : e) * RAD, n * RAD, h0, h1] }, content: { uri: 'c/{level}/{x}/{y}/{z}.glb' },
+    implicitTiling: { subdivisionScheme: scheme, subtreeLevels: levels, availableLevels: levels, subtrees: { uri: 's/{level}.{x}.{y}.{z}.subtree' } } } }));
+  // every tile there, content on the last level only
+  const kids = octree ? 8 : 4, first = (kids ** (levels - 1) - 1) / (kids - 1), total = (kids ** levels - 1) / (kids - 1);
+  const bits = new Uint8Array(8 * Math.ceil(total / 64)); for (let i = first; i < total; i++) bits[i >> 3] |= 1 << (i & 7);
+  files.set(B + 's/0.0.0.0.subtree', json({ buffers: [{ uri: 'a.bin', byteLength: bits.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bits.length }],
+    tileAvailability: { constant: 1 }, contentAvailability: [{ bitstream: 0 }], childSubtreeAvailability: { constant: 0 } }));
+  files.set(B + 's/a.bin', bits);
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < (octree ? N : 1); z++)
+    files.set(`${B}c/${levels - 1}/${x}/${y}/${z}.glb`, await pointTile(origin, w + (x + 0.5) * (e - w) / N, s + (y + 0.5) * (n - s) / N, octree ? h0 + (z + 0.5) * (h1 - h0) / N : (h0 + h1) / 2));
+  return memory(files);
+}
+
+test('an implicit QUADTREE bounded by a region: the crop reads the cells in the box, whatever its heights', async () => {
+  const R = [4, 52, 4.08, 52.04, 0, 80], m = await regionTree('QUADTREE', 4, R);          // 8 × 8 cells of 0.01° × 0.005°
+  const all = chunksSink();
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [3, 51, -10, 5, 53, 100], deps: m.deps }, all.sink)).points, 64);
+  m.asked.length = 0;
+  const out = chunksSink(), r = await extractLas({ url: B + 'ts.json', bb: [4.021, 52.011, 30, 4.039, 52.019, 50], deps: m.deps }, out.sink);
+  assert.equal(r.points, 4);                                 // cells x 2 and 3, y 2 and 3
+  assert.deepEqual(m.asked.filter((u) => u.endsWith('.glb')).map((u) => u.slice(B.length)).sort(), ['c/3/2/2/0.glb', 'c/3/2/3/0.glb', 'c/3/3/2/0.glb', 'c/3/3/3/0.glb']);
+  // the cropped tileset gives each tile its own region, heights whole
+  const { tileset } = await extractTilesetJson({ url: B + 'ts.json', bb: [4.021, 52.011, 30, 4.029, 52.014, 50], deps: m.deps });
+  const [child] = tileset.root.children, want = [4.02, 52.01, 4.03, 52.015].map((v) => v * RAD);
+  assert.equal(tileset.root.children.length, 1);
+  want.forEach((v, i) => assert.ok(Math.abs(child.boundingVolume.region[i] - v) < 1e-12));
+  assert.deepEqual(child.boundingVolume.region.slice(4), [0, 80]);
+});
+
+test('an implicit OCTREE bounded by a region is cut in height too', async () => {
+  const m = await regionTree('OCTREE', 3, [4, 52, 4.08, 52.04, 0, 80]);                  // 4 × 4 × 4 cells, 20 m high
+  const out = chunksSink(), r = await extractLas({ url: B + 'ts.json', bb: [4.001, 52.001, 21, 4.019, 52.009, 39], deps: m.deps }, out.sink);
+  assert.equal(r.points, 1);
+  assert.deepEqual(m.asked.filter((u) => u.endsWith('.glb')), [B + 'c/2/0/0/1.glb']);
+});
+
+test('an implicit region across the antimeridian is cut across it', async () => {
+  const m = await regionTree('QUADTREE', 2, [179.9, -17, 180.1, -16.9, 0, 80]);          // east is written −179.9
+  const west = chunksSink(), east = chunksSink();
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [179.9, -17, -10, 180, -16.9, 100], deps: m.deps }, west.sink)).points, 2);
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [-180, -17, -10, -179.9, -16.9, 100], deps: m.deps }, east.sink)).points, 2);
+});
+
+test('implicitVolume: a turned box is cut along its own axes, a QUADTREE keeps the third one', () => {
+  const box = [10, 20, 30, 0, 8, 0, -4, 0, 0, 0, 0, 6];      // turned 90°: x axis along +y, y axis along −x
+  assert.deepEqual(implicitVolume({ box }, 'QUADTREE', 1, 1, 0, 0).box, [12, 24, 30, 0, 4, 0, -2, 0, 0, 0, 0, 6]);
+  assert.deepEqual(implicitVolume({ box }, 'OCTREE', 1, 1, 0, 1).box, [12, 24, 33, 0, 4, 0, -2, 0, 0, 0, 0, 3]);
+});
+
+test('LAS: a box as wide as the world does not overflow the coordinates', async () => {
+  const m = await addTree(), all = [-180, -90, -1e4, 180, 90, 1e4], out = chunksSink();
+  const r = await extractLas({ url: B + 'ts.json', bb: all, deps: m.deps }, out.sink);
+  assert.equal(r.points, 7);
+  for (const [x, y, z] of lasPoints(out.bytes())) { const [lon, lat] = ecefToLlh(x, y, z); assert.ok(Math.abs(lon - LON) < 0.01 && Math.abs(lat - LAT) < 0.01, `${lon}, ${lat}`); }
+});
+
+// ── splats → LAS ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+const SPLATS = [[-60, 0, 2], [10, 5, 1], [20, -5, 3]];                    // east, north, up; the first one outside the box
+const SPLAT_RGB = [[1, 0, 0], [0.5, 0.25, 0.75], [0, 1, 0]], SPLAT_OPACITY = [1, 0.5, 1];
+const yUp = ([e, n, u]) => [e, u, -n];
+
+/** The same splats as our converters write them: an SPZ payload in a GLB that REQUIRES the splat extensions. */
+async function spzGlb() {
+  const n = SPLATS.length, pos = Float32Array.from(SPLATS.flatMap(yUp));
+  const spz = await buildSpzBuffer(pos, Float32Array.from(SPLAT_OPACITY), Float32Array.from(SPLAT_RGB.flat()), new Float32Array(n * 3).fill(0.1), Float32Array.from(SPLATS.flatMap(() => [0, 0, 0, 1])), n);
+  return buildSpzGlb(spz, n, { minX: -60, minY: 0, minZ: -5, maxX: 60, maxY: 5, maxZ: 5 });
+}
+/** And uncompressed: KHR_gaussian_splatting with one accessor per attribute, under a node that moves them. */
+function plainSplatGlb({ withDc = true } = {}) {
+  const C0 = 0.28209479177387814, n = SPLATS.length;
+  const cols = [SPLATS.flatMap((p) => yUp([p[0] - 5, p[1], p[2]])), withDc ? SPLAT_RGB.flat().map((v) => (v - 0.5) / C0) : SPLAT_RGB.flat().map(srgbToLinear), SPLAT_OPACITY].map((a) => Float32Array.from(a));
+  const bin = Buffer.concat(cols.map((a) => Buffer.from(a.buffer))); let at = 0;
+  const gltf = { asset: { version: '2.0' }, extensionsUsed: ['KHR_gaussian_splatting'], extensionsRequired: ['KHR_gaussian_splatting'],
+    buffers: [{ byteLength: bin.length }], bufferViews: cols.map((a) => { const v = { buffer: 0, byteOffset: at, byteLength: a.byteLength }; at += a.byteLength; return v; }),
+    accessors: cols.map((a, i) => ({ bufferView: i, componentType: 5126, count: n, type: i === 2 ? 'SCALAR' : 'VEC3' })),
+    meshes: [{ primitives: [{ mode: 0, attributes: { POSITION: 0, [withDc ? 'KHR_gaussian_splatting:SH_DEGREE_0_COEF_0' : 'COLOR_0']: 1, 'KHR_gaussian_splatting:OPACITY': 2 }, extensions: { KHR_gaussian_splatting: { kernel: 'ellipse' } } }] }],
+    nodes: [{ children: [1], translation: [2, 0, 0] }, { mesh: 0, translation: [3, 0, 0] }], scenes: [{ nodes: [0] }], scene: 0 };
+  const js = Buffer.from(JSON.stringify(gltf)), jp = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 0x20)]);
+  const head = Buffer.alloc(20); head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + jp.length + bin.length, 8); head.writeUInt32LE(jp.length, 12); head.write('JSON', 16);
+  const bh = Buffer.alloc(8); bh.writeUInt32LE(bin.length, 0); bh.write('BIN\0', 4);
+  return new Uint8Array(Buffer.concat([head, jp, bh, bin]));
+}
+const splatTree = (glb, name = 'ts.json') => memory(new Map([
+  [B + name, json({ asset: { version: '1.1' }, geometricError: 20, root: { transform: ROOT_M, boundingVolume: { box: box(0, 0, 100) }, geometricError: 0, refine: 'ADD', content: { uri: 'splats.glb' } } })],
+  [B + 'splats.glb', new Uint8Array(glb)],
+]));
+
+for (const [name, make] of [['SPZ in glTF', spzGlb], ['KHR_gaussian_splatting', plainSplatGlb], ['KHR_gaussian_splatting with only COLOR_0', () => plainSplatGlb({ withDc: false })]]) {
+  test(`LAS from splats (${name}): a point per centre in the box, its colour, its opacity as intensity`, async () => {
+    const m = splatTree(await make()), out = chunksSink(), skipped = [];
+    const r = await extractLas({ url: B + 'ts.json', bb: boxM(-40, -40, 40, 40), enu: true, deps: m.deps, onSkip: (u, e) => skipped.push(e.message) }, out.sink);
+    assert.deepEqual(skipped, []); assert.equal(r.points, 2);
+    const buf = out.bytes(), pts = lasPoints(buf), near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} for ${b}`);
+    near(pts[1][0] - pts[0][0], 10, 0.01, 'east'); near(pts[1][1] - pts[0][1], -10, 0.01, 'north'); near(pts[1][2] - pts[0][2], 2, 0.01, 'up');
+    SPLAT_RGB.slice(1).forEach((rgb, i) => rgb.forEach((v, k) => near(pts[i][3 + k] / 65535, v, 0.01, 'colour')));
+    near(buf.readUInt16LE(375 + 12) / 65535, 0.5, 0.01, 'opacity'); assert.equal(buf.readUInt16LE(375 + 36 + 12), 65535);
+  });
+}
+
+test('splats are placed the same way whatever format the tileset was streamed from', async () => {
+  const glb = await spzGlb(), splat = await import('@playcanvas/splat-transform');
+  for (const name of ['ts.json', 'ts.json?format=lcc', 'ts.json?format=sog', 'ts.json?format=rad']) {
+    const m = splatTree(glb, name);
+    const r = await extractSplats({ url: B + name, bb: [...boxM(-40, -40, 40, 40).slice(0, 2), H + 0.5, ...boxM(-40, -40, 40, 40).slice(3, 5), H + 4], format: 'ply', deps: { ...m.deps, splat } });
+    assert.equal(r?.splats, 2, name);
+  }
 });

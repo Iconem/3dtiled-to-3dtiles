@@ -331,8 +331,7 @@ export function cgcs2000Lon0(epsg) {
 // `(x,y,z)→(x,−z,y)`, which rendered content flat but upside-down). Decomposing lccGeoref's actual
 // working matrix (columns [East,−Up,North,origin], applied as East·x − Up·y + North·z + origin) against
 // local axes East=(1,0,0), North=(0,1,0), Up=(0,0,1) — i.e. Up maps to output Z, the 3D-Tiles up axis —
-// gives (x,y,z)→(x,z,−y), the SAME flip extract-live.js's `YUP_ZUP_P90` uses for LCC crops (already
-// verified there against 10 real Guan_Temple tiles). No ENU placement (local origin, unit basis).
+// gives (x,y,z)→(x,z,−y): the content is glTF, Y up, and a renderer turns it back. No ENU placement (local origin, unit basis).
 export const LCC_LOCAL_UPRIGHT = [1,0,0,0, 0,0,-1,0, 0,1,0,0, 0,0,0,1];
 
 // Georeference an LCC scene from its meta (`epsg` + projected `offset`) → root `transform` placing the

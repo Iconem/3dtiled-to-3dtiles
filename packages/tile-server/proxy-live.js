@@ -9,7 +9,7 @@
  * every child once the browser resolves those relative URIs against `/proxy`'s own path instead of the
  * original host. So this proxy is tileset-aware: for a JSON response that looks like a 3D Tiles tileset
  * (`asset` + `root`), it recursively rewrites every `content.uri` (and legacy `content.url`) to an
- * absolute `/proxy?url=<resolved-absolute-source>` — same trick as `/gltf`'s `rewriteTree` — so children
+ * absolute `/proxy/p/<scheme>/<host>/<path>` (tileset-uris.js, shared with `/gltf`), so children
  * keep flowing back through this same proxy however deep the tree goes. Anything else (a tile GLB, a
  * non-tileset JSON, a subtree binary) is streamed through byte-for-byte.
  *
@@ -26,6 +26,7 @@
  */
 import { CORS, sendErr } from '../core/index.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
+import { encodeTemplate, keepTemplate, mapTilesetUris, resolveUri } from './tileset-uris.js';
 import { repairTileset, summarise } from './tileset-health.js';
 
 /**
@@ -74,17 +75,6 @@ export function upstreamFetch(url, init = {}) {
   return fetch(withKey(url), { ...init, headers: { ...(hostHeaders(url) ?? {}), ...(init.headers ?? {}) } });
 }
 
-const isAbsUri = (u) => /^https?:\/\//i.test(u);
-function resolveUri(uri, srcUrl) {
-  if (isAbsUri(uri)) return uri;
-  const [relPath, relQuery] = uri.split('?');
-  const [srcPath, srcQuery] = srcUrl.split('?');
-  const dir = srcPath.slice(0, srcPath.lastIndexOf('/') + 1);
-  const query = relQuery ?? srcQuery;
-  return dir + relPath + (query ? `?${query}` : '');
-}
-
-const TEMPLATE = /\{level\}|\{x\}|\{y\}|\{z\}/;
 /**
  * An implicit-tiling template (`…/{level}_{x}_{y}.glb`, a subtrees uri) through the proxy, as a PATH: the
  * placeholders must survive for the renderer to fill them, which `?url=<encoded>` would not allow. The source's own
@@ -95,8 +85,8 @@ const TEMPLATE = /\{level\}|\{x\}|\{y\}|\{z\}/;
 export function proxyTemplate(abs) {
   const m = /^(https?):\/\/([^/?#]+)([^?#]*)(?:\?([^#]*))?/i.exec(abs);
   if (!m) return abs;
-  const path = (m[3] || '/').replace(/%7B(level|x|y|z)%7D/gi, '{$1}');   // URL parsing (withoutKey) encodes the braces
-  return `${PROXY_PATH_PREFIX}${m[1].toLowerCase()}/${m[2]}${path}${m[4] ? `?q=${encodeURIComponent(m[4])}` : ''}`;
+  const path = keepTemplate(m[3] || '/');                   // URL parsing (withoutKey) encodes the braces
+  return `${PROXY_PATH_PREFIX}${m[1].toLowerCase()}/${m[2]}${path}${m[4] ? `?q=${encodeTemplate(m[4])}` : ''}`;
 }
 /** The source URL a /proxy/p/… path stands for, or null. */
 export function proxyPathSource(u) {
@@ -126,30 +116,18 @@ export function proxyDirectSource(u) {
   return m ? { url: `${m[2]}://${m[3]}${m[4] || '/'}`, r: Number(m[1]) } : null;
 }
 
-function rewriteTree(node, srcUrl, capR = null, direct = false) {
-  if (!node || typeof node !== 'object') return;
-  const content = node.content;
-  if (content && typeof content === 'object') {
-    const uri = content.uri ?? content.url;
-    if (typeof uri === 'string' && direct) {
-      // /proxy/d/: a nested tileset through it again, a tile at its own address
-      const abs = resolveUri(uri, srcUrl);
-      const nested = /\.json$/i.test(abs.split(/[?#]/)[0]);
-      const rewritten = !nested ? abs : proxyDirectPath(abs, capR) ?? withCap(proxyTemplate(withoutKey(abs)), capR);
-      if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
-    } else if (typeof uri === 'string') {
-      const abs = withoutKey(resolveUri(uri, srcUrl));
-      // As a path, every one (proxyTemplate): the source's own path, so its extension, stays the end of the URL's path.
-      // 3DTilesRendererJS picks a tile's loader by that extension (`/proxy?url=…b3dm` failed: "Cannot read properties
-      // of null (reading 'toLowerCase')"), and an implicit template's placeholders must survive.
-      // a nested tileset is capped with the DATASET's radius (`r`), not its own root's (Macao's nested roots are 4× larger)
-      const rewritten = withCap(proxyTemplate(abs), /\.json$/i.test(abs.split(/[?#]/)[0]) ? capR : null);
-      if ('uri' in content) content.uri = rewritten; else content.url = rewritten;
-    }
-  }
-  const sub = node.implicitTiling?.subtrees;
-  if (sub && typeof sub.uri === 'string') sub.uri = direct ? resolveUri(sub.uri, srcUrl) : proxyTemplate(withoutKey(resolveUri(sub.uri, srcUrl)));
-  for (const c of node.children || []) rewriteTree(c, srcUrl, capR, direct);
+function rewriteUris(ts, srcUrl, capR = null, direct = false) {
+  mapTilesetUris(ts, (uri, kind) => {
+    const abs = resolveUri(uri, srcUrl);
+    // a nested tileset is capped with the DATASET's radius (`r`), not its own root's (Macao's nested roots are 4× larger)
+    const nested = kind === 'content' && /\.json$/i.test(abs.split(/[?#]/)[0]);
+    // /proxy/d/: a nested tileset through it again, everything else at its own address
+    if (direct) return !nested ? abs : proxyDirectPath(abs, capR) ?? withCap(proxyTemplate(withoutKey(abs)), capR);
+    // As a path, every one (proxyTemplate): the source's own path, so its extension, stays the end of the URL's path.
+    // 3DTilesRendererJS picks a tile's loader by that extension (`/proxy?url=…b3dm` failed: "Cannot read properties
+    // of null (reading 'toLowerCase')"), and an implicit template's placeholders must survive.
+    return withCap(proxyTemplate(withoutKey(abs)), nested ? capR : null);
+  });
 }
 
 /**
@@ -194,7 +172,7 @@ export async function handleProxy(req, res, u) {
           json.asset.extras = { ...(json.asset.extras || {}), repaired: summarise(fixed.repairs) };
           console.warn(`[proxy] repaired ${sourceName(url) || 'tileset'}: ${summarise(fixed.repairs)}`);
         }
-        rewriteTree(json.root, url, fixed.capRadius, !!direct);
+        rewriteUris(json, url, fixed.capRadius, !!direct);
         // `&name=` is ours: it is read here and never part of `url`, the only thing the upstream host is asked.
         // Else the upstream tileset's own name, else a readable piece of its address (never a share-link token).
         stampName(json, firstName(nameParam(u.searchParams), tilesetOwnName(json), sourceName(url), formatName()));

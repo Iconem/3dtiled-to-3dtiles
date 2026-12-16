@@ -13,10 +13,12 @@
  * `tex` = what KTX2 textures become: `jpg` (default, the fastest encode) | `webp` (smallest) | `png` | `ktx2` (kept
  * as they are, for clients that read KTX2: re-encoding textures is most of the cost of a decode).
  * A tile with nothing to decode is passed on untouched; with TILED_WORKERS the decode runs on a tile worker.
- * Works on EXPLICIT tilesets with concrete tile URIs (Bing GLB, 3MX, external mesh 3D Tiles). Implicit
- * `{level}-{x}-{y}` templates can't be per-tile-rewritten, so those pass through untouched.
+ * Works on explicit and implicit tilesets: the `{level}/{x}/{y}/{z}` of an implicit one stay literal inside `url=`, so
+ * the client fills them in as it would on the source (tileset-uris.js). Two more routes pass on what such a tileset names:
+ *   GET /gltf/subtree.subtree?url=<absolute subtree URL>      GET /gltf/schema.json?url=, /gltf/buffer.bin?url=
  */
 import { decompressTile, sendJson, sendGlb, sendErr, CORS } from '../core/index.js';
+import { encodeTemplate, mapSubtreeUris, mapTilesetUris, resolveUri } from './tileset-uris.js';
 import { nameParam, tilesetOwnName, nameFromTilesetUrl, formatName, firstName, stampName } from './tileset-name.js';
 
 const opsToOpts = (ops, tex) => {
@@ -31,25 +33,16 @@ async function fetchBuf(url) {
   if (!r.ok) throw new Error(`fetch ${url} → ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
 }
-const baseOf = (url) => url.slice(0, url.lastIndexOf('/') + 1);
-const isAbs = (u) => /^https?:\/\//i.test(u) || u.startsWith('/');
-const resolve = (uri, base) => isAbs(uri) ? uri : base + uri;
 
-// Rewrite every content.uri in the tree → route through /gltf. External tilesets (.json) recurse via
-// /gltf/tileset.json; tile GLBs go through /gltf/tile.glb. Query-string URIs (our own stream adapters'
-// `tile/x.glb?url=…`) are absolutized by joining to the upstream base. Implicit templates are skipped.
-function rewriteTree(node, base, qs) {
-  if (!node || typeof node !== 'object') return;
-  if (node.content && typeof node.content.uri === 'string') {
-    const uri = node.content.uri;
-    if (!/\{level\}|\{x\}|\{y\}|\{z\}/.test(uri)) {          // skip implicit templates
-      const enc = encodeURIComponent(resolve(uri, base));
-      const isExternal = /\.json$/i.test(uri.split('?')[0]);   // external tileset vs tile GLB
-      node.content.uri = isExternal ? `tileset.json?url=${enc}&${qs}` : `tile.glb?url=${enc}&${qs}`;
-    }
-  }
-  for (const c of node.children || []) rewriteTree(c, base, qs);
-}
+// A tileset's addresses → through /gltf: a nested tileset as another tileset, a tile as a tile, and an implicit tiling's
+// subtrees and a metadata schema as they are (they are only passed on, so that a source without CORS can be read).
+// The names end as the clients expect: 3DTilesRendererJS picks a file's loader by the extension of its path.
+const through = (abs, kind, qs) => {
+  const name = kind === 'subtree' ? 'subtree.subtree' : kind === 'schema' ? 'schema.json' : /\.json$/i.test(abs.split(/[?#]/)[0]) ? 'tileset.json' : 'tile.glb';
+  return `${name}?url=${encodeTemplate(abs)}${kind === 'content' ? `&${qs}` : ''}`;
+};
+
+const PASSED_ON = { '/gltf/subtree.subtree': 'application/octet-stream', '/gltf/buffer.bin': 'application/octet-stream', '/gltf/schema.json': 'application/json' };
 
 export async function handleGltf(req, res, u) {
   if (!u.pathname.startsWith('/gltf/')) return false;
@@ -62,7 +55,7 @@ export async function handleGltf(req, res, u) {
   try {
     if (u.pathname === '/gltf/tileset.json') {
       const ts = JSON.parse((await fetchBuf(url)).toString('utf8'));
-      if (ts.root) rewriteTree(ts.root, baseOf(url), qs);
+      mapTilesetUris(ts, (uri, kind) => through(resolveUri(uri, url), kind, qs));
       // named after `&name=`, else as the tileset it reads names itself, else from that tileset's address
       if (ts.asset && ts.root) stampName(ts, firstName(nameParam(u.searchParams), tilesetOwnName(ts), nameFromTilesetUrl(url), formatName()));
       sendJson(res, ts);
@@ -70,6 +63,12 @@ export async function handleGltf(req, res, u) {
     }
     if (u.pathname === '/gltf/tile.glb') {
       sendGlb(res, await decompressTile(await fetchBuf(url), opsToOpts(ops, tex)));
+      return true;
+    }
+    if (PASSED_ON[u.pathname]) {
+      let buf = await fetchBuf(url);
+      if (u.pathname === '/gltf/subtree.subtree') buf = mapSubtreeUris(buf, (uri) => `buffer.bin?url=${encodeURIComponent(resolveUri(uri, url))}`);
+      res.writeHead(200, { 'Content-Type': PASSED_ON[u.pathname], ...CORS }); res.end(buf);
       return true;
     }
     sendErr(res, 404, 'not found');

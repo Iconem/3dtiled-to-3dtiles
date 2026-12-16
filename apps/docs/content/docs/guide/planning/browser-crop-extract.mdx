@@ -91,11 +91,17 @@ tileset, keeps what is inside the box and sends a file.
 
 | Output | Endpoint | Made with |
 |---|---|---|
-| LAS | `/extract/las` | our LAS writer |
-| COPC | `/extract/copc` | PDAL, which must be installed beside the server |
+| LAS (points, or the centres of splats) | `/extract/las` | our LAS writer |
+| COPC | `/extract/copc` | PDAL, found on the server's machine: `PDAL_BIN`, `PATH`, a QGIS install, pixi |
 | merged GLB (meshes) | `/extract/glb` | glTF-Transform |
 | splats (SPZ, GLB, SOG, PLY) | `/extract/splat` | `@playcanvas/splat-transform` |
 | a cropped tileset, a zip | `/extract/tileset`, `/extract/zip` | the same walk, tiles copied |
+
+**Splats in a LAS or a COPC** (since 2026-12-16): one point per splat, at its centre, with its degree 0 colour. LAS has no
+field for an opacity, so it is written to **Intensity**: 0 is clear, 65535 is solid. The shape of the splat (scale,
+rotation) and the colours that change with the view are left out. Both forms of splat tile are read: SPZ in glTF, and
+plain `KHR_gaussian_splatting`. Checked against the raw tiles, splats in the box and points written: 29 421 for both
+(RAD), 33 166 for both (streamed SOG), 1 564 535 for both (LCC).
 
 It needs the server, so it does not work in a statically hosted viewer, nor for someone who opened a public tileset
 and just wants the part in front of them.
@@ -115,7 +121,8 @@ box drawn in the viewer  →  walk the tileset in the browser  →  keep what is
 
 - `ADD` trees (point clouds): every tile that touches the box contributes, down to the chosen geometric error.
 - `REPLACE` trees (meshes): only the finest tiles that touch the box, at the chosen geometric error or at leaves.
-- External tilesets are followed. Implicit tilings are expanded from their subtrees.
+- External tilesets are followed. Implicit tilings are expanded from their subtrees, whether the root volume is a box or
+  a region (what pg2b3dm writes).
 - Each vertex goes to ECEF through the tile's transforms, and is tested against the box.
 
 The walk fetches tiles itself; it does not read what the renderer has on screen, because the screen holds a

@@ -71,7 +71,7 @@ const WHOLE_TREES = new Set(['i3s', 'nexus', 'lcc', 'lcc2', 'sog', 'rad', 'osgb'
 const keepsTileset = (fmt, sp) => WHOLE_TREES.has(fmt) || ((fmt === 'copc' || fmt === 'potree' || fmt === 'ept') && sp.get('cache') === 'hierarchy');
 // Package formats are already 3D Tiles inside a single file — they don't "convert" geometry, they
 // stream a tileset out of a .3tz/.3dtiles container. /stream delegates them to the self-contained
-// handler (range-reads for .3tz, SQLite pages by range for .3dtiles). Accept explicit format= aliases or the extension.
+// handler (both read by ranges, remote or local). Accept explicit format= aliases or the extension.
 const PACKAGE_FORMATS = new Set(['3tz', '3dtiles-pkg', '3dtiles', 'package', 'pkg']);
 const isPackageUrl = (url) => /\.(3tz|3dtiles)(\?|$)/i.test(url);
 

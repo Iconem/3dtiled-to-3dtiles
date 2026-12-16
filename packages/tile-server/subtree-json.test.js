@@ -150,3 +150,13 @@ test('a tile without content: available, its content bit clear', () => {
   assert.deepEqual([0, 1, 2, 3].map((i) => some.tileBit(i)), [1, 1, 1, 0], 'the empty node is still a tile');
   assert.deepEqual([0, 1, 2, 3].map((i) => some.contentBit(i)), [1, 0, 1, 0], 'but has no content');
 });
+
+test('an explicit tree cut from an implicit one keeps the root box where it is, and a QUADTREE its height', async (t) => {
+  const files = binaryFiles(), ts = JSON.parse(files['/b/tileset.json']);
+  ts.root.boundingVolume.box = [100, 200, 300, 10, 0, 0, 0, 10, 0, 0, 0, 10];             // not centred on the origin
+  files['/b/tileset.json'] = JSON.stringify(ts);
+  const { base } = await serve(t, files);
+  const { tileset } = await buildExplicitFromUrl(`${base}/b/tileset.json`);
+  assert.deepEqual(tileset.root.boundingVolume.box.slice(0, 3), [100, 200, 300]);
+  assert.deepEqual(tileset.root.children[1].boundingVolume.box, [105, 205, 305, 5, 0, 0, 0, 5, 0, 0, 0, 5]);
+});

@@ -219,7 +219,7 @@ async function topContents(url, maxFiles, fetchFn, frame) {
   while (queue.length && found.length < maxFiles) {
     const { tile, base, m, zUp } = queue.shift();
     let uri = tile.content?.uri ?? tile.content?.url ?? tile.contents?.[0]?.uri;   // 1.1: several contents, the first is enough
-    if (tile.implicitTiling && uri) uri = uri.replace('{level}', '0').replace('{x}', '0').replace('{y}', '0').replace('{z}', '0');
+    if (tile.implicitTiling && uri) uri = uri.replaceAll('{level}', '0').replaceAll('{x}', '0').replaceAll('{y}', '0').replaceAll('{z}', '0');
     if (uri) {
       const abs = new URL(uri, base).href;
       if (isJsonUrl(abs)) {
