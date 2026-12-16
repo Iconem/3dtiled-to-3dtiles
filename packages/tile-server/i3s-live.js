@@ -49,6 +49,9 @@
  *   GET /stream/i3s/node/<key>.json?format=i3s&url=<same URL>[&ge=density]&pe=<error>   (the levels under one node)
  *   GET /stream/tile/<key>.glb?format=i3s&url=<same URL>
  * A node's key is its index in the node pages, or its id in a layer without them.
+ *
+ * Units. A layer in degrees has its heights in metres: the I3S specification says so, whatever unit the layer states. A
+ * layer in a projected CRS has them in the unit it states (core/vertical.js i3sVerticalUnit), metres when it states none.
  */
 import zlib from 'node:zlib';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
@@ -56,6 +59,8 @@ import { geodeticToEcef, childIndices, obbToBox, obbToFrameBox, i3sBoxError, i3s
 import { i3sNodeGlb } from './mesh-tile.js';
 import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer } from '../core/index.js';
 import { proj4ForCode } from '../core/epsg.js';
+import { i3sVerticalUnit } from '../core/vertical.js';
+import { sourceCrs } from './source-crs.js';
 import { geoidHeight, i3sHeightsAreGravity } from '../core/geoid.js';
 
 // How many nodes a tileset.json reads before it cuts the tree into fragments, and how many levels (and nodes at most)
@@ -335,12 +340,13 @@ const getCtx = memoizeAsync(async (url) => {
     return [dx*EAST[0]+dy*EAST[1]+dz*EAST[2], dx*NORTH[0]+dy*NORTH[1]+dz*NORTH[2], dx*UP[0]+dy*UP[1]+dz*UP[2]]; };
   let projected = null;
   if (!isGeographic && wkid) {
-    const crs = proj4ForCode(wkid === 102100 || wkid === 102113 ? 3857 : wkid) ?? sr?.wkt ?? null;
+    const crs = proj4ForCode(wkid === 102100 || wkid === 102113 ? 3857 : wkid) ?? sr?.wkt ?? await sourceCrs(`EPSG:${wkid}`).then((c) => c.crs, () => null);
+    const zUnit = i3sVerticalUnit(sl, false);                 // a projected layer's heights are in the unit it states
     const origin = root.obb.center.slice(0, 3);
     const undulation = geoid ? geoidHeight : undefined;
-    const transform = crs && georefFromCrs(origin, crs, 'i3s', { undulation });
-    const toLocal = transform && curvedLocalizer(origin, crs, transform, 'i3s', { undulation });
-    if (toLocal) projected = { crs, origin, transform, toLocal };
+    const transform = crs && georefFromCrs(origin, crs, 'i3s', { undulation, zUnit });
+    const toLocal = transform && curvedLocalizer(origin, crs, transform, 'i3s', { undulation, zUnit });
+    if (toLocal) projected = { crs, origin, transform, toLocal, zUnit };
     else console.warn(`[i3s-live] ${url}: EPSG:${wkid} is not a CRS this server reads, the layer stays at its raw coordinates`);
   }
 
@@ -410,7 +416,7 @@ function obbToEnuBox(ctx, obb) {
     toLocal(e[0]+sx*e[3]+sy*e[6]+sz*e[9], e[1]+sx*e[4]+sy*e[7]+sz*e[10], e[2]+sx*e[5]+sy*e[8]+sz*e[11], p);
     for (let k = 0; k < 3; k++) { if (p[k] < min[k]) min[k] = p[k]; if (p[k] > max[k]) max[k] = p[k]; }
   }
-  const d = Math.hypot(max[0] - min[0], max[1] - min[1]), pad = d * d / (8 * EARTH_R);
+  const d = Math.hypot(max[0] - min[0], max[1] - min[1]), pad = d * d / (8 * EARTH_R) / Math.min(1, ctx.projected.zUnit);   // z is in the layer's unit
   const c = [0, 1, 2].map((k) => (min[k] + max[k]) / 2), h = [0, 1, 2].map((k) => Math.max((max[k] - min[k]) / 2 + pad, 0.5));
   return [c[0], c[1], c[2], h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]];
 }
@@ -584,7 +590,7 @@ async function serveTileGlb(ctx, key) {
   const layout = ctx.geometryOf(node);
   const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, center: node.obb?.center, originEcef: ctx.originEcef,
     EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, geoid: ctx.geoid,
-    projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, sc: obbSourceBox(node.obb), geoid: ctx.geoid } : null };
+    projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, zUnit: ctx.projected.zUnit, sc: obbSourceBox(node.obb), geoid: ctx.geoid } : null };
   const getTexture = async () => {
     // Texture: node.mesh.material.{definition,resource} — resource is the SAME per-node resource
     // bucket geometry uses, definition indexes materialDefinitions[] for the format lookup. Unlike

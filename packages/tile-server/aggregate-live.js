@@ -75,8 +75,10 @@ const CACHE_DIR = process.env.AGGREGATE_CACHE_DIR || fileURLToPath(new URL('../.
  * dropped when the file is read: bump it when the same source lands somewhere else. The other entries (a tileset read
  * as it is published) are kept, so a mosaic of hundreds of them is not read again.
  */
-const PLACEMENT_VERSION = 2;   // 2: heights in the vertical unit the source advertises; a COPC's geoid correction
-const isPlacedHere = (key) => /[?&]format=(copc|ept|potree|vpc)\b/.test(key);
+// 2: heights in the vertical unit the source advertises; a COPC's geoid correction
+// 3: that unit for a 3MX or OSGB whose CRS is a code too (`EPSG:2263+6360`), and any EPSG code placed
+const PLACEMENT_VERSION = 3;
+const isPlacedHere = (key) => /[?&]format=(copc|ept|potree|vpc|threemx|osgb)\b/.test(key);
 function ttlCache(builder, { persist = null, normalize = null } = {}) {
   const cache = new Map();                       // key → { at, ttl, value | error, fromDisk? }
   const file = persist ? path.join(CACHE_DIR, persist) : null;

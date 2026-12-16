@@ -1,7 +1,7 @@
 // The vertical unit a CRS advertises, and what the placement does with it: used when stated, never guessed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verticalUnitOf, verticalCodeUnit, wktHeightsAreGravity } from './vertical.js';
+import { verticalUnitOf, i3sVerticalUnit, verticalCodeUnit, wktHeightsAreGravity } from './vertical.js';
 import { georefFromCrs, crsToEcef, curvedLocalizer, unwrapCompoundWkt, ecefToLlh } from './geo.js';
 import { geoidHeight } from './geoid.js';
 import { buildEcefTransform } from '../copc-to-3dtiles/src/georef.js';
@@ -75,4 +75,27 @@ test('the offline COPC converter places a file as the live stream does: unit and
   t.mock.method(console, 'log', () => {});
   const { transform } = await buildEcefTransform({ info: { wkt: FEET } }, 'unused', AT);
   assert.deepEqual(transform, georefFromCrs(AT, FEET, 'test', { undulation: geoidHeight }));
+});
+
+test('EPSG codes: a compound one, and a horizontal and a vertical one together', () => {
+  const US = 1200 / 3937;
+  assert.equal(verticalUnitOf('EPSG:2263+6360'), US); assert.equal(verticalUnitOf('EPSG:2263+EPSG:8228'), 0.3048);
+  assert.equal(verticalUnitOf('EPSG:32650+5773'), null, 'EGM96 height is in metres');
+  assert.equal(verticalUnitOf('EPSG:8767'), US); assert.equal(verticalUnitOf('EPSG:8700'), 0.3048); assert.equal(verticalUnitOf('EPSG:7415'), null);
+  // the pair is placed by its horizontal part, its heights in the unit of the other
+  const at = [6300000, 1850000, 1000], T = georefFromCrs(at, 'EPSG:2230+6360', 'test'), [lon, lat, h] = ecefToLlh(T[12], T[13], T[14]);
+  assert.ok(Math.abs(h - 304.8006) < 1e-3, `${h}`); assert.ok(lon < -116.9 && lon > -117.5 && lat > 32.6 && lat < 33.2, `${lon}, ${lat}`);
+  assert.ok(Math.abs(Math.hypot(T[0], T[1], T[2]) - US) < 1e-4, 'x is in US feet as well');
+});
+
+test('I3S: metres for a layer in degrees, as the specification says; else the unit the layer states', () => {
+  const US = 1200 / 3937, sr = (o) => ({ spatialReference: o });
+  assert.equal(i3sVerticalUnit(sr({ wkid: 4326, vcsWkid: 8228 }), true), 1);
+  assert.equal(i3sVerticalUnit({ ...sr({ wkid: 4326 }), heightModelInfo: { heightUnit: 'us-foot' } }, true), 1);
+  assert.equal(i3sVerticalUnit(sr({ wkid: 2230, vcsWkid: 6360 }), false), US);
+  assert.equal(i3sVerticalUnit(sr({ wkid: 2230, vcsWkid: 105703 }), false), US, "Esri's own code");
+  assert.equal(i3sVerticalUnit({ ...sr({ wkid: 2230 }), heightModelInfo: { heightUnit: 'feet' } }, false), 0.3048);
+  assert.equal(i3sVerticalUnit(sr({ wkid: 2230, wkt: 'PROJCS["p",UNIT["Foot_US",0.3048006096]],VERTCS["v",VDATUM["d"],UNIT["Foot",0.3048]]' }), false), 0.3048);
+  assert.equal(i3sVerticalUnit(sr({ wkid: 2230 }), false), 1, 'a horizontal unit says nothing about heights');
+  assert.equal(i3sVerticalUnit(sr({ wkid: 25832, vcsWkid: 5773 }), false), 1);
 });

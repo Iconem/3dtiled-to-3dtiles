@@ -8,6 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (heights in feet, every format)
+- **A stated vertical unit is now used by I3S layers in a projected CRS, by 3MX and OSGB exports whose SRS is a pair of codes
+  (`EPSG:2230+6360`), and by the CityJSON step of Roofer.** They were read in metres, and a 3MX with such an SRS was not placed
+  at all. Checked on a quarry in Orange, California, published twice: in feet, and in metres. The two now agree within 0.6 m.
+- I3S layers in degrees stay in metres, as their specification says. Nothing is guessed when a source states no unit.
+- Compound EPSG codes in feet (8700 to 8800, 7406, 7407) and Esri's own codes are known.
+- The heights of an aggregate's placement table and of an OSGB index are metres, and stay so when the CRS is in feet.
+
+### Fixed — 2026-12-16 (31 datasets that were in the sea)
+- **More CRSs are known without a network**: the local ones of Sweden (EPSG:3007 to 3018), Finland (3873 to 3885) and Germany
+  (31462 to 31469), and 2230 and 3089 in the USA. An I3S or 3MX in another code is looked up at epsg.io, as OSGB was.
+- 31 datasets of the shipped sets had no known CRS and were drawn at the equator. They are back in place, and their bounds
+  were read again: 22 in Sweden, 5 in Germany, 2 in California, 1 in Finland, 1 in Kentucky.
+
 ### Fixed — 2026-12-16 (point-tiler keeps every point when asked; colours of LAS crops)
 - **Tile raw input, point-tiler: a *Keep every point* option**, and the finest zoom says what it costs. The tool keeps one
   point per cell of about 1 m at its default zoom (18): 4 179 of our 20 000 sample points. That is its design, not a fault.

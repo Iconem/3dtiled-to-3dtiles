@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import proj4 from 'proj4';
 import { crsDefinition, unwrapCompoundWkt } from '../core/geo.js';
 import { llhToEcef, enuFrame } from '../core/ecef.js';
+import { verticalUnitOf } from '../core/vertical.js';
 import { geoidHeight } from '../core/geoid.js';
 import { MeshWriter, triangulate, colorOf, FACADE, FLAT_ROOF, PITCHED_ROOF } from '../tile-server/buildings/mesh.js';
 import { writeBuildingsGlb } from '../tile-server/buildings/glb.js';
@@ -106,7 +107,7 @@ function newell(pts) {
  * One file's buildings as a GLB and the tile around it.
  * @returns {{glb:Uint8Array, mesh:object, transform:number[], box:number[], llh:{west,south,east,north,minH,maxH}, buildings:number, triangles:number}|null}
  */
-export async function tileOfSeq({ header, features }, { project, seaLevel = true, lod = 'best' } = {}) {
+export async function tileOfSeq({ header, features }, { project, seaLevel = true, lod = 'best', zUnit = 1 } = {}) {
   const [sx, sy, sz] = header.transform?.scale ?? [1, 1, 1], [tx, ty, tz] = header.transform?.translate ?? [0, 0, 0];
   // the tile's centre: the middle of every vertex of the file, in the CRS
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, count = 0;
@@ -126,7 +127,7 @@ export async function tileOfSeq({ header, features }, { project, seaLevel = true
   for (const f of features) {
     // the feature's vertices, in ENU metres from the tile's centre
     const enu = (f.vertices ?? []).map((v) => {
-      const x = v[0] * sx + tx, y = v[1] * sy + ty, h = v[2] * sz + tz + dN;
+      const x = v[0] * sx + tx, y = v[1] * sy + ty, h = (v[2] * sz + tz) * zUnit + dN;
       const [lon, lat] = project(x, y), p = llhToEcef(lon, lat, h), d = [p[0] - O[0], p[1] - O[1], p[2] - O[2]];
       if (lon < llh.west) llh.west = lon; if (lon > llh.east) llh.east = lon; if (lat < llh.south) llh.south = lat; if (lat > llh.north) llh.north = lat;
       if (h < llh.minH) llh.minH = h; if (h > llh.maxH) llh.maxH = h;
@@ -144,7 +145,7 @@ export async function tileOfSeq({ header, features }, { project, seaLevel = true
       const ground = Number(a.rf_h_ground), top = Number(a.rf_h_roof_max);
       table.id.push(String(a.identificatie ?? a.id ?? f.id ?? key)); table.name.push(''); table.class.push(obj.type); table.subtype.push(String(a.status ?? ''));
       table.roof_shape.push(String(a.rf_roof_type ?? '')); table.roof.push(String(a.rf_roof_type ?? ''));
-      table.height_source.push('roofer'); table.height.push(Number.isFinite(top - ground) ? top - ground : 0); table.min_height.push(0); table.num_floors.push(0); table.is_part.push(0);
+      table.height_source.push('roofer'); table.height.push(Number.isFinite(top - ground) ? (top - ground) * zUnit : 0); table.min_height.push(0); table.num_floors.push(0); table.is_part.push(0);
       for (const g of drawn) for (const [rings, type] of surfacesOf(g)) {
         const rings3 = rings.map((r) => r.map((i) => enu[i]).filter(Boolean)).filter((r) => r.length >= 3);
         if (!rings3.length) continue;
@@ -186,17 +187,19 @@ export async function cityjsonToTileset(input, outDir, o = {}) {
   if (!files.length) throw new Error(`no .city.jsonl file in ${input}`);
   fs.mkdirSync(path.join(outDir, 'tiles'), { recursive: true });
   const children = [], all = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity, minH: Infinity, maxH: -Infinity };
-  let buildings = 0, triangles = 0, project = null, crsUsed = null, diag = 0;
+  let buildings = 0, triangles = 0, project = null, crsUsed = null, zUnit = 1, diag = 0;
   for (const [i, file] of files.entries()) {
     const seq = readSeq(file);
     if (!project) {
       const code = epsgOfReference(seq.header.metadata?.referenceSystem);
       crsUsed = o.crs || (code ? `EPSG:${code}` : null);
       project = projector(crsUsed);
+      // the unit of the heights: what the CRS in use states, else what the file's own does
+      zUnit = verticalUnitOf(crsUsed) ?? (code ? verticalUnitOf(`EPSG:${code}`) : null) ?? 1;
       if (!project) throw new Error(crsUsed ? `cannot read the CRS ${crsUsed}: give it with --crs (an EPSG code proj4 knows, a proj4 string or WKT)` : 'the CityJSON names no CRS: give it with --crs');
-      log(`CRS ${crsUsed}${code && COMPOUND[code] ? ` (read through EPSG:${COMPOUND[code]})` : ''}, heights ${o.seaLevel === false ? 'ellipsoidal' : 'above sea level, lifted by the EGM96 geoid'}`);
+      log(`CRS ${crsUsed}${code && COMPOUND[code] ? ` (read through EPSG:${COMPOUND[code]})` : ''}, heights ${o.seaLevel === false ? 'ellipsoidal' : 'above sea level, lifted by the EGM96 geoid'}${zUnit === 1 ? '' : `, in units of ${zUnit} m`}`);
     }
-    const t = await tileOfSeq(seq, { project, seaLevel: o.seaLevel !== false, lod: o.lod ?? 'best' });
+    const t = await tileOfSeq(seq, { project, seaLevel: o.seaLevel !== false, lod: o.lod ?? 'best', zUnit });
     if (!t) { log(`  ${path.basename(file)}: no building`); o.onFile?.(i + 1, files.length); continue; }
     const name = `${String(i).padStart(4, '0')}-${path.basename(file).replace(/\.(city\.)?jsonl$/i, '').replace(/[^\w.-]+/g, '_')}.glb`;
     fs.writeFileSync(path.join(outDir, 'tiles', name), t.glb);

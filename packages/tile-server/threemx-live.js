@@ -19,6 +19,7 @@
  */
 import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
+import { sourceCrs } from './source-crs.js';
 import { georefFromCrs, memoizeAsync, sizedLru, fetchSource as fetchBuf, tilePoolFor, runTileTaskOr, ownBytes, screenDiameterError } from '../core/index.js';
 import { parse3mxb, threemxNodeResources, threemxResourcesGlb } from './mesh-tile.js';
 
@@ -36,7 +37,10 @@ const getCtx = memoizeAsync(async (url) => {
     const layer = (master.layers || [])[0] || {};
     rootRel = layer.root;
     const origin = layer.SRSOrigin || layer.offset;
-    if (layer.SRS && Array.isArray(origin)) transform = georefFromCrs(origin, layer.SRS, 'threemx-live');
+    if (layer.SRS && Array.isArray(origin)) {
+      const of = await sourceCrs(layer.SRS).catch((e) => { console.warn(`[threemx-live] ${layer.SRS} has no definition here (${e.message}): served without georeference`); return null; });
+      transform = of && georefFromCrs(origin, of.crs, 'threemx-live', { zUnit: of.zUnit });
+    }
   } else {
     rootRel = path.posix.basename(url);        // pointed straight at a root .3mxb (no master / SRS)
   }
