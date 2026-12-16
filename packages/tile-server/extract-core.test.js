@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { enuMatrix, llhToEcef, ecefToLlh } from '../core/index.js';
+import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume } from '../core/index.js';
 import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
 import { zipDirectory, zipEntries } from '../sog-to-3dtiles/src/sogBundle.js';
 import { crc32 as nodeCrc32 } from 'node:zlib';
@@ -255,4 +255,62 @@ test('zip: more than 65 535 entries end with the ZIP64 records, fewer do not', a
   const cdStart = Number(f.readBigUInt64LE(z + 48));
   assert.equal(f.readUInt32LE(cdStart), 0x02014b50, 'the central directory is where the record says');
   assert.equal(f.readUInt32LE(eocd + 16), cdStart, 'and still fits the 32-bit field here');
+});
+
+// ── implicit tilesets bounded by a region (pg2b3dm writes those) ────────────────────────────────────────────────────
+const RAD = Math.PI / 180;
+/** One point at (lon, lat, h), as a tile whose vertices are ECEF minus the tileset's origin. */
+const pointTile = (o, lon, lat, h) => { const p = llhToEcef(lon, lat, h), [x, y, z] = [0, 1, 2].map((i) => p[i] - o[i]); return pointsGlb([[x, y, z]]); };
+/** An implicit tree of `levels` levels over a region (degrees): one point at the centre of every cell of the last level. */
+async function regionTree(scheme, levels, [w, s, e, n, h0, h1]) {
+  const octree = scheme === 'OCTREE', origin = llhToEcef(w, s, h0), files = new Map(), N = 2 ** (levels - 1);
+  const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...origin, 1];
+  files.set(B + 'ts.json', json({ asset: { version: '1.1' }, geometricError: 100, root: { transform, refine: 'ADD', geometricError: 64,
+    boundingVolume: { region: [w * RAD, s * RAD, (e > 180 ? e - 360 : e) * RAD, n * RAD, h0, h1] }, content: { uri: 'c/{level}/{x}/{y}/{z}.glb' },
+    implicitTiling: { subdivisionScheme: scheme, subtreeLevels: levels, availableLevels: levels, subtrees: { uri: 's/{level}.{x}.{y}.{z}.subtree' } } } }));
+  // every tile there, content on the last level only
+  const kids = octree ? 8 : 4, first = (kids ** (levels - 1) - 1) / (kids - 1), total = (kids ** levels - 1) / (kids - 1);
+  const bits = new Uint8Array(8 * Math.ceil(total / 64)); for (let i = first; i < total; i++) bits[i >> 3] |= 1 << (i & 7);
+  files.set(B + 's/0.0.0.0.subtree', json({ buffers: [{ uri: 'a.bin', byteLength: bits.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: bits.length }],
+    tileAvailability: { constant: 1 }, contentAvailability: [{ bitstream: 0 }], childSubtreeAvailability: { constant: 0 } }));
+  files.set(B + 's/a.bin', bits);
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) for (let z = 0; z < (octree ? N : 1); z++)
+    files.set(`${B}c/${levels - 1}/${x}/${y}/${z}.glb`, await pointTile(origin, w + (x + 0.5) * (e - w) / N, s + (y + 0.5) * (n - s) / N, octree ? h0 + (z + 0.5) * (h1 - h0) / N : (h0 + h1) / 2));
+  return memory(files);
+}
+
+test('an implicit QUADTREE bounded by a region: the crop reads the cells in the box, whatever its heights', async () => {
+  const R = [4, 52, 4.08, 52.04, 0, 80], m = await regionTree('QUADTREE', 4, R);          // 8 × 8 cells of 0.01° × 0.005°
+  const all = chunksSink();
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [3, 51, -10, 5, 53, 100], deps: m.deps }, all.sink)).points, 64);
+  m.asked.length = 0;
+  const out = chunksSink(), r = await extractLas({ url: B + 'ts.json', bb: [4.021, 52.011, 30, 4.039, 52.019, 50], deps: m.deps }, out.sink);
+  assert.equal(r.points, 4);                                 // cells x 2 and 3, y 2 and 3
+  assert.deepEqual(m.asked.filter((u) => u.endsWith('.glb')).map((u) => u.slice(B.length)).sort(), ['c/3/2/2/0.glb', 'c/3/2/3/0.glb', 'c/3/3/2/0.glb', 'c/3/3/3/0.glb']);
+  // the cropped tileset gives each tile its own region, heights whole
+  const { tileset } = await extractTilesetJson({ url: B + 'ts.json', bb: [4.021, 52.011, 30, 4.029, 52.014, 50], deps: m.deps });
+  const [child] = tileset.root.children, want = [4.02, 52.01, 4.03, 52.015].map((v) => v * RAD);
+  assert.equal(tileset.root.children.length, 1);
+  want.forEach((v, i) => assert.ok(Math.abs(child.boundingVolume.region[i] - v) < 1e-12));
+  assert.deepEqual(child.boundingVolume.region.slice(4), [0, 80]);
+});
+
+test('an implicit OCTREE bounded by a region is cut in height too', async () => {
+  const m = await regionTree('OCTREE', 3, [4, 52, 4.08, 52.04, 0, 80]);                  // 4 × 4 × 4 cells, 20 m high
+  const out = chunksSink(), r = await extractLas({ url: B + 'ts.json', bb: [4.001, 52.001, 21, 4.019, 52.009, 39], deps: m.deps }, out.sink);
+  assert.equal(r.points, 1);
+  assert.deepEqual(m.asked.filter((u) => u.endsWith('.glb')), [B + 'c/2/0/0/1.glb']);
+});
+
+test('an implicit region across the antimeridian is cut across it', async () => {
+  const m = await regionTree('QUADTREE', 2, [179.9, -17, 180.1, -16.9, 0, 80]);          // east is written −179.9
+  const west = chunksSink(), east = chunksSink();
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [179.9, -17, -10, 180, -16.9, 100], deps: m.deps }, west.sink)).points, 2);
+  assert.equal((await extractLas({ url: B + 'ts.json', bb: [-180, -17, -10, -179.9, -16.9, 100], deps: m.deps }, east.sink)).points, 2);
+});
+
+test('implicitVolume: a turned box is cut along its own axes, a QUADTREE keeps the third one', () => {
+  const box = [10, 20, 30, 0, 8, 0, -4, 0, 0, 0, 0, 6];      // turned 90°: x axis along +y, y axis along −x
+  assert.deepEqual(implicitVolume({ box }, 'QUADTREE', 1, 1, 0, 0).box, [12, 24, 30, 0, 4, 0, -2, 0, 0, 0, 0, 6]);
+  assert.deepEqual(implicitVolume({ box }, 'OCTREE', 1, 1, 0, 1).box, [12, 24, 33, 0, 4, 0, -2, 0, 0, 0, 0, 3]);
 });

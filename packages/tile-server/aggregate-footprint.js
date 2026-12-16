@@ -27,7 +27,7 @@
  * a union of circles: `geometryFootprint`, below, reads the top tile's vertices instead); `null` when the tree
  * gives nothing on the globe.
  */
-import { ecefToLlh } from '../core/index.js';
+import { ecefToLlh, implicitVolume } from '../core/index.js';
 import { datasetTopPositions, setGlbDecoder } from '../core/dataset-ground.js';
 
 const DEG = Math.PI / 180;
@@ -97,25 +97,6 @@ export function convexHull(points) {
 }
 
 // ── implicit tiling ─────────────────────────────────────────────────────────────────────────────
-function subdivide(bv, scheme, L, x, y, z) {
-  const n = 2 ** L;
-  if (bv.region) {
-    const [w, s, e, nn, h0, h1] = bv.region;
-    const dx = (e - w) / n, dy = (nn - s) / n;
-    if (scheme === 'OCTREE') { const dz = (h1 - h0) / n; return { region: [w + x * dx, s + y * dy, w + (x + 1) * dx, s + (y + 1) * dy, h0 + z * dz, h0 + (z + 1) * dz] }; }
-    return { region: [w + x * dx, s + y * dy, w + (x + 1) * dx, s + (y + 1) * dy, h0, h1] };
-  }
-  if (bv.box) {
-    const b = bv.box, u = b.slice(3, 6), v = b.slice(6, 9), w = b.slice(9, 12);
-    const fx = (2 * x + 1) / n - 1, fy = (2 * y + 1) / n - 1, fz = scheme === 'OCTREE' ? (2 * z + 1) / n - 1 : 0;
-    const wz = scheme === 'OCTREE' ? 1 / n : 1;
-    return { box: [
-      ...[0, 1, 2].map((k) => b[k] + fx * u[k] + fy * v[k] + fz * w[k]),
-      ...u.map((c) => c / n), ...v.map((c) => c / n), ...w.map((c) => c * wz),
-    ] };
-  }
-  return null;
-}
 
 const morton = (x, y, z, octree) => {
   let m = 0, bit = 0;
@@ -191,7 +172,7 @@ async function implicitChildren(sub, baseUrl, fetchBin, maxNodes) {
   const lastLevel = capLevels === levels && sub.L + levels < (it.availableLevels ?? Infinity);
   const tileAt = (l, x, y, z) => {
     const G = sub.L + l, gx = sub.x * 2 ** l + x, gy = sub.y * 2 ** l + y, gz = sub.z * 2 ** l + z;
-    return { G, gx, gy, gz, tile: { boundingVolume: subdivide(rootBv, scheme, G, gx, gy, gz), refine: sub.refine } };
+    return { G, gx, gy, gz, tile: { boundingVolume: implicitVolume(rootBv, scheme, G, gx, gy, gz), refine: sub.refine } };
   };
   const root = (function build(l, x, y, z) {
     const { tile } = tileAt(l, x, y, z);

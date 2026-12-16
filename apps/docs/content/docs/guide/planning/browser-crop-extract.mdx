@@ -115,7 +115,8 @@ box drawn in the viewer  →  walk the tileset in the browser  →  keep what is
 
 - `ADD` trees (point clouds): every tile that touches the box contributes, down to the chosen geometric error.
 - `REPLACE` trees (meshes): only the finest tiles that touch the box, at the chosen geometric error or at leaves.
-- External tilesets are followed. Implicit tilings are expanded from their subtrees.
+- External tilesets are followed. Implicit tilings are expanded from their subtrees, whether the root volume is a box or
+  a region (what pg2b3dm writes).
 - Each vertex goes to ECEF through the tile's transforms, and is tested against the box.
 
 The walk fetches tiles itself; it does not read what the renderer has on screen, because the screen holds a

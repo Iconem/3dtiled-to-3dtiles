@@ -21,6 +21,7 @@
  * ≤ maxGE, or a leaf). Explicit children, external tilesets and implicit tilings are followed.
  */
 import { llhToEcef, ecefToLlh, enuFrame } from './ecef.js';
+import { implicitVolume } from './implicit-volume.js';
 import { lasHeaderBytes, writeLasRecord, LAS_RECORD_LEN } from './las-format.js';
 
 export const IDENT = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
@@ -106,8 +107,8 @@ export function makeProject(bb, enu) {
 export function tileIntersects(node, m, bb) {
   const bv = node.boundingVolume; if (!bv) return true;     // no bv → can't prune, descend
   if (bv.region) {
-    const [w, s, e, n, mnh, mxh] = bv.region;
-    return overlap([w * R2D, s * R2D, mnh], [e * R2D, n * R2D, mxh], bb);
+    const [w, s, e, n, mnh, mxh] = bv.region, W = w * R2D, E = (e < w ? e + 2 * Math.PI : e) * R2D;   // east < west: across the antimeridian
+    return [0, 360, -360].some((d) => overlap([W + d, s * R2D, mnh], [E + d, n * R2D, mxh], bb));
   }
   if (bv.box) {
     const c = bv.box, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
@@ -150,18 +151,11 @@ async function readSubtree(buf, fetchBuffer) {
 
 const morton = (dims, co) => { let m = 0; for (let i = 0; i < 16; i++) for (let d = 0; d < dims; d++) m |= ((co[d] >> i) & 1) << (dims * i + d); return m; };
 const subst = (tpl, l, x, y, z) => tpl.replace(/\{level\}/g, l).replace(/\{x\}/g, x).replace(/\{y\}/g, y).replace(/\{z\}/g, z);
-// axis-aligned sub-box of `rootBox` at implicit coord (level,x,y[,z]).
-function cellBox(rootBox, level, x, y, z, dims) {
-  const n = 2 ** level, hx = rootBox[3], hy = rootBox[7], hz = rootBox[11];
-  const sx = 2*hx/n, sy = 2*hy/n, sz = 2*hz/n;
-  const ccx = rootBox[0]-hx + (x+0.5)*sx, ccy = rootBox[1]-hy + (y+0.5)*sy, ccz = dims === 3 ? rootBox[2]-hz + (z+0.5)*sz : rootBox[2];
-  return [ccx, ccy, ccz, sx/2,0,0, 0,sy/2,0, 0,0, dims === 3 ? sz/2 : hz];
-}
 async function expandImplicit(node, worldM, base, bb, o, onContent) {
   const { maxGE, maxDepth, fetchBytes, signal } = o;
   const it = node.implicitTiling, dims = it.subdivisionScheme === 'OCTREE' ? 3 : 2, SL = it.subtreeLevels;
-  const rootGE = node.geometricError ?? 0, rootBox = node.boundingVolume?.box, contentTpl = node.content?.uri, subTpl = it.subtrees?.uri;
-  if (!rootBox || !contentTpl || !subTpl) return;
+  const rootGE = node.geometricError ?? 0, contentTpl = node.content?.uri, subTpl = it.subtrees?.uri;
+  if (!contentTpl || !subTpl) return;
   const add = (node.refine || 'REPLACE').toUpperCase() === 'ADD', cells = (2 ** dims), cache = new Map();
   const getSub = async (l, x, y, z) => { const k = `${l}-${x}-${y}-${z}`; if (cache.has(k)) return cache.get(k);
     let s = null; const subUrl = absUrl(subst(subTpl, l, x, y, z), base);
@@ -174,10 +168,10 @@ async function expandImplicit(node, worldM, base, bb, o, onContent) {
     const lx = x & ((1 << d) - 1), ly = y & ((1 << d) - 1), lz = dims === 3 ? z & ((1 << d) - 1) : 0;
     const tIdx = (cells ** d - 1) / (cells - 1) + morton(dims, dims === 3 ? [lx, ly, lz] : [lx, ly]);
     if (!sub.tileBit(tIdx)) return;
-    const box = cellBox(rootBox, level, x, y, z, dims);
-    if (!tileIntersects({ boundingVolume: { box } }, worldM, bb)) return;
+    const boundingVolume = implicitVolume(node.boundingVolume, it.subdivisionScheme, level, x, y, z);
+    if (!tileIntersects({ boundingVolume }, worldM, bb)) return;
     const descend = rootGE / 2 ** level > maxGE && level < maxDepth;
-    if (sub.contentBit(tIdx) && (add || !descend)) await onContent(absUrl(subst(contentTpl, level, x, y, z), base), worldM, { boundingVolume: { box } });
+    if (sub.contentBit(tIdx) && (add || !descend)) await onContent(absUrl(subst(contentTpl, level, x, y, z), base), worldM, { boundingVolume });
     if (!descend) return;
     for (let i = 0; i < cells; i++) await walk(level + 1, x*2 + (i&1), y*2 + ((i>>1)&1), dims === 3 ? z*2 + ((i>>2)&1) : 0);
   };
@@ -241,7 +235,8 @@ async function rootOriginEcef(tilesetUrl, initM, fetchBytes) {
 
 const cropRoot = (box, children) => { const bb = box.outer ?? box; return { asset: { version: '1.1' }, geometricError: 1e7,
   root: { boundingVolume: { region: [bb[0]/R2D, bb[1]/R2D, bb[3]/R2D, bb[4]/R2D, bb[2], bb[5]] }, geometricError: 1e7, refine: 'ADD', children } }; };
-const UNIT_BOX = [0,0,0, 1,0,0, 0,1,0, 0,0,1];
+// a tile's volume in a cropped tileset: its own (a region stays one: a tile's transform does not apply to it)
+const volumeOf = (node) => { const { box, region, sphere } = node?.boundingVolume ?? {}; return region ? { region } : box ? { box } : sphere ? { sphere } : { box: [0,0,0, 1,0,0, 0,1,0, 0,0,1] }; };
 
 // ── cropped tileset (JSON only, tiles left where they are) ────────────────────────────────────────────────────────
 
@@ -249,7 +244,7 @@ const UNIT_BOX = [0,0,0, 1,0,0, 0,1,0, 0,0,1];
 export async function extractTilesetJson(o) {
   const children = [];
   await walkTileset(o.url, o.bb, { ...o, fetchBytes: o.deps.fetchBytes }, (tileUrl, worldM, node) => {
-    children.push({ transform: Array.from(worldM), boundingVolume: { box: node?.boundingVolume?.box || UNIT_BOX }, geometricError: 0, refine: 'ADD', content: { uri: tileUrl } });
+    children.push({ transform: Array.from(worldM), boundingVolume: volumeOf(node), geometricError: 0, refine: 'ADD', content: { uri: tileUrl } });
   });
   return { tileset: cropRoot(o.bb, children), tiles: children.length };
 }
@@ -330,7 +325,7 @@ export async function extractZip(o, sink) {
   await walkTileset(o.url, o.bb, { ...o, fetchBytes: o.deps.fetchBytes }, async (tileUrl, worldM, node) => {
     const name = `tiles/tile_${i++}.glb`;
     try { await zip.add(name, bytesOf(await o.deps.fetchBytes(tileUrl))); } catch (e) { o.onSkip?.(tileUrl, e); return; }   // one tile in RAM at a time
-    children.push({ transform: Array.from(worldM), boundingVolume: { box: node?.boundingVolume?.box || UNIT_BOX }, geometricError: 0, refine: 'ADD', content: { uri: name } });
+    children.push({ transform: Array.from(worldM), boundingVolume: volumeOf(node), geometricError: 0, refine: 'ADD', content: { uri: name } });
     o.onProgress?.({ tiles: children.length });
   });
   await zip.add('tileset.json', new TextEncoder().encode(JSON.stringify(cropRoot(o.bb, children))));

@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (crops of implicit tilesets bounded by a region)
+- **A crop of an implicit tileset whose root volume is a `region` finds its tiles.** pg2b3dm writes such tilesets: a crop of
+  its Delaware sample gave 0 tiles, it now gives 60. A quadtree cuts longitude and latitude, an octree heights too. On the
+  server and in the browser.
+- A cropped tileset keeps each tile's own region or sphere. It wrote a box of 1 m in its place.
+- **Implicit to explicit, and the exports that use it, place the tiles of a root box that is not centred on the origin**, cut
+  a turned box along its own axes, and keep a quadtree's height.
+
 ### Fixed — 2026-12-16 (hosted `.3tz` archives)
 - **A `.3tz` at a URL is served in place**, by range requests, as a hosted `.3dtiles` already was. It answered 501. The end
   of the archive and its index are read once, then one range per tile. `/3dtiles-self-contained`, `/stream`, crops and
