@@ -401,6 +401,12 @@ importers:
       3dtiles-tools:
         specifier: workspace:*
         version: link:../3dtiles-tools
+      '@gltf-transform/core':
+        specifier: ^4.4.0
+        version: 4.4.0(patch_hash=e9c6c9e7700a4cb36c7b9ba1d0d576f55c463b9017f44136d3a047893358a4e8)
+      '@gltf-transform/extensions':
+        specifier: ^4.4.0
+        version: 4.4.0
       '@journeyapps/wa-sqlite':
         specifier: 2.0.10
         version: 2.0.10

@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (extract: empty crops)
+- **Cropping to GLB, LAS or COPC no longer comes back empty when the tiles use a glTF extension** (quantized or unlit
+  tiles, as gocesiumtiler and rusty-tiles write). The tile-server did not declare `@gltf-transform/extensions` and got
+  an older copy that cannot work with the glTF-Transform it uses, so each such tile was skipped. Both are declared now.
+
 ### Changed — 2026-12-15 (viewer: middle-drag and double-click on the flat map)
 - **The flat map has the globe's middle-drag and double-click zoom**: toward the point under the cursor, on the data, the
   terrain or the bare map, in perspective and orthographic views, with no jump on release. Both scenes share the code.
