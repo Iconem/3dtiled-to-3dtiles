@@ -596,7 +596,8 @@ async function crawl(e) {
 }
 
 // ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const sets = fs.readdirSync(SETS_DIR).filter((f) => f.endsWith('.json')).sort().map((f) => {
+// world-sampler holds copies of entries of the other sets: listing it would count them twice
+const sets = fs.readdirSync(SETS_DIR).filter((f) => f.endsWith('.json') && f !== 'world-sampler.json').sort().map((f) => {
   const key = f.replace(/\.json$/, '');
   const j = JSON.parse(fs.readFileSync(path.join(SETS_DIR, f), 'utf8'));
   return { key, j };

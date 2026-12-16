@@ -442,7 +442,8 @@ since 2026-11-19: Globe from far away, Orbit once the camera is below 3 km above
 gap keeps a zoom hovering around one height from flipping back and forth, and a switch waits for
 the end of a drag or a wheel zoom. Switching to Orbit puts its target under the centre of the screen;
 from a straight-down view it adds a 2° tilt, as Orbit's heading is undefined at the nadir. Heights are
-from the ground on Mapterhorn and AWS, from the ellipsoid on the other terrains. With every scheme:
+from the ground on Mapterhorn and AWS, from the ellipsoid on the other terrains. On the flat map the far scheme is
+Environment, shown as **Map** (see [Flat map](#flat-map-web-mercator)). With every scheme:
 
 - **double-click** pivots on the picked point and moves halfway to it (animated);
 - **middle-drag** dollies toward the point under the cursor at drag start, drag down = in; on release the
@@ -575,12 +576,27 @@ the map, and which way east, north and up point there. That gives one matrix, wh
 Neighbours each get their own, so a whole country lies flat. The tile's bounding volume and its error follow, so the viewer
 still loads the right tiles.
 
-A matrix keeps a tile's own curve: at its edge, a tile 1 km wide is 2 cm off, and one 10 km wide 2 m. Wide tiles are the
-coarse ones, seen from afar, so this stays under a pixel up to 50 km. Only wider tiles also have their vertices moved. On
-most sites that is none at all.
+Three things follow:
+
+- **Nothing is unpacked.** Compressed and instanced geometry stays as it is: only the tile's matrix moves it.
+- **Vertices are moved only in tiles wider than 50 km**, once, on the CPU, when the tile loads. No shader is changed. A
+  matrix keeps a tile's own curve: at its edge, a tile 1 km wide is 2 cm off, and one 10 km wide 2 m. Up to 50 km that
+  stays under a pixel, as wide tiles are the coarse ones, seen from afar. Above, it shows, and not only on one
+  country-sized cloud: with the matrix alone, Google 3D over a city is up to 984 px off on the distant tiles, and the
+  Finland cloud 2,150 px. With the vertices moved, both are under 1 px. Most sites have no such tile.
+- **Explicit and implicit tilesets behave the same.** The work is done on each tile as it loads, whichever way the tree
+  is written.
 
 Heights are scaled like the map around them, so nothing looks stretched. The code is in `lib/mapProjection.ts`, and in
 `lib/flatWorldTerrain.ts` for World Terrain.
+
+**Moving around.** The *Controls mode* select works here too, with the same schemes. The globe's own scheme becomes
+**Map**: drag the ground. *Auto* is Map from far away and Orbit near the ground, at the same heights as on the globe, in
+real metres above the terrain. Up is the same everywhere on the map. A link with `?controls=` works on both, and *Globe*
+comes back when you return to the globe.
+
+**A set to try.** `?projection=3857&format=aggregate&preset=agg-world-sampler` opens 11 open scans, on every inhabited
+continent ([`world-sampler`](/docs/guide/meta-tilesets)).
 
 **Credit.** The idea comes from Garrett Johnson's MapProjectionPlugin for 3DTilesRendererJS
 ([#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704)): project the bounding volumes first, then the
@@ -593,7 +609,7 @@ content. The flat imagery and raster terrain are the library's own.
 - Splats are placed tile by tile, but a single splat is not bent.
 - Seen whole, Google's coarsest tiles overhang the left and right edges of the map a little.
 - A scene without coordinates stands at the *Local Frame*, as on the globe.
-- Snap to ground (except on a set), the crop and transform gizmos and the controls mode are on the globe only.
+- Snap to ground (except on a set) and the crop and transform gizmos are on the globe only.
 - CesiumJS has no flat map here.
 
 ### Debug: cells, or every tile

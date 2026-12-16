@@ -1,6 +1,6 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber';
-import { OrbitControls, TrackballControls, FlyControls, TransformControls, GizmoHelper, GizmoViewport } from '@react-three/drei';
+import { TransformControls, GizmoHelper, GizmoViewport } from '@react-three/drei';
 import {
   TilesRenderer as TilesRendererR3F,
   TilesPlugin,
@@ -90,6 +90,7 @@ import { useUrlState } from '@/state/urlState';
 import { SNAP_HALF, SNAP_SAMPLES, SNAP_MIN_HITS, OPEN_THIN_M, OPEN_SHARE } from '@/lib/snapToGround';
 import { isAggregateUrl, type DatasetMarker } from '@/lib/aggregate';
 import { useProjectionSwitch } from './useProjectionSwitch';
+import { GroundSchemes, keepHeading, offNadirOf, useControlSchemes } from './controlSchemes';
 import DatasetTooltip, { type TooltipChannel } from './DatasetTooltip';
 import ThreeDatasetMarkers, { datasetsInView3d, type LoadedDatasets } from './ThreeDatasetMarkers';
 
@@ -171,12 +172,6 @@ class PrioritizedCesiumIonAuthPlugin extends (CesiumIonAuthPlugin as any) {
   // have) are answered by the plugin that cuts them: asked of ion, they came back 404 and left holes near the camera.
   fetchData(url: any, options: any) { return /_tile_split\b/.test(String(url)) ? undefined : super.fetchData(url, options); }
 }
-
-// Controls "Auto": camera height above the ground (m) at which it changes scheme, and how long after
-// the last wheel step.
-const AUTO_ORBIT_BELOW = 3000;
-const AUTO_GLOBE_ABOVE = 6000;
-const AUTO_SETTLE_MS = 180;
 
 // Where the globe is looked at when nothing says otherwise: most Iconem projects are in Europe and
 // MENA. (The Canvas camera default sits on +Z, i.e. straight above the north pole; a world-sized
@@ -854,6 +849,8 @@ interface ProjectionHandle extends ViewerHandle {
 const idle = (t: any, drawn = false) => !t || (!!t.rootTileset && t.stats.downloading + t.stats.parsing + (t.stats.queued ?? 0) === 0 && (!drawn || t.visibleTiles.size > 0));
 
 const MAP_UP = new THREE.Vector3(0, 0, 1);
+/** A view of the map from straight above is turned this much for Orbit: 0.1°, under a pixel. */
+const MAP_OFF_NADIR = THREE.MathUtils.degToRad(0.1);
 /** Where a ray meets the flat map's plane, when it does within sight. */
 function mapPoint({ origin: o, direction: d }: THREE.Ray): THREE.Vector3 | null {
   const t = -o.z / d.z;
@@ -868,7 +865,6 @@ function globeUp(target: THREE.Vector3, view: THREE.Vector3): THREE.Vector3 {
   WGS84_ELLIPSOID.getPositionToCartographic(target, c);
   return northAt(c.lat, c.lon);
 }
-const mapUp = (_: THREE.Vector3, view: THREE.Vector3) => (Math.abs(view.z) <= 0.95 ? MAP_UP.clone() : new THREE.Vector3(0, 1, 0));
 
 /**
  * Moving the camera, the same on the globe and on the flat map (`flat`): the controls' pivot, the eased flights,
@@ -886,8 +882,6 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const store = useViewerStore;
-  const upAtRef = useRef(globeUp);
-  upAtRef.current = flat ? mapUp : globeUp;
   // Where the user is looking now: the orbit target, or globe/env's last zoom/drag pivot, sampled
   // every frame. A control scheme mounting mid-session starts from HERE, not from the tileset's
   // centre (which, after navigating away, could be a continent off: the "huge jump" on switching).
@@ -901,6 +895,8 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   const setControlsPivot = useCallback((point: THREE.Vector3, resetZoomState = false) => {
     const controls = controlsRef.current;
     if (!controls) return;
+    // Orbit and Trackball on the flat map, straight above the point (the whole map, a flight to a city): keep the heading
+    if (flat && resetZoomState && controls.target) keepHeading(camera.position, point, MAP_UP, new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), offNadirOf(controls, MAP_OFF_NADIR));
     if (controls.target) controls.target.copy(point);
     if (controls.pivotPoint) controls.pivotPoint.copy(point);
     (lastPivotRef.current ??= new THREE.Vector3()).copy(point);
@@ -930,7 +926,7 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     // FlyControls.update(delta) needs the frame's delta (undefined → NaN camera): drei's own frame
     // loop drives it; everything else can be nudged here
     if (!('movementSpeed' in controls)) controls.update?.();
-  }, []);
+  }, [camera, flat]);
 
   // Kill whatever motion the controls still carry (a drag's damping, a wheel zoom in flight) before
   // a scripted camera move; otherwise both drive the camera for the first frames ("the camera jumps
@@ -969,11 +965,14 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     // lookAt() orients the roll from camera.up, which three defaults to ECEF +Y — an arbitrary
     // heading on the ground (it read as "facing west"). Use the local up at the target; when the view
     // is nearly vertical (up ∥ view direction, where lookAt degenerates), north instead.
-    const toUp = upAtRef.current(toLookAt, toLookAt.clone().sub(toPos).normalize());
     // the camera's REAL up right now, from its orientation: camera.up is only the hint lookAt() last
     // used, and is stale after a controls switch (the roll snapped on frame 0: "wrong camera up before
     // the transition")
     const fromUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const toView = toLookAt.clone().sub(toPos).normalize();
+    // on the map +Z, or what is up on screen when the view goes straight down
+    const toUp = !flat ? globeUp(toLookAt, toView) : Math.abs(toView.z) <= 0.9999 ? MAP_UP.clone() : fromUp.clone();
+    if (flat && controls?.target) keepHeading(toPos = toPos.clone(), toLookAt, MAP_UP, toUp, offNadirOf(controls, MAP_OFF_NADIR));
     flight.active = true;                                    // coarse tiles while flying (lib/motionLod.ts)
     const t0 = performance.now();
     const step = () => {
@@ -1015,6 +1014,9 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
       if (!hit) return;
       stopControlsMotion();
       const targetPos = camera.position.clone().lerp(hit, 0.5);
+      // From nearly straight above, looking at the point from where the camera goes would turn the map about: the view keeps
+      // its direction there, and only moves over the point.
+      if (flat && hit.z < targetPos.z && (targetPos.z - hit.z) > 0.95 * targetPos.distanceTo(hit)) targetPos.copy(hit).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), -camera.position.distanceTo(hit) / 2);
       animateCameraTo(targetPos, hit, undefined, (orthoSpan(camera) ?? 0) / 2);   // half the distance; half the span in an orthographic view
     }
     dom.addEventListener('dblclick', onDblClick);
@@ -1614,11 +1616,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     else tiles.group.position.set(anchor.x, anchor.y + v, anchor.z);
   }, []);
 
-  // 'auto' resolves to a real scheme by height (autoScheme, useFrame below): everything else keys off
-  // the scheme actually mounted, so a switch behaves like the user picking it in the sidebar.
-  const controlSetting = useViewerStore((s) => s.controlMode);
-  const [autoScheme, setAutoScheme] = useState<'globe' | 'orbit'>('globe');
-  const controlMode = controlSetting === 'auto' ? autoScheme : controlSetting;
   const terrainBehind = useViewerStore((s) => s.terrainBehind);
   const gizmoOn = useViewerStore((s) => s.cropGizmoOn || s.tilesetGizmoOn);
   const ortho = useViewerStore((s) => s.ortho);
@@ -1662,6 +1659,28 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   const navSceneRef = useRef<THREE.Object3D | null>(null);
   navSceneRef.current = navScene;
   const { lastPivotRef, setControlsPivot, stopControlsMotion, animateCameraTo } = useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef });
+
+  // The controls scheme on screen (controlSchemes.tsx). The vertical is the ellipsoid normal on the globe, world +Y for a
+  // local tileset.
+  const pivotProbe = useMemo(() => new THREE.Vector3(), []);
+  const cartoProbe = useMemo(() => ({ lat: 0, lon: 0, height: 0 }), []);
+  const schemes = useControlSchemes({ controlsRef, lastPivotRef, space: {
+    far: 'globe',
+    offNadir: THREE.MathUtils.degToRad(2),
+    verticalAt: (p, out) => (p.length() > 6378137 * 0.5 ? WGS84_ELLIPSOID.getPositionToNormal(p, out) : out.set(0, 1, 0)),
+    heightAboveGround: () => {
+      if (camera.position.length() <= 6378137 * 0.5) return null;
+      WGS84_ELLIPSOID.getPositionToCartographic(camera.position, cartoProbe);
+      const ground = terrain === 'wgs84' ? 0 : (terrariumTiles as any)?.getPluginByName?.('TERRARIUM_MESH_PLUGIN')?.sampleCartographicElevation(cartoProbe.lat, cartoProbe.lon);
+      return cartoProbe.height - (ground ?? 0);
+    },
+    lookedAt: () => {
+      const raycaster = new THREE.Raycaster();
+      setRayFromCamera(raycaster, new THREE.Vector2(0, 0), camera);
+      return pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current)?.point ?? null;
+    },
+  } });
+  const { scheme: controlMode, autoSwitch } = schemes;
 
   // The controls pick with the viewer's rule (lib/picking): no hidden objects, wireframes, transparent
   // materials or back faces, and the data before the terrain. Re-run whenever a control scheme
@@ -1894,61 +1913,10 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     invalidate();
   }, [loadArgs, start, camera, setControlsPivot, invalidate]);
 
-  // Controls "Auto": Globe from far away (drag the planet), Orbit near the ground (turn around what is
-  // on screen). Two thresholds so a zoom hovering around one doesn't flip back and forth, measured from
-  // the ground where the terrain is known. Never mid-gesture or mid-flight: the switch waits for the
-  // pointer to be released and the wheel to settle, then happens on a frame queued for it.
-  const autoInput = useRef({ pressed: false, lastWheel: 0 });
-  useEffect(() => {
-    if (controlSetting !== 'auto') return;
-    const dom = gl.domElement, input = autoInput.current;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const later = () => { if (timer) clearTimeout(timer); timer = setTimeout(invalidate, AUTO_SETTLE_MS + 20); };
-    const down = () => { input.pressed = true; };
-    const up = () => { input.pressed = false; later(); };
-    const wheel = () => { input.lastWheel = performance.now(); later(); };
-    dom.addEventListener('pointerdown', down);
-    window.addEventListener('pointerup', up);
-    dom.addEventListener('wheel', wheel, { passive: true });
-    return () => { if (timer) clearTimeout(timer); dom.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up); dom.removeEventListener('wheel', wheel); };
-  }, [controlSetting, gl, invalidate]);
-  const autoSwitch = (geoCam: boolean) => {
-    const input = autoInput.current;
-    if (input.pressed || flight.active || performance.now() - input.lastWheel < AUTO_SETTLE_MS) return;
-    let height = 0;
-    if (geoCam) {
-      WGS84_ELLIPSOID.getPositionToCartographic(camera.position, cartoProbe);
-      const ground = terrain === 'wgs84' ? 0 : (terrariumTiles as any)?.getPluginByName?.('TERRARIUM_MESH_PLUGIN')?.sampleCartographicElevation(cartoProbe.lat, cartoProbe.lon);
-      height = cartoProbe.height - (ground ?? 0);
-    }
-    const next = !geoCam ? 'orbit' : height < AUTO_ORBIT_BELOW ? 'orbit' : height > AUTO_GLOBE_ABOVE ? 'globe' : autoScheme;
-    if (next === autoScheme) return;
-    if (next === 'orbit' && geoCam) {
-      // Orbit turns around its target and re-aims the camera at it, so the target goes under the
-      // centre of the screen. Near-nadir (how one arrives from space) its up vector is parallel to the
-      // view and the heading would be arbitrary: a tilt of 2° keeps the one on screen.
-      const raycaster = new THREE.Raycaster();
-      setRayFromCamera(raycaster, new THREE.Vector2(0, 0), camera);
-      const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current);
-      const view = camera.getWorldDirection(new THREE.Vector3());
-      const fallback = camera.position.clone().addScaledVector(view, Math.max(height, 10) * 2);
-      const target = hit && hit.point.distanceTo(camera.position) < Math.max(height, 10) * 20 ? hit.point.clone() : fallback;
-      const up = WGS84_ELLIPSOID.getPositionToNormal(target, new THREE.Vector3());
-      if (Math.abs(view.dot(up)) > Math.cos(THREE.MathUtils.degToRad(2))) {
-        const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-        camera.position.addScaledVector(screenUp, -0.035 * camera.position.distanceTo(target));
-      }
-      (lastPivotRef.current ??= new THREE.Vector3()).copy(target);
-    }
-    setAutoScheme(next);
-  };
-
   // Per frame: remember the current pivot, and keep the clip planes sane for orbit/env. GlobeControls
   // sets near/far itself (adjustCamera, from the horizon); OrbitControls and EnvironmentControls never
   // touch them, so they stayed at whatever frameToTileset chose for the first framing distance: zoom
   // from a city overview to a facade and the near plane (1 % of that first distance) eats the facade.
-  const pivotProbe = useMemo(() => new THREE.Vector3(), []);
-  const cartoProbe = useMemo(() => ({ lat: 0, lon: 0, height: 0 }), []);
   useFrame(() => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -1981,7 +1949,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     // vertical when near the surface and nudges it toward north only from far away (its
     // _alignCameraUp / _alignCameraUpToNorth); nothing here fights that.
     const geoCam = camera.position.length() > 6378137 * 0.5;
-    if (controlSetting === 'auto') autoSwitch(geoCam);
+    autoSwitch();
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
     const pivot = lastPivotRef.current ?? lastSphereCenterRef.current;
     // EnvironmentControls takes its "up" from `this.up`, set once; a camera that travelled far from
@@ -2042,124 +2010,6 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // globe/orbit/env, toggling debug tiles, changing basemap or LOD target) has nothing queued yet, so it'd
   // otherwise sit frozen until the next interaction.
   useEffect(() => { invalidate(); }, [controlMode, debugMode, basemap, terrainMode, errorTarget, invalidate]);
-  // Trackball and Fly keep the camera level, like Orbit: neither has an up vector of its own
-  // (Trackball rotates camera.up with every drag, Fly composes pitch and yaw in the camera's own frame),
-  // so the roll they accumulate is removed after each of their updates. The vertical is the ellipsoid
-  // normal (at the trackball target, at the fly camera) on the globe, world +Y otherwise. Trackball
-  // also stops 2° short of the zenith and nadir instead of rolling over the pole.
-  const levelTmp = useMemo(() => ({ up: new THREE.Vector3(), v: new THREE.Vector3(), h: new THREE.Vector3(), prevH: new THREE.Vector3(), hasPrev: false }), []);
-  const verticalAt = useCallback((p: THREE.Vector3, out: THREE.Vector3) =>
-    p.length() > 6378137 * 0.5 ? WGS84_ELLIPSOID.getPositionToNormal(p, out) : out.set(0, 1, 0), []);
-  const POLE_COS = Math.cos(THREE.MathUtils.degToRad(2));
-  const levelTrackball = useCallback(() => {
-    const c = controlsRef.current;
-    if (!c?.target) return;
-    const { up, v, h, prevH } = levelTmp;
-    verticalAt(c.target, up);
-    v.subVectors(camera.position, c.target);                     // eye, target → camera
-    const r = v.length();
-    if (r === 0) return;
-    const cos = v.dot(up) / r;
-    h.copy(v).addScaledVector(up, -v.dot(up));                  // horizontal part of the eye
-    const crossed = levelTmp.hasPrev && h.dot(prevH) < 0 && Math.abs(cos) > 0.5;   // went over a pole
-    if (Math.abs(cos) > POLE_COS || crossed || h.lengthSq() < 1e-12) {
-      if (!levelTmp.hasPrev) return;
-      const sgn = Math.sign(cos) || 1;
-      v.copy(up).multiplyScalar(sgn * POLE_COS).addScaledVector(prevH, Math.sqrt(1 - POLE_COS * POLE_COS)).multiplyScalar(r);
-      camera.position.copy(c.target).add(v);
-    } else { prevH.copy(h).normalize(); levelTmp.hasPrev = true; }
-    camera.up.copy(up);
-    camera.lookAt(c.target);
-  }, [camera, levelTmp, verticalAt, POLE_COS]);
-  const levelFly = useCallback(() => {
-    const { up, v, h } = levelTmp;
-    verticalAt(camera.position, up);
-    v.set(0, 0, -1).applyQuaternion(camera.quaternion);          // forward
-    const cos = v.dot(up);
-    if (Math.abs(cos) > 0.999) {                                 // straight up or down: heading from the camera's own up
-      h.set(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(-Math.sign(cos));
-      h.addScaledVector(up, -h.dot(up)).normalize();
-      v.copy(up).multiplyScalar(Math.sign(cos) * 0.999).addScaledVector(h, Math.sqrt(1 - 0.999 * 0.999));
-    }
-    camera.up.copy(up);
-    camera.lookAt(h.copy(camera.position).add(v));
-  }, [camera, levelTmp, verticalAt]);
-  useEffect(() => { levelTmp.hasPrev = false; }, [controlMode, levelTmp]);
-
-  // Trackball turns and zooms in its per-frame update only, and asks for no frame when the pointer or the wheel
-  // moves: with the demand frameloop it did not react at all. Once moving, its change events keep the frames coming.
-  useEffect(() => {
-    if (controlMode !== 'trackball') return;
-    const dom = gl.domElement;
-    const move = (e: PointerEvent) => { if (e.buttons) invalidate(); };
-    const kick = () => invalidate();
-    dom.addEventListener('pointerdown', kick);
-    window.addEventListener('pointermove', move);
-    dom.addEventListener('wheel', kick, { passive: true });
-    return () => { dom.removeEventListener('pointerdown', kick); window.removeEventListener('pointermove', move); dom.removeEventListener('wheel', kick); };
-  }, [controlMode, gl, invalidate]);
-
-  // Fly controls move the camera while a key is held, from their own per-frame update: with the
-  // demand frameloop no frame would come, so the loop runs continuously in fly mode only.
-  const setFrameloop = useThree((s) => s.setFrameloop);
-  useEffect(() => { setFrameloop(controlMode === 'fly' ? 'always' : 'demand'); return () => setFrameloop('demand'); }, [controlMode, setFrameloop]);
-
-  // Fly look. three's FlyControls maps the cursor's ABSOLUTE offset from the viewport centre to a rotation
-  // RATE: the view keeps turning as long as the cursor is off centre, and where a drag ends sets the heading
-  // ("the camera is attached to the mouse"). Mouse-look instead: its pointer handlers are swapped for ones that
-  // turn the camera by the cursor's movement since the last event, one pixel of drag for one pixel of view
-  // (yaw about the local vertical, pitch about the camera's right axis, short of the poles). The keyboard
-  // (W A S D, R F, arrows) still goes through FlyControls.update().
-  useEffect(() => {
-    const c = controlsRef.current;
-    if (controlMode !== 'fly' || !c || !('movementSpeed' in c) || !c.domElement) return;
-    const el: HTMLElement = c.domElement;
-    for (const [ev, h] of [['pointermove', c._onPointerMove], ['pointerdown', c._onPointerDown], ['pointerup', c._onPointerUp], ['pointercancel', c._onPointerCancel]] as const) if (h) el.removeEventListener(ev, h);
-    let dragging = false, lx = 0, ly = 0;
-    const up = new THREE.Vector3(), right = new THREE.Vector3(), fwd = new THREE.Vector3(), q = new THREE.Quaternion();
-    const down = (e: PointerEvent) => { if (e.button !== 0) return; dragging = true; lx = e.clientX; ly = e.clientY; el.setPointerCapture?.(e.pointerId); };
-    const stop = (e: PointerEvent) => { if (!dragging) return; dragging = false; if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId); };
-    const move = (e: PointerEvent) => {
-      if (!dragging) return;
-      const dx = e.clientX - lx, dy = e.clientY - ly;
-      lx = e.clientX; ly = e.clientY;
-      if (!dx && !dy) return;
-      const perPx = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov ?? fov) / Math.max(1, el.clientHeight);
-      verticalAt(camera.position, up);
-      camera.quaternion.premultiply(q.setFromAxisAngle(up, -dx * perPx));                 // drag right: look right
-      fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      right.crossVectors(fwd, up).normalize();
-      const cur = Math.asin(THREE.MathUtils.clamp(fwd.dot(up), -1, 1));
-      const lim = THREE.MathUtils.degToRad(89);
-      const want = THREE.MathUtils.clamp(cur - dy * perPx, -lim, lim);                     // drag up: look up
-      camera.quaternion.premultiply(q.setFromAxisAngle(right, want - cur));
-      levelFly();
-      invalidate();
-    };
-    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
-    // Keys by physical position (event.code), so W A S D is Z Q S D on an AZERTY keyboard; Q and E (A and E there)
-    // fly down and up like R and F, instead of FlyControls' roll, which levelFly undoes anyway. Registered after
-    // FlyControls' own window listeners, so this runs last and overrides its roll.
-    const vertical = (e: KeyboardEvent, on: number) => {
-      if (e.code !== 'KeyQ' && e.code !== 'KeyE') return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      const ms = c._moveState;
-      if (!ms) return;
-      if (e.code === 'KeyQ') ms.down = on; else ms.up = on;
-      ms.rollLeft = 0; ms.rollRight = 0;
-      c._updateMovementVector?.(); c._updateRotationVector?.();
-    };
-    const keyDown = (e: KeyboardEvent) => vertical(e, 1), keyUp = (e: KeyboardEvent) => vertical(e, 0);
-    window.addEventListener('keydown', keyDown); window.addEventListener('keyup', keyUp);
-    return () => {
-      el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp);
-    };
-  }, [controlMode, camera, fov, invalidate, levelFly, verticalAt]);
-  useEffect(() => { if (controlSetting === 'auto') invalidate(); }, [controlSetting, invalidate]);
-
 
   /**
    * Snap the loaded scene to the ground (the "Snap to ground" button, and the auto mode's re-snaps): ONE Z offset for
@@ -2827,21 +2677,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
           {controlMode === 'env' && <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} minDistance={minDist} cameraRadius={camRadius} adjustHeight={adjustHeight} enableDoubleTapZoom={false} />}
         </TilesRendererR3F>
       )}
-      {/* makeDefault registers this as R3F's `state.controls` — same thing GlobeControls/EnvironmentControls
-          already do unconditionally (see 3d-tiles-renderer's ControlsBaseComponent). drei's own
-          <TransformControls> (the crop/tileset gizmos below) listens for exactly that and auto-pauses
-          `state.controls.enabled` while a gizmo handle is being dragged, so they stop fighting over the
-          same pointer drag ("clicking the gizmo should pause the control") — no extra wiring needed once
-          every control scheme is registered the same way. */}
-      {/* MIDDLE off: the middle-drag zoom is ours (toward the clicked point, drag down = in); OrbitControls'
-          own dolly on the same button went the other way at the same time */}
-      {controlMode === 'orbit' && <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.3} mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: undefined, RIGHT: THREE.MOUSE.PAN }} />}
-      {/* Trackball: rotation about the target at trackball speed, kept level (levelTrackball); MIDDLE
-          off for the same reason as OrbitControls. Fly: WASD / R F and drag to look, kept level
-          (levelFly, so Q E roll does nothing), speed from the height above ground (useFrame above);
-          needs the frameloop running (effect above). */}
-      {controlMode === 'trackball' && <TrackballControls ref={controlsRef} makeDefault rotateSpeed={2.5} zoomSpeed={1.2} panSpeed={0.8} dynamicDampingFactor={0.15} onChange={levelTrackball} mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: undefined as any, RIGHT: THREE.MOUSE.PAN }} />}
-      {controlMode === 'fly' && <FlyControls ref={controlsRef} makeDefault dragToLook movementSpeed={100} rollSpeed={0.25} onChange={levelFly} />}
+      <GroundSchemes controlsRef={controlsRef} schemes={schemes} />
       </group>
       {terrainBehind && <primitive object={clearDepthHook} />}
       <CameraTransition
@@ -2898,8 +2734,8 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
 // Content tilesets are unrolled onto it tile by tile (lib/mapProjection.ts, after #1704); one with no place on Earth
 // stands as a block at the Local Frame. Content, markers, flights, double-click and middle-drag are the globe's own
 // code (useTilesContent, useSceneNavigation), and so are Cesium World Terrain and Google 3D (TerrainGlobe and
-// GoogleGlobe, `flat`). Not here: snap to ground (a mosaic's, done by the server, is), the crop and transform gizmos,
-// the control schemes; the side panel says so.
+// GoogleGlobe, `flat`). Not here: snap to ground (a mosaic's, done by the server, is), the crop and transform gizmos;
+// the side panel says so. The control schemes are the globe's (controlSchemes.tsx), with Environment in the place of Globe.
 
 // The flat map's terrain keeps a tile cache of its own, as the globe's does (GLOBE_LRU_CACHE): planar terrain tiles
 // hold their elevation grid and their imagery, about 4 MB each.
@@ -2973,7 +2809,47 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
   const sphereRef = useRef<THREE.Sphere | null>(null);            // the data's bounds on the map
   const lastSphereCenterRef = useRef<THREE.Vector3 | null>(null);
   const [small, setSmall] = useState(false);                      // under 20 m, as on the globe: see adjustHeight there
-  const { setControlsPivot, stopControlsMotion, animateCameraTo } = useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef, flat: true });
+  const { lastPivotRef, setControlsPivot, stopControlsMotion, animateCameraTo } = useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCenterRef, flat: true });
+
+  /** The point in the middle of the screen: the data or the ground, else the map's plane. */
+  const lookedAt = useCallback((cam: THREE.Camera = camera) => {
+    const raycaster = new THREE.Raycaster();
+    setRayFromCamera(raycaster, new THREE.Vector2(0, 0), cam);
+    return pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current)?.point ?? mapPoint(raycaster.ray);
+  }, [camera]);
+  /**
+   * Metres from the camera to the ground under it, the data aside. The map's z is metres times the Mercator scale of
+   * the place, and the terrain's heights carry it too. `rough`: the ground is only looked for where it can change what
+   * "Auto" does (from 3 km up, and under the highest summit plus 6 km).
+   */
+  const heightAboveGround = useCallback((rough = false) => {
+    const { x, y, z } = camera.position, k = mercScaleAt(y), span = orthoSpan(camera);
+    if (span !== null) {
+      // an orthographic camera zooms by its scale and stays where it is: the height a perspective one would have, seeing
+      // as much from the same angle
+      const slope = Math.max(-camera.getWorldDirection(probe).z, 0.05), at = mapPoint(new THREE.Ray(camera.position, probe));
+      return ((span / spanAt(1, store.getState().fov)) * slope) / mercScaleAt(at?.y ?? y);
+    }
+    const height = z / k, base = baseRef.current;
+    if (!base || Math.abs(x) > MERC_SIDE / 2 || Math.abs(y) > MERC_SIDE / 2 || (rough && height > 15000)) return height;
+    if (raster) {
+      const { lon, lat } = mercLonLat(x, y);
+      return height - ((base as any).getPluginByName('TERRARIUM_MESH_PLUGIN')?.sampleCartographicElevation(lat, lon) ?? 0) * MERC_SIDE;
+    }
+    if (!solid) return height;
+    const down = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, 0, -1));
+    const hit = pickPoint(down, null, base.group);
+    return hit ? hit.distance / k : height;
+  }, [camera, probe, raster, solid, store]);
+  const schemes = useControlSchemes({ controlsRef, lastPivotRef, space: {
+    far: 'env',
+    offNadir: MAP_OFF_NADIR,
+    verticalAt: (_, out) => out.copy(MAP_UP),
+    heightAboveGround: () => heightAboveGround(true),
+    lookedAt: () => lookedAt(),
+    unitsPerMetre: () => mercScaleAt(camera.position.y),
+  } });
+  const { scheme, autoSwitch } = schemes;
   const content = useTilesContent({ loadArgs, tilesRef, pickScene, flat: true });
   const { markers, setMarkers } = content;
   const clearDepthHook = useMemo(makeClearDepthHook, []);
@@ -3005,6 +2881,14 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
 
   const setSolid = useCallback((t: any) => { baseRef.current = t; }, []);
 
+  /** How near the ground and the point the map scheme goes, from the size of the data. (Orbit and the others have no such limit.) */
+  const fitApproach = useCallback(() => {
+    const c = controlsRef.current, r = sphereRef.current?.radius ?? Infinity;
+    if (!c?.isEnvironmentControls) return;
+    c.minDistance = THREE.MathUtils.clamp(r / 20, 0.005, 0.2);
+    c.cameraRadius = THREE.MathUtils.clamp(r / 4, 0.01, 2);       // kept above the terrain, as on the globe
+  }, []);
+
   /** Put the data on the map: each tile is there already (MapProjectionPlugin), a local scene goes to the Local Frame. */
   const place = useCallback(() => {
     const tiles = tilesRef.current;
@@ -3030,11 +2914,10 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     sphereRef.current = sphere.applyMatrix4(group.matrixWorld);
     lastSphereCenterRef.current = sphere.center.clone();
     setSmall(sphere.radius < 20);
-    const c = controlsRef.current;
-    if (c) { c.minDistance = THREE.MathUtils.clamp(sphere.radius / 20, 0.005, 0.2); c.cameraRadius = THREE.MathUtils.clamp(sphere.radius / 4, 0.01, 2); }
+    fitApproach();
     setPickScene(group);
     invalidate();
-  }, [invalidate, store]);
+  }, [fitApproach, invalidate, store]);
 
   /** The whole map from above, north up. */
   const wholeMap = useCallback((cam: THREE.Camera) => {
@@ -3083,17 +2966,43 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     setControlsPivot(sphereRef.current!.center, true);
   }, [camera, place, probe, raster, solid, setControlsPivot, store]);
 
-  useEffect(() => {
+  /** The map scheme tilts no closer than 9° to the horizon: a shallower view (Orbit allows them) keeps its own tilt. */
+  const keepTilt = useCallback((c: any, cam: THREE.Camera) => {
+    const tilt = Math.acos(THREE.MathUtils.clamp(-cam.getWorldDirection(probe).z, -1, 1));
+    c.maxAltitude = THREE.MathUtils.clamp(tilt + 1e-3, 0.45 * Math.PI, Math.PI / 2);
+  }, [probe]);
+
+  // Controls that just mounted (another scheme, the other camera) take over the view as it is. OrbitControls aims the
+  // camera at the origin as soon as it is made, so the view is noted here, before the controls render, and put back.
+  const viewRef = useRef<{ scheme: string; camera: THREE.Camera; position: THREE.Vector3; quaternion: THREE.Quaternion; taken?: boolean } | null>(null);
+  const formerRef = useRef(scheme);
+  if (viewRef.current?.scheme !== scheme || viewRef.current.camera !== camera) {
+    formerRef.current = viewRef.current?.scheme as typeof scheme ?? scheme;
+    viewRef.current = { scheme, camera, position: camera.position.clone(), quaternion: camera.quaternion.clone() };
+  }
+  const takeOver = useCallback(() => {
     const c = controlsRef.current;
     if (!c) return;
-    // the map's up is +Z everywhere: no globe, so the environment controls with a fixed up and a ground plane
-    c.up.set(0, 0, 1);
-    c.fallbackPlane?.normal.set(0, 0, 1);
-    c.cameraRadius = 2;                                            // kept above the terrain, as on the globe
-    c.minDistance = 0.2;
-    c.maxDistance = 2 * MERC_SIDE;                                // zooming out stops with the map still in view
-    c.minZoom = 1 / MERC_SIDE;
-    camera.up.set(0, 0, 1);
+    camera.up.copy(MAP_UP);                                       // the map's up is +Z everywhere
+    // zooming out stops with the map still in view (an orthographic Trackball compares its zoom with maxDistance squared)
+    if ('maxDistance' in c) c.maxDistance = 'dynamicDampingFactor' in c && (camera as any).isOrthographicCamera ? Math.sqrt(1 / MERC_SIDE) : 2 * MERC_SIDE;
+    if ('minZoom' in c) c.minZoom = 1 / MERC_SIDE;
+    if (c.isEnvironmentControls) { c.up.copy(MAP_UP); c.fallbackPlane?.normal.copy(MAP_UP); }   // no globe: a fixed up and a ground plane
+    const view = viewRef.current!, switched = formerRef.current !== scheme, fresh = !view.taken;
+    view.taken = true;
+    if (fresh && viewSetRef.current && !startRef.current && (switched || c.target)) {
+      camera.position.copy(view.position);
+      camera.quaternion.copy(view.quaternion);
+      camera.updateMatrixWorld();
+      // Orbit and Trackball aim at their target: the point in the middle of the screen, or the view would turn
+      const ahead = camera.getWorldDirection(new THREE.Vector3());
+      const pivot = (!switched && lastPivotRef.current) || lookedAt() || camera.position.clone().addScaledVector(ahead, Math.max(Math.abs(heightAboveGround()), 10) * 2 * mercScaleAt(camera.position.y));
+      setControlsPivot(pivot, true);
+    }
+    invalidate();
+    if (!c.isEnvironmentControls) return;
+    fitApproach();
+    if (fresh && switched) keepTilt(c, camera);
     installFilteredRaycast(c, () => tilesRef.current?.group ?? null, () => navSceneRef.current);   // the globe's picking rule
     installRelativeZoomLimits(c);
     // The controls keep the camera above what is under it. Not above a coarse tile that stands in for the ground until
@@ -3113,8 +3022,10 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
         return hit;
       };
     }
-    invalidate();
-  }, [camera, invalidate, navScene]);
+  }, [camera, fitApproach, heightAboveGround, invalidate, keepTilt, lastPivotRef, lookedAt, scheme, setControlsPivot]);
+  // Orbit, Trackball and Fly are there at once; the environment controls hand themselves over in a later effect
+  useLayoutEffect(takeOver, [takeOver, navScene]);
+  useEffect(() => { if (controlsRef.current?.isEnvironmentControls) takeOver(); }, [takeOver, navScene]);
 
   useEffect(() => {
     if ('fov' in camera) { (camera as THREE.PerspectiveCamera).fov = fov; (camera as THREE.PerspectiveCamera).updateProjectionMatrix(); }
@@ -3130,10 +3041,17 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     viewSetRef.current = true;
     if (!s) { wholeMap(cam); return; }
     setControlsPivot(applyOnMap(s.view, cam), true);
-    // the controls tilt no closer than 9° to the horizon: a shallower view (Orbit allows them) keeps its own tilt
-    const tilt = Math.acos(THREE.MathUtils.clamp(-cam.getWorldDirection(probe).z, -1, 1));
-    controlsRef.current.maxAltitude = THREE.MathUtils.clamp(tilt + 1e-3, 0.45 * Math.PI, Math.PI / 2);
+    if (controlsRef.current.isEnvironmentControls) keepTilt(controlsRef.current, cam);
   }, -2);
+
+  useFrame(() => {
+    const c = controlsRef.current;
+    if (!c || !viewSetRef.current || startRef.current) return;
+    if (c.target) (lastPivotRef.current ??= new THREE.Vector3()).copy(c.target);
+    // Fly: half the height above the ground in a second, as on the globe
+    else if ('movementSpeed' in c) c.movementSpeed = Math.max(heightAboveGround(), 2) * 0.5 * mercScaleAt(camera.position.y);
+    autoSwitch();
+  });
 
   // Clip planes. EnvironmentControls never sets them (GlobeControls does, from the globe's horizon), so the flat map
   // drew with whatever the globe had left on the camera: after a zoomed-out globe, a near plane 14,000 km away and an
@@ -3142,11 +3060,13 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
   // so that range costs no precision); for an orthographic camera see lib/orthoClip.ts.
   const fitClip = useCallback((cam: THREE.Camera) => {
     if ((cam as THREE.OrthographicCamera).isOrthographicCamera) {
-      fitOrthoClip(cam as THREE.OrthographicCamera, { map: { side: MERC_SIDE } }, sphereRef.current, null);
+      fitOrthoClip(cam as THREE.OrthographicCamera, { map: { side: MERC_SIDE } }, sphereRef.current, controlsRef.current?.target ?? null);
       return;
     }
     const p = cam as THREE.PerspectiveCamera;
-    const pivot = controlsRef.current?.getPivotPoint?.(probe) ? probe.distanceTo(p.position) : Infinity;
+    const c = controlsRef.current;
+    const at: THREE.Vector3 | null = c?.target ?? (c?.getPivotPoint ? c.getPivotPoint(probe) : lastSphereCenterRef.current);
+    const pivot = at ? at.distanceTo(p.position) : Infinity;
     const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, CLOSEST / 10, 1000);
     const s = sphereRef.current;
     const far = 1.01 * Math.max(Math.hypot(Math.abs(p.position.x) + MERC_SIDE / 2, Math.abs(p.position.y) + MERC_SIDE / 2, p.position.z),
@@ -3312,16 +3232,15 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
         )}
       </group>
       {terrainBehind && <primitive object={clearDepthHook} />}
-      <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!(raster || solid) && !small} enableDoubleTapZoom={false} />
+      {scheme === 'env' && <EnvironmentControls ref={controlsRef} scene={navScene ?? undefined} enableDamping dampingFactor={0.05} adjustHeight={!!(raster || solid) && !small} enableDoubleTapZoom={false} />}
+      <GroundSchemes controlsRef={controlsRef} schemes={schemes} />
       <CameraTransition
         mode={ortho ? 'orthographic' : 'perspective'}
         onBeforeToggle={(manager: any) => {
           // the scale to keep is the one at the point in the middle of the screen
-          const raycaster = new THREE.Raycaster();
-          setRayFromCamera(raycaster, new THREE.Vector2(0, 0), manager.camera);
-          const hit = pickPoint(raycaster, tilesRef.current?.group ?? null, navScene)?.point ?? mapPoint(raycaster.ray);
-          if (hit) manager.fixedPoint.copy(hit);
-          else manager.fixedPoint.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, Math.max(Math.abs(raycaster.ray.origin.z), 100));
+          const cam: THREE.Camera = manager.camera, at = controlsRef.current?.target ?? lookedAt(cam);
+          if (at) manager.fixedPoint.copy(at);
+          else manager.fixedPoint.copy(cam.position).addScaledVector(cam.getWorldDirection(new THREE.Vector3()), Math.max(Math.abs(cam.position.z), 100));
           manager.syncCameras();
           fitClip(manager.perspectiveCamera);
           fitClip(manager.orthographicCamera);
