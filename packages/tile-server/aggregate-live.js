@@ -70,7 +70,13 @@ const CACHE_DIR = process.env.AGGREGATE_CACHE_DIR || fileURLToPath(new URL('../.
  * still served when it comes from disk — stale-while-revalidate: the builder runs in the background
  * and replaces it, so the mosaic is instant and a day old at worst, never blocked. Failures are never
  * persisted. Writes are debounced; a corrupt or missing file is an empty cache.
+ *
+ * Entries measured on a point cloud this server places itself carry PLACEMENT_VERSION, and one of another version is
+ * dropped when the file is read: bump it when the same source lands somewhere else. The other entries (a tileset read
+ * as it is published) are kept, so a mosaic of hundreds of them is not read again.
  */
+const PLACEMENT_VERSION = 2;   // 2: heights in the vertical unit the source advertises; a COPC's geoid correction
+const isPlacedHere = (key) => /[?&]format=(copc|ept|potree|vpc)\b/.test(key);
 function ttlCache(builder, { persist = null, normalize = null } = {}) {
   const cache = new Map();                       // key → { at, ttl, value | error, fromDisk? }
   const file = persist ? path.join(CACHE_DIR, persist) : null;
@@ -79,7 +85,7 @@ function ttlCache(builder, { persist = null, normalize = null } = {}) {
     if (loaded) return; loaded = true;
     try {
       const entries = JSON.parse(await readFile(file, 'utf8'));
-      for (const [k, e] of Object.entries(entries)) { const key = normalize ? normalize(k) : k; if (e && e.value !== undefined && !cache.has(key)) cache.set(key, { at: e.at, ttl: e.ttl, value: e.value, fromDisk: true }); }
+      for (const [k, e] of Object.entries(entries)) { const key = normalize ? normalize(k) : k; if (e && e.value !== undefined && !(isPlacedHere(key) && e.placement !== PLACEMENT_VERSION) && !cache.has(key)) cache.set(key, { at: e.at, ttl: e.ttl, value: e.value, fromDisk: true }); }
       console.log(`[aggregate] ${persist}: ${Object.keys(entries).length} entries from disk`);
     } catch { /* no cache yet */ }
   };
@@ -88,7 +94,7 @@ function ttlCache(builder, { persist = null, normalize = null } = {}) {
     saveTimer = setTimeout(async () => {
       saveTimer = null;
       const entries = {};
-      for (const [key, e] of cache) if (e.value !== undefined && !e.error) entries[key] = { at: e.at, ttl: e.ttl, value: e.value };
+      for (const [key, e] of cache) if (e.value !== undefined && !e.error) entries[key] = { at: e.at, ttl: e.ttl, value: e.value, ...(isPlacedHere(key) ? { placement: PLACEMENT_VERSION } : {}) };
       try { await mkdir(CACHE_DIR, { recursive: true }); await writeFile(file, JSON.stringify(entries)); }
       catch (err) { console.warn(`[aggregate] could not write ${file}: ${err.message}`); }
     }, 2000);

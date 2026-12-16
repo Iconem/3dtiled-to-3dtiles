@@ -36,6 +36,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { localSourcesAllowed } from '../core/source-fetch.js';
 import { fetchSource, fetchSourceRange, crsToEcef, epsgOfCrs, ensureCrs, llhToEcef, densityError, DENSITY_K } from '../core/index.js';
+import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 import { isGridVpc, parseGridVpc } from './vpc-grid.js';
 import { sourceName } from './tileset-name.js';
 
@@ -100,11 +101,15 @@ const overviewAssets = (assets) => Object.entries(assets && typeof assets === 'o
 // ── bounds ───────────────────────────────────────────────────────────────────────────────────────
 
 const projectors = new Map();                      // CRS text → (x, y, z) → ECEF, or null when proj4 cannot read it
-function projectorFor(crs) {
-  const key = typeof crs === 'string' ? crs : JSON.stringify(crs);
+/**
+ * Heights as the COPC stream of the same file places them: in the vertical unit `crs` advertises, plus the geoid height
+ * when they are above sea level. `metres`: the box has no heights of its own and they came from the WGS 84 one.
+ */
+function projectorFor(crs, metres = false) {
+  const key = (metres ? 'm|' : '') + (typeof crs === 'string' ? crs : JSON.stringify(crs));
   if (!projectors.has(key)) {
     if (projectors.size > 256) projectors.clear();
-    projectors.set(key, crsToEcef(crs));
+    projectors.set(key, crsToEcef(crs, metres ? { zUnit: 1 } : { undulation: wktHeightsAreGravity(crs) ? geoidHeight : undefined }));
   }
   return projectors.get(key);
 }
@@ -188,7 +193,7 @@ export function boxBounds(box, toEcef) {
   const at = (i, j, k, n) => toEcef(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n, k ? z1 : z0);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const o = at(0, 0, 0, 1);
-  const sides = [dist(o, at(1, 0, 0, 1)), dist(o, at(0, 1, 0, 1)), z1 - z0];
+  const sides = [dist(o, at(1, 0, 0, 1)), dist(o, at(0, 1, 0, 1)), (z1 - z0) * (toEcef.zUnit ?? 1)];
   const side = Math.max(...sides);
   if (!Number.isFinite(side)) return null;
   const n = Math.max(sides[0], sides[1]) > CURVED_MIN_EXTENT ? 4 : 1;
@@ -218,7 +223,7 @@ export function itemBounds(feature) {
   const native = box3(p['proj:bbox'], stac ? [stac[2], stac[5]] : null);
   if (native) {
     for (const crs of crsCandidates(p)) {
-      const toEcef = projectorFor(crs);
+      const toEcef = projectorFor(crs, p['proj:bbox'].length === 4);
       const b = toEcef && boxBounds(native, toEcef);
       if (b && Math.hypot(b.sphere[0], b.sphere[1], b.sphere[2]) > 1e6) return { ...b, from: 'proj:bbox' };
     }

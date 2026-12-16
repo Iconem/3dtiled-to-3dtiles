@@ -14,6 +14,7 @@ import { placementMatrix } from './placement.js';
 // The EPSG table and crsDefinition live in epsg.js (no imports: the desktop view and the tilers read them too).
 import { crsDefinition } from './epsg.js';
 export { crsDefinition };
+import { verticalUnitOf } from './vertical.js';
 
 /** Column-major ENU→ECEF placement matrix (columns East, North, Up, origin). */
 export const enuMatrix = (lon, lat, cx, cy, cz) => {
@@ -23,12 +24,12 @@ export const enuMatrix = (lon, lat, cx, cy, cz) => {
 
 // proj4 cannot parse a COMPD_CS[...] (compound horizontal+vertical CRS — common in ContextCapture/3MX
 // WKT, e.g. "RGF93 / Lambert-93 + NGF-IGN69 height"). Unwrap it to the inner horizontal PROJCS/GEOGCS
-// (the vertical component is just height, already carried by origin[2]).
+// (the vertical component is the height: its unit is read by verticalUnitOf, its datum by wktHeightsAreGravity, vertical.js).
 // The same for WKT2's COMPOUNDCRS[…, PROJCRS|GEOGCRS|GEODCRS[…], VERTCRS[…]] (what PDAL writes into a
 // VPC's proj:wkt2 for AHN: "Amersfoort / RD New + NAP height") and for a PROJJSON CompoundCRS object.
 export function unwrapCompoundWkt(crs) {
   if (crs && typeof crs === 'object' && Array.isArray(crs.components) && crs.components.length) return crs.components[0];
-  if (typeof crs !== 'string' || !/^\s*(COMPD_CS|COMPOUNDCRS)/i.test(crs)) return crs;
+  if (typeof crs !== 'string' || !/^\s*(COMPD_CS|COMPOUNDCRS)|\],\s*VERTCS\s*\[/i.test(crs)) return crs;   // Esri's WKT is not compound: PROJCS[…],VERTCS[…]
   const first = (...res) => { for (const re of res) { const i = crs.search(re); if (i >= 0) return i; } return -1; };
   const start = first(/PROJCS\[/i, /PROJCRS\[/i, /GEOGCS\[/i, /GEOGCRS\[/i, /GEODCRS\[/i, /GEOGRAPHICCRS\[/i);
   if (start < 0) return crs;
@@ -139,9 +140,15 @@ export function stampGeoreference(ts, sp, placed) {
  *
  * `undulation(lon, lat)`, when given, is added to every height: the geoid height for a source whose heights are
  * above sea level (core/geoid.js; Node only, so it comes in as an option and this module stays browser-safe).
+ *
+ * `zUnit` is the metres one unit of z covers: by default what `crs` itself advertises (verticalUnitOf), else 1. It
+ * scales the z column, as the horizontal unit is in the x and y columns, so everything in the local frame (points,
+ * octree cubes, tile boxes, point spacing) stays in the source's own units and only the root transform knows them.
  */
-export function georefFromCrs(origin, crs, tag = 'geo', { undulation } = {}) {
+export function georefFromCrs(origin, crs, tag = 'geo', { undulation, zUnit } = {}) {
   if (!crs) return null;
+  const u = zUnit ?? verticalUnitOf(crs) ?? 1;
+  if (u !== 1) origin = [origin[0], origin[1], origin[2] * u];
   crs = unwrapCompoundWkt(crsDefinition(crs));
   try {
     const P = proj4(crs, 'WGS84');
@@ -149,6 +156,7 @@ export function georefFromCrs(origin, crs, tag = 'geo', { undulation } = {}) {
     const z = (h ?? origin[2]) + (undulation ? undulation(lon, lat) : 0);
     const e = llhToEcef(lon, lat, z);
     const enu = enuMatrix(lon, lat, e[0], e[1], e[2]);
+    if (u !== 1) for (const k of [8, 9, 10]) enu[k] *= u;
     if (Math.abs(origin[0]) <= 360 && Math.abs(origin[1]) <= 90) return enu;     // geographic source CRS
     const D = 50;
     const at = (dx, dy) => { const [lo, la] = P.forward([origin[0] + dx, origin[1] + dy, z]); return llhToEcef(lo, la, z); };
@@ -162,14 +170,18 @@ export function georefFromCrs(origin, crs, tag = 'geo', { undulation } = {}) {
 /**
  * A CRS (`EPSG:<n>`, WKT1/WKT2, a proj string, a PROJJSON object) → `(x, y, z) → ECEF [X, Y, Z]`, with
  * the same definitions and the same proj4 as georefFromCrs, so a box placed from metadata (a VPC item's
- * `proj:bbox`) lands where the file's own root transform puts its points. Heights are taken as
- * ellipsoidal, as everywhere here. Null when proj4 cannot read the CRS.
+ * `proj:bbox`) lands where the file's own root transform puts its points. Heights are in `zUnit` (by default the unit
+ * the CRS advertises, else metres: also on the function returned, as `zUnit`) and taken as ellipsoidal unless
+ * `undulation` is given, as in georefFromCrs. Null when proj4 cannot read the CRS.
  */
-export function crsToEcef(crs) {
+export function crsToEcef(crs, { undulation, zUnit } = {}) {
   if (!crs) return null;
+  const u = zUnit ?? verticalUnitOf(crs) ?? 1;
   try {
     const P = proj4(unwrapCompoundWkt(crsDefinition(crs)), 'WGS84');
-    return (x, y, z = 0) => { const [lon, lat] = P.forward([x, y]); return llhToEcef(lon, lat, z); };
+    const toEcef = (x, y, z = 0) => { const [lon, lat] = P.forward([x, y]); return llhToEcef(lon, lat, undulation ? z * u + undulation(lon, lat) : z * u); };
+    toEcef.zUnit = u;
+    return toEcef;
   } catch { return null; }
 }
 
@@ -218,20 +230,22 @@ export function mat4Invert(m) {
  * function writing the exact local coordinates of a source point — projected → lon/lat → ECEF, then
  * into `transform`'s own frame, so the root transform and every nearby point stay as they were —
  * or null for a geographic/unknown CRS. The caller pays one proj4 inverse per point.
- * `undulation(lon, lat)`, when given, is added to every height (as in georefFromCrs).
+ * `undulation(lon, lat)`, when given, is added to every height, and `zUnit` is the unit of z (both as in
+ * georefFromCrs, which must have been given the same). The function returned carries it, as `zUnit`.
  */
-export function curvedLocalizer(origin, crs, transform, tag = 'geo', { undulation } = {}) {
+export function curvedLocalizer(origin, crs, transform, tag = 'geo', { undulation, zUnit } = {}) {
   if (!crs || !transform || Math.abs(origin[0]) <= 360 && Math.abs(origin[1]) <= 90) return null;
   const inv = mat4Invert(transform);
   if (!inv) return null;
+  const u = zUnit ?? verticalUnitOf(crs) ?? 1;
   try {
     const P = proj4(unwrapCompoundWkt(crsDefinition(crs)), 'WGS84');
     const probe = P.forward([origin[0], origin[1]]);
     if (!probe.every(Number.isFinite)) return null;
     const [ox, oy, oz] = origin;
-    return (x, y, z, out, o = 0) => {
+    const toLocal = (x, y, z, out, o = 0) => {
       const [lon, lat] = P.forward([x, y]);
-      const [ex, ey, ez] = llhToEcef(lon, lat, undulation ? z + undulation(lon, lat) : z);
+      const [ex, ey, ez] = llhToEcef(lon, lat, undulation ? z * u + undulation(lon, lat) : z * u);
       const lx = inv[0]*ex + inv[4]*ey + inv[8]*ez  + inv[12];
       const ly = inv[1]*ex + inv[5]*ey + inv[9]*ez  + inv[13];
       const lz = inv[2]*ex + inv[6]*ey + inv[10]*ez + inv[14];
@@ -240,6 +254,8 @@ export function curvedLocalizer(origin, crs, transform, tag = 'geo', { undulatio
       if (Number.isFinite(lx) && Number.isFinite(ly) && Number.isFinite(lz)) { out[o] = lx; out[o+1] = ly; out[o+2] = lz; }
       else { out[o] = x - ox; out[o+1] = y - oy; out[o+2] = z - oz; }
     };
+    toLocal.zUnit = u;
+    return toLocal;
   } catch (e) { console.warn(`[${tag}] curved placement unavailable:`, e.message); return null; }
 }
 

@@ -164,13 +164,14 @@ function makeItem(url, { min, max, pointCount, wkt, created, estimated = null })
   if (!toEcef) throw new Error(`no CRS in the file: pass --crs EPSG:<n>`);
   const ll = (x, y, z) => { const [lon, lat] = ecefToLlh(...toEcef(x, y, z)); return [round(lon, 8), round(lat, 8)]; };
   const ring = [ll(min[0], min[1], min[2]), ll(max[0], min[1], min[2]), ll(max[0], max[1], min[2]), ll(min[0], max[1], min[2])];
+  const zm = (z) => round(z * toEcef.zUnit, 2);                       // the WGS 84 bbox is in metres, proj:bbox in the file's units
   const lons = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
   return {
     type: 'Feature', stac_version: '1.0.0',
     stac_extensions: ['https://stac-extensions.github.io/pointcloud/v1.0.0/schema.json', 'https://stac-extensions.github.io/projection/v1.1.0/schema.json'],
     id: decodeURIComponent(url.split('?')[0].split('/').pop()).replace(/\.copc\.laz$/i, ''),
     geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
-    bbox: [Math.min(...lons), Math.min(...lats), round(min[2], 2), Math.max(...lons), Math.max(...lats), round(max[2], 2)],
+    bbox: [Math.min(...lons), Math.min(...lats), zm(min[2]), Math.max(...lons), Math.max(...lats), zm(max[2])],
     properties: {
       datetime: (created ?? new Date()).toISOString(),                 // the LAS header's file creation day, as PDAL does
       'pc:count': pointCount, 'pc:type': 'lidar', 'pc:encoding': 'application/vnd.laszip+copc',

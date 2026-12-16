@@ -479,5 +479,7 @@ manifest with baked bounds, to edit, to keep as a named set, or to `POST /aggreg
   one, or serve the VPC (`3dtiled serve <url>.vpc`).
 - **`&attributes=`, `&colors=`, `&transform=`, `&tiling=`** are not passed on to the COPC leaves.
 - **Tiled overviews, `pc:statistics`, `proj:geometry`**: read by nothing here.
-- **Vertical datums**: a COPC leaf whose WKT has a vertical part in heights above sea level gets the EGM96 geoid height
-  added (see *Heights above sea level* in the supported formats). The VPC's own `proj:wkt2` is not read for this.
+- **Vertical datums and units**: a COPC leaf whose WKT has a vertical part is placed in the unit it states, with the EGM96
+  geoid height added when its heights are above sea level (see *Heights above sea level* and *Heights in feet* in the
+  supported formats). An item's box is read the same way from its `proj:wkt2` or `proj:projjson`. A file that has no CRS of
+  its own takes only the item's EPSG code: its heights are then metres above the ellipsoid, whatever the item states.

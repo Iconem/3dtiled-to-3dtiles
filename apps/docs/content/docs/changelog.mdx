@@ -8,6 +8,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (point clouds: heights in feet, and a COPC's heights above sea level)
+- **A vertical unit the source states is used.** Autzen Stadium (heights in US survey feet, NAVD88) was drawn 3.28 times
+  too tall: the COPC reader cut the vertical part off the CRS before anything read it. Its ground now sits 106.4 m above
+  the ellipsoid, 0.25 m from the terrain tiles; it was at 422.9 m. This holds for COPC, EPT, Potree, VPC boxes and the
+  offline converters, from WKT1, WKT2, Esri WKT, PROJJSON, proj strings and EPT vertical codes.
+- **Nothing is guessed**: a source that states no vertical unit keeps its heights in metres, also when its horizontal unit
+  is the foot (`packages/core/vertical.js`, and *Heights in feet* in the supported formats).
+- **COPC files that state heights above sea level in a WKT1 get the geoid correction**, as EPT and Potree did: 22 m down in
+  Oregon, 45 to 50 m up in France and Germany. The same cut had dropped it. Prebuilt COPC and Potree tilesets and VPC
+  boxes now get it too, and a vertical datum marked ellipsoidal (WKT1 type 2002) does not.
+- Tiles do not change, except curved ones: the root transform carries the unit. Kept conversions and kept mosaic bounds of
+  point clouds are rebuilt. None of the 615 point clouds of the shipped sets that could be read is affected.
+
 ### Docs — 2026-12-16 (desktop app page: features first, all the screens, download buttons)
 - **[The desktop app's page](/docs/guide/desktop-app) starts with what the app does**: the five tabs, then installing,
   updates, the previews, and the rest. The developer part has its own page,

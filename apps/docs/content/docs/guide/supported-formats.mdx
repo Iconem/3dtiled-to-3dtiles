@@ -404,3 +404,21 @@ The grid is NGA's EGM96 at 15′, public domain, stored as `packages/core/data/e
 `packages/core/geoid.js`. A national datum differs from EGM96 by up to a metre or two (under 1 m for DHHN2016 in
 Germany): far closer than no correction, but not a survey-grade transformation. Not covered yet: 3MX, OSGB and
 Nexus sources, a `&crs=` override (it says nothing about heights), and the browser-only Potree lab.
+
+**Heights in feet.** A vertical unit the source states is used, and none is guessed. It is read from the vertical part of
+its CRS: `VERT_CS[…, UNIT["US survey foot",0.3048…]]` in a WKT1, `VERTCRS[…, LENGTHUNIT[…]]` in a WKT2, Esri's `VERTCS[…]`,
+PROJJSON, `+vunits=` or `+vto_meter=` in a proj string, and an EPT's `srs.vertical` code (EPSG:6360 is NAVD88 in US survey
+feet). This holds for COPC, EPT, Potree, the boxes of a VPC, the offline converters, and any other source placed from a
+WKT with a vertical part (3MX, OSGB).
+
+- **No vertical unit stated: heights are metres**, also when the horizontal unit is the foot. Such a file's heights are
+  often in feet too, and the cloud is then drawn 3.28 times too tall; some are in metres, and nothing in the file tells
+  which. The fix is in the file: give it a compound CRS (`pdal translate in.laz out.copc.laz --writers.copc.a_srs="EPSG:2992+6360"`).
+- Tiles, tile boxes and the octree stay in the source's own units: the root transform carries the vertical unit in its z
+  column, as it carries the horizontal one in x and y. A crop to LAS, COPC or glTF goes through that transform, so it is in
+  metres. With `&placement=none` there is no root transform and coordinates are the file's own, feet included.
+- I3S layers are read in metres whatever they state. Of the 16 layers in the shipped sets that state feet, 8 can be told
+  from the ground under them: 7 hold metres, 1 holds feet (the I 64 Poplar Street bridge in East Saint Louis, EPSG:8228).
+- LAS files whose CRS is only in GeoTIFF keys have no CRS here, so no vertical unit either.
+
+The rule is in `packages/core/vertical.js`.
