@@ -316,9 +316,15 @@ importers:
       ktx2-encoder:
         specifier: ^0.5.3
         version: 0.5.3
+      meshoptimizer:
+        specifier: ^1.1.1
+        version: 1.1.1
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      proj4:
+        specifier: ^2.11.0
+        version: 2.20.9
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -422,12 +428,18 @@ importers:
       '@playcanvas/splat-transform':
         specifier: ^3.11.1
         version: 3.11.1(patch_hash=4d2eac7afddeb3fb292e3f546cf1f98dc60b2fd21ed81fc4e4114a4ce1cc0a78)(playcanvas@2.19.7)
+      better-sqlite3:
+        specifier: ^13.0.3
+        version: 13.0.3
       copc:
         specifier: ^0.0.8
         version: 0.0.8
       earcut:
         specifier: ^3.0.2
         version: 3.0.2
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       i3s-to-3dtiles:
         specifier: workspace:*
         version: link:../i3s-to-3dtiles
@@ -446,6 +458,9 @@ importers:
       proj4:
         specifier: ^2.11.0
         version: 2.20.9
+      sql.js:
+        specifier: ^1.14.1
+        version: 1.14.1
 
   packages/tilers:
     dependencies:

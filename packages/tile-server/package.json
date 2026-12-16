@@ -18,13 +18,16 @@
     "@loaders.gl/zip": "^4.4.3",
     "@mapbox/vector-tile": "^2.0.5",
     "@playcanvas/splat-transform": "^3.11.1",
+    "better-sqlite3": "^13.0.3",
     "copc": "^0.0.8",
     "earcut": "^3.0.2",
+    "fflate": "^0.8.3",
     "i3s-to-3dtiles": "workspace:*",
     "implicit-to-explicit": "workspace:*",
     "meshoptimizer": "^1.1.1",
     "pbf": "^4.0.2",
     "pmtiles": "^4.4.1",
-    "proj4": "^2.11.0"
+    "proj4": "^2.11.0",
+    "sql.js": "^1.14.1"
   }
 }

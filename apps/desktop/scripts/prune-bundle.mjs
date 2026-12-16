@@ -121,7 +121,7 @@ export function dead(modules, { platform = process.platform, arch = process.arch
     just('playcanvas', ['@playcanvas/splat-transform'], [], ['build/playcanvas'], 'other builds of PlayCanvas');
   }
 
-  just('sql.js', ['3dtiles-convert'], ['sql.js'], ['dist/sql-wasm.js', 'dist/sql-wasm.wasm'], 'other builds of SQLite for WebAssembly');
+  just('sql.js', ['3dtiles-convert', 'tile-server'], ['sql.js'], ['dist/sql-wasm.js', 'dist/sql-wasm.wasm'], 'other builds of SQLite for WebAssembly');
   // tile-server/sqlite-http.js
   const wa = ['dist/wa-sqlite-async.mjs', 'dist/wa-sqlite-async.wasm', 'src/FacadeVFS.js', 'src/VFS.js'];
   just('@journeyapps/wa-sqlite', ['tile-server'], ['@journeyapps/wa-sqlite', ...wa.map((f) => `@journeyapps/wa-sqlite/${f}`)], [...wa, 'src/sqlite-api.js', 'src/sqlite-constants.js'], 'other builds of SQLite for WebAssembly');
