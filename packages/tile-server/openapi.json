@@ -621,7 +621,7 @@
           "transforms"
         ],
         "summary": "GET /3dtiles-self-contained/{key} — serve a .3tz / .3dtiles self-contained package",
-        "description": "`{key}` is a path within the archive (`tileset.json` for the root, or any tile path the root references) — the FIRST path segment is treated as the archive locator.",
+        "description": "`{key}` is a path within the archive (`tileset.json` for the root, or any tile path the root references) — addresses inside a tileset are resolved against its own folder in the archive. A remote package is read by HTTP range requests, never downloaded whole: for a `.3tz`, its end and its index once, then one range per tile; for a `.3dtiles`, a few SQLite pages per tile. A host that ignores Range is refused with a 502 that says so.",
         "parameters": [
           {
             "name": "key",
@@ -640,6 +640,18 @@
               "type": "string"
             },
             "description": "Path or URL to the .3tz/.3dtiles archive."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "3tz",
+                "3dtiles"
+              ]
+            },
+            "description": "Which container it is, for an address that does not end in .3tz or .3dtiles (a download link)."
           },
           {
             "name": "name",

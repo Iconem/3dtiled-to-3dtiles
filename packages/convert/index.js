@@ -39,6 +39,7 @@ async function unpackPackage(input, outDir) {
   const writeEntry = async (key, bytes) => {
     if (key === '@3dtilesIndex1@' || !bytes?.length) return false;   // .3tz index entry — not a tile
     const dest = path.join(outDir, key);
+    if (path.relative(path.resolve(outDir), path.resolve(dest)).startsWith('..')) throw new Error(`[package] an entry leaves the output folder: ${key}`);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, Buffer.from(bytes));
     return true;

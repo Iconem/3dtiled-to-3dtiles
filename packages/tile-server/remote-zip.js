@@ -32,8 +32,8 @@ class SourceReadableFile {
 }
 
 // Local file header: sig(4) ver(2) flags(2) method(2) modtime(4) crc(4) compSz(4) uncompSz(4) nameLen(2) extraLen(2)
-// then [name][extra][data]. We only need `method` + where [data] starts — same layout package-live.js
-// documents for its own from-scratch (local-file, non-HTTP) .3tz reader.
+// then [name][extra][data]. We only need `method` + where [data] starts — same layout as
+// core/zip.js reads.
 async function readLocalHeader(source, localOffsetIn) {
   const localOffset = Number(localOffsetIn);
   const hdr = await source.range(localOffset, 30);

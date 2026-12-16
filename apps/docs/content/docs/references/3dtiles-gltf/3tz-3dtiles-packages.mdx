@@ -32,19 +32,20 @@ A `.3tz` file is a standard ZIP archive with one additional required entry: **`@
 ### @3dtilesIndex1@ binary index
 
 The index enables **O(1) random access** to any tile without scanning the entire ZIP central
-directory. Its binary format is a flat sequence of variable-length records:
+directory. It is the last file of the archive, stored, and holds one 24-byte record per file:
 
 ```
-[uint16-LE  path-length]
-[UTF-8 bytes path (path-length bytes)]
-[uint64-LE  local-header-offset]   ← byte offset of the ZIP local file header in the .3tz file
-[uint32-LE  data-length]           ← byte length of the compressed/stored entry data
+[16 bytes   MD5 of the file's path]   ← relative, `/` separators, no leading slash
+[uint64-LE  local-header-offset]      ← byte offset of the ZIP local file header in the .3tz file
 ```
 
-After reading the index, individual tiles are fetched with a single `fs.read(fd, …)` at the
-stored offset (skip the local header: 30 + nameLen + extraLen bytes), reading `data-length` bytes.
-Tile entries must be STORED (method=0) or DEFLATE (method=8); the spec recommends STORED for tiles
-to allow true random access.
+The records are sorted by the hash, read as two little-endian uint64, so that a path is found by binary search. The
+index gives no size: it is in the local header (30 + nameLen + extraLen bytes, then the data). Entries are stored
+(method 0), deflated (8) or Zstandard (93).
+
+> This repo's packer (`packages/convert/pack.js`) wrote records of its own (path, offset, length) until 2026-12-16.
+> Those archives still open here and in any ZIP tool. `3d-tiles-tools` refuses them ("Bad index buffer length"): pack
+> them again, or run `npx 3d-tiles-tools` on the unpacked folder.
 
 ### Spec and implementation references
 
@@ -92,14 +93,8 @@ npx 3d-tiles-tools packageCreate -i tileset/ -o package.3dtiles
 
 ### This project's support
 
-Requires `better-sqlite3` (native addon):
-
-```
-pnpm add -w better-sqlite3   # needs C++ build toolchain
-```
-
-Without it the `/package` endpoint returns **501** with install instructions. `.3tz` files work
-without any additional dependencies (pure Node.js ZIP parsing + fflate for DEFLATE entries).
+A hosted `.3dtiles` is read by range requests with wa-sqlite, a local one with sql.js: both are WASM, nothing to install.
+A `.3tz` needs no library, on disk or hosted.
 
 ---
 
@@ -107,16 +102,19 @@ without any additional dependencies (pure Node.js ZIP parsing + fflate for DEFLA
 
 ```
 # Serve a .3tz file through the live tile-server (port 3001):
-GET http://localhost:3001/package/tileset.json?url=/abs/path/to/package.3tz
+GET http://localhost:3001/3dtiles-self-contained/tileset.json?url=/abs/path/to/package.3tz
+
+# …or a hosted one, read by range requests:
+GET http://localhost:3001/3dtiles-self-contained/tileset.json?url=https://host/package.3tz
 
 # Then open in Cesium:
 const tileset = await Cesium.Cesium3DTileset.fromUrl(
-  'http://localhost:3001/package/tileset.json?url=/abs/path/to/package.3tz'
+  'http://localhost:3001/3dtiles-self-contained/tileset.json?url=/abs/path/to/package.3tz'
 );
 ```
 
 All tile URIs in the served tileset.json are automatically rewritten to route back through
-`/package/<key>?url=<same-path>`, so no viewer-side configuration is needed.
+`/3dtiles-self-contained/<key>?url=<same-path>`, so no viewer-side configuration is needed.
 
 ---
 
@@ -124,7 +122,7 @@ All tile URIs in the served tileset.json are automatically rewritten to route ba
 
 | Feature | .3tz | .3dtiles |
 |---|---|---|
-| Random-access reads | ✓ (index entry) | ✓ (SQLite primary key) |
-| Implemented | ✓ | ✓ (needs `better-sqlite3`) |
+| Random-access reads, on disk or hosted | ✓ (index entry) | ✓ (SQLite primary key) |
+| Implemented | ✓ | ✓ (WASM, nothing to install) |
 | Creation | via `3d-tiles-tools` | via `3d-tiles-tools` |
-| ZIP64 | ✓ (basic) | n/a |
+| ZIP64 | ✓ read; the in-repo packer writes plain ZIP, under 4 GB | n/a |

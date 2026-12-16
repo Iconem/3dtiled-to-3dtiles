@@ -2,7 +2,7 @@
  * pack.js — package a 3D Tiles directory into the two single-file formats:
  *
  *   .3tz     ZIP (STORED entries, no compression) + a `@3dtilesIndex1@` random-access index.
- *            Spec: https://github.com/erikdahlstrom/3tz-specification (MAXAR_content_3tz).
+ *            Spec: https://github.com/Maxar-Public/3tz-specification.
  *   .3dtiles SQLite DB with a `media(key TEXT, content BLOB)` table.
  *            Spec: https://github.com/CesiumGS/3d-tiles/issues/727 (3D Tiles package format 1.0.0).
  *
@@ -14,6 +14,7 @@
  * Keys are relative POSIX paths (e.g. "tileset.json", "tiles/node_0.glb") with no leading slash,
  * matching how .3dtiles files have been produced historically (CesiumGS/3d-tiles-tools#149).
  */
+import crypto from 'node:crypto';
 import fs   from 'node:fs';
 import fsp  from 'node:fs/promises';
 import path from 'node:path';
@@ -44,7 +45,6 @@ export async function write3tz(files, outPath) {
   for (const f of files) entries.push({ key: f.key, data: await fsp.readFile(f.full) });
 
   // First pass: lay out local headers + data to learn each entry's local-header offset.
-  // Index record (this handler's format): [uint16 pathLen][utf8 path][uint64 localHeaderOffset][uint32 dataLength]
   const localChunks = [];
   let offset = 0;
   const layout = (key, data) => {
@@ -68,15 +68,13 @@ export async function write3tz(files, outPath) {
 
   const recs = entries.map(e => layout(e.key, e.data));
 
-  // Build the index over the data entries, then append it as its own STORED entry.
-  const idxParts = [];
-  for (const r of recs) {
-    const p = Buffer.from(r.key, 'utf8');
-    const head = Buffer.alloc(2); head.writeUInt16LE(p.length, 0);
-    const tail = Buffer.alloc(12); tail.writeBigUInt64LE(BigInt(r.localOffset), 0); tail.writeUInt32LE(r.data.length, 8);
-    idxParts.push(head, p, tail);
-  }
-  const idxData = Buffer.concat(idxParts);
+  // The index (3tz specification): per file, the MD5 of its path (16 bytes) and its local header's offset (uint64 LE),
+  // sorted by the hash read as two little-endian uint64, for a binary search. It is the archive's last file.
+  // Until 2026-12-16 this wrote records of its own (path, offset, length), which no other reader could use.
+  const idxData = Buffer.alloc(recs.length * 24);
+  recs.map((r) => ({ r, md5: crypto.createHash('md5').update(r.nameBuf).digest() }))
+    .sort((a, b) => { for (const at of [0, 8]) { const x = a.md5.readBigUInt64LE(at), y = b.md5.readBigUInt64LE(at); if (x !== y) return x < y ? -1 : 1; } return 0; })
+    .forEach(({ r, md5 }, i) => { md5.copy(idxData, i * 24); idxData.writeBigUInt64LE(BigInt(r.localOffset), i * 24 + 16); });
   const idxRec = layout('@3dtilesIndex1@', idxData);
   const allRecs = [...recs, idxRec];
 

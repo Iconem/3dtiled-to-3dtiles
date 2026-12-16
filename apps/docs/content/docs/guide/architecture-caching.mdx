@@ -152,7 +152,7 @@ Composability goal: `source → convert → [centroids] → [gltf: draco/ktx2 de
 | `/3dtiles-tools/tileset.json?tool=<t>&dir=<path>\|url=<tileset>` | per-tile tileset transforms | `tool=implicit-to-explicit` · `tool=upgrade` (b3dm/pnts→glb, glTF 1.0→2.0, `CESIUM_RTC` bake) |
 | `/gltf/tileset.json?url=<tileset>&ops=<ops>[&tex=jpg\|webp\|png\|ktx2]` (+ `/gltf/tile.glb?url=<glb>&ops=`) | generic per-tile **glTF-Transform** pipeline (proxies an explicit tileset, recurses external refs) | `ops=decompress` (= `draco,meshopt,ktx`) · or any of `draco` · `meshopt` · `ktx` (decode); KTX2 decodes to `tex=jpg` (default, the fastest), `webp` (smallest), `png`, or is kept with `tex=ktx2`. A tile with nothing to decode passes through untouched; with `TILED_WORKERS` the decode runs on a tile worker ([timings](/docs/guide/planning/benchmarks)) |
 | `/bing/tileset.json?root=<quadkey>&g=<genid>&maxLevel=<L>[&decompress=1]` | Bing Maps 3D (`tf=3dv4`) → 3D Tiles | `root` quadkey, `g` genid (default 15340), `maxLevel`, `decompress` |
-| `/3dtiles-self-contained/tileset.json?url=<path\|URL.3tz\|.3dtiles>` | serve a `.3tz`/`.3dtiles` package in-place, no extraction | local path or `http(s)://`; `.3tz` local-only; `.3dtiles` local (sql.js) or remote, read by HTTP range requests a few SQLite pages per tile, never downloaded whole (a host that ignores Range is refused) |
+| `/3dtiles-self-contained/tileset.json?url=<path\|URL.3tz\|.3dtiles>` | serve a `.3tz`/`.3dtiles` package in-place, no extraction | local path or `http(s)://`. A remote package is read by HTTP range requests, one per tile for `.3tz`, a few SQLite pages per tile for `.3dtiles`, never downloaded whole (a host that ignores Range is refused) |
 
 > The `/gltf` pipeline runs per-tile **only on explicit tilesets** (concrete tile URIs — 3MX/Bing/RAD/I3S
 > outputs and external mesh 3D Tiles); it recurses external-tileset refs. **Implicit** COPC/Potree octree
@@ -484,10 +484,17 @@ need an absolute URL. Working example against this repo's bundled sample package
 GET http://localhost:3001/3dtiles-self-contained/tiles/node_7.glb?url=sample-data%2Finput%2F3DTILES-PACKAGES%2Ftastier.3dtiles&format=3dtiles-pkg
 ```
 
-`.3tz` is a ZIP file with a `@3dtilesIndex1@` binary index that maps every tile path to its offset
-in the ZIP, enabling O(1) random-access reads (no full-file scan). This project parses the index on
-first open, then serves each tile with a single `fs.read()` at the stored offset — equivalent to
-`npx 3d-tiles-tools serve` but in-process, with CORS open and no additional CLI.
+`.3tz` is a ZIP file with a `@3dtilesIndex1@` index: the MD5 of each file's path, and where the file starts. It is read
+in place, on disk or at a URL (`packages/tile-server/package-3tz.js`):
+
+- Once per archive, the last 64 KB. In a small archive they hold the whole list of files. Else the index is read, 24
+  bytes per file. An archive without an index (a plain ZIP) has its central directory read instead.
+- Then one range per file. Neighbouring files asked for together are read as one range.
+- ZIP64, stored, deflated and Zstandard entries are read (Zstandard needs Node 22.15 or later).
+- The last 16 archives stay open (`TILED_3TZ_MAX_OPEN`). One replaced at its URL is read again from its end.
+- A host that ignores Range is refused with an error that says so. The archive is never downloaded whole.
+
+An address without the extension (a download link) works with `&format=3tz` or `&format=3dtiles`.
 
 `.3dtiles` is an SQLite database (`key TEXT, content BLOB`). A remote one is queried in place by HTTP range
 requests ([wa-sqlite](https://github.com/powersync-ja/wa-sqlite), `@journeyapps/wa-sqlite`, its Asyncify build: SQLite
