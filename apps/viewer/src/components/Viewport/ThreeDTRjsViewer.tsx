@@ -561,6 +561,21 @@ function GizmoControls(props: React.ComponentProps<typeof TransformControls>) {
 /** Sent when the tileset's transform is set from outside the gizmo (typed numbers): its handles must follow. */
 const PLACEMENT_SET_EVENT = 'tileset-placement-set';
 
+/**
+ * The axes in the corner. A click on one is ours to answer: drei's own turn measures the camera's distance from the
+ * origin of the scene, not from what is looked at, and so threw a georeferenced view thousands of kilometres away. On the
+ * globe the axes are the Earth's, which are no direction to look from: they only show the orientation there.
+ */
+function Compass({ renderPriority, onAxis }: { renderPriority: number; onAxis?: (axis: THREE.Vector3) => void }) {
+  return (
+    <GizmoHelper alignment="bottom-right" margin={[60, 60]} renderPriority={renderPriority}>
+      <group onPointerDown={onAxis && ((e) => { if (!(e.object as THREE.Sprite).isSprite) return; e.stopPropagation(); onAxis(e.object.position); })}>
+        <GizmoViewport disabled />
+      </group>
+    </GizmoHelper>
+  );
+}
+
 function TilesetGizmo({ tilesRef, pickScene }: { tilesRef: React.MutableRefObject<TilesRendererImpl | null>; pickScene: THREE.Object3D | null }) {
   const on = useViewerStore((s) => s.tilesetGizmoOn);
   const mode = useViewerStore((s) => s.gizmoMode);
@@ -2719,9 +2734,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       <TilesetGizmo tilesRef={tilesRef} pickScene={pickScene} />
       {/* renderPriority 1 makes drei's Hud draw the scene itself first; while the image pass (ThreeImageAdjust) draws
           it, the compass waits for that pass (2) and only adds itself on top. */}
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]} renderPriority={imageAdjusting ? 2 : 1}>
-        <GizmoViewport />
-      </GizmoHelper>
+      <Compass renderPriority={imageAdjusting ? 2 : 1} />
     </>
   );
 });
@@ -3111,6 +3124,17 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     startRef.current = null;
     animateCameraTo(center.clone().addScaledVector(ahead, -range * Math.cos(pitch)).add(probe.set(0, 0, range * Math.sin(pitch))), center, 1200);
   };
+  /** The compass: from above (Z), the heading kept, or 35° down from the side clicked, as far from what is on screen as now. */
+  const lookFrom = (axis: THREE.Vector3) => {
+    if (axis.z < 0) return;                                       // from under the ground
+    const raycaster = new THREE.Raycaster();
+    setRayFromCamera(raycaster, new THREE.Vector2(0, 0), camera);
+    const at = pickPoint(raycaster, tilesRef.current?.group ?? null, navSceneRef.current)?.point.clone() ?? mapPoint(raycaster.ray)?.clone();
+    if (!at) return;
+    const pitch = THREE.MathUtils.degToRad(35), dir = axis.z > 0 ? MAP_UP.clone() : axis.clone().normalize().multiplyScalar(Math.cos(pitch)).setZ(Math.sin(pitch));
+    stopControlsMotion();
+    animateCameraTo(at.clone().addScaledVector(dir, camera.position.distanceTo(at)), at, 700, orthoSpan(camera) ?? undefined);
+  };
   /** The camera as a pose on Earth (lib/cameraPose.ts): its place and its height there, its orientation to north and up. */
   const getPose = (): CameraPose => {
     const { x, y, z } = camera.position, half = MERC_SIDE / 2;
@@ -3252,9 +3276,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
           store.getState().setStatus(`${d.name}${d.project ? ` — ${d.project}` : ''} [${d.format}]`);
         }} />
       )}
-      <GizmoHelper alignment="bottom-right" margin={[60, 60]} renderPriority={imageAdjusting ? 2 : 1}>
-        <GizmoViewport />
-      </GizmoHelper>
+      <Compass renderPriority={imageAdjusting ? 2 : 1} onAxis={lookFrom} />
     </>
   );
 });

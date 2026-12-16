@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (viewer: the compass)
+- **On the flat map, a click on an axis of the compass looks from that side**, or from above for Z, around what is on screen.
+  It threw the camera thousands of kilometres away. On the globe the axes are the Earth's: they show the orientation, and a
+  click does nothing.
+
 ### Added — 2026-12-16 (viewer: the controls mode works on the flat map)
 - **Auto, Orbit, Map, Trackball and Fly on the flat map**, where the *Controls mode* select was off. *Map* is the drag-the-ground
   scheme, in place of Globe. Auto uses it from far away and Orbit near the ground, at the same heights as on the globe: Orbit

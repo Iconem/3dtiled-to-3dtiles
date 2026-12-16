@@ -492,6 +492,9 @@ aggregates that cover the whole earth (one root tileset pointing to scans on eve
 and quantized-mesh terrain. Each tile gets one matrix built at its own centre. Only tiles wider than 50 km also have
 their vertices moved: ordinary tilesets need no vertex work. If any of it helps here, tell me which part.
 
+**Demo:** [11 public scans on every inhabited continent, in one tileset, on the flat map](https://3dtiled.iconem.com/?renderer=3dtrjs&projection=3857&format=aggregate&preset=agg-world-sampler)
+(Helsinki, Pisa, Kilwa, Mount Fuji, Sydney, Chichen Itza…). Pick a dataset in the list to fly there; the *Flat map* switch goes to the globe and back with the same view.
+
 <details><summary>Details</summary>
 
 **What comes from your example:** bounding volumes projected in `preprocessNode`, content in `processTileModel`, the
