@@ -72,6 +72,7 @@ import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
 import { fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
+import { CLOSEST, holdOnScreen, installRelativeZoomLimits, screenOf } from '@/lib/zoomLimits';
 import { MERC_SIDE, applyOnGlobe, applyOnMap, mercLonLat, mercScaleAt, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
 import { MapProjectionPlugin, ecefToMap, mapScaleOf, toMap } from '@/lib/mapProjection';
 import { FootprintGatePlugin } from '@/lib/footprintGate';
@@ -1037,6 +1038,11 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
   //   radius of what was zoomed to, and a wheel step is in proportion to it.
   // - Globe / Environment controls keep no pivot between gestures: each rotate start picks the point under the
   //   cursor. Nothing to set there.
+  //
+  // The picked point stays where it is on screen. The controls do not see to that: in an orthographic view they hold
+  // what is under the cursor, which has left the point, and levelling the camera turns it about another one. So after
+  // each of their updates the camera slides in its own plane until the point is back (lib/zoomLimits.ts). Not once the
+  // whole Earth is in view: GlobeControls then brings the globe back to the middle, and so it should.
   useEffect(() => {
     const dom = gl.domElement;
     let dragging = false;
@@ -1062,8 +1068,9 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     // and whenever a tile loads). Their own methods are put back on release.
     let patched: any = null;
     let saved: { point: any; dir: any } | null = null;
+    const place = new THREE.Vector2();                                    // the picked point on screen
     function steerControlsZoom(on: boolean) {
-      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; }
+      if (patched && saved) { patched._updateZoomPoint = saved.point; patched._updateZoomDirection = saved.dir; delete patched.update; }
       patched = null; saved = null;
       const c = controlsRef.current;
       if (!on || !c?.isEnvironmentControls) return;
@@ -1079,11 +1086,18 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
         this._zoomPointWasSet = true;                                     // getPivotPoint() answers the pivot too
         return true;
       };
+      const update = c.update;                                            // the class's own
+      c.update = function (this: any, dt?: number) {
+        update.call(this, dt);
+        if (this.isGlobeControls && !this._isNearControls()) screenOf(pivot, this.camera, place);
+        else holdOnScreen(pivot, this.camera, place);
+      };
     }
     function onPointerDown(e: PointerEvent) {
       if (e.button !== 1) return;
       dragging = true; lastY = e.clientY;
       pivot.copy(resolvePivot(e));
+      screenOf(pivot, camera, place);
       // globe/env: the clicked point also becomes the rotate/zoom pivot. (Not for OrbitControls,
       // which re-aims the camera at .target: the view would jump to centre the point.)
       if (!controlsRef.current?.target) setControlsPivot(pivot);
@@ -1115,7 +1129,9 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
       // Drag DOWN (+dy) dollies in, drag up dollies out ("dragging down should always zoom in").
       const scale = Math.exp(-dy * 0.005);
       const ortho = (camera as any).isOrthographicCamera;
-      if (!ortho && scale < 1 && toCam.length() * scale < 0.1) return;   // never through the point
+      // never onto the point, nor out of sight of the Earth; each step is a share of what is left, so nothing else stops it
+      const size = (ortho ? orthoSpan(camera)! : toCam.length()) * scale;
+      if (scale < 1 ? size < CLOSEST : size > 1e8) return;
       const delta = toCam.multiplyScalar(scale - 1);                     // camera displacement
       if (ortho) {
         // an orthographic view zooms by its scale, not its distance: move sideways only, so the point holds its place
@@ -1135,6 +1151,7 @@ function useSceneNavigation({ tilesRef, controlsRef, navSceneRef, lastSphereCent
     function onPointerUp(e: PointerEvent) {
       if (e.button !== 1 || !dragging) return;
       dragging = false;
+      if (patched?.zoomDelta) patched.update(1 / 60);                     // the last move's zoom, while it is still aimed
       steerControlsZoom(false);
       pivotMesh.visible = false;
       pivotMesh.removeFromParent();
@@ -1643,6 +1660,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
   // (re)mounts; the install is idempotent per instance.
   useEffect(() => {
     installFilteredRaycast(controlsRef.current, () => tilesRef.current?.group ?? null, () => navSceneRef.current);
+    installRelativeZoomLimits(controlsRef.current);
   }, [controlMode, navScene, pickScene]);
 
   // Terrain first, then the data on a cleared depth buffer (store.terrainBehind).
@@ -1936,9 +1954,9 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
       controls.adjustCamera = (cam: any) => {
         orig(cam);
         const c = lastSphereCenterRef.current;
-        if (!cam.isPerspectiveCamera || !c) return;
-        const d = Math.min(cam.position.distanceTo(c), controls.pivotPoint ? cam.position.distanceTo(controls.pivotPoint) : Infinity);
-        if (d < 100 && cam.near > d * 0.01) { cam.near = Math.max(d * 0.01, 0.002); cam.updateProjectionMatrix(); }
+        if (!cam.isPerspectiveCamera) return;
+        const d = Math.min(c ? cam.position.distanceTo(c) : Infinity, cam.position.distanceTo(controls.pivotPoint), cam.position.distanceTo(controls.zoomPoint));
+        if (d < 100 && cam.near > d * 0.01) { cam.near = Math.max(d * 0.01, CLOSEST / 10); cam.updateProjectionMatrix(); }
       };
     }
     // Safety net for "the controls froze until I switched them": drei's TransformControls disables
@@ -1990,7 +2008,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     let base = d;
     if (geo) { WGS84_ELLIPSOID.getPositionToCartographic(camera.position, cartoProbe); base = Math.min(d, Math.max(cartoProbe.height, 1)); }
     // logarithmicDepthBuffer is on (see <Canvas>), so a near:far ratio of 1e9 costs no precision
-    const near = THREE.MathUtils.clamp(base * 2e-4, 0.02, 1000);
+    const near = THREE.MathUtils.clamp(base * 2e-4, Math.max(Math.min(0.02, d * 0.01), CLOSEST / 10), 1000);
     const far = geo ? camera.position.length() + 6378137 * 2.5 : Math.max(d * 200, 1e4);
     if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.far - far) > far * 0.05) {
       camera.near = near;
@@ -3062,6 +3080,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     c.minZoom = 1 / MERC_SIDE;
     camera.up.set(0, 0, 1);
     installFilteredRaycast(c, () => tilesRef.current?.group ?? null, () => navSceneRef.current);   // the globe's picking rule
+    installRelativeZoomLimits(c);
     // The controls keep the camera above what is under it. Not above a coarse tile that stands in for the ground until
     // its children load: the zoom 1 tile is 270 m up at a seaside, and the camera stayed there, off the dataset. (On
     // the globe such a tile cuts under the surface.)
@@ -3113,7 +3132,7 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     }
     const p = cam as THREE.PerspectiveCamera;
     const pivot = controlsRef.current?.getPivotPoint?.(probe) ? probe.distanceTo(p.position) : Infinity;
-    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, 0.002, 1000);
+    const near = THREE.MathUtils.clamp(Math.min(pivot, Math.max(Math.abs(p.position.z), 1)) * 2e-4, CLOSEST / 10, 1000);
     const s = sphereRef.current;
     const far = 1.01 * Math.max(Math.hypot(Math.abs(p.position.x) + MERC_SIDE / 2, Math.abs(p.position.y) + MERC_SIDE / 2, p.position.z),
       s ? s.center.distanceTo(p.position) + s.radius : 0);

@@ -5,6 +5,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (viewer: zooming in no longer stops, and stays on the point)
+- **Middle-drag, the wheel and double-click zoom in as far as you like**, on the globe and on the flat map. In the
+  orthographic view the globe stopped at 200 m across, and in perspective both stopped 4 to 5 m from the point. Each
+  step now covers a share of the distance left, so the zoom slows down and stops only at a millimetre
+  (`lib/zoomLimits.ts`).
+- **The point picked on button down keeps its place on screen for the whole middle-drag.** In the orthographic view it
+  slid by up to 128 px over a long drag, as the zoom followed the cursor; in perspective, by up to 210 px once at the
+  limit. Measured now, with real mouse events: under 0.01 px, from 60 km away to 1 cm, and nothing moves on release.
+
 ### Changed — 2026-12-15 (viewer: middle-drag and double-click on the flat map)
 - **The flat map has the globe's middle-drag and double-click zoom**: toward the point under the cursor, on the data, the
   terrain or the bare map, in perspective and orthographic views, with no jump on release. Both scenes share the code.
