@@ -422,7 +422,11 @@ const newStats = () => ({ count: 0, min: [Infinity, Infinity, Infinity], max: [-
  * @returns {Promise<{points:number, tiles:number, bbox:{min:number[], max:number[]}|null}>}
  */
 export async function extractLas(o, sink) {
-  const scale = [0.001, 0.001, 0.001], { proj, offset } = makeProject(o.bb, o.enu);
+  const scale = [0.001, 0.001, 0.001], { proj, offset: centre } = makeProject(o.bb, o.enu);
+  // A LAS coordinate is 32 bits of millimetres from the offset: 2 147 km at most. The centre of a very wide box ("all of
+  // it") can be further than that from the data, so the source's own origin is the offset then.
+  const wide = !o.enu && (o.bb[3] - o.bb[0] > 10 || o.bb[4] - o.bb[1] > 10);
+  const offset = (wide && await rootOriginEcef(o.url, o.initM ?? IDENT, o.deps.fetchBytes)) || centre;
   const walkOpts = { ...o, fetchBytes: o.deps.fetchBytes };
   let tiles = 0;
   const pass = async (stats, countOnly) => {

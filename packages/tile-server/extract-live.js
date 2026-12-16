@@ -14,29 +14,18 @@
  * only a server has: fetching with retries, decompressing Draco/meshopt/KTX2 tiles before they are read, a temp file
  * for the LAS, and PDAL for COPC.
  */
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { open, unlink } from 'node:fs/promises';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as splat from '@playcanvas/splat-transform';
 import { decompressGlb, CORS, fetchSource } from '../core/index.js';
+import { detectTool } from '../tilers/index.js';
 import { nameParam, nameFromTilesetUrl, firstName, stampName } from './tileset-name.js';
 import { IDENT, parseBbox, orientBox, extractTilesetJson, extractZip, extractLas, extractMeshDocument, extractSplats } from '../core/extract-core.js';
-
-// Resolve the PDAL binary for /extract/copc. Prefer $PDAL_BIN, then the pixi-global shim (`pixi global
-// install pdal` → ~/.pixi/bin/pdal[.exe]), then `pdal` on PATH. pixi is the right installer here — PDAL
-// is a conda-forge native binary, not a pip package (uv is Python-only).
-function resolvePdal() {
-  if (process.env.PDAL_BIN) return process.env.PDAL_BIN;
-  const ext = process.platform === 'win32' ? '.exe' : '';
-  const pixi = join(homedir(), '.pixi', 'bin', `pdal${ext}`);
-  if (existsSync(pixi)) return pixi;
-  return 'pdal';                                             // fall back to PATH
-}
-const PDAL_BIN = resolvePdal();
 
 const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS);
 // splat-transform 3.x reads into lazy chunk sources backed by this pool; a tile is small, so it is read whole.
@@ -124,6 +113,15 @@ export async function handleExtract(req, res, u) {
       res.end(); return true;
     }
 
+    // COPC is written by PDAL, found as the tiler finds it: PDAL_BIN, PATH, a QGIS install (with the environment that
+    // one needs), pixi. Asked before the tiles are read: without it there is nothing to do.
+    const pdal = kind === 'copc' ? detectTool('pdal') : null;
+    if (pdal && pdal.status !== 'ready') {
+      res.writeHead(501, CORS);
+      res.end(`/extract/copc needs PDAL: ${pdal.hint}. Or use /extract/las, and convert it with \`pdal translate crop.las crop.copc.laz\`.`);
+      return true;
+    }
+
     // ── OUT-OF-CORE LAS: points go to a temp file tile by tile (O(1) RAM), its header rewritten at the end.
     // ECEF offset = bbox centre so quantized int32 stays in range.
     if (kind === 'las' || kind === 'copc') {
@@ -142,10 +140,10 @@ export async function handleExtract(req, res, u) {
       // copc: shell out to pdal (needs the LAS on disk anyway) → COPC LAZ, then stream it.
       const copc = tmp.replace(/\.las$/, '.copc.laz');
       const cleanup = () => { unlink(tmp).catch(() => {}); unlink(copc).catch(() => {}); };
-      const p = spawn(PDAL_BIN, ['translate', tmp, copc], { stdio: ['ignore', 'ignore', 'pipe'] });
+      const p = spawn(pdal.exe[0], [...pdal.exe.slice(1), 'translate', tmp, copc], { env: { ...process.env, ...pdal.env }, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let perr = '';
       p.stderr.on('data', d => { perr += d; });
-      p.on('error', () => { cleanup(); if (!res.headersSent) { res.writeHead(501, CORS); res.end('pdal not installed — /extract/copc needs PDAL. Install with `pixi global install pdal` (or set PDAL_BIN). Or use /extract/las and convert with `pdal translate crop.las out.copc.laz`.'); } });
+      p.on('error', (e) => { cleanup(); if (!res.headersSent) { res.writeHead(500, CORS); res.end(`${pdal.exe[0]} could not be started: ${e.message}`); } });
       p.on('close', (code) => {
         if (code !== 0) { cleanup(); if (!res.headersSent) { res.writeHead(500, CORS); res.end('pdal failed: ' + perr.slice(0, 300)); } return; }
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="crop.copc.laz"', ...hdr });

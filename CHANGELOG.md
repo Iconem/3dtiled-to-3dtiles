@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (crops to COPC)
+- **A crop to COPC uses the PDAL that QGIS ships**, with the folders and data that one needs. It only knew `PDAL_BIN`, pixi and
+  `PATH`; it now asks the same lookup as the tiler. Without any, the answer (501) says where it looked, before reading tiles.
+- A LAS or COPC crop of a very wide box (over 10 degrees) no longer gets wrong coordinates: they overflowed when the box's
+  centre was more than 2 147 km from the data.
+
 ### Fixed — 2026-12-16 (crops of splats)
 - **Splats crop to LAS and COPC**: one point per splat centre, with its degree 0 colour. It gave 0 points, or an error. LAS
   has no field for an opacity: it goes to Intensity (0 clear, 65535 solid). SPZ in glTF and plain `KHR_gaussian_splatting`

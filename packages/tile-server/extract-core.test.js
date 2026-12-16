@@ -315,6 +315,13 @@ test('implicitVolume: a turned box is cut along its own axes, a QUADTREE keeps t
   assert.deepEqual(implicitVolume({ box }, 'OCTREE', 1, 1, 0, 1).box, [12, 24, 33, 0, 4, 0, -2, 0, 0, 0, 0, 3]);
 });
 
+test('LAS: a box as wide as the world does not overflow the coordinates', async () => {
+  const m = await addTree(), all = [-180, -90, -1e4, 180, 90, 1e4], out = chunksSink();
+  const r = await extractLas({ url: B + 'ts.json', bb: all, deps: m.deps }, out.sink);
+  assert.equal(r.points, 7);
+  for (const [x, y, z] of lasPoints(out.bytes())) { const [lon, lat] = ecefToLlh(x, y, z); assert.ok(Math.abs(lon - LON) < 0.01 && Math.abs(lat - LAT) < 0.01, `${lon}, ${lat}`); }
+});
+
 // ── splats → LAS ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 const SPLATS = [[-60, 0, 2], [10, 5, 1], [20, -5, 3]];                    // east, north, up; the first one outside the box
