@@ -488,8 +488,7 @@ pair well with the streamed output.
 
 ````md
 **TL;DR:** We run a variant of this plugin in our viewer, on the 0.5.5 flat map. Each tile gets one matrix built at
-its own centre, and its vertices are only moved when that matrix is too far off for the tile's own error. Most tiles
-need no vertex work.
+its own centre. Only tiles wider than 50 km also have their vertices moved: ordinary tilesets need no vertex work.
 
 <details><summary>Details</summary>
 
@@ -500,11 +499,23 @@ need no vertex work.
 scale). It costs 1 to 10 µs, leaves compressed and instanced geometry alone, and normals follow by themselves. What it
 leaves out is about r²/2R at r from the centre: 2 cm at 500 m, 2 m at 5 km.
 
-**Vertices only where needed.** That error is measured on the tile's volume. The vertices move when it is over 10 cm
-and over 1/8 of the tile's geometric error: about 7.5 ms for a tile of 12,800 points, mostly near the root.
+**Vertices only in very wide tiles.** Coarse tiles are the wide ones, and they are seen from afar. So we measured the
+error on screen with the matrix alone, at our default error targets (2 px for clouds, 16 for meshes, 20 for Google):
 
-**Measured** against an independent formula: 7 cm on average and 1.8 m at most for a country-wide cloud, 518 km from its
-centre, on tiles whose own error is 28 m. One rigid block for the whole tileset was 46.6 km off there.
+| On screen, matrix alone | Worst error | With vertices moved above 50 km |
+|---|---|---|
+| Autzen, a 1.4 km cloud | 0.6 px | same, no tile moved |
+| A world set of city meshes, over Paris and Strasbourg | 0.7 px | 0.5 px |
+| Google 3D, from 100 km up | 9 px | 0 px |
+| Google 3D, over a city | 984 px, on the distant tiles | 0.8 px |
+| Finland, a 1,200 km cloud, from 900 km up | 45 px | 0 px |
+| Finland, from 20 km up | 2,150 px: ghosts of the coarse points | 0.6 px |
+
+("0 px": every tile on screen was moved, each vertex to its exact place.)
+
+The work is 0.4 to 0.7 µs per point, once, at load: 24 of the 37 tiles loaded over Finland
+(355,000 points, 0.12 to 0.24 s in all), and 208 of 342 over a city in Google 3D (37,000 vertices, 22 to 33 ms). An additive cloud needs
+it most, as its root stays on screen however close you get.
 
 **Choices that differ:** heights are multiplied by sec φ like the two horizontal axes, so nothing is stretched
 vertically; the tileset's own volumes and errors are left as they are, because implicit tiling subdivides them.
