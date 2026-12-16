@@ -24,12 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Apple silicon only: Electrobun 2.0.2 has no development kit for Intel Macs (`ElectrobunArtifactPlatformMissing`
-          # on macos-15-intel, run of 2026-11-19).
-          - { name: macos-arm64, os: macos-15 }
-          - { name: linux-x64, os: ubuntu-24.04 }
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
+        # Mac builds on the Iconem fork only (decided 2026-12-16): one release to look after, and GitHub often has no Mac
+        # runner free for jo-chemla. The notes of the jo-chemla release (desktop.yml) send Mac users there.
+        # Apple silicon only: Electrobun 2.0.2 has no development kit for Intel Macs (`ElectrobunArtifactPlatformMissing`
+        # on macos-15-intel, run of 2026-11-19).
+        include: ${{ fromJSON(github.repository_owner == 'Iconem' && '[{"name":"macos-arm64","os":"macos-15"},{"name":"linux-x64","os":"ubuntu-24.04"},{"name":"linux-arm64","os":"ubuntu-24.04-arm"}]' || '[{"name":"linux-x64","os":"ubuntu-24.04"},{"name":"linux-arm64","os":"ubuntu-24.04-arm"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

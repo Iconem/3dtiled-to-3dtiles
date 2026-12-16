@@ -148,7 +148,10 @@ jobs:
           # The two feed files keep their names: an installed app fetches them from this release to update itself.
           # every stable-win-x64-* file Electrobun wrote (update.json, the archive, and whatever manifest its version adds)
           $assets = @($setup, $portable) + (Get-ChildItem artifacts -Filter 'stable-win-x64-*' | ForEach-Object { "artifacts/$($_.Name)" })
-          $notes = "Windows x64 build of $sha, $date. **$setup** installs for your user, with no admin rights, and updates itself. **$portable** runs from any folder after unzipping: start ``3DTiled.cmd``; it does not update itself. Unsigned, so SmartScreen warns on first run (More info, Run anyway). Includes Node and the tile-server; nothing else to install. The other ``win`` files are the update feed. Files named ``linux-*`` or ``macos-*``, when present, are the builds of the desktop-unix workflow: started and checked by a script only, not tried by hand."
+          $notes = "Windows x64 build of $sha, $date. **$setup** installs for your user, with no admin rights, and updates itself. **$portable** runs from any folder after unzipping: start ``3DTiled.cmd``; it does not update itself. Unsigned, so SmartScreen warns on first run (More info, Run anyway). Includes Node and the tile-server; nothing else to install. The other ``win`` files are the update feed. Files named ``linux-*`` are the Linux builds: started and checked by a script only, not tried by hand."
+          # Mac builds are published on the Iconem fork only (desktop-unix.yml)
+          if ($env:GITHUB_REPOSITORY_OWNER -eq 'Iconem') { $notes += " Files named ``macos-*`` are the Mac builds (Apple silicon), checked the same way." }
+          else { $notes = "**On a Mac?** The Mac builds are on the [same release of the Iconem fork](https://github.com/Iconem/3dtiled-to-3dtiles/releases/tag/desktop-latest). $notes" }
           gh release view desktop-latest *> $null
           if ($LASTEXITCODE -ne 0) { gh release create desktop-latest --title "Desktop app ($date)" --notes $notes --target $env:GITHUB_SHA --latest=false }
           gh release upload desktop-latest @assets --clobber
