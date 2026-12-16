@@ -57,10 +57,11 @@ Without an input, the list holds every tool (the picture above), to look at thei
 having a file. Click a group's name to fold it; the list then shows how many tools it holds. Type in the search field to
 narrow the list by tool name or by output format.
 
-With an input, it holds only the tools that take it. A tool already on the machine is offered first, so nothing is
-downloaded unless you pick a tool that needs it:
+With an input, the tools that do not take it are greyed out and say what they read instead. A group with no tool for
+that input starts folded; click its name to see it all the same. The tool chosen for you is one already on the machine,
+so nothing is downloaded unless you pick a tool that needs it:
 
-<AppScreen light={tileToolsInputLight} dark={tileToolsInputDark} alt="The tool list open with a LAS file as input: point cloud tilers, mago 3DTiler and Roofer" caption="A LAS file: the tools that read it, the starred ones first in each group." />
+<AppScreen light={tileToolsInputLight} dark={tileToolsInputDark} alt="The tool list open with an FBX file as input: mago 3DTiler can be chosen, the other mesh tilers are greyed out, the other groups are folded" caption="An FBX file: mago 3DTiler reads it. The other tools are greyed out, the other groups folded." />
 
 ### What takes what
 

@@ -43,11 +43,11 @@ docs in.
 
 <ScreenGallery screens={[
   { name: "stream", title: "Stream live", alt: "The Stream live tab, with a COPC URL as dataset and one running stream", caption: "Stream live: the dataset, the URL to copy, and the streams that run." },
-  { name: "stream-update", title: "An update on its way", alt: "The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left", caption: "An update downloads in the background while you work.", crop: "bottom" },
   { name: "export", title: "Export", alt: "The Export tab with the offline converter chosen for a COPC", caption: "Export: the method, its options and the output folder." },
+  { name: "export-formats", title: "Choosing the format", alt: "The Export tab with the format menu open: twelve dataset formats, then aggregate sets and whole-globe sources", caption: "The formats the app reads, in Export as in Stream live. By default the format is found from the name." },
   { name: "tile", title: "Tile raw input", alt: "The Tile raw input tab with Roofer chosen: its input field asks for a classified LiDAR point cloud", caption: "Tile raw input: the input, the tool and its options. Here Roofer, a beta that makes 3D buildings from a point cloud." },
   { name: "tile-tools", title: "Choosing the tiler", alt: "The tool list open: point cloud, mesh, splat and vector feature tilers, the point cloud and splat groups folded", caption: "The tool list of Tile raw input, open: every tiler, grouped by what it tiles." },
-  { name: "tile-tools-input", title: "The tilers for one file", alt: "The tool list open with a LAS file as input: point cloud tilers, mago 3DTiler and Roofer", caption: "With a LAS file as input, the list only holds the tools that read it." },
+  { name: "tile-tools-input", title: "The tilers for one file", alt: "The tool list open with an FBX file as input: mago 3DTiler can be chosen, the other mesh tilers are greyed out, the other groups are folded", caption: "With an FBX file as input, only mago 3DTiler can be chosen. The others say what they read." },
   { name: "tile-attributes", title: "Attributes to keep", alt: "PotreeConverter 2 with three attributes chosen as chips and the list of attributes open", caption: "The point attributes to keep, as chips. Here for PotreeConverter 2." },
   { name: "tile-done", title: "A finished run", alt: "The end of a PDAL run: the COPC file written and the Stream it button", caption: "A PDAL run that ended: the file written, the tool output, and Stream it." },
   { name: "terrain", title: "Terrain", alt: "The Terrain tab: the service runs, and two sources stream, Mapterhorn as quantized mesh and AWS Terrain Tiles as hillshade", caption: "Terrain: the service, the source to add, and the sources that stream." },
@@ -56,6 +56,7 @@ docs in.
   { name: "library-samples", title: "Samples", alt: "The Samples section of the Library open, with its groups by format", caption: "Samples, at the top of the Library: public datasets by format, one click to try." },
   { name: "preview.jpg", title: "Preview in Cesium", alt: "The Eiffel Tower in a COPC file of the French LiDAR HD, previewed in Cesium inside the app", caption: "A LiDAR HD point cloud (IGN) previewed in Cesium, inside the app." },
   { name: "terrain-blender.jpg", title: "Terrain in Blender", alt: "The Terrain tab next to Blender: the Matterhorn as quantized-mesh terrain, with sky-view factor and hypsometric tiles draped on it", caption: "Terrain from the app in Blender, through blender_ogc3dtiles: the Matterhorn." },
+  { name: "stream-update", title: "An update on its way", alt: "The Stream live tab with a toast at the bottom: an update is downloading, 42%, 14 seconds left", caption: "An update downloads in the background while you work.", crop: "bottom" },
 ]} />
 
 ## The five tabs

@@ -8,6 +8,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-16 (desktop: the tool list shows which tilers take the input)
+- **Tile raw input: every tiler stays in the list, those that do not take the input greyed out**, each with what it reads.
+  A group with no tool for the input starts folded and says so. For an FBX, that leaves mago 3DTiler.
+- The input's label says when the file or folder is not found.
+
+### Fixed — 2026-12-16 (desktop: files picked with the Windows dialog)
+- **A path with an accent is read as it is.** It came back with a `�` in place of the letter, so the tool then looked for
+  a file that does not exist.
+- **The path picked is taken at once.** The app waited for the dialog's process to end, and dropped the path when a
+  Windows add-on crashed it on the way out, or hung it. A dialog that fails now says so.
+
+### Docs — 2026-12-16 (desktop app page)
+- The gallery shows the format menu, and the update toast comes last.
+
 ### Fixed — 2026-12-16 (point clouds: heights in feet, and a COPC's heights above sea level)
 - **A vertical unit the source states is used.** Autzen Stadium (heights in US survey feet, NAVD88) was drawn 3.28 times
   too tall: the COPC reader cut the vertical part off the CRS before anything read it. Its ground now sits 106.4 m above

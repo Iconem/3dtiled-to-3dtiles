@@ -24,6 +24,7 @@
 import Electrobun, { BrowserWindow, Updater, Utils, defineElectrobunRPC } from "electrobun/main";
 import type { DesktopRPC, UpdateStatus } from "../shared/rpc-schema";
 import { createCliRunner, defaultSpawn } from "./cli-runner";
+import { fileTypeGroups, pickWindows } from "./file-dialog";
 import { createTerrainService } from "./terrain-service";
 import { createAggregateSets } from "./aggregate-sets";
 import { applyAppUserModelId } from "./app-user-model";
@@ -249,41 +250,6 @@ const env = (globalThis as any).process?.env ?? {};
  */
 const isWindows = (globalThis as any).process?.platform === "win32";
 
-/**
- * The native dialogs, on Windows, are Windows' own through PowerShell rather than Electrobun's: `Utils.openFileDialog`
- * called from an RPC request handler never answers (its synchronous FFI call blocks the event loop the answer must
- * travel on: blackboardsh/electrobun#156, open), so neither picker worked. The modern dialogs under pwsh (.NET 5+), the
- * classic ones under Windows PowerShell. Cancel answers [], like the native dialog. `allowedFileTypes` is Electrobun's
- * comma list of extensions, or groups of them for the dialog's type list: `label=ext,ext;label=ext` (`fileTypeGroups`).
- */
-function fileTypeGroups(allowedFileTypes: string): { label: string; exts: string[] }[] {
-	const clean = (list: string) => list.split(",").map((e) => e.trim().replace(/^\*?\.?/, "")).filter((e) => /^[\w.]+$/.test(e));
-	return allowedFileTypes.split(";").map((g) => {
-		const eq = g.indexOf("=");
-		return eq < 0 ? { label: "Datasets", exts: clean(g) } : { label: g.slice(0, eq).replace(/[^\w ,()-]/g, "").trim() || "Files", exts: clean(g.slice(eq + 1)) };
-	}).filter((g) => g.exts.length);
-}
-async function pickWindows(directory: boolean, allowedFileTypes: string): Promise<string[]> {
-	const { execFile } = await import("node:child_process");
-	// one line per group in the dialog's type list; a long group shows its first extensions only (the filter has them all)
-	const groups = fileTypeGroups(allowedFileTypes);
-	const shown = (exts: string[]) => exts.slice(0, 8).map((e) => `*.${e}`).join(", ") + (exts.length > 8 ? ", …" : "");
-	const filter = [...groups.map((g) => `${g.label} (${shown(g.exts)})|${g.exts.map((e) => `*.${e}`).join(";")}`), "All files (*.*)|*.*"].join("|");
-	const script = directory
-		? "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
-			+ "$d.Description = 'Pick a dataset folder'; $d.ShowNewFolderButton = $true; "
-			+ "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }"
-		: "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; "
-			+ `$d.Title = 'Pick a dataset file'; $d.Filter = '${filter.replace(/'/g, "''")}'; $d.Multiselect = $false; $d.CheckFileExists = $true; `
-			+ "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }";
-	const run = (exe: string) => new Promise<string | null>((resolve) => {
-		execFile(exe, ["-NoProfile", "-NonInteractive", "-STA", "-Command", script], { windowsHide: true, timeout: 3_600_000 },
-			(err, stdout) => resolve(err ? null : String(stdout).trim()));
-	});
-	const picked = (await run("pwsh.exe")) ?? (await run("powershell.exe"));
-	return picked ? [picked] : [];
-}
-
 /** The window's size before a preview grew it; null while no preview is open. */
 let beforePreview: { width: number; height: number } | null = null;
 
@@ -295,7 +261,8 @@ const WIN = { x: 100, y: 40, width: 800, height: 940, maxWidth: 1600, maxHeight:
  * child of THIS process (not of the tile-server), so a crash or memory blow-up in a large conversion
  * cannot take the middleware down. Only the two allow-listed scripts can be run — see cli-runner.ts.
  */
-const cli = createCliRunner({ spawn: await defaultSpawn(), cwd: root, node });
+const spawn = await defaultSpawn();
+const cli = createCliRunner({ spawn, cwd: root, node });
 children.push({ kill: () => cli.killAll() });
 
 // The library outlives the app's folder, which every update replaces, and is shared by a portable copy.
@@ -317,7 +284,7 @@ const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
 	handlers: {
 		requests: {
 			pickDataset: ({ directory, allowedFileTypes }) =>
-				isWindows ? pickWindows(directory, allowedFileTypes || "*") : Utils.openFileDialog({
+				isWindows ? pickWindows(directory, allowedFileTypes || "*", { spawn, cwd: root }) : Utils.openFileDialog({
 					canChooseFiles: !directory,
 					canChooseDirectory: directory,
 					allowsMultipleSelection: false,
