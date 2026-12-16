@@ -8,6 +8,8 @@
  *   • plain         KHR_gaussian_splatting, one accessor per attribute
  * No Node imports: the browser's extract worker runs this too.
  */
+import { lasColor } from './las-format.js';
+
 const SH_C0 = 0.28209479177387814;                           // colour = 0.5 + SH_C0 × the degree 0 coefficient
 const IDENT = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c*4+r] += a[k*4+r] * b[c*4+k]; return o; };
@@ -86,7 +88,7 @@ function plainCentres(glb, prim) {
   const n = pos.count, rgb = new Uint16Array(n * 3), opacity = new Uint16Array(n).fill(65535);
   const dc = read('KHR_gaussian_splatting:SH_DEGREE_0_COEF_0'), col = dc ? null : read('COLOR_0'), alpha = read('KHR_gaussian_splatting:OPACITY');
   for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) rgb[i*3+k] = Math.round(clamp01(dc ? 0.5 + SH_C0 * dc.data[i*3+k] : col ? col.data[i*col.width+k] : 0) * 65535);
+    for (let k = 0; k < 3; k++) rgb[i*3+k] = dc ? Math.round(clamp01(0.5 + SH_C0 * dc.data[i*3+k]) * 65535) : col ? lasColor(col.data[i*col.width+k]) : 0;
     if (alpha) opacity[i] = Math.round(clamp01(alpha.data[i]) * 65535);
     else if (col?.width === 4) opacity[i] = Math.round(clamp01(col.data[i*4+3]) * 65535);
   }

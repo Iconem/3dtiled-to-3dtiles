@@ -253,13 +253,25 @@ fetched back through the tile server:
 |---|---|
 | gocesiumtiler on the LAS (`--crs EPSG:32631`) | 6 GLB tiles, 20 000 points |
 | gocesiumtiler `splats` on the PLY (`--max-sh-degree 3`) | 1 tile, 3 000 splats, harmonics of degree 1 kept (what the file holds) |
-| point-tiler on the LAS | 4 tiles |
+| point-tiler on the LAS | 4 tiles, one per level; the finest holds 4 179 points of 20 000 (see below) |
 | py3dtiles on the LAS | 8 tiles (`.pnts`, 3D Tiles 1.0: see below) |
 | PotreeConverter 1.7 on the LAS, with a proj4 projection | Potree 1.x folder, streamed: 20 000 points |
 | Obj2Tiles on the OBJ, placed by longitude and latitude | 337 GLB tiles over 3 levels |
 | mago 3DTiler on the LAS, and on the OBJ | 5 tiles, 20 000 points; 4 tiles |
 | fanvanzh/3dtiles on the OSGB folder | 4 tilesets, 9 b3dm tiles |
 | the four tools of phase 1, again | COPC (PDAL, untwine), Potree 2, streamed SOG: served |
+| PotreeConverter 2 on the LAS, checked point by point (2026-12-16) | 20 000 points of 20 000, at most 1 mm away, the same colour, intensity and class; 103 nodes, no point outside its node; served: 20 000 points, plain and Brotli |
+
+**point-tiler thins the cloud on purpose** (checked 2026-12-16, its source and runs). Every zoom level keeps one point per
+cell, the finest one too. A cell is a tenth of the level's geometric error. The levels replace one another, so what a
+viewer shows up close is the finest level alone. On the 20 000 sample points, 60 m wide:
+
+| Finest zoom | Cell | Points in the finest level | Size |
+|---|---|---|---|
+| 18 (the tool's default, and ours) | 1.06 m | 4 179 | 95 KB |
+| 21 | 13 cm | 19 242 | 0.9 MB |
+| 24 | 1.7 cm | 19 997 | 2.4 MB |
+| 18, *Keep every point* (`--disable-decimation`) | none | 20 000, and 20 000 in every coarser level | 1.3 MB |
 
 - **Every download matched its pinned hash**, the 390 MB jar and the Java runtime included.
 - **Java 17 was on this machine**: it was passed over, and the Java 25 runtime fetched.

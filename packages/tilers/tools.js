@@ -585,7 +585,8 @@ export const TOOLS = [
     options: [
       { key: 'inputEpsg', label: 'Input CRS', type: 'crs', accepts: ['epsg'], emit: 'code', default: '', required: true, placeholder: '32631', help: '--input-epsg: the EPSG code of the input coordinates. Required by the tool.' },
       { key: 'min', label: 'Coarsest zoom', type: 'int', min: 0, max: 24, default: 15, help: '--min: the zoom level of the coarsest tiles.' },
-      { key: 'max', label: 'Finest zoom', type: 'int', min: 0, max: 24, default: 18, help: '--max: the zoom level of the finest tiles.' },
+      { key: 'max', label: 'Finest zoom', type: 'int', min: 0, max: 24, default: 18, help: '--max: the zoom level of the finest tiles. Each level keeps one point per cell, the finest one too: a cell is about 1 m at 18, 13 cm at 21, 2 cm at 24. A dense cloud needs a higher zoom, or Keep every point.' },
+      { key: 'disableDecimation', label: 'Keep every point', type: 'bool', default: false, help: '--disable-decimation: no thinning. Every level then holds all the points, the coarsest too: for small clouds.' },
       { key: 'meshopt', label: 'meshopt compression', type: 'bool', default: false, advanced: true, help: '--meshopt: compress the tiles with EXT_meshopt_compression.' },
       { key: 'quantize', label: 'Quantize', type: 'bool', default: false, advanced: true, help: '--quantize: KHR_mesh_quantization.' },
       { key: 'maxMemoryMb', label: 'Memory (MB)', type: 'int', min: 256, max: 1048576, default: 4096, advanced: true, help: '--max-memory-mb: what the tool may hold in memory before it spills to disk.' },
@@ -595,6 +596,7 @@ export const TOOLS = [
       const { exe, input, outDir, tmpDir, opt } = ctx;
       const cmd = [...exe, '--input', input, '--output', outDir, '--input-epsg', String(opt.inputEpsg), '--output-epsg', '4979',
         '--min', String(opt.min), '--max', String(opt.max), '--max-memory-mb', String(opt.maxMemoryMb), '--temp-dir', tmpDir];
+      if (opt.disableDecimation) cmd.push('--disable-decimation');
       if (opt.meshopt) cmd.push('--meshopt');
       if (opt.quantize) cmd.push('--quantize');
       if (opt.threads !== '') cmd.push('--threads', String(opt.threads));

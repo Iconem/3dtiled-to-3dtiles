@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (point-tiler keeps every point when asked; colours of LAS crops)
+- **Tile raw input, point-tiler: a *Keep every point* option**, and the finest zoom says what it costs. The tool keeps one
+  point per cell of about 1 m at its default zoom (18): 4 179 of our 20 000 sample points. That is its design, not a fault.
+- **Colours of a LAS or COPC crop are the source's again.** They were written as the linear values a glTF tile holds, so a
+  crop looked too dark.
+- PotreeConverter 2's output was compared with its input, point by point: nothing is lost or changed.
+
 ### Fixed — 2026-12-16 (implicit tilesets through `/gltf` and `/proxy`)
 - **`/gltf` reads implicit tilesets.** Their tile and subtree addresses were left as they were, so the client asked this
   server for them and got `missing ?url=`. They now go through `/gltf`, with `{level}`, `{x}`, `{y}` and `{z}` kept for the

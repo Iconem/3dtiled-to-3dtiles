@@ -38,6 +38,16 @@ export function lasHeaderBytes({ scale, offset, count = 0, bbox = null }) {
   return u8;
 }
 
+let SRGB16 = null;
+/**
+ * A glTF vertex colour channel (COLOR_0 is linear, 0..1) → the 16-bit value a LAS holds, which is display-encoded (sRGB) as
+ * the photographs it came from. The inverse of points-glb.js's srgbToLinear.
+ */
+export function lasColor(linear) {
+  SRGB16 ??= Uint16Array.from({ length: 65536 }, (_, i) => { const v = i / 65535; return Math.round(65535 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); });
+  return SRGB16[linear > 0 ? (linear < 1 ? Math.round(linear * 65535) : 65535) : 0];
+}
+
 /** One PDRF-7 record into `view` at byte `o`. Coordinates are already quantized int32; colours 0..65535. */
 export function writeLasRecord(view, o, ix, iy, iz, intensity, r, g, b) {
   view.setInt32(o, ix, true); view.setInt32(o + 4, iy, true); view.setInt32(o + 8, iz, true);

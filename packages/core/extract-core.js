@@ -23,7 +23,7 @@
 import { llhToEcef, ecefToLlh, enuFrame } from './ecef.js';
 import { implicitVolume } from './implicit-volume.js';
 import { splatCentres, splitGlb, spzExtension, nodeMatrix } from './splat-centres.js';
-import { lasHeaderBytes, writeLasRecord, LAS_RECORD_LEN } from './las-format.js';
+import { lasHeaderBytes, lasColor, writeLasRecord, LAS_RECORD_LEN } from './las-format.js';
 
 export const IDENT = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 // 3D Tiles glTF content is Y-up; Cesium applies RX(+90): (x,y,z)→(x,−z,y). `YUP_ZUP` is that matrix (verified against
@@ -356,7 +356,7 @@ export function tilePointRecords(doc, worldM, bb, las) {
     for (const prim of mesh.listPrimitives()) {
       const pos = prim.getAttribute('POSITION'); if (!pos) continue;
       const col = prim.getAttribute('COLOR_0'), n = pos.getCount();
-      const s = col ? (col.getNormalized() ? 65535 : 257) : 0;
+      const s = col && !col.getNormalized() && !(col.getArray() instanceof Float32Array) ? 1 / 255 : 1;   // getElement undoes the normalization
       const out = countOnly ? null : new Uint8Array(n * LAS_RECORD_LEN), view = out ? new DataView(out.buffer) : null;
       let o = 0;
       for (let i = 0; i < n; i++) {
@@ -368,7 +368,7 @@ export function tilePointRecords(doc, worldM, bb, las) {
         for (let k = 0; k < 3; k++) { if (q[k] < stats.min[k]) stats.min[k] = q[k]; if (q[k] > stats.max[k]) stats.max[k] = q[k]; }
         if (!out) continue;
         let r = 0, g = 0, b = 0;
-        if (col) { c[0] = 0; c[1] = 0; c[2] = 0; col.getElement(i, c); r = (c[0]*s)|0; g = (c[1]*s)|0; b = (c[2]*s)|0; }
+        if (col) { c[0] = 0; c[1] = 0; c[2] = 0; col.getElement(i, c); r = lasColor(c[0]*s); g = lasColor(c[1]*s); b = lasColor(c[2]*s); }
         writeLasRecord(view, o, Math.round((q[0] - offset[0]) / scale[0]), Math.round((q[1] - offset[1]) / scale[1]), Math.round((q[2] - offset[2]) / scale[2]), 0, r, g, b);
         o += LAS_RECORD_LEN;
       }

@@ -191,6 +191,8 @@ test('commands: each tool is called the way it documents', () => {
   const gs = planRun('gocesiumtiler-splats', ply, out, { maxShDegree: 3, upAxis: '-y', lon: 2.29, lat: 48.86 }, exe);
   assert.deepEqual(gs.steps[0].cmd, ['t.exe', 'splats', '--plain', '--no-preview', '-o', out, '--max-sh-degree', '3', '--input-up-axis', '-y', '--splats-per-tile', '40000', '--min-opacity', '0.05', '--longitude', '2.29', '--latitude', '48.86', ply]);
   const pt = planRun('point-tiler', las, out, { inputEpsg: 32631, meshopt: true }, exe);
+  assert.ok(!pt.steps[0].cmd.includes('--disable-decimation'));
+  assert.ok(planRun('point-tiler', las, out, { inputEpsg: 32631, disableDecimation: true }, exe).steps[0].cmd.includes('--disable-decimation'));
   assert.deepEqual(pt.steps[0].cmd, ['t.exe', '--input', las, '--output', out, '--input-epsg', '32631', '--output-epsg', '4979', '--min', '15', '--max', '18', '--max-memory-mb', '4096', '--temp-dir', path.join(out, '.tiler-tmp'), '--meshopt']);
   const o2 = planRun('obj2tiles', obj, out, {}, exe);
   assert.deepEqual(o2.steps[0].cmd, ['t.exe', '--lods', '3', '--divisions', '2', '--texture-format', 'Jpeg', '--decimation-mode', 'Standard', '--max-texture-size', '4096', '--local', '--glb', '--octree', obj, out], 'no position given: a local tileset');

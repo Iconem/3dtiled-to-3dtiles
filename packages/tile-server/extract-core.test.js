@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume, buildSpzBuffer, buildSpzGlb } from '../core/index.js';
+import { enuMatrix, llhToEcef, ecefToLlh, implicitVolume, srgbToLinear, buildSpzBuffer, buildSpzGlb } from '../core/index.js';
 import { walkTileset, extractLas, extractZip, extractTilesetJson, extractMeshDocument, extractSplats, parseBbox, crc32, orientBox, inBbox, zipStore } from '../core/extract-core.js';
 import { zipDirectory, zipEntries } from '../sog-to-3dtiles/src/sogBundle.js';
 import { crc32 as nodeCrc32 } from 'node:zlib';
@@ -122,6 +122,15 @@ test('LAS: the points inside the box, once each, in ECEF, with their colours', a
   assert.deepEqual(pts.find((_, i) => local[i][0] === 30).slice(3), [0, 0, 65535], 'east is blue');
   const head = out.bytes();
   assert.ok(head.readDoubleLE(179) >= head.readDoubleLE(187), 'bounds written');
+});
+
+test('LAS: colours are written as the source held them, not as the linear values a glTF stores', async () => {
+  const m = await addTree(), c = [200, 100, 20], out = chunksSink();
+  const { buildPointsGlb } = await import('../core/index.js');
+  const tile = await buildPointsGlb(new Float32Array([0, 0, 0]), new Float32Array([...c.map((v) => v / 255), 1]), 1);
+  const fetchBytes = async (u) => (u.endsWith('.glb') ? tile : m.fetchBytes(u));
+  await extractLas({ url: B + 'ts.json', bb: boxM(-5, -5, 5, 5), maxGE: 10, deps: { ...m.deps, fetchBytes } }, out.sink);
+  lasPoints(out.bytes())[0].slice(3).forEach((v, k) => assert.ok(Math.abs(v - c[k] * 257) <= 64, `${v} for ${c[k] * 257}`));
 });
 
 test('LAS: one walk with a rewritten header and two walks give the same file; heights are clipped too', async () => {
@@ -337,7 +346,7 @@ async function spzGlb() {
 /** And uncompressed: KHR_gaussian_splatting with one accessor per attribute, under a node that moves them. */
 function plainSplatGlb({ withDc = true } = {}) {
   const C0 = 0.28209479177387814, n = SPLATS.length;
-  const cols = [SPLATS.flatMap((p) => yUp([p[0] - 5, p[1], p[2]])), withDc ? SPLAT_RGB.flat().map((v) => (v - 0.5) / C0) : SPLAT_RGB.flat(), SPLAT_OPACITY].map((a) => Float32Array.from(a));
+  const cols = [SPLATS.flatMap((p) => yUp([p[0] - 5, p[1], p[2]])), withDc ? SPLAT_RGB.flat().map((v) => (v - 0.5) / C0) : SPLAT_RGB.flat().map(srgbToLinear), SPLAT_OPACITY].map((a) => Float32Array.from(a));
   const bin = Buffer.concat(cols.map((a) => Buffer.from(a.buffer))); let at = 0;
   const gltf = { asset: { version: '2.0' }, extensionsUsed: ['KHR_gaussian_splatting'], extensionsRequired: ['KHR_gaussian_splatting'],
     buffers: [{ byteLength: bin.length }], bufferViews: cols.map((a) => { const v = { buffer: 0, byteOffset: at, byteLength: a.byteLength }; at += a.byteLength; return v; }),
