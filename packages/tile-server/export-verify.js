@@ -198,7 +198,7 @@ export async function verifyExport(outDir, { mode = 'sample', source = null, par
   async function walkImplicit(tile, base, level0) {
     const imp = tile.implicitTiling, oct = imp.subdivisionScheme === 'OCTREE', arity = oct ? 8 : 4;
     const content = contentUris(tile);
-    const fill = (t, l, x, y, z) => t.replace('{level}', l).replace('{x}', x).replace('{y}', y).replace('{z}', z);
+    const fill = (t, l, x, y, z) => t.replaceAll('{level}', l).replaceAll('{x}', x).replaceAll('{y}', y).replaceAll('{z}', z);
     const decode = (m) => { const c = oct ? morton3Decode(m) : morton2Decode(m); return [c.x, c.y, c.z ?? 0]; };
     let frontier = [[0, 0, 0, 0]];
     while (frontier.length) {

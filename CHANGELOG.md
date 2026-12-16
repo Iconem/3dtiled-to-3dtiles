@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 (implicit tilesets through `/gltf` and `/proxy`)
+- **`/gltf` reads implicit tilesets.** Their tile and subtree addresses were left as they were, so the client asked this
+  server for them and got `missing ?url=`. They now go through `/gltf`, with `{level}`, `{x}`, `{y}` and `{z}` kept for the
+  client to fill in: 60 of 60 tiles of a pg2b3dm sample, 456 of 456 of a streamed COPC, where there were none.
+- **Both routes keep the variables of a template that has them in its query**, and follow tiles with several contents, a
+  metadata schema, the 1.0 extensions for implicit tiling and several contents, and addresses that start with `/`.
+- Exports and statistics fill in a template that names the same variable twice.
+
 ### Fixed — 2026-12-16 (crops to COPC)
 - **A crop to COPC uses the PDAL that QGIS ships**, with the folders and data that one needs. It only knew `PDAL_BIN`, pixi and
   `PATH`; it now asks the same lookup as the tiler. Without any, the answer (501) says where it looked, before reading tiles.

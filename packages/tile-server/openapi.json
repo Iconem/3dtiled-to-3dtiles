@@ -737,7 +737,7 @@
           "transforms"
         ],
         "summary": "GET /gltf/tileset.json — per-tile glTF-Transform pipeline over an existing tileset",
-        "description": "Proxies an existing tileset.json, rewriting content URIs through /gltf/tile.glb so each glTF/GLB tile is decoded (Draco, meshopt, KTX2 → PNG/JPEG) on the fly — useful for renderers that can't decode one of those encodings natively.",
+        "description": "Proxies an existing tileset.json, explicit or implicit, rewriting content URIs through /gltf/tile.glb so each glTF/GLB tile is decoded (Draco, meshopt, KTX2 → PNG/JPEG) on the fly — useful for renderers that can't decode one of those encodings natively.",
         "parameters": [
           {
             "name": "url",
@@ -797,6 +797,31 @@
         "responses": {
           "200": {
             "description": "A tileset.json with rewritten content URIs"
+          }
+        }
+      }
+    },
+    "/gltf/subtree.subtree": {
+      "get": {
+        "tags": [
+          "transforms"
+        ],
+        "summary": "GET /gltf/subtree.subtree — a subtree of an implicit tileset read through /gltf",
+        "description": "What /gltf/tileset.json's rewritten `subtrees.uri` points at: the source's subtree file, passed on. Its `{level}`, `{x}`, `{y}` and `{z}` stay literal inside `url` for the client to fill in. `/gltf/buffer.bin` and `/gltf/schema.json` pass on, in the same way, a subtree's external buffers and a metadata schema.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtree file"
           }
         }
       }

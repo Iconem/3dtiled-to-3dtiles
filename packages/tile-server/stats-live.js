@@ -181,7 +181,7 @@ export async function collectStats(tsUrl, { maxNodes = 4000, maxDepth = 32, maxE
         if (full() || baseDepth + st.level > maxDepth) { stopped.add(full() ? 'nodes' : 'depth'); continue; }
         let sub;
         try {
-          const u = stTemplate.replace('{level}', st.level).replace('{x}', st.x).replace('{y}', st.y).replace('{z}', st.z);
+          const u = stTemplate.replaceAll('{level}', st.level).replaceAll('{x}', st.x).replaceAll('{y}', st.y).replaceAll('{z}', st.z);
           const subUrl = resolveUri(u, baseUrl);
           sub = await loadSubtree(await fetchBuf(subUrl), (uri) => fetchBuf(resolveUri(uri, subUrl)));
           subtreesFetched++;
@@ -201,7 +201,7 @@ export async function collectStats(tsUrl, { maxNodes = 4000, maxDepth = 32, maxE
             // absolute cell coords, so the content template resolves to a real tile URL
             const ax = st.x * 2 ** d + dx, ay = st.y * 2 ** d + dy, az = st.z * 2 ** d + dz;
             const cUrl = (ctTemplate && sub.contentBit(bit))
-              ? resolveUri(ctTemplate.replace('{level}', level).replace('{x}', ax).replace('{y}', ay).replace('{z}', az), baseUrl)
+              ? resolveUri(ctTemplate.replaceAll('{level}', level).replaceAll('{x}', ax).replaceAll('{y}', ay).replaceAll('{z}', az), baseUrl)
               : null;
             const i = addNode(parent, baseDepth + level, rootGE / 2 ** level, rootR / 2 ** level, sub.contentBit(bit), cUrl);
             idxByCell.set(`${d}-${dx}-${dy}-${dz}`, i);
