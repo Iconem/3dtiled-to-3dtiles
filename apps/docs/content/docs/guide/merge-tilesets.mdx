@@ -61,13 +61,15 @@ external tilesets are not listed as chunks. Keep the output next to the chunks, 
 |---|---|---|
 | `--from <metres>` | by size | The distance from which the chunks load, on a 1080 px high screen |
 | `--max-children <n>` | 8 | How many chunks or groups one group may hold. 4 makes a quadtree on a flat grid |
+| `--unpack` | off | Unpack each `part.3tz` into a folder `part` beside it first, once. It takes as much disk again |
 | `--overwrite` | off | Replace an existing output |
 | `--dry-run` | off | Say what would be written |
 
 ### How the groups are made
 
 The area is cut in half along both horizontal axes, and along the vertical one when chunks are stacked. Each piece is cut
-again until it holds `max-children` or fewer. On a regular grid this is a quadtree, or an octree when chunks are stacked.
+again until it holds `max-children` or fewer. On a regular grid this is a quadtree, or an octree when chunks are stacked. A
+long, narrow site (a street, a canal) gets four groups per level along its length.
 
 - A group's box is the exact box around its children, along east, north and up.
 - A chunk's error is its size, "the error of not showing it", as in [the aggregates](/docs/guide/meta-tilesets#how-a-childs-geometric-error-is-chosen). A group has twice its largest child's.
@@ -98,6 +100,8 @@ hole, and the same again one level down (the Palazzo Ducale's exterior, then its
 In RealityScan: select the triangles of the focus area in the flyover, filter them out, and export what remains. Let the
 two models overlap by a few centimetres rather than leave a gap. A merge cannot cut a hole: it only points at tilesets. A
 focus area put over an uncut flyover gives two surfaces that flicker through each other.
+
+When the holes were not cut, see the ideas in [cut a parent model by its children](/docs/guide/planning/cut-parent-by-children).
 
 ### The recipe
 
@@ -162,9 +166,22 @@ parts has been run through it yet.**
 
 ## Not built yet
 
-- **A light merged mesh per group**, so that a wide view loads a few models instead of every chunk. The simplest start is
-  by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.
-- **Cutting the hole from the detailed model's outline**, in an already tiled flyover.
-  See [masks made of many volumes](/docs/guide/planning/mask-volumes).
+- **A light merged mesh per group**, so that a wide view loads a few models instead of every chunk: [the plan](#the-plan-for-a-light-mesh-per-group).
+- **Cutting the holes automatically**: [ideas](/docs/guide/planning/cut-parent-by-children).
 - Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
   requests and changes nothing on screen.
+
+### The plan for a light mesh per group
+
+With [glTF-Transform](https://gltf-transform.dev), from the smallest groups up to the root:
+
+1. Read the first level of each child, and put them in one frame.
+2. **One texture for the group**: shrink each child's texture and place them side by side as a grid, then move the texture
+   coordinates to match. Nothing has to be unwrapped again, as long as a child has one texture that does not repeat.
+3. `weld`, then `simplify` to a fixed budget (say 20 000 triangles), with the outer border locked so that neighbouring groups still meet.
+4. Write it as the group's content, with `REPLACE` and the error that `simplify` reports. The level above starts from this result.
+
+Each group then costs one model and one texture, whatever the number of chunks below. glTF-Transform has no texture grid of its own, so step 2
+is the part to write. A chunk whose first level has several textures needs them merged first.
+
+Until then, do it by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.

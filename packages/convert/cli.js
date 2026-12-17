@@ -17,7 +17,7 @@
  *     The one-stop tiler: run a third-party tiler (PotreeConverter, PDAL, untwine, splat-transform) on RAW input (a LAS,
  *     an E57, a splat PLY) to get something this CLI then serves. See packages/tilers/cli.js.
  *
- *   3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--overwrite] [--dry-run]
+ *   3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
  *   3dtiled merge <recipe.json> <out/tileset.json>
  *     One tileset.json over many tilesets on disk, pointing at each root, grouped by neighbours (merge.js).
  *
@@ -43,7 +43,7 @@ if (process.argv[2] === 'tile') { process.argv.splice(2, 1); await import('../ti
 // ── `3dtiled merge` — one tileset over many, on disk (merge.js) ──
 if (process.argv[2] === 'merge') {
   const { mergeCli } = await import('./merge.js');
-  try { mergeCli(process.argv.slice(3)); process.exit(0); } catch (e) { console.error(`[3dtiled merge] ${e.message}`); process.exit(1); }
+  try { await mergeCli(process.argv.slice(3)); process.exit(0); } catch (e) { console.error(`[3dtiled merge] ${e.message}`); process.exit(1); }
 }
 
 import { convert, detectFormat, supportedFormats } from './index.js';

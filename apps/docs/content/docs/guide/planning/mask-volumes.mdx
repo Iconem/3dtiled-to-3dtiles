@@ -9,9 +9,9 @@ The need: draw many boxes (say a million), or outlines drawn from two or three v
 ## In short
 
 - **No ready tool was found** that lets you draw such volumes and writes them as a voxel tileset.
-- **A voxel tileset is the wrong vehicle for a mask.** The voxel extensions are for *showing* a volume. No viewer found uses one to clip another layer.
-- **Storage is not the problem, the loop is.** A million boxes fit in one texture, but no shader can test a million boxes for every pixel.
-- **Recommended**: keep the boxes as a plain list, and turn them into **one small 3D texture per tile**. The shader then does one lookup, whatever the number of boxes.
+- **No viewer masks one layer with a voxel tileset today.** The voxel extensions are for *showing* a volume. So our viewer has to do the masking, whatever the format.
+- **Storage is not the problem, the loop is.** A million boxes fit in one texture, but no shader can test a million boxes for every vertex, let alone every pixel.
+- **Two designs fit together**: a [voxel tileset as the mask's file](#idea-a-a-voxel-tileset-as-the-mask), preferred as it is hierarchical, and [one small grid per tile](#idea-b-a-small-grid-per-tile) as what the shader reads.
 
 ## What exists
 
@@ -30,26 +30,53 @@ With i3dm.export, use `--use_scale_non_uniform` for three sizes per box, and `--
 
 ## Why not all boxes in one texture
 
-A box needs 10 numbers (centre, size, rotation), so a 4096 × 4096 RGBA texture could hold about 5 million of them. Size is
-not what stops it:
+The numbers fit. A 4096 × 4096 texture holds 16.8 million values with one channel, so 1 million boxes of 16 values (a unit
+cube's transform), and four times that with RGBA. The work does not fit:
 
-- Each pixel, point or splat would have to be tested against all of them, every frame. A few dozen is comfortable.
-- The shader would need a search tree to skip most boxes. That works, but it is slow to walk per pixel and hard to keep in
+- **Per vertex**, a view of 2 million vertices and a million boxes is 2 million million tests, for each frame. Per pixel it is the
+  same order. A few dozen boxes is comfortable.
+- The shader would need a search tree to skip most boxes. That works, but it is slow to walk and hard to keep in
   step across meshes, clouds and splats.
 - 32-bit numbers step by half a metre at the globe's scale, so boxes must be stored relative to something near.
 
+**Testing once instead of every frame changes this.** When a tile loads, a worker tests each vertex against the few boxes near it and
+writes one byte per vertex: in or out. For point clouds and splats that is exact, and the shader only reads the byte. For a mesh,
+the edge follows the triangles, so large triangles give a ragged cut. The grid below solves that.
+
 ## What to build
 
-### The source: a list, not a tileset
+### Idea A: a voxel tileset as the mask
+
+The mask is a tileset of its own: an octree whose cells say *in*, *out* or *mixed*, and only mixed cells have children.
+
+- **It scales**: large empty or full areas cost one cell, and only the mask near the camera is loaded.
+- **It is easy to pass around**: one URL, for any mix of meshes, clouds and splats.
+- **It can be looked at**, with `3DTILES_content_voxels` in CesiumJS, which nothing else here offers.
+- **The list of boxes is turned into it once**, on the server. A million boxes or a million outlines give the same kind of file.
+
+What it lacks: edges are as fine as its smallest cell (halving the cell gives about four times more cells along a surface). It must be rebuilt after an
+edit, though only where the edit is. And a content tile does not line up with the mask's cells, so the viewer still needs a
+step between the two. That step is idea B.
+
+### Idea B: a small grid per tile
+
+The shader needs one lookup, in the tile's own frame. So each content tile gets a small grid, filled when it loads, either from the list of
+volumes or from idea A's octree. **A and B are not rivals: A is the file, B is how it is drawn.**
+
+### What people draw: boxes and outlines
+
+Whichever design, keep the drawn shapes as the source, as a voxel grid cannot be edited back into boxes.
 
 Two kinds of entry, in a small JSON or a table, each with a class or an *add / remove* sign:
 
 - **box**: centre, size, rotation;
 - **outline**: a polygon and the camera it was drawn with. Two or three outlines that belong together are intersected:
   a point is inside when it falls inside each outline, seen from its camera. No 3D solid has to be computed, and
-  the outline may be concave.
+  the outline may be concave. This is **[Potree](https://github.com/potree/potree)'s polygon clip**, the inspiration here. It works
+  on point clouds only, with up to 8 corners. An outline drawn from one view cuts through everything behind, so the second and third views are what closes
+  the volume. The same two or three clicks would do for meshes and splats with idea B.
 
-### In the viewer: a small grid per tile
+### Filling the grid
 
 When a tile loads, a worker finds the volumes that touch its box (with a search tree: microseconds) and writes one of three
 answers:
@@ -78,7 +105,8 @@ outside* gives the [flyover's holes](/docs/guide/merge-tilesets#a-flyover-with-h
 |---|---|---|---|
 | Grid per tile, in our viewer | yes | no | medium |
 | Baked by the server or an export | reload the tiles | **yes** | medium: the walk exists |
-| A voxel tileset | no | shown only, in CesiumJS | medium, and it masks nothing |
+| Voxel tileset, read by that grid | rebuild where edited | shown in CesiumJS, masks in ours only | the grid, plus a writer and a reader |
 
 **Start with the list of volumes and the baked path**: it needs no shader, gives a result every viewer shows, and settles
-the file format. The grid per tile then reads the same list. To only *look at* a million boxes today, use i3dm.export.
+the file format. The grid per tile then reads the same list. The voxel tileset comes third, once a list is too long to send to
+the browser. To only *look at* a million boxes today, use i3dm.export.

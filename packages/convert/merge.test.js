@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { llhToEcef } from '3dtiles-convert-core';
+import { llhToEcef, writeZip } from '3dtiles-convert-core';
 import { mergeTilesets, mergeCli, volumePoints, METRES_PER_ERROR } from './merge.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -103,7 +103,37 @@ test('"from" opens every group of a folder at one distance, and a nested one kee
   assert.ok(Math.abs(gate.geometricError * METRES_PER_ERROR - 80) < 1e-6);
 });
 
-test('what cannot be merged is said', (t) => {
+test('a long, narrow site gets four groups a level, not two', (t) => {
+  const d = tmp(t);
+  for (let i = 0; i < 64; i++) put(d, `p${i}`, [i * 30, 0, 10], 15);
+  const r = mergeTilesets({ inputs: [d], out: path.join(d, 'tileset.json'), maxChildren: 4 });
+  check(r, 64);
+  assert.equal(r.depth, 3);
+  assert.equal(r.groups, 1 + 4 + 16);
+});
+
+test('.3tz parts are unpacked beside their archive, once, and never outside it', async (t) => {
+  const d = tmp(t), said = [], log = console.log;
+  console.log = (m) => said.push(m); t.after(() => { console.log = log; });
+  for (let i = 0; i < 3; i++) {
+    put(d, `src/p${i}`, [i * 50, 0, 0], 25);
+    fs.writeFileSync(path.join(d, `part_${i}.3tz`), writeZip({ 'tileset.json': fs.readFileSync(path.join(d, `src/p${i}/tileset.json`)), 'tiles/r.b3dm': Buffer.from('x') }, { store: true }));
+  }
+  fs.rmSync(path.join(d, 'src'), { recursive: true });
+  const out = path.join(d, 'tileset.json');
+  await assert.rejects(mergeCli([d, out]), /no tileset\.json/);
+  assert.ok(said.some((m) => /3 \.3tz archives are not read/.test(m)));
+  check(await mergeCli([d, out, '--unpack']), 3);
+  assert.equal(fs.readFileSync(path.join(d, 'part_1/tiles/r.b3dm'), 'utf8'), 'x');
+  said.length = 0;
+  check(await mergeCli([d, out, '--unpack', '--overwrite']), 3);
+  assert.ok(!said.some((m) => /unpacked/.test(m)));
+  fs.writeFileSync(path.join(d, 'bad.3tz'), writeZip({ 'tileset.json': Buffer.from('{}'), '../out.txt': Buffer.from('x') }, { store: true }));
+  await assert.rejects(mergeCli([d, out, '--unpack', '--overwrite']), /points outside/);
+  assert.ok(!fs.existsSync(path.join(d, 'out.txt')) && !fs.existsSync(path.join(d, 'bad', 'tileset.json')));
+});
+
+test('what cannot be merged is said', async (t) => {
   const d = tmp(t), out = path.join(d, 'tileset.json');
   put(d, 'globe', [0, 0, 0], 5); put(d, 'local', [0, 0, 0], 5, { transform: null });
   assert.throws(() => mergeTilesets({ inputs: [d], out }), /on the globe and some are not/);
@@ -112,5 +142,5 @@ test('what cannot be merged is said', (t) => {
   mergeTilesets({ inputs: [path.join(d, 'globe')], out });
   assert.throws(() => mergeTilesets({ inputs: [path.join(d, 'globe')], out }), /--overwrite/);
   check(mergeTilesets({ inputs: [path.join(d, 'globe')], out, overwrite: true }), 1);     // does not find its own output
-  assert.throws(() => mergeCli([d]), /Usage/);
+  await assert.rejects(mergeCli([d]), /Usage/);
 });

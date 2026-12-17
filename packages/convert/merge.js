@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { llhToEcef, ecefToLlh } from '3dtiles-convert-core';
+import { llhToEcef, ecefToLlh, openZip } from '3dtiles-convert-core';
 
 const IDENT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const apply = (m, [x, y, z]) => [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]);
@@ -101,12 +101,11 @@ export function gridOf(extents) {
   return { regular: axes.every((a) => a.regular) && cells <= extents.length * 4, axes };
 }
 
-/** Split chunks in two along each axis at the middle of their centres, until a group holds `maxChildren` or fewer. */
-function groupChunks(chunks, maxChildren) {
-  if (chunks.length <= maxChildren) return chunks;
+/** Two, four or eight cells, cut at the middle of the centres. Null when the chunks all stand in one place. */
+function cutInHalf(chunks) {
   const ext = [0, 1, 2].map((a) => { const c = chunks.map((k) => k.centre[a]); return [Math.min(...c), Math.max(...c)]; });
   const span = ext.map(([lo, hi]) => hi - lo), longest = Math.max(...span);
-  if (longest < 1e-6) return chunks;                      // all in one place: nothing tells them apart
+  if (!(longest > 1e-6)) return null;
   // an axis much shorter than the longest is left for a deeper level, which keeps the groups compact
   const cut = [0, 1, 2].filter((a) => span[a] > longest / 2).map((a) => [a, (ext[a][0] + ext[a][1]) / 2]);
   const cells = new Map();
@@ -115,7 +114,22 @@ function groupChunks(chunks, maxChildren) {
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(c);
   }
-  return [...cells].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => { const g = groupChunks(v, maxChildren); return g.length === 1 ? g[0] : { group: g }; });
+  return { axes: cut.length, cells: [...cells].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => v) };
+}
+
+/** Split chunks in two along each axis at the middle of their centres, until a group holds `maxChildren` or fewer. */
+function groupChunks(chunks, maxChildren) {
+  if (chunks.length <= maxChildren) return chunks;
+  const halves = cutInHalf(chunks);
+  if (!halves) return chunks;                             // all in one place: nothing tells them apart
+  let { cells } = halves;
+  // A long, narrow site (a street, a canal) is cut along one axis only. Its halves are cut again at once, for four
+  // groups a level rather than two, and half the levels.
+  if (halves.axes === 1) {
+    const finer = cells.flatMap((v) => cutInHalf(v)?.cells ?? [v]);
+    if (finer.length <= maxChildren) cells = finer;
+  }
+  return cells.map((v) => { const g = groupChunks(v, maxChildren); return g.length === 1 ? g[0] : { group: g }; });
 }
 
 /** Every tileset.json under a folder, not looking below one that is found: what it refers to is its own business. */
@@ -124,6 +138,31 @@ export function findTilesets(dir, skip = null) {
   if (fs.existsSync(here) && path.resolve(here) !== skip) return [here];
   const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   return entries.filter((e) => e.isDirectory()).flatMap((e) => findTilesets(path.join(dir, e.name), skip));
+}
+
+/** Every .3tz archive under a folder, or the file itself. */
+const find3tz = (p) => (!fs.existsSync(p) ? [] : !fs.statSync(p).isDirectory() ? (/\.3tz$/i.test(p) ? [p] : [])
+  : fs.readdirSync(p, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? find3tz(path.join(p, e.name)) : /\.3tz$/i.test(e.name) ? [path.join(p, e.name)] : [])));
+
+/**
+ * Unpack `part.3tz` into a folder `part` beside it, unless that folder already holds a tileset: a tileset cannot point
+ * inside an archive. tileset.json is written last, so a run that was stopped half way is done again.
+ */
+export async function unpack3tz(file) {
+  const dir = path.resolve(file.replace(/\.3tz$/i, '')), top = path.join(dir, 'tileset.json');
+  if (fs.existsSync(top)) return { dir, unpacked: false };
+  const zip = await openZip(file);
+  try {
+    const names = zip.names.filter((n) => !n.endsWith('/') && n !== '@3dtilesIndex1@');
+    if (!names.includes('tileset.json')) throw new Error(`${file}: no tileset.json at its top`);
+    for (const n of [...names.filter((x) => x !== 'tileset.json'), 'tileset.json']) {
+      const to = path.resolve(dir, n);
+      if (!to.startsWith(dir + path.sep)) throw new Error(`${file}: the member ${n} points outside the archive`);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, await zip.read(n));
+    }
+  } finally { await zip.close?.(); }
+  return { dir, unpacked: true };
 }
 
 function readChunk(file, outDir, { name, up = 0 } = {}) {
@@ -244,15 +283,17 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
   return { tileset, count: all.length, groups, depth, grid: all.length > 1 ? gridOf(all.map((c) => c.extent)) : null, onGlobe, out: outFile };
 }
 
-export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--overwrite] [--dry-run]
+export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
        3dtiled merge <recipe.json> <out/tileset.json> [--overwrite] [--dry-run]`;
 
-export function mergeCli(args) {
+export async function mergeCli(args) {
   const opt = { maxChildren: 8, overwrite: false, write: true }, pos = [];
+  let unpack = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--overwrite') opt.overwrite = true;
     else if (a === '--dry-run') opt.write = false;
+    else if (a === '--unpack') unpack = true;
     else if (a === '--from') opt.loadFrom = Number(args[++i]);
     else if (a === '--max-children') opt.maxChildren = Number(args[++i]);
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}\n${MERGE_USAGE}`);
@@ -264,6 +305,15 @@ export function mergeCli(args) {
   if (pos.length === 1 && /\.json$/i.test(pos[0])) {
     const j = JSON.parse(fs.readFileSync(pos[0], 'utf8').replace(/^﻿/, ''));
     if (!j.root) { recipe = j; base = path.dirname(path.resolve(pos[0])); }
+  }
+  if (unpack && (recipe || !opt.write)) throw new Error('--unpack goes with folders, and not with --dry-run');
+  if (!recipe) {
+    const packed = pos.flatMap((p) => find3tz(path.resolve(p)));
+    if (!unpack && packed.length) console.log(`[3dtiled merge] ${packed.length} .3tz archives are not read; --unpack puts each in a folder beside it first`);
+    if (unpack) {
+      for (const f of packed) if ((await unpack3tz(f)).unpacked) console.log(`  unpacked ${path.basename(f)}`);
+      pos.forEach((p, i) => { if (/\.3tz$/i.test(p)) pos[i] = p.replace(/\.3tz$/i, ''); });
+    }
   }
   const r = mergeTilesets({ ...(recipe ? { recipe } : { inputs: pos }), base, out, ...opt });
   const g = r.grid, axis = (a, n) => `${a.count}${a.step ? ` ${n} every ${a.step.toFixed(1)} m` : ` ${n}`}`;

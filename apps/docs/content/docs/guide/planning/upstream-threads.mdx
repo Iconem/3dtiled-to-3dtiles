@@ -40,9 +40,11 @@ Two other writer changes were dropped on 2026-12-10 and will not be offered upst
 
 ### Order decided on 2026-12-17
 
-1. **Jonathan posts now**: the uint16 colours PR, the #1704 comment, the point density reply.
+1. **Jonathan posts now**: the uint16 colours PR, then the point density reply. The #1704 comment is kept aside (2026-12-17). None is
+   posted yet.
 2. **Later, as one batch of small fixes**: one issue that lists them, then one small PR each, so that Garrett can pick.
-   The text is the first one below.
+   The text is the first one below. The terrain fix goes first as a short comment on #1691, Garrett's own list for that plugin, and leaves the batch
+   if he answers there.
 
 <details>
 <summary>Small fixes, in one issue (tracker text, for later)</summary>
@@ -600,6 +602,10 @@ worst beyond the parent's geometric error.
 
 **What we do in our viewer:** while a child still has its parent's range, we widen it at both ends by 30 % of the range or
 the parent's geometric error, whichever is larger. No tile is outside any more in these three views. It costs a few extra requests, and nothing once the tile is loaded.
+
+**In the plugin** it would be a few lines where the children are seeded with the parent's range: give them a widened copy
+instead of the same object. Reading the parent's full grid instead of its 65 x 65 vertices would help too, but not for a
+peak that the coarser level had already smoothed away.
 
 </details>
 
