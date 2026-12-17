@@ -1,0 +1,543 @@
+---
+title: Occlusion culling, a design
+description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18, nothing built.
+---
+
+Research date: 2026-12-18. Research and design only. No code was changed in the repo and nothing was posted anywhere.
+
+It follows on from `apps/docs/content/docs/guide/planning/occlusion-loading.mdx`. It corrects that page in two places:
+- Cesium's proxies are **not** assigned breadth-first. Breadth-first was only a wish in the PR.
+- Cesium for Unreal **is** behind a flag, and the flag is off by default.
+
+Sources were read at these commits:
+- cesium-native `c7d37db` (= `CN`)
+- cesium-unreal `97efc4f` (= `CU`)
+- ebeaufay/threedtiles `621de0d` (= `TD`), package version 14.0.26
+- 3DTilesRendererJS tag `v0.5.5`, the version in our `node_modules` (= `3TR`). I checked that the tag's line numbers match the local copy.
+- three.js 0.187.0, from local `node_modules`
+
+---
+
+## TL;DR
+
+1. **Cesium for Unreal: occlusion culling is OFF by default**, behind a project-level flag. The flag is "Enable Experimental Occlusion Culling Feature" under Project Settings → Plugins → Cesium. It defaults to `false`.
+   - Once the flag is on, the per-tileset options default to **on**: `EnableOcclusionCulling = true`, `DelayRefinementForOcclusion = true`, `OcclusionPoolSize = 500`.
+   - cesium-native defaults both `enableOcclusionCulling` and `delayRefinementForOcclusion` to `true`. They do nothing unless the host supplies a proxy pool.
+2. **Cesium's rule: an occluded tile is still rendered, but it is not refined.**
+   - Cesium only checks occlusion when a tile wants to refine.
+   - `Occluded` makes the tile render.
+   - `OcclusionUnavailable` (no result yet) also makes it render, when delay-refinement is on and the tile was not refined last frame.
+   - `NotOccluded` lets it refine.
+   - A tile whose bounding box is visible still counts as occluded when **all its children's boxes** are occluded.
+   - Running out of proxies counts as "not occluded".
+   - Proxies are handed out first-come in **depth-first traversal order**, not breadth-first. Stale results from a reused proxy are ignored by comparing timestamps (the #928 fix).
+3. **ebeaufay/threedtiles (MIT)** works like this:
+   - It gives each tile a random 24-bit colour, written as a per-vertex colour attribute.
+   - Every frame it renders the whole scene with an override material into a target at 5 % of the window size.
+   - It reads the target back **synchronously** and builds a set of seen colours.
+   - A tile with mesh content that is not in the set does not load or refine its children.
+
+   There is no hysteresis and no async readback, and it uses extra memory for the colour attribute. A tile that has never been drawn counts as "not seen", so refinement goes down one level every few frames.
+4. **3DTilesRendererJS:** #790 is still open, and gkjohnson's plan there is the ID buffer. #424 (prioritise the centre of the screen) is still open. #496 was closed as a duplicate of #424, and **nothing was merged**. #741 and #1711 are closed. 0.5.5 has no hook that can say "don't refine": a plugin's `calculateTileViewError` can only raise the error or mask the tile out. We have to wrap the instance's `calculateTileViewError`, as our `mapProjection.ts` already does.
+5. **Our design: `OcclusionRefinePlugin`.**
+   1. Every 2 frames while something changes, render the tiles drawn this frame into a 1/8-size RGBA8 target. A single `ShaderMaterial` override sets its id uniform in `material.onBeforeRender(…, object, …)`, so tile materials stay untouched.
+   2. Read the target back with `readRenderTargetPixelsAsync`.
+   3. Count pixels per tile and add them up the tree.
+   4. Use asymmetric hysteresis: a tile is visible on 1 pixel, and occluded after 3 empty reads.
+   5. Cap the error of occluded tiles at `errorTarget`.
+   6. Start with **measure-only mode**.
+6. **Effort:** about 2–3 days for the measure-only pass, 3–5 days to cap refinement with tuning, and 1–2 days each for points, child renderers and the upstream write-up. The merger additions are 1 day (tight boxes) to about a week (room visibility bake).
+
+---
+
+## 1. Cesium for Unreal and cesium-native
+
+### 1.1 Is it behind a setting, and is it on by default?
+
+| Setting | Where | Default |
+|---|---|---|
+| `EnableExperimentalOcclusionCullingFeature` (project setting, "Experimental Feature Flags") | [CU CesiumRuntimeSettings.h L40-L46](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/CesiumRuntimeSettings.h#L40-L46) | **false** |
+| `ACesium3DTileset::EnableOcclusionCulling` (greyed out unless the flag is on, through `CanEnableOcclusionCulling`) | [CU Cesium3DTileset.h L551-L583](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/Cesium3DTileset.h#L551-L583) | true |
+| `OcclusionPoolSize` (0 to 1000) | [CU Cesium3DTileset.h L585-L601](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/Cesium3DTileset.h#L585-L601) | 500 |
+| `DelayRefinementForOcclusion` | [CU Cesium3DTileset.h L603-L619](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/Cesium3DTileset.h#L603-L619) | true |
+| cesium-native `TilesetOptions::enableOcclusionCulling` | [CN TilesetOptions.h L111-L114](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TilesetOptions.h#L111-L114) | true |
+| cesium-native `TilesetOptions::delayRefinementForOcclusion` | [CN TilesetOptions.h L116-L125](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TilesetOptions.h#L116-L125) | true |
+
+- **Both conditions are needed.** The tileset builds a `UCesiumBoundingVolumePoolComponent` and passes its pool to cesium-native only when the flag **and** `EnableOcclusionCulling` are on. Otherwise it passes `nullptr` and sets `options.enableOcclusionCulling = false` ([CU Cesium3DTileset.cpp L1027-L1077](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/Cesium3DTileset.cpp#L1027-L1077)). Without a pool, `checkOcclusion` returns `NotOccluded` at once ([CN TilesetSelection.cpp L496-L504](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L496-L504)).
+- **Why the flag exists.** [cesium-unreal PR #933](https://github.com/CesiumGS/cesium-unreal/pull/933) put the feature behind it on 2022-08-01: "I'm nervous to have occlusion culling 'on by default' currently given the deep renderer integration and last-minute changes."
+- **It was meant to become the default, but never did.** The changelog for v1.16.0 says "We expect to enable it by default in a future release" ([CU CHANGES.md L1002](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/CHANGES.md#L1002)). It is still `false` four years later.
+- **Unreal's own occlusion setting.** The tileset docstring warns that the feature does not work with loose bounding volumes, and brings little in top-down views ([CU Cesium3DTileset.h L557-L576](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/Cesium3DTileset.h#L557-L576)). I found no Cesium code that reads Unreal's "Support Hardware Occlusion Queries" project setting. Cesium relies on Unreal's own per-view occlusion history (next section). If the engine-level occlusion queries are off, that history is presumably empty. Every tile would then stay `OcclusionUnavailable`, and with delay-refinement on, nothing would refine. **I could not verify this.**
+
+### 1.2 How the state gets from the GPU to the selection (Unreal side)
+
+1. **One invisible proxy per tile, from a pool.**
+   - `UCesiumBoundingVolumeComponent` is an invisible bounding-volume primitive. Unreal runs its normal hardware occlusion queries on it.
+   - On `reset(tile)`, the proxy copies the tile's box and records `_mappedFrameTime = GetWorld()->GetRealTimeSeconds()` ([CU CesiumBoundingVolumeComponent.cpp L131-L143](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/CesiumBoundingVolumeComponent.cpp#L131-L143)).
+2. **Results are collected on the render thread.** After each view family is rendered, `PostRenderViewFamily_RenderThread` copies Unreal's `PrimitiveOcclusionHistorySet` for each view and queues it to the game thread ([CU CesiumViewExtension.cpp L101-L207](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/CesiumViewExtension.cpp#L101-L207); [PR #919](https://github.com/CesiumGS/cesium-unreal/pull/919)).
+   - Primitives that were frustum-culled in a view have no query result. Those are marked definitely occluded (100 % or 0 % pixels, "definite").
+3. **Each tick, every proxy asks for its state.** ([CU Cesium3DTileset.cpp L2159-L2172](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/Cesium3DTileset.cpp#L2159-L2172) → [CesiumBoundingVolumeComponent.cpp L98-L114](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/CesiumBoundingVolumeComponent.cpp#L98-L114))
+   - An `OcclusionUnavailable` answer keeps the previous state.
+   - `getPrimitiveOcclusionState` ([CU CesiumViewExtension.cpp L19-L61](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/CesiumViewExtension.cpp#L19-L61)) decides as follows:
+     - **Any view sees it → `NotOccluded`.** With several views, a tile is occluded only if it is occluded in every view that has a result.
+     - **A result older than `_mappedFrameTime` is ignored.** It counts as "history missing", which gives `OcclusionUnavailable`. **This is the #928 fix**, see below.
+     - **A result that is not definite gives `OcclusionUnavailable`.**
+     - **Hysteresis:**
+       - A tile that was occluded only becomes visible again when `LastPixelsPercentage > 0.01`.
+       - A tile that was visible becomes occluded when `WasOccludedLastFrame`.
+       - So leaving the occluded state needs more than 1 % of pixels; entering it needs one occluded frame.
+4. **How many frames.** The [blog post](https://cesium.com/blog/2022/08/18/occlusion-culling-cesium-for-unreal) says results take "several frames", about 2 to 3. While tiles wait for results, the tileset reports 99 % loaded instead of 100 % ([CU Cesium3DTileset.cpp L898-L906](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/Cesium3DTileset.cpp#L898-L906)). I did not measure the delay.
+
+### 1.3 The #928 stale-result fix
+
+[PR #928 "Fix 1-3 frame false-occlusion bug"](https://github.com/CesiumGS/cesium-unreal/pull/928) (merged 2022-08-01) describes the bug:
+1. A proxy was occluded while it served one tile.
+2. It went back to the pool.
+3. Much later it was assigned to a new tile.
+4. Its old "occluded" result was read for the new tile, so the new tile wrongly stopped refining.
+
+The fix is the `frameTimeCutoff` check above: results with `LastConsideredTime < _mappedFrameTime` are ignored ([CU CesiumViewExtension.cpp L35-L36](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Private/CesiumViewExtension.cpp#L35-L36)).
+
+**The lesson for us:** key every result to the pass that produced it. Never reuse an id across tiles inside one readback.
+
+### 1.4 How the proxies are assigned (cesium-native)
+
+- `fetchOcclusionProxyForTile(tile)` ([CN TileOcclusionRendererProxy.cpp L36-L66](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TileOcclusionRendererProxy.cpp#L36-L66)) works like this:
+  1. If the tile already has a proxy, it returns that proxy and marks it `_usedLastFrame`.
+  2. Otherwise it takes a free proxy, or creates one while below `maxSize`, and calls `reset(&tile)`.
+  3. If the pool is full, it returns `nullptr`.
+- After each `updateView`, `pruneOcclusionProxyMappings()` returns to the free list every proxy whose tile was not visited this frame ([CN Tileset.cpp L441-L446](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/Tileset.cpp#L441-L446), [TileOcclusionRendererProxy.cpp L69-L80](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TileOcclusionRendererProxy.cpp#L69-L80)).
+- **The order is first come, first served, in traversal order, which is depth-first.** [PR #492](https://github.com/CesiumGS/cesium-native/pull/492) says so itself: "the current tile to proxy mapping will be inefficient since it will be in a depth-first order … It would be better to map the proxies breadth-first". That stayed a wish. **The earlier docs page should not say "breadth-first".**
+- **Running out of proxies counts as `NotOccluded`.** The code comment says: "We don't want to wait on occlusion info here since it might not ever arrive" ([CN TilesetSelection.cpp L510-L515](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L510-L515)). A full pool therefore only loses culling; it never causes holes.
+- **The interface contract:** never return `OcclusionUnavailable` for a tile whose result will never arrive, or the tile never refines ([CN TileOcclusionRendererProxy.h L46-L57](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TileOcclusionRendererProxy.h#L46-L57)). The three states are defined at [L15-L37](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TileOcclusionRendererProxy.h#L15-L37).
+
+### 1.5 How the selection uses the state
+
+`checkOcclusion(context, tile)` ([CN TilesetSelection.cpp L496-L587](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L496-L587)):
+1. If the tile has no proxy (no pool, or the pool is full), the tile is **NotOccluded**.
+2. If the tile's own proxy is `OcclusionUnavailable`, the result is **Unavailable**. If it is `Occluded`, the result is **Occluded**.
+3. If the tile's own box is `NotOccluded` and the tile is a leaf, the result is **NotOccluded**.
+4. If the tile's own box is `NotOccluded` and it has children, Cesium checks the **union of the children's boxes**, which fits tighter:
+   - If any child refines unconditionally (an external tileset), the result is NotOccluded.
+   - If any child gets no proxy, the result is NotOccluded.
+   - If any child is NotOccluded, the result is NotOccluded.
+   - Otherwise, if any child is Unavailable, the result is Unavailable.
+   - Otherwise, when all children are occluded, the result is **Occluded**.
+
+In `visitTile` ([CN TilesetSelection.cpp L830-L906](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L830-L906)):
+- **Occlusion is only checked when the tile wants to refine.** The conditions are:
+  - `action == Refine`;
+  - the tile does not refine unconditionally;
+  - **not** (this tile was refined last frame **and** one of its children was refined last frame).
+
+  The last condition means a deep refined chain is never collapsed from the middle. Only the bottom refined level is checked, so the tree shrinks one level at a time from the bottom.
+- **`Occluded`:** `++tilesOccluded`, `action = Render`, `meetsSse = true`. The tile renders and its children are not visited, so they are neither loaded nor rendered.
+- **`OcclusionUnavailable`, with `delayRefinementForOcclusion` on, and the tile not refined last frame:** `++tilesWaitingForOcclusionResults`, then the same as Occluded (Render). **"Delay refinement" means a tile that is about to refine for the first time renders itself for a few more frames until its proxy has a result.** Its children's loads are not started during that time. A tile that was already refined keeps refining while it waits.
+- **`NotOccluded`:** normal refinement.
+- **Safety net:** even after Render was chosen, `mustContinueRefiningToDeeperTiles` turns it back into Refine when the tile is not renderable (not loaded) and was refined last frame ([L373-L380](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L373-L380), [L912-L949](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/src/TilesetSelection.cpp#L912-L949)). It queues the tile urgently. **Occlusion never causes a hole: the children stay on screen until the parent is loaded.**
+- **Counters:** `tilesOccluded` and `tilesWaitingForOcclusionResults` are reported per frame ([CN ViewUpdateResult.h L74-L82](https://github.com/CesiumGS/cesium-native/blob/c7d37dbf6f058e601f2a771df0afaac8e305e858/Cesium3DTilesSelection/include/Cesium3DTilesSelection/ViewUpdateResult.h#L74-L82)). We should log the same two numbers.
+
+---
+
+## 2. ebeaufay/threedtiles (`@jdultra/threedtiles`)
+
+**Licence: MIT**, "Copyright (c) 2020 Emeric Beaufays" ([LICENSE](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/LICENSE)). We can read it and borrow ideas with attribution.
+
+### 2.1 The service ([TD OcclusionCullingService.js, all 82 lines](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OcclusionCullingService.js))
+
+- **Material:** one `MeshBasicMaterial({ vertexColors: true })`, front side by default; `setSide()` changes it ([L15-L29](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OcclusionCullingService.js#L15-L29)).
+- **Resolution:** `floor(window.innerWidth * 0.05) × floor(window.innerHeight * 0.05)`. That is 96×54 on a 1920×1080 window.
+  - It is fixed at construction and never resized.
+  - The target has RGBA, nearest filtering and a 16-bit depth texture ([L31-L44](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OcclusionCullingService.js#L31-L44)).
+- **The pass** ([L52-L71](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OcclusionCullingService.js#L52-L71)):
+  1. Set `scene.overrideMaterial = cullMaterial` and render the **whole scene** with the main camera into the target.
+  2. Read the target with **synchronous** `readRenderTargetPixels`, which stalls the pipeline.
+  3. Rebuild `cullMap` as a sparse array indexed by `r<<16 ^ g<<8 ^ b`.
+- **`hasID(id)`** returns `cullMap[id]` ([L78-L80](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OcclusionCullingService.js#L78-L80)).
+- **Cadence:** every frame, called by the app after `renderer.render` ([README L433-L442](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/README.md#L433-L442)). The README warns: "activating occlusion culling has an impact on frame-rate" ([L410-L414](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/README.md#L410-L414)).
+
+### 2.2 How tile ids become colours ([TD OGC3DTile.js](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js))
+
+- **A random colour per tile:** `color.setHex(Math.random() * 0xffffff)`, then `colorID = clamp(r*255)<<16 ^ clamp(g*255)<<8 ^ clamp(b*255)` ([L228-L232](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L228-L232)).
+  - Two tiles can share a colour. With 24 bits and 5,000 live tiles, about 0.75 collisions are expected (birthday estimate).
+  - A collision errs on the visible side, so it is harmless.
+- **The colour is baked into the geometry.** When a tile's mesh loads, a `Float32BufferAttribute` named `color`, of 3 floats per vertex, is set on every mesh ([L822-L829](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L822-L829)).
+  - This costs 12 bytes per vertex on both CPU and GPU.
+  - It also overwrites any real vertex colours. Point clouds and splats are left alone: it runs for `isMesh` only, and not for splat batches.
+- **Possible colour mismatch (not tested).**
+  - `setHex` goes through three's colour management, so `color.r` is linear, and `colorID` **truncates** `r*255` with the shift operators.
+  - The GPU's float→UNORM8 conversion usually **rounds**.
+  - If both hold, about half of the tiles would never match their own pixels, would read as "not seen", and would never refine.
+  - The live demo seems to work, so one of my assumptions is probably wrong. **I did not run it.** Our design avoids the question by writing exact bytes (§4.3).
+- **Only visible tiles are drawn in the pass.** A tile hidden by the LOD logic is taken off layer 0 (`layers.disable(0)`); a shown one is put back on (`layers.enable(0)`) ([L1731-L1748](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1731-L1748)). The cull pass renders with the main camera's layers, so it draws only what the user sees.
+
+### 2.3 How `hasID` drives loading and refinement
+
+It is used in three places:
+1. **`_expandTreeImmediate`**, used by the "immediate" loading strategy ([L1375-L1385](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1375-L1385)): a tile with mesh content and no pixel does not create or load its children.
+2. **`_updateTree`**, the default "incremental" path ([L1414-L1427](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1414-L1427)): the same rule, `return` before `_loadJsonChildren`. Children that do not exist are never downloaded. This is what the README means by "hidden tiles aren't even downloaded".
+3. **`_trimTree` with `_areAllChildrenLoadedAndHidden`** ([L1486-L1520](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1486-L1520), [L1565-L1597](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1565-L1597)): it **disposes the children** of a tile that just became visible again when all its children are loaded, hidden, and absent from the cull map. This is the "collapse" step, and it frees memory.
+
+### 2.4 Tiles never drawn yet, and the cost
+
+- **A tile never drawn yet counts as "not seen".** It does not load its children until it has been drawn and read back at least once.
+  - With REPLACE, the children of a refining tile stay hidden (off layer 0) until all of them are ready ([L1462-L1480](https://github.com/ebeaufay/threedtiles/blob/621de0d96a6a4dad2a99ddc832dad8019d240616/src/tileset/OGC3DTile.js#L1462-L1480)). Only then are they drawn, read, and allowed to refine.
+  - **So the descent is strictly one level at a time,** with at least one frame of delay per level. This is a hard form of Cesium's delay-refinement.
+  - It is conservative for bandwidth but slow to reach full detail on open views.
+- **There is no hysteresis.** One frame without pixels stops refinement, and can collapse the children the next time the parent shows.
+- **Cost per frame:**
+  - one extra full-scene draw, with the same draw calls but a trivial shader, at 5 % size;
+  - one **synchronous** `readPixels` of about 5 k pixels. The read stall usually costs more than the pixels;
+  - a JS loop over the pixels;
+  - the colour attribute memory.
+- **No async readback, no per-camera handling, no transparency handling.** Transparent tiles occlude like opaque ones.
+
+---
+
+## 3. 3DTilesRendererJS: issues and the hooks 0.5.5 offers
+
+### 3.1 The issues
+
+- **[#790 "Concepts for supporting Occlusion Culling"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790)** (open, gkjohnson, 2024-10-07). Five comments in all:
+  - [gkjohnson cc](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790#issuecomment-2396808390)
+  - [lojjic: "downgrade if not seen" while still using box distance; WebGL2 queries gave false positives "due to render order"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790#issuecomment-2397626780)
+  - [gkjohnson: "Occlusion queries don't sound like a viable solution in this case"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790#issuecomment-2397803644)
+  - [dbuck: Safari 15 / WebGL2 reach; "a couple dozen raycasts/frame accumulated"; raycast distances used only for texture streaming](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790#issuecomment-2397816879)
+  - [gkjohnson, 2026-08-24, the plan](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790#issuecomment-5391357567):
+    - be conservative for tiles that are not loaded;
+    - once a tile is visible, run occlusion culling on it and "DO NOT traverse it and children can be de-queued";
+    - "OC is run every frame (or some stride) at a low resolution, read back to the CPU, and then ids checked".
+
+  gkjohnson also asked Matterport whether they changed the core library. Nobody answered.
+- **[#424 "Prioritize loading tiles near the center of the screen"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424)** (open). jo-chemla's notes [describe the `priorityCallback` cascade](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424#issuecomment-1974862884). gkjohnson [prefers adjusting the error by distance to the centre](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424#issuecomment-1974980158), for example `sse + sse * distanceToCenter * 1e-2`. jo-chemla then [documented Cesium's foveated priority digits](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424#issuecomment-1975183149). **Nothing was merged.** It relates to occlusion because the ID pass gives per-tile screen coverage for free, which a priority could use (§4.10).
+- **[#496 "Introduce Foveated Rendering"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/496)** (closed 2024-03-02 by jo-chemla as a duplicate of #424). **No code was merged from it.**
+- **[#741 "Re-add children-in-frustum optimization"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/741)** (closed 2025-11-13). This is the cyclic-loading warning:
+  1. An external tileset is marked unused because its children are not visible.
+  2. It is unloaded.
+  3. It is then marked used again because it has no children, and so on.
+
+  gkjohnson's [2025-11-13 comment](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/741#issuecomment-3527428905) reproduces the oscillation. In 0.5.5 the check is back, but it keeps the children "used in cache only" so they are not evicted ([3TR traverseFunctions.js L301-L317](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L301-L317)). **Occlusion has the same trap.** Don't let a "not drawn" verdict evict what makes the tile drawable again.
+- **[#1711 "Dequeue unloaded, unused tiles"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1711)** (closed 2026-09-16). gkjohnson: "This has already been done for awhile". `removeUnusedPendingTiles` drops QUEUED tiles that are no longer used ([3TR TilesRendererBase.js L1387-L1412](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L1387-L1412)). **This is good news for us:** once our cap stops a tile from refining, its queued but not started children are dropped automatically the same frame.
+
+### 3.2 What 0.5.5 offers
+
+- **The order of `update()`** ([3TR TilesRendererBase.js L822-L966](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L822-L966)):
+  1. `doTilesNeedUpdate` (plugins can skip the update);
+  2. the `update-before` event;
+  3. mark the used set unused;
+  4. `prepareForTraversal()`;
+  5. `runTraversal` (`markUsedTiles` → `markUsedSetLeaves` → `markVisibleTiles` → `toggleTiles`, [traverseFunctions.js L650-L657](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L650-L657));
+  6. `removeUnusedPendingTiles()`;
+  7. sort the queued tiles with `lruCache.unloadPriorityCallback`;
+  8. request them until the cache is full;
+  9. `scheduleUnload`;
+  10. the `update-after` event.
+- **`calculateTileViewErrorWithPlugin`** ([L1001-L1075](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L1001-L1075)):
+  1. It calls the instance's `this.calculateTileViewError(tile, target)` first.
+  2. It then applies `errorFalloff`, which can only lower the error.
+  3. It then calls each plugin's `calculateTileViewError(tile, regionTarget)`. A plugin can only:
+     - **raise** the error, through `Math.max(target.error, inRegionError)`;
+     - **mask** the tile, with `inView = false`;
+     - or bring in a tile outside the frustum.
+
+  **No plugin hook can lower the error.** It runs once per tile per frame, from `resetFrameState` ([traverseFunctions.js L50-L111](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L50-L111)).
+- **`canTraverse`** ([traverseFunctions.js L188-L215](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L188-L215)) stops refinement when `tile.traversal.error <= renderer.errorTarget && !canUnconditionallyRefine(tile)`. It is a module function, not overridable. **Lowering the error to `errorTarget` is therefore the only way, short of a patch, to say "don't refine".** External tilesets and empty tiles (`unconditionallyRefine`) refine anyway, which is correct: they have nothing to draw.
+- **`markUsedTiles`** ([L250-L333](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L250-L333)):
+  - frustum check first;
+  - the ADD child skip, `child.error * parentGE/childGE <= errorTarget` ([L266-L280](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L266-L280));
+  - `canTraverse`;
+  - recursion;
+  - the REPLACE "no child in frustum → mask, keep children cached" rule;
+  - and `loadSiblings` / `loadAncestors`.
+- **No holes when a tile stops refining.** `markVisibleTiles` with `loadAncestors` keeps a REPLACE parent as a placeholder until its children are loaded. When a leaf is not loaded yet, `recursivelyMarkPreviouslyUsed` keeps the previously shown children ([L414-L491](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L414-L491)). This plays the role of Cesium's `mustContinueRefiningToDeeperTiles`. **I have not tested it with a capped parent.**
+- **Queues and cache:**
+  - Download and parse queues use `unifiedPriorityCallback`; the LRU uses `lruPriorityCallback` (least recently visited first, then deeper first) ([L42-L180](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L42-L180), wired at [L341-L360](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L341-L360)).
+  - Both can be replaced per instance (`tiles.downloadQueue.priorityCallback = …`). That is a lever for occlusion as a priority (§4.10).
+- **Other hooks and events we can use:**
+  - `setTileVisible` and `setTileActive` (plugins via `invokeOnePlugin`, [L1160-L1180](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L1160-L1180));
+  - the `tile-visibility-change` event ([L1366-L1378](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/TilesRendererBase.js#L1366-L1378));
+  - `load-model`, `dispose-model`, `update-before` and `update-after`;
+  - `tiles.visibleTiles` (a Set);
+  - `tile.engineData.scene` (the tile's Object3D);
+  - `tile.traversal.{inFrustum, error, wasSetVisible, usedLastFrame, active, isLeaf}`.
+- **Precedent in our viewer:** `MapProjectionPlugin` already wraps the instance methods `calculateTileViewError` and `preprocessNode` ([apps/viewer/src/lib/mapProjection.ts L147-L167](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/apps/viewer/src/lib/mapProjection.ts)).
+  - **Its `dispose` does `delete tiles.calculateTileViewError`.** That would also remove our wrapper if both plugins are live and ours was installed later.
+  - Both wrappers should restore the previous value instead of deleting the property.
+
+---
+
+## 4. Design: `OcclusionRefinePlugin` for apps/viewer
+
+### 4.1 The context in our viewer (checked)
+
+- **Renderer:** R3F `<Canvas frameloop="demand" flat gl={{ logarithmicDepthBuffer: true }}>`, so the default `WebGLRenderer`, three 0.187 ([ThreeDTRjsViewer.tsx L3466](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/apps/viewer/src/components/Viewport/ThreeDTRjsViewer.tsx)). R3F is 9.6.1 and 3d-tiles-renderer is 0.5.5 (`apps/viewer/package.json`).
+  - **The log depth buffer matters:** the ID material must include the `logdepthbuf` chunks, or its depth will not match the real pass.
+  - **The demand frameloop matters:** we must `invalidate()` while a decision is pending.
+- **Plugins** are registered as `<TilesPlugin plugin={…} args={…} />` inside `ContentPlugins` ([ThreeDTRjsViewer.tsx L1611-L1645](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/apps/viewer/src/components/Viewport/ThreeDTRjsViewer.tsx)). The content tileset uses:
+  - `ImplicitTilingPlugin`, `Tiles3tzPlugin`, `GLTFExtensionsPlugin`, `DracoPntsPlugin`;
+  - `PointCloudEffectsPlugin`, `AddRefinePointSizePlugin`;
+  - `FootprintGatePlugin` (a `calculateTileViewError` mask), `StaleLoadAbortPlugin`;
+  - `NativeLeavesPlugin` (**child TilesRenderers** for Potree/COPC leaves, [nativeLeaves.ts L240-L270](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/apps/viewer/src/lib/nativeLeaves.ts));
+  - `GaussianSplatPlugin` (from `3d-tiles-rendererjs-3dgs-plugin`);
+  - `DebugTilesPlugin` in debug mode.
+
+  **`TilesFadePlugin` and `BatchedTilesPlugin` are not used** in the viewer today.
+- **`readRenderTargetPixelsAsync`** exists in three 0.187 (`WebGLRenderer.js` L3245-L3326):
+  - It accepts only RGBA + UnsignedByte targets, or the implementation's own format.
+  - It uses a PBO plus `fenceSync`, and `probeAsync` polls every 4 ms with `setTimeout` (`src/utils.js` L386-L411). So it resolves without needing rAF frames.
+- **Override material, per object** (`WebGLRenderer.js` L2141-L2177): `renderObjects` swaps `scene.overrideMaterial` in for every item whose material has `allowOverride === true`, the default. It then calls `object.onBeforeRender(…)` and **`material.onBeforeRender(renderer, scene, camera, geometry, object, group)`** before drawing. A `ShaderMaterial` with `uniformsNeedUpdate = true` re-uploads its uniforms at the next `setProgram` ([L2821-L2825](https://github.com/mrdoob/three.js/blob/r187/src/renderers/WebGLRenderer.js#L2821-L2825); lines checked locally). **So one override material can write a different id per object without touching tile materials or geometry.**
+
+### 4.2 Plugin API
+
+```ts
+new OcclusionRefinePlugin({
+  mode: 'measure' | 'cap',      // 'measure' first: never changes selection, only logs
+  scale: 1/8,                   // ID target size relative to the drawing buffer (floor, min 64 px wide)
+  stride: 2,                    // run the pass every Nth rendered frame while the camera moves or tiles load
+  occludedAfter: 3,             // consecutive empty readbacks before a tile counts as occluded
+  minPixels: 1,                 // pixels (sum over the drawn subtree) to count as visible
+  delayRefinement: true,        // Cesium's option: a tile drawn for the first time waits for one readback
+  reopenMove: 0.1,              // a collapsed tile may refine again once the camera moved this fraction of its radius …
+  reopenTurnDeg: 5,             // … or turned this much
+  occluders: (mesh) => boolean, // default: opaque, not fading, not splats
+  onStats: (s) => void,         // per readback, see 4.9
+});
+```
+
+- `name = 'OCCLUSION_REFINE_PLUGIN'`.
+- `init(tiles)`:
+  1. Wrap `tiles.calculateTileViewError`, keeping the previous value.
+  2. Listen to `load-model`, `dispose-model`, `tile-visibility-change`, `update-after` and `camera-change`.
+- The plugin needs the `WebGLRenderer`. It gets it from args (`renderer: gl`), the way `ImageOverlayPlugin` is given `gl` in our viewer.
+- `dispose()` restores the wrapped method, disposes the target and material, and drops the state maps.
+
+### 4.3 The ID pass
+
+1. **When.** In `update-after`, mark that a pass is due when:
+   - the frame counter is at the stride (`frameCount % stride === 0`), **and**
+   - something changed: the camera matrix, the set of visible tiles, or a tile loaded.
+
+   Run the pass right after R3F's main render, in a `useFrame` with a positive priority, or in `gl.setAnimationLoop`-style code after `render`. It uses the same camera.
+2. **What is drawn.** Only the meshes and points of tiles in `tiles.visibleTiles`.
+   - At `tile-visibility-change`, put each visible tile's meshes on a spare layer, say 30, and take them off when hidden.
+   - During the pass, set `camera.layers.set(30)`, `scene.overrideMaterial = idMaterial` and `renderer.setRenderTarget(idTarget)`, clear to 0, render, then restore all four.
+   - Other scene content stays out: the globe, markers, gizmos. **Should the globe terrain occlude?** For buildings, no. For underground scans, maybe. Keep it a later option: give terrain id 0 but let it write depth.
+3. **The id.**
+   - Each pass builds `idToTile: Tile[]`, with index 0 meaning background.
+   - `objectToId` is a `WeakMap<Object3D, number>` filled at `load-model`. `id` is the pass-local index (1 … 2²⁴−1), assigned at the start of each pass to the currently visible tiles. **Pass-local ids make stale results impossible:** each readback is decoded with the array of the pass that wrote it. That is the #928 lesson.
+   - `idMaterial` is a `ShaderMaterial`:
+     - `uniforms: { uId: vec3, uPointSize: float }`;
+     - `toneMapped: false`, no blending;
+     - vertex shader: `#include <common>`, `<batching_pars_vertex>`, `<skinning_pars_vertex>`, `<logdepthbuf_pars_vertex>`, `<clipping_planes_pars_vertex>` and the matching body chunks, with `gl_PointSize = uPointSize`;
+     - fragment shader: `gl_FragColor = vec4(uId, 1.0)` plus the logdepth and clipping fragment chunks;
+     - `clipping: true`, so the crop box planes apply.
+   - `idMaterial.onBeforeRender = (r, s, c, g, object) => { … }` does three things:
+     1. Look up the id and write `uId = (id>>16 & 255, id>>8 & 255, id & 255) / 255`, then set `uniformsNeedUpdate = true`.
+     2. For `object.isPoints`, copy `uPointSize` from the object's own material: size times the resolution scale, with attenuation as the material has it.
+     3. Set `idMaterial.side`, and `depthWrite` from the `occluders` test.
+
+     Render state is applied after this callback, so per-object changes should work. **This is untested; it is the first thing to check.**
+   - **Exactness:** the target is `RGBA8`, `UnsignedByteType`, `NoColorSpace`, nearest filtering, no MSAA. Values `k/255` written as `vec4` convert back to exactly `k`. Decode with `(r<<16)|(g<<8)|b`.
+4. **Resolution.** Use `scale = 1/8` of the drawing buffer: 240×135 = 32 k pixels at 1080p.
+   - ebeaufay uses 5 % (96×54), which is too coarse for doorways.
+   - Make it adjustable, and reallocate on resize.
+   - If doorways flicker, try 1/4: 130 k pixels, still cheap to decode.
+5. **Readback.** Call `renderer.readRenderTargetPixelsAsync(idTarget, 0, 0, w, h, buffer)` with **at most one read in flight**: skip a pass while one is pending. Keep two `Uint8Array` buffers.
+   - When it resolves, decode into `Uint32Array counts[idCount]`, sum the counts up the parent chain (`subtree[tile] += counts`), and run the state machine (§4.4).
+   - Then call `invalidate()` so the next `update()` sees the new states. We are in demand mode.
+6. **Cost (estimates, not measured):**
+   - one extra draw of the visible tiles at 1/64 of the pixels, with a trivial shader and no textures;
+   - one non-blocking 130 KB read;
+   - a JS loop over 32 k pixels plus a walk up the parents of the visible tiles, well under 1 ms.
+
+   The draw calls equal those of the main pass, so heavy scenes pay that once more every other frame. The draw-call cost goes away once the camera stops, because the pass stops too.
+
+### 4.4 States and hysteresis, per tile
+
+Keep a `Map<Tile, {state, emptyReads, firstDrawnPass, collapsedAt?: {pos, dir}}>` and clear an entry at `dispose-model`.
+
+| State | Entered when | Effect on selection |
+|---|---|---|
+| `UNKNOWN` | Never drawn (not loaded, or hidden as a placeholder's child), or drawn but no readback since | `delayRefinement` on and the tile **not refined last frame** → cap, the same as Cesium's "unavailable". Otherwise no cap. |
+| `VISIBLE` | The latest readback had ≥ `minPixels` in the tile **or any drawn descendant** | No cap |
+| `OCCLUDED` | `occludedAfter` consecutive readbacks with 0 pixels in the tile and every drawn descendant, **while the tile was in the frustum** | Cap: the tile renders at its own level and does not refine |
+
+- **Asymmetric switching:** one readback with pixels moves a tile to VISIBLE at once; it takes K empty ones to move it to OCCLUDED. This mirrors Unreal, and makes a tile that comes into view refine without waiting.
+- **Out of the frustum:** reset the tile to UNKNOWN, without delay. Frustum culling already handles it, and an old "occluded" verdict should not outlive the view.
+- **Collapse one level at a time, from the bottom, like Cesium.**
+  - Cap a tile that was refined last frame only when **none of its children was refined** last frame, and its whole drawn subtree is OCCLUDED.
+  - Never collapse from the middle of a deep chain.
+- **Re-open guard against #741-style cycles.** When a collapse happens, store the camera position and direction.
+  - Until the camera has moved more than `reopenMove × tile radius` or turned more than `reopenTurnDeg`, the tile stays capped, **even if the coarser parent geometry now shows pixels**.
+  - Without this guard, a parent whose coarse mesh pokes through a wall flips between parent and children forever.
+- **Cache safety.** A capped tile's children become unused and the LRU evicts them in time. That is the point: it frees memory. The capped tile itself stays used and loaded, so it cannot disappear and trigger a reload loop.
+
+### 4.5 Capping refinement
+
+Wrap the instance method, chaining whatever was there before (for example `MapProjectionPlugin`'s wrapper):
+
+```js
+init(tiles) {
+  const prev = tiles.calculateTileViewError;            // may be the class method or another wrapper
+  this._prev = Object.prototype.hasOwnProperty.call(tiles, 'calculateTileViewError') ? prev : undefined;
+  tiles.calculateTileViewError = (tile, target) => {
+    prev.call(tiles, tile, target);
+    if (this.mode === 'cap' && target.inView && this.shouldCap(tile)) {
+      this.capped++;
+      target.error = Math.min(target.error, tiles.errorTarget);
+    }
+  };
+}
+dispose() { if (this._prev) this.tiles.calculateTileViewError = this._prev; else delete this.tiles.calculateTileViewError; }
+```
+
+- **The order is safe.** `errorFalloff` and plugin masks run **after** the instance method, and they only lower the error or mask the tile. Plugin errors raise it through `Math.max`, so a plugin that raises the error, such as `MotionLodPlugin` on globe renderers, would override our cap. On the content tileset none is active today.
+- **Under a log depth buffer and with `errorFalloff` nothing else changes.**
+- **Upstream alternative (§5):** a `canRefineTile(tile)` plugin hook, `false` meaning "stop here", checked in `canTraverse` next to the error test. That would avoid the monkey-patch, and it would leave `traversal.error` untouched for sorting and debugging.
+
+### 4.6 REPLACE and ADD; point clouds
+
+- **REPLACE meshes:** straightforward. The capped tile is drawn, its children are not.
+- **ADD (point clouds, our merged tilesets, whose group tiles are `refine: 'ADD'` with no content):**
+  - The parent is drawn **together** with its children, so its own pixels do not show whether the region is seen. **Always judge a tile by the sum over its drawn subtree.**
+  - Content-less group tiles, as in `packages/convert/merge.js` L290, are never drawn themselves. They get their state only from the subtree sum. Until any descendant is drawn they stay UNKNOWN and are **not** capped. Otherwise a merged site would never open.
+  - The ADD child skip ([traverseFunctions.js L266-L280](https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/v0.5.5/src/core/renderer/tiles/traverseFunctions.js#L266-L280)) uses the child's own error, so capping a parent does not affect it.
+- **Points as occluders:**
+  - Points leave gaps, so far content "shows through". That errs on the visible side, which is safe but culls less.
+  - The pass must use the same point size as the real draw. A size that is **too large** over-occludes, which is unsafe. Our sizes come from `PointCloudEffectsPlugin` and `AddRefinePointSizePlugin`, so read the real material's `size` in `onBeforeRender`.
+  - EDL and other screen-space effects do not matter.
+  - Interior point clouds (palaces scanned by LiDAR) are dense enough that walls should occlude at 1/8 resolution. **I have not tested this.**
+- **`NativeLeavesPlugin` child renderers** (Potree/COPC leaves) are separate `TilesRenderer`s. Each needs its own instance of the plugin, or a shared pass with one id space across renderers.
+  - **Recommendation:** one shared pass service (one target, one readback), with one plugin per renderer registered through `extraPlugins`.
+  - The service's id table maps an id to `(renderer, tile)`. Occlusion is a scene-wide fact, so a COPC leaf hidden behind a mesh wall should be capped.
+
+### 4.7 Splats, transparency, fading
+
+- **Splats** (the `GaussianSplatPlugin` from `3d-tiles-rendererjs-3dgs-plugin`):
+  - I did not check how it draws. If all tiles go into one sorted splat mesh, per-tile ids are impossible with an override.
+  - **v1: splat tiles are never capped, and they do not occlude.** Put their meshes off layer 30.
+  - **v2:** the plugin would have to expose per-tile splat ranges, or a per-splat tile id attribute.
+- **Transparent or alpha-blended tiles, and the crop box fade:** they should not **write depth** in the pass, so they cannot hide anything, but they should still be **counted**. Set `depthWrite = false` for them in `onBeforeRender`.
+  - **Order matters:** opaque items render before transparent ones in three's lists, so a transparent tile still gets depth-tested against opaque walls. That is correct.
+- **Alpha-tested foliage or fences:** at 1/8 resolution, treat `alphaTest > 0` materials as non-occluders too.
+- **`TilesFadePlugin`** (not used today):
+  - Tiles that are fading **out** stay in the scene but are no longer in `visibleTiles`. They are not on layer 30, so they neither occlude nor count. That is right.
+  - Tiles fading **in** are in `visibleTiles` and count normally.
+  - If we ever enable `BatchedTilesPlugin`, all tiles are in one `BatchedMesh`. The id must then come from the batch id: a per-instance id texture indexed by `gl_DrawID` / `batchId`. That is a separate design.
+
+### 4.8 Several cameras
+
+- 3DTilesRendererJS takes the max error over all cameras.
+- **A tile is occluded only if it is occluded for every camera that has it in its frustum.** This is Unreal's rule.
+- Run one pass per camera, staggered: camera *i* on frames where `frameCount % (stride × n) == i × stride`. Keep `emptyReads` per (tile, camera), and cap only when all are ≥ K.
+- **v1 supports one camera** and disables itself when `tiles.cameras.length > 1`. Our viewer uses one camera; I did not check whether the inset or minimap views register a second one.
+
+### 4.9 Step 1: measure only
+
+`mode: 'measure'` runs the whole pass and state machine but never caps. On each readback it reports:
+
+| Metric | Why |
+|---|---|
+| `visibleTiles`, `zeroPixelTiles` (count and %) | How much of what we draw is hidden |
+| `zeroPixelBytes` (`resourceTracker.getBytes(tile)` summed) and the % of GPU tile bytes | The memory we would free |
+| `wouldCap`: tiles in OCCLUDED that are currently refined or would refine, and **their queued + loading + loaded descendants** (count, bytes) | The loads we would save. **This is the key number.** |
+| `unknownTiles`, `waitingForOcclusion` (Cesium's name) | How much delay-refinement would hold back |
+| Flips per tile per minute, VISIBLE↔OCCLUDED | Measures flicker risk before it is visible |
+| Pass time (CPU ms around the draw), readback latency (ms and frames from issue to resolve), decode ms | Cost |
+| Downloads and bytes per second, from `tiles.stats` and the download queue | To compare with cap mode later on the same path |
+
+- **Show it** in the debug overlay as a heat map: id buffer colours, with OCCLUDED tiles tinted.
+- **Drive it with the headless timeline probe** along a fixed camera path through the palace interior and a street-level path. Dump the numbers as JSON per second.
+- **Go criterion:** move on to `cap` if `wouldCap` descendants are more than about 25 % of bytes on the interior path. Cesium reports 17–31 % fewer loads at street level ([blog](https://cesium.com/blog/2022/08/18/occlusion-culling-cesium-for-unreal)).
+- **Then** run `cap` on the same paths and compare bytes, loads, time to final detail, and flips.
+
+### 4.10 Later options
+
+- **Use coverage as a priority:** the ID pass gives each tile's pixel count. That is real screen coverage, and it could break ties in `downloadQueue.priorityCallback`. It would be a cheap step towards #424's centre-first loading: weight the counts by distance to the centre.
+- **Box queries for tiles not yet drawn** (the Cesium way): the ID pass cannot judge a child before it is drawn. Rendering children's **oriented boxes** against the ID pass's depth buffer, after it, with depth test on and colour and depth writes off, counted into a second small target, would let us skip loading children that are hidden even inside a visible parent.
+  - It needs `WEBGL2` occlusion queries via raw `gl`, or a second ID pass with box meshes.
+  - Doing it after the depth exists avoids Matterport's render-order false positives.
+  - It is worth it only if measurements show that many loads come from children of visible tiles that turn out to be hidden.
+
+---
+
+## 5. What to propose upstream in #790
+
+Nothing is posted. This is a draft of the content only. It is in the upstream post format: TL;DR first, then folded details.
+
+1. **A traversal hook**, so plugins do not have to monkey-patch:
+   ```js
+   // in canTraverse(tile, renderer), after the error check:
+   if ( renderer.invokeAllPlugins … plugin.canRefineTile && plugin.canRefineTile( tile ) === false ) return false;
+   ```
+   - Return `true`, `false` or `undefined`, where `undefined` means no opinion, and any `false` wins.
+   - It must not be called for `unconditionallyRefine` tiles, matching Cesium.
+   - It is cheap, and it fits beside `calculateTileViewError`.
+
+   A smaller alternative is to let plugin `calculateTileViewError` results **lower** the error through a flag (`target.maxError`). The hook is clearer.
+2. **Occlusion state as data:** an optional `tile.traversal.occlusion` field (`'unknown' | 'visible' | 'occluded'`). `DebugTilesPlugin` could colour by it, as Cesium's counters do.
+3. **The plugin itself, as an example:** our `OcclusionRefinePlugin` (WebGL path), with the measured numbers from §4.9. That is what gkjohnson asked Matterport for ("number of tiles loaded / rendered") and never got.
+4. **Point him to Cesium's rules,** which answer his own concerns:
+   - occluded → render and don't refine;
+   - collapse only from the bottom refined level;
+   - judge a parent by its children's union;
+   - missing data → not occluded;
+   - delay refinement as an option;
+   - ignore stale results.
+
+   All of these are linked in §1.5.
+
+---
+
+## 6. What the merger (`packages/convert/merge.js`) could add
+
+What it writes today:
+- **Group tiles** with an axis-aligned box in the site frame (`boxOf`, `merge.js` L76-L80), `refine: 'ADD'`, no content, and `extras.name`.
+- **Part tiles** with `content.uri` pointing at each part's root, and `extras.name` ([merge.js L282-L290](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/packages/convert/merge.js)).
+
+Suggested additions:
+1. **Tight boxes (about 1 day).** Fit an **oriented** box per part from its root's hull points (`volumePoints`): PCA, or a minimum-area rectangle in the horizontal plane plus a z range. Use the union of the children's oriented boxes for groups.
+   - This helps frustum culling and the ADD/REPLACE "no child in frustum" rule today, with no viewer work.
+   - It makes the later box queries (§4.10) far more selective.
+   - Cesium warns that occlusion "will not work for tilesets with poorly fit bounding volumes" ([CU Cesium3DTileset.h L572-L576](https://github.com/CesiumGS/cesium-unreal/blob/97efc4f9592f97345d859320916c4e2e818a3098/Source/CesiumRuntime/Public/Cesium3DTileset.h#L572-L576)).
+2. **Room identity (about ½ day).** With a recipe that names rooms, write `extras.room = "<id>"`, or 3D Tiles 1.1 tile metadata with a `room` class, on each part tile.
+3. **Room-to-room visibility (about 4–6 days for the bake, plus about 2 days in the viewer).** Bake a potentially visible set:
+   - From sample points inside each room box, cast rays, or rasterise small cube maps of the parts' coarse roots, to find which other rooms are ever seen.
+   - Write it as `extras.sees = ["roomB", "hall"]`, or a metadata array.
+   - **Viewer:** find the room containing the camera (box test), and cap or mask every room tile that is not in its `sees` list. **Masking is safe here**, because the bake is conservative and the rooms are separate subtrees.
+   - It costs nothing at runtime, and it works before anything is drawn. That covers exactly the "children not yet drawn" gap of the ID pass.
+   - **Limits:** open-plan spaces, cameras outside every room (use the ID pass then), and wrong results when the bake's coarse geometry is missing doors. Optional: write **portal quads** (doorways) so the viewer can do a frustum-through-portal test instead of a fixed list.
+4. **`viewerRequestVolume`:** the spec's built-in, cruder version. 3DTilesRendererJS 0.5.5 does not read it (no match in `src`, as the earlier page notes), so it would need viewer support anyway. The `sees` list is more precise.
+
+---
+
+## 7. Effort estimates (rough, one person who knows the viewer)
+
+| Step | What | Estimate |
+|---|---|---|
+| 0 | Shared ID pass service: layer bookkeeping, ShaderMaterial with logdepth, clipping and points, async readback, decode, debug heat map | 2–3 days |
+| 1 | Measure-only state machine, metrics JSON, headless probe paths (palace interior and street), first report | 1–2 days |
+| 2 | Cap mode: chained wrapper, delay-refinement, bottom-up collapse, re-open guard, tuning K, stride and scale on the paths | 3–5 days |
+| 3 | Point clouds and ADD subtree sums; `NativeLeavesPlugin` child renderers on the shared service | 1–2 days |
+| 4 | Splats excluded cleanly; transparency and alpha-test rules; multi-camera guard | 1 day |
+| 5 | Fix the `MapProjectionPlugin` dispose so it restores instead of deleting (needed for 2) | ½ hour |
+| 6 | Upstream: `canRefineTile` hook PR + numbers in #790 (writing, review cycles not counted) | 1–2 days |
+| 7 | Merger: oriented part and group boxes | 1 day |
+| 8 | Merger: room ids + PVS bake + viewer room lookup | about 1–1½ weeks |
+| 9 | Optional: box-query pass for undrawn children | 4–6 days |
+
+**Steps 0–1 are the decision point**, about 1 week. Without numbers, everything after them is speculative.
+
+---
+
+## 8. Could not verify
+
+- **Unreal's "Support Hardware Occlusion Queries" setting.** No Cesium code reads it. The idea that turning Unreal's occlusion queries off leaves every tile "unavailable", so tiles never refine with delay-refinement on, is my inference.
+- **The frame delay of Cesium for Unreal's results.** The "2 to 3 frames" comes from the blog post; I did not measure it.
+- **Whether the colour-truncation mismatch in threedtiles is real** (§2.2, `<<` truncation versus UNORM rounding). Their demo appears to work, so one of my assumptions may be wrong. I did not run it.
+- **Per-object state changes inside `material.onBeforeRender`** (uniforms, `depthWrite`, `side`, `clippingPlanes`) are applied for that draw in three 0.187. I read that the callback runs before `renderBufferDirect`, but I did not run it. Test it first.
+- **How `3d-tiles-rendererjs-3dgs-plugin` draws splats** (one mesh or per tile). I did not read it.
+- **Whether `loadAncestors` / `recursivelyMarkPreviouslyUsed` really avoids holes when a parent is capped** while its own content was evicted. I read the code path but did not test it.
+- **Whether any viewer feature registers a second camera** with the content TilesRenderer.
+- **All cost numbers** in §4.3 and §7 are estimates, not measurements.
+- **Matterport's numbers, and the rest of the X thread,** as on the earlier page. Nothing new was found.
+- **three.js line links** point at tag `r187`. I checked the lines in the local `node_modules/three` 0.187.0, not on GitHub.

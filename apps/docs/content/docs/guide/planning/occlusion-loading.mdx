@@ -5,6 +5,8 @@ description: Occlusion-aware tile refinement, what exists (Matterport, Cesium fo
 
 Research date: 2026-12-18. Research only. Nothing was posted anywhere.
 
+**Next:** [Occlusion culling, a design](/docs/guide/planning/occlusion-design) reads both implementations closely and designs our plugin.
+
 ## TL;DR
 
 - **The Matterport mention is real, and it is in 3DTilesRendererJS issue [#790 "Concepts for supporting Occlusion Culling"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790)** (open, opened by gkjohnson on 2024-10-07). Two Matterport engineers, Jason Johnston (@lojjic) and Dave Buchhofer (@dbuck), explain there that Matterport uses **CPU raycasts** ("a couple dozen raycasts/frame accumulated") and **lowers the detail of tiles the rays never hit**. They tried WebGL2 occlusion queries and dropped them because of false positives.
@@ -87,7 +89,7 @@ The GitHub profiles confirm the affiliations:
 - **Core interfaces:** [cesium-native PR #492 "Interfaces for hardware occlusion culling"](https://github.com/CesiumGS/cesium-native/pull/492).
   - The renderer keeps a **pool of invisible bounding-volume proxies**. Each is tested with hardware occlusion queries against the previous frame's depth.
   - The goal is to "cull them and all their descendants, thereby saving not only the draw calls but also the load times and memory cost".
-  - The PR notes that when proxies are scarce, they should be assigned breadth-first.
+  - The PR wishes proxies were assigned breadth-first when they are scarce; the code hands them out depth-first, in traversal order (see [the design](/docs/guide/planning/occlusion-design)).
   - Header: [`TileOcclusionRendererProxy.h`](https://github.com/CesiumGS/cesium-native/blob/main/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TileOcclusionRendererProxy.h). It defines the states `OcclusionUnavailable`, `NotOccluded` and `Occluded`. It also warns: never return "unavailable" forever, or the tile never refines.
   - Options: [`TilesetOptions.h`](https://github.com/CesiumGS/cesium-native/blob/main/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TilesetOptions.h) has `enableOcclusionCulling` and `delayRefinementForOcclusion`. The second one waits for a result before loading, trading a small delay for fewer wasted loads.
 - **Unreal side:**
@@ -235,7 +237,7 @@ The merger can help any runtime method too. Tight oriented boxes per room, inste
   - At 1/8 of 1920×1080 that is about 32 k pixels: small.
   - The extra draw costs as many draw calls as the main pass, unless it skips materials and textures (it does, with the override material).
   - The async readback avoids `readPixels` stalls.
-- **B:** one draw per queried box plus query objects. Cap the count (Cesium uses a pool) and assign breadth-first.
+- **B:** one draw per queried box plus query objects. Cap the count (Cesium uses a pool of 500, handed out in traversal order).
 
 ### Pitfalls
 

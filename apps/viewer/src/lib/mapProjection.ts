@@ -125,6 +125,7 @@ export class MapProjectionPlugin {
   /** After the plugins that read a tile in its own frame (the octree point sizes, at 0). */
   priority = 100;
   tiles: any = null;
+  own: Record<string, any> = {};
   /** False for a tileset with no place on Earth: nothing is projected, the viewer places it. */
   active = true;
   /** For the checks: tiles placed, tiles with moved vertices, and the time both took. */
@@ -148,6 +149,8 @@ export class MapProjectionPlugin {
     tiles.addEventListener('load-model', this.onLoad);
     // The renderer runs its plugins' hooks before its own, and the volumes exist only after it: both calls are wrapped.
     const { preprocessNode, calculateTileViewError } = tiles;
+    // what another plugin may have put on the instance before us, to give back at dispose
+    this.own = Object.fromEntries(['preprocessNode', 'calculateTileViewError'].filter((k) => Object.prototype.hasOwnProperty.call(tiles, k)).map((k) => [k, tiles[k]]));
     tiles.preprocessNode = (tile: any, dir: string, parent: any = null) => {
       preprocessNode.call(tiles, tile, dir, parent);
       const t0 = performance.now();
@@ -162,8 +165,10 @@ export class MapProjectionPlugin {
 
   dispose() {
     if (!this.tiles) return;
-    delete this.tiles.preprocessNode;                           // back to the class's own
-    delete this.tiles.calculateTileViewError;
+    for (const k of ['preprocessNode', 'calculateTileViewError']) {
+      if (k in this.own) this.tiles[k] = this.own[k];             // another plugin's wrapper, put back
+      else delete this.tiles[k];                                  // back to the class's own
+    }
     this.tiles.removeEventListener('load-model', this.onLoad);
     this.tiles = null;
   }

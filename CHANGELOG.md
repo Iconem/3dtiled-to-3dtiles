@@ -13,6 +13,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   hangs from the opened edge to hide cracks. It reads implicit tilesets and `.3tz` archives too, as rusty-tiles writes them.
 - **Docs: *Loading what walls hide***: occlusion culling in Cesium for Unreal, threedtiles and Matterport's viewer, and a plan
   for ours. Not built.
+- **Docs: *Occlusion culling, a design***: an `OcclusionRefinePlugin` for the viewer, measured first, then capping refinement.
+- **Flat map: turning it off gives back another plugin's error hook** instead of removing it.
 
 ### Fixed — 2026-12-18 (merge)
 - **`3dtiled merge` no longer calls overlapping parts a regular grid.**
