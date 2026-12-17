@@ -46,6 +46,7 @@ if (process.argv[2] === 'merge') {
   try { await mergeCli(process.argv.slice(3)); process.exit(0); } catch (e) { console.error(`[3dtiled merge] ${e.message}`); process.exit(1); }
 }
 
+import path from 'node:path';
 import { convert, detectFormat, supportedFormats } from './index.js';
 import { detectFormatByName } from '3dtiles-convert-core';
 import { isRemote } from './fetch-source.js';
@@ -101,6 +102,16 @@ if (argv[0] === 'export') {
     process.argv.push('--port', String(port));                 // server.js reads --port itself
     await import('../tile-server/server.js');                  // starts listening on import
     if (!input) return;
+    // A finished tileset (a tiler's output, `3dtiled merge`) is served as it is, not converted.
+    const { allowLocalTileset } = await import('../tile-server/local-tileset.js');
+    const tileset = isRemote(input) || flag('format') ? null : allowLocalTileset(path.resolve(input));
+    if (tileset) {
+      const q = new URLSearchParams({ url: tileset });
+      for (const [k, f] of [['lon', 'lon'], ['lat', 'lat'], ['alt', 'alt'], ['heading', 'heading'], ['scale', 'place-scale']]) if (flag(f) != null) q.set(k, flag(f));
+      const at = `http://localhost:${port}/tiles/tileset.json?${q}`;
+      console.log(`\n[3dtiled serve] a finished tileset, served as it is\n\n  3D Tiles URL:     ${at}\n  In our viewer:    https://demo.3dtiled.iconem.com/?renderer=3dtrjs&load=${encodeURIComponent(at)}\n\n  Ctrl+C to stop.\n`);
+      return;
+    }
     const { streamableFormats } = await import('../tile-server/stream-live.js');
     const fmt = flag('format') || detectFormatByName(input) || (isRemote(input) ? null : await detectFormat(input).catch(() => null));
     const streamable = isRemote(input) && fmt && streamableFormats.includes(fmt);

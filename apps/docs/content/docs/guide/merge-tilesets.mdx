@@ -65,6 +65,15 @@ external tilesets are not listed as chunks. Keep the output next to the chunks, 
 | `--overwrite` | off | Replace an existing output |
 | `--dry-run` | off | Say what would be written |
 
+### Look at the result
+
+```bash
+node packages/convert/cli.js serve tiles/tileset.json
+```
+
+It prints the tileset's URL, for any 3D Tiles client, and a link that opens it in our viewer. Chrome then asks whether the
+page may reach this computer: allow it. Add `--lon 12.34 --lat 45.43` to place a local model on the globe.
+
 ### How the groups are made
 
 The area is cut in half along both horizontal axes, and along the vertical one when chunks are stacked. Each piece is cut
@@ -74,6 +83,25 @@ long, narrow site (a street, a canal) gets four groups per level along its lengt
 - A group's box is the exact box around its children, along east, north and up.
 - A chunk's error is its size, "the error of not showing it", as in [the aggregates](/docs/guide/meta-tilesets#how-a-childs-geometric-error-is-chosen). A group has twice its largest child's.
 - Groups use `ADD` and have no content.
+
+### Interiors: rooms, floors and stairs
+
+Stacked parts are grouped in height too, with nothing to set. An axis is cut when it is more than half as long as the
+longest one, so groups stay close to cubes: a wide palace is first cut like a map, and once its pieces are as tall as they are wide, each cut
+gives **2 × 2 × 2**.
+
+With a made-up palace of 75 × 100 m, 4 floors, 210 parts (rooms and two stair towers):
+
+| `--max-children` | Levels | Smallest groups |
+|---|---|---|
+| 8 (default) | 4 | 11 × 11 × 12 m: neighbouring rooms, on two floors |
+| 27 | 3 | 21 × 21 × 25 m: a block of rooms, on all floors |
+
+**2 × 2 × 2 rather than 3 × 3 × 3.** All groups are in one small JSON, so a level more costs nothing, and smaller groups skip more of
+what is off screen. Larger groups will make sense once each has its own light mesh.
+
+**Walls hide nothing from the loader.** From inside one room, the rooms behind the wall load as well if they are in the direction you look. For a
+very detailed interior, give each floor an entry of its own in a [recipe](#the-recipe), with `from`.
 
 ### What grouping does not do
 
@@ -101,7 +129,7 @@ In RealityScan: select the triangles of the focus area in the flyover, filter th
 two models overlap by a few centimetres rather than leave a gap. A merge cannot cut a hole: it only points at tilesets. A
 focus area put over an uncut flyover gives two surfaces that flicker through each other.
 
-When the holes were not cut, see the ideas in [cut a parent model by its children](/docs/guide/planning/cut-parent-by-children).
+When the holes were not cut, see [the ideas below](#when-the-holes-were-not-cut-ideas).
 
 ### The recipe
 
@@ -146,6 +174,13 @@ model replaces them. That needs the flyover's own tiles to be cut level by level
 in mind. With exports from a photogrammetry suite, the hole is in every level and the focus area has to be there too, so
 flyover and focus areas are side by side (`ADD`). Each tileset keeps its own `REPLACE` hierarchy inside.
 
+## Compared with Cesium's 3d-tiles-tools
+
+[`3d-tiles-tools mergeJson`](https://github.com/CesiumGS/3d-tiles-tools) also writes one JSON over many tilesets. All of them become children of the
+root, with no groups. Its maintainer would like a hierarchy there too, in
+[issue #201](https://github.com/CesiumGS/3d-tiles-tools/issues/201), so the grouping of this page could move there. The recipe and
+`from` are more specific to our scenes and would stay here.
+
 ## How it was checked
 
 On 2026-12-17, with a synthetic scene: 256 chunks of 50 m in a 16 × 16 grid, each with two levels, and one
@@ -167,7 +202,7 @@ parts has been run through it yet.**
 ## Not built yet
 
 - **A light merged mesh per group**, so that a wide view loads a few models instead of every chunk: [the plan](#the-plan-for-a-light-mesh-per-group).
-- **Cutting the holes automatically**: [ideas](/docs/guide/planning/cut-parent-by-children).
+- **Cutting the holes automatically**: [ideas](#when-the-holes-were-not-cut-ideas).
 - Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
   requests and changes nothing on screen.
 
@@ -185,3 +220,129 @@ Each group then costs one model and one texture, whatever the number of chunks b
 is the part to write. A chunk whose first level has several textures needs them merged first.
 
 Until then, do it by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.
+
+## When the holes were not cut: ideas
+
+Cutting by hand in RealityScan stays the recommended way. These are ideas for when nobody did, from 2026-12-17. **Nothing in this section is built or
+tested.**
+
+| Case | First idea to try | Why |
+|---|---|---|
+| **Detailed exterior in a coarse flyover** | Cut the flyover with the detailed model's **outline seen from above** | The flyover has one surface per place, so a vertical cut is enough |
+| **Facades, bridges, overhangs** | Remove the parent's surface where it is **close to the child's** | A vertical cut would take the bridge and the ground under it together |
+| **Interior in an exterior** | Remove the triangles that **stand between a camera and what it photographed** | It needs no closed volume, and leaves the real walls alone |
+
+Always cut the **source mesh, before tiling**. Cutting a finished tileset means doing it again at every level, where the
+same triangle has another shape.
+
+### An exterior in a coarser exterior
+
+#### The outline from above
+
+All of it can run by itself, with one number to choose: the margin.
+
+1. Draw the child from above into a grid of, say, 10 cm cells: covered or not.
+2. Close the small gaps, keep the large pieces, and trace the outline.
+3. Pull the outline **inwards by a margin**, so that the two models overlap. The rim of a photogrammetric model is its worst part.
+4. Cut the parent's triangles along it: drop those inside, split those that cross. This is plain polygon clipping. It needs no
+   closed mesh, unlike the boolean tools (Manifold, three-bvh-csg).
+5. Hang a short vertical skirt on the cut edge, to hide thin cracks.
+
+**A better line than the plain outline**: let it wander inside the overlap, where the two surfaces are at the same height. This is how
+orthophoto seams are placed. The cut then runs along flat ground and avoids trees and cars.
+
+**What to watch**: a level difference between the two models shows as a step, so level them first (`up` in the recipe, or an
+alignment on the rim).
+
+#### Without touching the files
+
+For a first look, or while the child is still being redone, the same outline can hide the parent in the viewer:
+
+- **3DTilesRendererJS**: `ImageOverlayPlugin` with a `GeoJSONOverlay` and `alphaMask: true`. The outline becomes a mask, and
+  `alphaInvert` keeps the inside instead.
+- **CesiumJS**: `clippingPolygons` on the parent tileset.
+
+Both cut straight down, at all heights, and only in the viewer that was told to.
+
+#### Close to the child's surface
+
+For each parent triangle, measure the distance to the child's mesh. Remove it when it is nearer than about twice the
+parent's own error, *and* the child covers that place. It works in any direction, so it handles a quay wall, a facade or a
+bridge deck. It misses coarse blobs that stand far from the real surface, such as a tree melted into a wall: pair it with the
+outline for those.
+
+### An interior in an exterior
+
+Here nothing is replaced: both models are wanted. The trouble is the exterior's **large false triangles**. They close doors, windows
+and arches, and cross the rooms.
+
+#### Why not a box that swaps one for the other
+
+A box that hides the exterior around the interior works while the camera is inside. It fails as soon as both are seen together:
+a **doll's house view**, a cut plane, or a look through an open door. The real outer wall goes away with the false triangles.
+
+#### Between a camera and what it saw
+
+A photo proves that the line from the camera to the point it shows is empty. So **any triangle crossed by such a line is
+false**, whichever model it belongs to.
+
+**This happens once, on the mesh, before tiling.** No shader is involved, and nothing has to know what is inside or outside.
+
+1. Take the **tie points**: the alignment knows which photos saw each one. The COLMAP and Bundler formats keep that list, and
+   RealityScan exports both (*Export Registration*).
+2. From each photo to each of its tie points, draw a line, and stop just short of the point.
+3. Count the crossings per triangle. Remove the triangles crossed several times, from several photos.
+
+- The real walls stay: they are *behind* the points seen, and the line stops before.
+- Nothing has to be watertight.
+- All models need one coordinate system, aligned to a few centimetres.
+- **Tie points rather than the mesh**: a line cast onto a mesh would stop at the false triangle itself, and prove nothing.
+- Plain walls and ceilings have few tie points, so some false triangles are never crossed. A laser scan does better: each
+  measured point is a line from its station, and there are millions.
+
+**One floor leaking into another** is the same case. The first floor's photos remove whatever crosses the first floor, even when it
+comes from the second floor's model, and the other way round. The slab between them stays, as no photo sees through it.
+
+Without photos or scans, use points 1.6 m above the floor, every metre or so, and cast to the interior mesh. This only finds what *another*
+model leaks into the room.
+
+#### Simpler signs, to combine
+
+- **Size**: false triangles are long. RealityScan selects them itself: `selectLargeTrianglesRel` (edges longer than so many times the
+  average) or `selectLargeTrianglesAbs`, and `selectMarginalTriangles` for the ones that only close the volume.
+- **Texture**: stretched, with few pixels per metre, as no photo really saw them.
+- **Place**: only test triangles inside the interior's box, so that the roof and the surroundings are never at risk.
+
+Size alone also takes large flat walls in a simplified mesh. Use it to find candidates, and the lines of sight to decide.
+
+#### Mark rather than delete
+
+The only variant where the viewer takes part. Give each triangle a class (*real*, *false*, *replaced by another model*) with
+`EXT_mesh_features`, and the viewer chooses. A wrong guess is undone without tiling again. The cost is that each tiler must keep the class, which few do.
+
+#### For the doll's house
+
+Draw only the **front** of each triangle, in both models. From above, the near walls and ceilings of an interior show their back, so
+they vanish and the rooms open up by themselves. It needs no cut plane.
+
+It does not remove false triangles: one that faces the camera still shows. So clean first, then draw the front only.
+
+### In RealityScan, without new code
+
+These commands exist today, in the interface and on the command line. They make a rough version of the hand-made cut:
+
+1. `setReconstructionRegion child.rsbox`: a box around the child, which may be turned;
+2. `selectTrianglesInsideReconReg`, or `cutByBox` for the whole box;
+3. `selectLargeTrianglesRel 10`, to pick the long ones, for an interior;
+4. look at the selection, then `removeSelectedTriangles`.
+
+Source: [RealityScan's list of commands](https://rshelp.capturingreality.com/en-US/appbasics/allcommands.htm). Whether step 3 selects
+*within* the selection of step 2 or over the whole model is still to check.
+
+### What to build first
+
+1. **The outline**, as a script: child mesh in, GeoJSON out. It serves the viewer mask at once, then the cut.
+2. **The cut** of the parent's OBJ or GLB with that outline, before tiling.
+3. **The lines of sight**, as a script that writes a list of false triangles to look at before removing anything.
+
+To try it, one real pair of each kind is enough: an airborne model with a drone scan, and a palace with one room.

@@ -119,7 +119,7 @@ node packages/convert/cli.js tile run gocesiumtiler-splats scene.ply C:\tiled\sc
 ```
 
 - `run` ends with one line, `TILER_RESULT {"format":…,"output":…}`. A `copc`, `potree`, `sog`, `rad`, `nexus` or
-  `package` (a `.3tz`) output is the path to give to `3dtiled serve`; a `3dtiles` output is a finished tileset
+  `package` (a `.3tz`) output is the path to give to `3dtiled serve`; a `3dtiles` output is a finished tileset, which `3dtiled serve` opens as it is
   folder, to host as it is.
 - `--dry-run` prints the commands without running them; `--install` fetches a missing tool first.
 - Options are the tool's own (`tile list` shows them with their defaults), and are checked before the tool is called.

@@ -11,10 +11,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   loads only when the camera is near. Docs: *Merge tilesets*.
 - **`3dtiled merge --unpack`** takes parts packed as `.3tz`: each is unpacked into a folder beside it, once. Long, narrow sites get
   four groups per level rather than two.
-- **Docs: *Cut a parent model by its children***: ideas for holes nobody cut, from above for a drone scan in an airborne model, and
-  for the large triangles an exterior leaks into an interior.
+- **`3dtiled serve <tileset.json>` opens a finished tileset as it is**, and prints a link to our viewer. The server does the same
+  for a local path on `/tiles`.
+- **Docs: ideas for holes nobody cut**, in *Merge tilesets*: from above for a drone scan in an airborne model, and by lines of sight
+  for the large triangles that one interior leaks into another.
 - **Docs: *Masks made of many volumes***: what exists for masking with up to a million boxes, and what to build.
 - **/world: the legend stays visible** when a scan is selected, and the phone's sheet rests as high as its text needs.
+
+### Fixed — 2026-12-17 (desktop: a local tileset.json)
+- **A finished 3D Tiles tileset on disk opens in the app.** Its file dialog offered `tileset.json`, but the server refused it.
 
 ### Added — 2026-12-17 (desktop: the tiler's own command)
 - **Tile raw input shows the tool's own command line**, with its arguments, next to the one that goes through our CLI. One line

@@ -45,6 +45,7 @@ if (process.env.TLS_REJECT_UNAUTHORIZED !== '1') {
 
 import { handleHomepage } from './homepage-live.js';
 import { progressGet, httpStatusOf, tileWorkerCount } from '../core/index.js';
+import { handleLocalTileset } from './local-tileset.js';
 
 // The format adapters and the tools pull in a heavy module graph (splat-transform, loaders.gl, 3d-tiles-tools: 10–15 s on
 // a cold start), so they load after the port is bound, not before: the desktop app and a health check get an answer at
@@ -152,6 +153,7 @@ http.createServer(async (req, res) => {
       return res.end(JSON.stringify(snap || { done: 0, total: 0, finished: false }));
     }
     if (await handleHomepage(req, res, u)) return;    // / , /openapi.json, /playground (+ /docs alias)
+    if (await handleLocalTileset(req, res, u)) return;   // a finished tileset on this machine, as a static host would
     if (await handleTiles(req, res, u)) return;      // unified /tiles?cache= continuum entry (in-process, no redirect)
     if (await handleStream(req, res, u)) return;     // unified true-streaming dispatcher (copc/ept/potree/sog/lcc/lcc2/rad/i3s)
     if (await handleConvert(req, res, u)) return;    // any <fmt> → 3D Tiles live (preprocess + cache)

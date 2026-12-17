@@ -40,11 +40,13 @@ Two other writer changes were dropped on 2026-12-10 and will not be offered upst
 
 ### Order decided on 2026-12-17
 
-1. **Jonathan posts now**: the uint16 colours PR, then the point density reply. The #1704 comment is kept aside (2026-12-17). None is
-   posted yet.
-2. **Later, as one batch of small fixes**: one issue that lists them, then one small PR each, so that Garrett can pick.
-   The text is the first one below. The terrain fix goes first as a short comment on #1691, Garrett's own list for that plugin, and leaves the batch
-   if he answers there.
+None of these is posted yet. Jonathan posts them.
+
+1. **First for Garrett**: the point density reply on #1792.
+2. **Then, as one issue**: the small fixes, so that Garrett can pick. The text is the first one below.
+3. **uint16 colours**: ready as a pull request. Garrett said they are open to it on #912, so it can go alone at any time.
+4. **Kept aside**: the #1704 comment on the flat map. The #1691 comment too: the terrain fix is in the small fixes, and one place is enough.
+5. **Elsewhere**: a comment on 3d-tiles-tools#201, about grouping merged tilesets. The text is the second one below.
 
 <details>
 <summary>Small fixes, in one issue (tracker text, for later)</summary>
@@ -60,6 +62,36 @@ Two other writer changes were dropped on 2026-12-10 and will not be offered upst
 | `<CameraTransition>` turns the controls back on at every frame, even when the app had disabled them | R3F components | Branch ready, with a test |
 | Terrain tiles missing at the edge of the screen: a child is culled with its parent's height range | `TerrainRGBMeshPlugin` | Fixed in our app, measured on 3 views |
 | Screen-space attenuation per tile in `PointCloudEffectsPlugin` | Follow-up to #1792 | Idea |
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
+<summary>3d-tiles-tools#201: grouping merged tilesets (comment)</summary>
+
+````md
+**TL;DR:** I now have a small merge that builds the hierarchy you describe: the tilesets on disk, one JSON, nothing copied. Would you
+take it as an option of `mergeJson`? I can open a PR.
+
+<details><summary>How it groups, and what came up</summary>
+
+- It cuts the total volume in half and groups by centre, again and again, until a group holds at most N children (8 by default). On flat data
+  that is your quadtree. On stacked data, such as the rooms of a building, it becomes an octree.
+- An axis is only cut when it is more than half as long as the longest one. This keeps groups compact without asking "quadtree or octree?".
+- Child volumes may overlap, as you said. No regular grid is needed.
+- It only adds culling. From far away, every input's root still loads. Fixing that needs geometry processing, so I'd leave it out.
+- **The geometric error needs a choice.** With an input's own error, a small input can be skipped until the camera is very close. I use at least the
+  input's radius: "the error of not showing it at all".
+
+Tested on 256 generated tilesets, in CesiumJS and 3DTilesRendererJS.
+Code: [merge.js](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/packages/convert/merge.js), and
+[docs](https://jo-chemla.github.io/3dtiled-to-3dtiles/docs/guide/merge-tilesets).
+
+Two questions: would you want it as `mergeJson --maxChildren 8`, or as the default? And for inputs that all have a `region`, a merged region first?
+
+</details>
 
 *Drafted with Claude Opus 5.5.*
 ````

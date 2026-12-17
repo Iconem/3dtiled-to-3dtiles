@@ -2662,6 +2662,37 @@
         }
       }
     },
+    "/local/{path}": {
+      "get": {
+        "summary": "A file of a local tileset",
+        "description": "A finished 3D Tiles tileset on this machine is opened with `/tiles/tileset.json?url=<its path, or its folder>`. Its tiles, subtrees and nested tilesets are then read here, at their absolute path. Only folders of tilesets opened that way, and only the file types a tileset is made of. Needs TILED_ALLOW_EXPORT=1 or TILED_LOCAL_SOURCES=1, or `3dtiled serve <tileset.json>`.",
+        "tags": [
+          "misc"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The file's absolute path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file"
+          },
+          "403": {
+            "description": "Not a file of a tileset opened here"
+          },
+          "404": {
+            "description": "No such file"
+          }
+        }
+      }
+    },
     "/tilers/files/{key}/{path}": {
       "get": {
         "summary": "A file of a folder a tiler wrote",
