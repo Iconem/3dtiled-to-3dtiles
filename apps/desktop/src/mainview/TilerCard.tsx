@@ -55,6 +55,8 @@ interface Tool {
   /** `missing`: what a download would fetch (the tool, the runtime it needs); `downloadBytes`: their size. */
   found: { status: 'ready' | 'missing'; source: string | null; hint: string | null; path: string | null; missing: string[]; downloadable: boolean; downloadBytes: number };
 }
+/** GET /tilers/command: the tool's own command line, one line per step (packages/tilers/index.js nativeCommand). */
+interface NativeCommand { lines?: string[]; env?: string[]; notes?: string[]; error?: string }
 interface InputInfo { exists: boolean; dir: boolean; ext: string; exts: string[]; ply: 'points' | 'splats' | 'mesh' | null; db?: boolean }
 interface TilerResult { tool: string; kind?: string; format: string; output: string; outDir: string; seconds: number }
 const KINDS: Record<Tool['kind'], string> = { pointcloud: 'Point cloud', mesh: 'Mesh', splat: 'Splats', vector: 'Vector features', buildings: 'Buildings' };
@@ -270,6 +272,25 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
   const out = outDir.trim() || (tool ? defaultOutDir(src, tool.id) : '');
   const args = tool && src && out ? tilerArgs(tool, src, out, vals, willDownload) : null;
   const cliText = args ? `node ${args.map(quote).join(' ')}` : '';
+
+  // The tool's own command line, as the tile-server plans it from the same options: what the run starts, step by step.
+  const asked = useMemo(() => {
+    if (!args || !tool) return '';
+    const q = new URLSearchParams({ tool: tool.id, input: args[3], out: args[4] }), rest = args.slice(5).filter((a) => a !== '--install');
+    for (let i = 0; i + 1 < rest.length; i += 2) q.set(`opt.${rest[i].slice(2)}`, rest[i + 1]);
+    return q.toString().replace(/\+/g, '%20');      // the tile-server reads a + in a query as a plus (a file name may hold one)
+  }, [args?.join('\0'), tool?.id]);
+  const [native, setNative] = useState<NativeCommand | null>(null);
+  useEffect(() => {
+    if (!base || !asked) return setNative(null);
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try { const j = await (await fetch(`${base}/tilers/command?${asked}`)).json(); if (!stale) setNative(j); } catch { if (!stale) setNative(null); }
+    }, 250);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [asked, tool?.found.status]);
+  const nativeText = native?.lines?.join('\n') ?? '';
+  const nativeNote = [native?.env?.length ? `This app also sets ${native.env.join(', ')} for it.` : '', /^"/m.test(nativeText) ? 'In PowerShell, put & before a program in quotes.' : ''].filter(Boolean).join(' ');
 
   async function browseIn(directory: boolean) {
     const picked = await pickDataset({ directory, allowedFileTypes: directory ? '*' : RAW_FILE_TYPES }).catch((e) => { say(`File picker failed: ${e}`, 'err'); return []; });
@@ -609,6 +630,8 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
             </UrlBar>
           </Field>
 
+          {!running && !result && native?.notes?.length ? <p id="tiler-notes" className="m-0 mt-2 text-xs leading-relaxed text-muted-foreground">{native.notes.join('. ')}.</p> : null}
+
           {/* one block per step; a long run of steps (a folder classified file by file) is one bar */}
           {progress && <StepProgress id="tiler-progress" steps={progress.steps > 8 ? { step: progress.step == null ? null : 1, steps: 1, done: (progress.step ?? 1) - 1, total: progress.steps } : progress} />}
           <Result id="tiler-status" message={status} />
@@ -623,7 +646,12 @@ export function TilerCard({ app, onStream }: { app: AppModel; onStream: () => vo
 
           <Advanced id="tiler-advanced">
             {advanced.length > 0 && grid(advanced)}
-            <FieldLabel className="mt-3 mb-1.5">Same thing from a terminal, at the repo root</FieldLabel>
+            <FieldLabel className="mt-3 mb-1.5">{tool.name}'s own command{nativeNote && <Info id="tiler-native-info" label="About this command">{nativeNote}</Info>}</FieldLabel>
+            <UrlBar>
+              <Code id="tiler-native" empty={!nativeText}>{nativeText || native?.error || 'Enter an input first'}</Code>
+              <CopyButton id="tiler-native-copy" text={nativeText} title="Copy the tool's command" />
+            </UrlBar>
+            <FieldLabel className="mt-3 mb-1.5">The same through our CLI, at the repo root</FieldLabel>
             <UrlBar>
               <Code id="tiler-cli" empty={!cliText}>{cliText || 'Enter an input first'}</Code>
               <CopyButton id="tiler-cli-copy" text={cliText} title="Copy the command" />

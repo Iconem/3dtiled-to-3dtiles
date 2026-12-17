@@ -6,20 +6,23 @@
  *                                    hint, missing, downloadable, downloadBytes } }], toolsDir, platform,
  *                                    input?: { exists, dir, ext, exts, ply, db? }, for?: [ids that take that input] }
  *                                    <path> may be a PostgreSQL address (pg2b3dm): its password is not echoed
+ *   GET /tilers/command?tool=<id>&input=<path>&out=<folder>[&opt.<option>=<value>]…
+ *                                  → { installed, lines: [the tool's own command, one per step], env: [variables it
+ *                                    needs] }, or { error } when the options or the input do not fit the tool
  *   GET /tilers/files/<key>/<path>  → a file of a tiler's output folder, served as a static host would, so that a
  *                                    3D Tiles tileset a tool wrote opens in a viewer without a second server.
  *                                    <key> is the folder's absolute path in base64url (`outputKey`).
  *
  * Running a tool is not done here: the desktop app runs packages/tilers/cli.js in a subprocess.
  *
- * Both routes name or read paths of this machine, so they have the same gate as /export: the server must be started
+ * All of them name or read paths of this machine, so they have the same gate as /export: the server must be started
  * with TILED_ALLOW_EXPORT=1 (the desktop app does) and only loopback clients are answered. `files` serves a folder
  * only if a tiler run finished in it (it holds the run's record, `.3dtiled-tiler.json`), never an arbitrary folder.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { CORS } from '../core/index.js';
-import { listTools, detectTool, describeInput, toolsFor, toolsDir, RUN_MARKER } from '../tilers/index.js';
+import { listTools, detectTool, describeInput, toolsFor, toolsDir, nativeCommand, RUN_MARKER } from '../tilers/index.js';
 
 const isLoopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', ...CORS }); res.end(JSON.stringify(body)); };
@@ -52,6 +55,15 @@ export async function handleTilers(req, res, u) {
   if (process.env.TILED_ALLOW_EXPORT !== '1') { json(res, 403, { error: 'the tilers are disabled — start the tile-server with TILED_ALLOW_EXPORT=1 (the desktop app does)', enabled: false }); return true; }
   if (!isLoopback(req)) { json(res, 403, { error: 'the tilers only answer loopback clients' }); return true; }
   if (u.pathname.startsWith('/tilers/files/')) { serveFile(req, res, u); return true; }
+  if (u.pathname === '/tilers/command') {
+    const q = u.searchParams, opts = {};
+    for (const [k, v] of q) if (k.startsWith('opt.')) opts[k.slice(4)] = v;
+    try {
+      if (!q.get('tool') || !q.get('input') || !q.get('out')) throw new Error('usage: /tilers/command?tool=&input=&out=');
+      json(res, 200, nativeCommand(q.get('tool'), q.get('input'), q.get('out'), opts));
+    } catch (e) { json(res, 400, { error: e.message }); }
+    return true;
+  }
   if (u.pathname !== '/tilers') { json(res, 404, { error: 'no such route' }); return true; }
   const tools = listTools().map((t) => {
     const d = detectTool(t.id);

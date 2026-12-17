@@ -30,21 +30,28 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // The cap adapts to the host, as TCP does: a failure that may be load (a 429, a 503, a reset, a timeout) halves it, down to
 // MIN_PER_HOST, and a full window of reads that all passed raises it by one, back up to the configured cap. So a host that
 // drops requests under a burst is given fewer, and one that recovers gets them back.
-const hosts = new Map();                            // host → { cap, active, queue: resolve[], passed }
-const hostOf = (host) => { let h = hosts.get(host); if (!h) hosts.set(host, h = { cap: MAX_PER_HOST, active: 0, queue: [], passed: 0 }); return h; };
+//   • One burst counts once: the reads already out when the cap was lowered say nothing about the new cap.
+//   • The cap stays under the level that failed for CEILING_MS, else it climbs back to it and fails again, each time at the
+//     price of a connection timeout (10 s). pointcloud.ucsd.edu takes 16 reads at once and drops connections at 32.
+const CEILING_MS = 10 * 60_000;
+const hosts = new Map();                            // host → { cap, ceiling, ceilingUntil, loweredAt, active, queue: resolve[], passed }
+const hostOf = (host) => { let h = hosts.get(host); if (!h) hosts.set(host, h = { cap: MAX_PER_HOST, ceiling: MAX_PER_HOST, ceilingUntil: 0, loweredAt: 0, active: 0, queue: [], passed: 0 }); return h; };
 function acquire(host) {
   const h = hostOf(host);
   const release = () => { h.active--; while (h.active < h.cap && h.queue.length) { h.active++; h.queue.shift()(); } };
   if (h.active < h.cap) { h.active++; return Promise.resolve(release); }
   return new Promise(resolve => h.queue.push(() => resolve(release)));
 }
-function noteOutcome(host, transientFailure) {
-  const h = hostOf(host);
+function noteOutcome(host, transientFailure, startedAt) {
+  const h = hostOf(host), now = performance.now();
   if (transientFailure) {
+    h.passed = 0;
+    if (startedAt < h.loweredAt) return;
     const cap = Math.max(MIN_PER_HOST, Math.floor(h.cap / 2));
     if (cap < h.cap) console.warn(`[source] ${host}: lowering to ${cap} requests at a time`);
-    h.cap = cap; h.passed = 0;
-  } else if (h.cap < MAX_PER_HOST && ++h.passed >= h.cap * 2) { h.cap++; h.passed = 0; }
+    h.ceiling = Math.max(MIN_PER_HOST * 2, Math.floor(h.cap * 0.75)); h.ceilingUntil = now + CEILING_MS;
+    h.cap = cap; h.loweredAt = now;
+  } else if (h.cap < (now < h.ceilingUntil ? h.ceiling : MAX_PER_HOST) && ++h.passed >= h.cap * 2) { h.cap++; h.passed = 0; }
 }
 /** The cap a host is at now (tests, logs). */
 export const hostLimit = (host) => hostOf(host).cap;
@@ -202,7 +209,7 @@ export async function requestSource(url, { headers, signal, attempts = 3, timeou
       const cookie = await signedCookie(url, renewCookie);
       if (cookie) headers = { ...headers, Cookie: cookie };
     }
-    const release = await acquire(host);
+    const release = await acquire(host), startedAt = performance.now();
     let err;
     try {
       const signals = [signal, timeoutMs && AbortSignal.timeout(timeoutMs)].filter(Boolean);
@@ -222,15 +229,15 @@ export async function requestSource(url, { headers, signal, attempts = 3, timeou
       if (r.status === 200 && range) {
         const body = await bodyUpTo(r, wholeFileLimit(range) ?? Infinity);
         if (body === null) {
-          noteOutcome(host, false);
+          noteOutcome(host, false, startedAt);
           const size = Number(r.headers.get('content-length'));
           throw Object.assign(new Error(`read ${shortUrl(url)} [${range}] → the host ignores Range and answers with the whole file${size > 0 ? ` (${size} bytes)` : ''}: refused rather than downloaded`),
             { status: 200, rangeIgnored: true, transient: false, headers: r.headers });
         }
-        noteOutcome(host, false);
+        noteOutcome(host, false, startedAt);
         return { status: r.status, headers: r.headers, body };
       }
-      if (ok(r.status)) { noteOutcome(host, false); return { status: r.status, headers: r.headers, body: Buffer.from(await r.arrayBuffer()) }; }
+      if (ok(r.status)) { noteOutcome(host, false, startedAt); return { status: r.status, headers: r.headers, body: Buffer.from(await r.arrayBuffer()) }; }
       await r.arrayBuffer().catch(() => {});        // drain so the connection can be reused
       err = Object.assign(new Error(`read ${shortUrl(url)}${headers?.Range ? ` [${headers.Range}]` : ''} → HTTP ${r.status}`), { status: r.status, transient: r.status === 429 || r.status >= 500 });
     } catch (e) { err = e; }
@@ -239,7 +246,7 @@ export async function requestSource(url, { headers, signal, attempts = 3, timeou
     // an expired or missing signed cookie: ask for a new one once, then read again
     if (err.status === 403 && COOKIE_HOSTS[host] && !renewCookie) { renewCookie = true; continue; }
     err.transient = isTransient(err);
-    if (!isAbsent(err.status)) noteOutcome(host, err.transient);
+    if (!isAbsent(err.status)) noteOutcome(host, err.transient, startedAt);
     if (!err.transient || attempt >= attempts) throw err;
     console.warn(`[source] ${shortUrl(url)} attempt ${attempt} failed: ${err.message}${err.cause ? ` (${err.cause.message || err.cause.code})` : ''}, retrying`);
     await sleep(300 * 2 ** (attempt - 1) + Math.random() * 200);

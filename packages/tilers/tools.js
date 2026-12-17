@@ -69,6 +69,18 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const pct = (v) => `${v}%`;
 
+/**
+ * mago 3DTiler reads a mesh whole, as Java objects: some 200 bytes for a vertex that takes 8 or so in a binary file,
+ * so about 30 times the file (an estimate from its source, textures left aside). Says so when that comes near the
+ * memory the tool is given, 70 % of the machine's: out of memory, it can end without a word on the cause.
+ */
+export function meshMemory(file, ext, memory = os.totalmem()) {
+  if (['las', 'laz'].includes(ext)) return null;
+  let bytes = 0; try { bytes = fs.statSync(file).size; } catch { return null; }
+  const need = bytes * 30, heap = memory * 0.7, gb = (n) => `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`;
+  return need < heap * 0.75 ? null : `This mesh is ${gb(bytes)} in one file: mago 3DTiler reads it whole and may need about ${gb(need)} of memory, of the ${gb(heap)} it is given here. If it fails, split the mesh into pieces and give it the folder`;
+}
+
 // splat-transform merges levels of detail from PLY files only. This repo patches it (patches/@playcanvas__splat-transform@…)
 // to read any single-scene file there; an install without the patch (the package fetched from npm alone) is the stock tool.
 const mergesAnyFormat = new Map();
@@ -674,10 +686,10 @@ export const TOOLS = [
     name: 'mago 3DTiler',
     kind: 'mesh',
     favorite: true,
-    summary: 'The widest input list: OBJ, FBX, 3DS, glTF, COLLADA, a PLY or STL mesh, IFC, 3MF, X3D, CityGML, KML, Shapefile, GeoJSON, GeoPackage and LAS or LAZ, a file or a folder, to 3D Tiles. A Java program (390 MB), run on a Java 25 runtime that is fetched next to it when the machine has none.',
+    summary: 'The widest input list: OBJ, FBX, 3DS, glTF, COLLADA, a PLY or STL mesh, IFC, 3MF, X3D, CityGML, KML, Shapefile, GeoJSON, GeoPackage and LAS or LAZ, a file or a folder, to 3D Tiles. A Java program (415 MB), run on a Java 25 runtime that is fetched next to it when the machine has none.',
     homepage: 'https://github.com/Gaia3D/mago-3d-tiler',
     licence: 'MPL-2.0',
-    // the extensions of its own FormatType list (version 1.17.0); `--inputType` is the extension
+    // the extensions of its own FormatType list (version 1.18.1); `--inputType` is the extension
     inputs: ['obj', 'fbx', '3ds', 'gltf', 'glb', 'dae', 'ply', 'stl', 'ifc', '3mf', 'x3d', 'ase', 'lwo', 'lws', 'lxo', 'x', 'gml', 'kml', 'shp', 'geojson', 'gpkg', 'las', 'laz'],
     ply: 'mesh',
     dir: true,
@@ -689,34 +701,34 @@ export const TOOLS = [
       // out of it shuffling 20 000 points. 70 % leaves the rest to the system.
       command: ({ runtime, file }) => [...runtime, '-XX:MaxRAMPercentage=70', '-jar', file],
       download: {
-        version: '1.17.0',
+        version: '1.18.1',
         'win32-x64': {
-          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.17.0/mago-3d-tiler-1.17.0.jar',
-          sha256: '8d63857835bc4d7b1bb747be5a3ae762ee2c1dfd781b44ebcc22f0b692a67481', bytes: 390525435, exe: 'mago-3d-tiler-1.17.0.jar', archive: 'file',
+          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.18.1/mago-3d-tiler-1.18.1.jar',
+          sha256: 'a9cdc3891f56be01f300098d2e6cea1599f2396b07d76543b86c8be6e24bba9f', bytes: 415327210, exe: 'mago-3d-tiler-1.18.1.jar', archive: 'file',
         },
         'linux-x64': {
-          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.17.0/mago-3d-tiler-1.17.0.jar',
-          sha256: '8d63857835bc4d7b1bb747be5a3ae762ee2c1dfd781b44ebcc22f0b692a67481', bytes: 390525435, exe: 'mago-3d-tiler-1.17.0.jar', archive: 'file',
+          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.18.1/mago-3d-tiler-1.18.1.jar',
+          sha256: 'a9cdc3891f56be01f300098d2e6cea1599f2396b07d76543b86c8be6e24bba9f', bytes: 415327210, exe: 'mago-3d-tiler-1.18.1.jar', archive: 'file',
         },
         'linux-arm64': {
-          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.17.0/mago-3d-tiler-1.17.0.jar',
-          sha256: '8d63857835bc4d7b1bb747be5a3ae762ee2c1dfd781b44ebcc22f0b692a67481', bytes: 390525435, exe: 'mago-3d-tiler-1.17.0.jar', archive: 'file',
+          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.18.1/mago-3d-tiler-1.18.1.jar',
+          sha256: 'a9cdc3891f56be01f300098d2e6cea1599f2396b07d76543b86c8be6e24bba9f', bytes: 415327210, exe: 'mago-3d-tiler-1.18.1.jar', archive: 'file',
         },
         'darwin-arm64': {
-          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.17.0/mago-3d-tiler-1.17.0.jar',
-          sha256: '8d63857835bc4d7b1bb747be5a3ae762ee2c1dfd781b44ebcc22f0b692a67481', bytes: 390525435, exe: 'mago-3d-tiler-1.17.0.jar', archive: 'file',
+          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.18.1/mago-3d-tiler-1.18.1.jar',
+          sha256: 'a9cdc3891f56be01f300098d2e6cea1599f2396b07d76543b86c8be6e24bba9f', bytes: 415327210, exe: 'mago-3d-tiler-1.18.1.jar', archive: 'file',
         },
         'darwin-x64': {
-          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.17.0/mago-3d-tiler-1.17.0.jar',
-          sha256: '8d63857835bc4d7b1bb747be5a3ae762ee2c1dfd781b44ebcc22f0b692a67481', bytes: 390525435, exe: 'mago-3d-tiler-1.17.0.jar', archive: 'file',
+          url: 'https://github.com/Gaia3D/mago-3d-tiler/releases/download/v1.18.1/mago-3d-tiler-1.18.1.jar',
+          sha256: 'a9cdc3891f56be01f300098d2e6cea1599f2396b07d76543b86c8be6e24bba9f', bytes: 415327210, exe: 'mago-3d-tiler-1.18.1.jar', archive: 'file',
         },
       },
     },
     options: [
-      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg', 'proj4'], emit: 'code', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857), or --proj: a proj4 string. For a model in local coordinates, leave empty and give longitude and latitude.' },
+      { key: 'crs', label: 'Input CRS', type: 'crs', accepts: ['epsg', 'proj4'], emit: 'code', default: '', placeholder: '5186', help: '--crs: the EPSG code of the input coordinates (the tool\'s default is 3857), or --proj: a proj4 string. For a model in local coordinates, leave empty and give longitude and latitude (the tool refuses both).' },
       ...placement({ lon: '--longitude', lat: '--latitude', alt: '--zOffset' }),
       { key: 'tilesVersion', label: '3D Tiles version', type: 'enum', values: ['1.1', '1.0'], default: '1.1', help: '--tilesVersion' },
-      { key: 'rotateX', label: 'Rotate about X (°)', type: 'number', min: -360, max: 360, default: 0, help: '--rotateXAxis: 90 for a Y-up model.' },
+      { key: 'rotateX', label: 'Rotate about X (°)', type: 'number', min: -360, max: 360, default: 0, help: '--rotateXAxis: 90 for a Y-up model. Not for FBX: the tool reads its up axis from the file.' },
       { key: 'refineAdd', label: 'ADD refinement', type: 'bool', default: false, advanced: true, help: '--refineAdd' },
       { key: 'meshCompression', label: 'Mesh compression', type: 'enum', values: ['none', 'quantize', 'draco'], default: 'none', advanced: true, help: '--meshCompression' },
       { key: 'textureCompression', label: 'Texture compression', type: 'enum', values: ['none', 'ktx2'], default: 'none', advanced: true, help: '--textureCompression: ktx2 needs a viewer with a Basis transcoder.' },
@@ -729,6 +741,8 @@ export const TOOLS = [
     steps(ctx) {
       const { exe, input, outDir, tmpDir, isDir, ext, opt } = ctx;
       const type = { gml: 'citygml' }[ext] ?? ext;
+      const heavy = isDir ? null : meshMemory(input, ext);
+      if (heavy) ctx.notes.push(heavy);
       const cmd = [...exe, '--input', input, '--output', outDir, '--temp', tmpDir, '--inputType', type, '--tilesVersion', opt.tilesVersion];
       if (opt.crs) cmd.push(...(opt.crs.startsWith('+') ? ['--proj', opt.crs] : ['--crs', epsg(opt.crs)]));
       if (opt.lon !== '' && opt.lat !== '') cmd.push('--longitude', String(opt.lon), '--latitude', String(opt.lat));

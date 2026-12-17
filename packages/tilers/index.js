@@ -12,6 +12,7 @@
  *   detectTool(id)                       where the tool is, or what is missing and whether it can be fetched
  *   installTool(id)                      download, verify, unpack into the tools folder (and its runtime, if any)
  *   planRun(id, input, outDir, options)  the commands a run would execute, without running them
+ *   nativeCommand(id, input, outDir, options)  the same commands as text, for a tool that need not be installed yet
  *   runTool(id, input, outDir, options)  run them; resolves with what was written and how to open it
  */
 import { createHash } from 'node:crypto';
@@ -750,7 +751,7 @@ function resolveCrs(o, given) {
  * What a run would do: the detected tool, the validated options, and the commands in order.
  * @returns {{tool:object, found:object, options:object, steps:{cmd:string[], label:string}[], output:{format:string, path:string}, tmpDir:string}}
  */
-export function planRun(id, input, outDir, given = {}, found = detectTool(id), helpers = null) {
+export function planRun(id, input, outDir, given = {}, found = detectTool(id), helpers = null, partial = false) {
   const tool = toolById(id);
   if (!tool) throw new Error(`unknown tool "${id}"`);
   if (found.status !== 'ready') throw new Error(`${tool.name} is not available: ${found.hint}`);
@@ -766,17 +767,39 @@ export function planRun(id, input, outDir, given = {}, found = detectTool(id), h
   if (outAbs === d.path || (d.dir && outAbs.startsWith(d.path + path.sep))) throw new Error('the output folder is inside the input folder: choose another');
   const ext = d.dir ? (tool.dirInputs ?? tool.inputs).find((e) => d.exts.includes(e)) : d.ext;
   const ctx = { exe: found.exe, input: d.path, isDir: d.dir, ext, outDir: outAbs, tmpDir: path.join(outAbs, '.tiler-tmp'), ...(db ? { db } : {}),
-                name: db ? db.database : d.dir ? path.basename(d.path) : path.basename(d.path, path.extname(d.path)), opt: resolveOptions(tool, given),
+                name: db ? db.database : d.dir ? path.basename(d.path) : path.basename(d.path, path.extname(d.path)), opt: resolveOptions(tool, given, partial),
                 // the helpers its steps may call (detectHelpers), and what a step left out says (a missing helper): logged before the run
                 helpers: helpers ?? detectHelpers(tool), notes: [] };
   const out = tool.output.path(ctx), steps = tool.steps(ctx);
   return { tool, found, options: ctx.opt, steps, notes: ctx.notes, output: { format: tool.output.format, path: out, proof: tool.output.proof?.(ctx) ?? out }, tmpDir: ctx.tmpDir };
 }
 
-const quote = (a) => (/[\s"]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a);
+const quote = (a) => (a === '' || /[\s"&|<>();^]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a);
 export const commandLine = (cmd) => cmd.map(quote).join(' ');
 /** A step as one line: its command, or the file operation this package does itself. */
 export const stepLine = (step) => (step.cmd ? commandLine(step.cmd) : step.copy ? `copy ${commandLine(step.copy)}` : step.write ? `write ${commandLine([step.write[0]])}` : `move ${commandLine(step.move)}`);
+
+// What will run a tool that is not on this machine yet: the program a download brings, named without a folder.
+function expectedExe(tool) {
+  const p = tool.provide, name = (f) => (p.command ? f : path.basename(f, '.exe'));
+  const file = p.download ? name((p.download[platformKey] ?? Object.values(p.download).find((d) => d.exe)).exe) : p.uv?.bin ?? p.cargo?.bin ?? p.path?.[0] ?? tool.id;
+  return p.command ? p.command({ runtime: [p.needs?.runtime ?? ''].filter(Boolean), file }) : [file];
+}
+
+/**
+ * The tool's own commands, as a terminal takes them: what `runTool` starts, one line per step. A tool that is not
+ * installed is shown under the name it will have, and an option still to fill is not an error: this is for a form.
+ * A variable the command needs is named, never its value (a database password).
+ * @returns {{installed:boolean, lines:string[], env:string[], notes:string[]}}
+ */
+export function nativeCommand(id, input, outDir, given = {}) {
+  const tool = toolById(id);
+  if (!tool) throw new Error(`unknown tool "${id}"`);
+  const d = detectTool(id), installed = d.status === 'ready';
+  const plan = planRun(id, input, outDir, given, installed ? d : { ...d, status: 'ready', exe: expectedExe(tool) }, null, true);
+  const env = [...new Set([...Object.keys(d.env ?? {}), ...plan.steps.flatMap((s) => Object.keys(s.env ?? {}))])].filter((k) => k !== 'PATH');
+  return { installed, lines: plan.steps.map(stepLine), env, notes: plan.notes };
+}
 
 /**
  * Run a tool on an input.
@@ -793,6 +816,7 @@ export async function runTool(id, input, outDir, given = {}, o = {}) {
   await fsp.mkdir(plan.tmpDir, { recursive: true });
   log(`${plan.tool.name} (${plan.found.source}${plan.found.hint ? `, ${plan.found.hint}` : ''}) → ${plan.tool.output.label}`);
   for (const n of plan.notes) log(n);
+  const advice = plan.notes.map((n) => `. ${n}`).join('');      // said again when the run fails: it may be why
   const t0 = Date.now();
   try {
     for (const [i, step] of plan.steps.entries()) {
@@ -815,12 +839,12 @@ export async function runTool(id, input, outDir, given = {}, o = {}) {
       });
       if (o.signal?.aborted) throw new Error('cancelled');
       if (code !== 0 && step.optional) { log(`  ${step.label}: exit code ${code}, skipped (optional: the run goes on)`); continue; }
-      if (code !== 0) throw new Error(`${plan.tool.name} exited with code ${code} at step ${i + 1} (${step.label})`);
+      if (code !== 0) throw new Error(`${plan.tool.name} exited with code ${code} at step ${i + 1} (${step.label})${advice}`);
     }
   } finally {
     await fsp.rm(plan.tmpDir, { recursive: true, force: true }).catch(() => {});
   }
-  if (!fs.existsSync(plan.output.proof)) throw new Error(`${plan.tool.name} finished but did not write ${plan.output.proof}`);
+  if (!fs.existsSync(plan.output.proof)) throw new Error(`${plan.tool.name} finished but did not write ${plan.output.proof}${advice}`);
   const result = { tool: id, kind: plan.tool.kind, format: plan.output.format, output: plan.output.path, outDir: outAbs, seconds: (Date.now() - t0) / 1000 };
   // What made this folder: a record for whoever finds it later, and what lets the tile-server serve it (tilers-live.js).
   await fsp.writeFile(path.join(outAbs, RUN_MARKER), JSON.stringify({ ...result, input: describeInput(input).path, options: plan.options, version: plan.found.version ?? null,

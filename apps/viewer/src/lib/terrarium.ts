@@ -115,12 +115,14 @@ async function ancestorTile(src: RasterTerrain, level: number, x: number, y: num
 /**
  * A tile the source does not have, cut out of its nearest ancestor and encoded as a Terrarium PNG (lossless;
  * blending the encoded channels instead of the heights would break the encoding). Null when nothing above
- * it down to the source's complete level has data, i.e. over open ocean.
+ * it down to the source's complete level has data, i.e. over open ocean. `failed`: the tile exists but could not be
+ * read, so any ancestor will do: at sea level instead, it was a pit with cliffs a kilometre high beside Mount Fuji.
  */
-export async function terrariumFromAncestor(id: RasterTerrainId, z: number, x: number, y: number): Promise<ArrayBuffer | null> {
+export async function terrariumFromAncestor(id: RasterTerrainId, z: number, x: number, y: number, failed = false): Promise<ArrayBuffer | null> {
   const src = RASTER_TERRAINS[id];
-  if (src.completeZoom == null || z <= src.completeZoom) return null;
-  const t = await ancestorTile(src, z, x, y, 1, src.completeZoom);
+  const top = failed ? 1 : src.completeZoom;       // z0 is the one some servers do not have
+  if (top == null || z <= top) return null;
+  const t = await ancestorTile(src, z, x, y, 1, top);
   if (!t) return null;
   const n = src.tileSize, span = n / 2 ** t.d, ox = (x - (t.ax << t.d)) * span, oy = (y - (t.ay << t.d)) * span;
   const img = new ImageData(n, n), px = img.data;

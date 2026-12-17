@@ -2,11 +2,11 @@
  * /world: eleven openly licensed scans, from every inhabited continent, on one globe or one flat map.
  *
  * The demo viewer's 3DTRjs renderer with a handful of controls and nothing else: a narrow panel on the right of a wide
- * screen, a sheet at the bottom of a phone (the sites stay in reach, the controls unfold). The settings are the store's
+ * screen, a sheet dragged up from the bottom of a phone (the sites stay in reach). The settings are the store's
  * and their URL keys the demo viewer's, so a link from here keeps its view; `site` names the scan that was picked.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, Globe } from 'lucide-react';
+import { ExternalLink, Globe } from 'lucide-react';
 import { parseAsString, useQueryState } from 'nuqs';
 import ThreeDTRjsViewer from '@/components/Viewport/ThreeDTRjsViewer';
 import { datasetFocus, fetchAggregateIndex, type DatasetMarker } from '@/lib/aggregate';
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import type { ViewerHandle } from '@/lib/viewer-handle';
 import { useViewerStore } from '@/state/store';
 import { useUrlState } from '@/state/urlState';
-import { Choice, Segmented } from './ui';
+import { Choice, Segmented, Sheet, useNarrow } from './ui';
 
 export const HANDHELD = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 const MOSAIC = `${MW}/aggregate/tileset.json?set=world-sampler&nest=geodetic`;
@@ -66,6 +66,8 @@ export default function WorldApp() {
   const [sites, setSites] = useState<DatasetMarker[]>([]);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);          // a phone's sheet; a wide screen always shows the controls
+  const narrow = useNarrow();
+  const [peek, setPeek] = useState(0);              // what the sheet always covers: the map stops above it
   const { ortho, controlMode, terrainMode, debugMode } = useViewerStore();
   const { setOrtho, setControlMode, setTerrainMode, setDebugMode } = useViewerStore.getState();
   const flat = url.projection === '3857';
@@ -110,68 +112,73 @@ export default function WorldApp() {
   const goTo = (d: DatasetMarker) => { void setSiteId(slug(d)); setOpen(false); handle.current?.flyToSphere?.(...datasetFocus(d)); };
   const goHome = () => { void setSiteId(''); setOpen(false); handle.current?.flyToCity(...earthView(flat)); };
 
+  const pills = (
+    // a phone: one row that scrolls sideways (the sheet is dragged along the other axis); a wide screen: wrapped
+    <nav aria-label="Sites" data-base-ui-swipe-ignore="x"
+      className={cn('flex gap-1.5', narrow ? '-mx-3 overflow-x-auto overscroll-x-contain px-3 py-0.5 [scrollbar-width:none]' : 'flex-wrap')}>
+      <SitePill active={!siteId} onClick={goHome}><Globe className="size-3.5" />Earth</SitePill>
+      {sites.map((d) => (
+        <SitePill key={d.id} active={site === d} onClick={() => goTo(d)} title={d.name}>
+          <span className="size-2 rounded-full" style={{ background: d.color }} />{shortName(d)}
+        </SitePill>
+      ))}
+    </nav>
+  );
+  const about = error ? (
+    <p role="alert" className="text-xs text-destructive">The scans could not be loaded: {error}</p>
+  ) : site ? (
+    <div className="text-xs leading-relaxed">
+      <p className="font-medium">{site.name}</p>
+      <p className="text-muted-foreground">
+        {KINDS[site.kind ?? 'mesh'].label} · {FORMATS[site.format] ?? site.format} · {site.attribution}
+        {site.licence && !site.attribution?.includes(site.licence) ? `, ${site.licence}` : ''}
+        {site.page && <a href={site.page} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-0.5 underline underline-offset-2">source<ExternalLink className="size-3" /></a>}
+      </p>
+    </div>
+  ) : (
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {Object.values(KINDS).map((k) => <li key={k.label} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: k.color }} />{k.label}</li>)}
+    </ul>
+  );
+  const controls = (
+    <>
+      <div className="flex flex-col gap-2.5 border-t pt-4">
+        <Segmented label="Projection" value={flat ? '3857' : 'globe'} onChange={(v) => void setUrl({ projection: v })}
+          options={[{ value: 'globe', label: 'Globe' }, { value: '3857', label: 'Flat map' }]} />
+        <Segmented label="Camera" value={ortho ? 'ortho' : 'persp'} onChange={(v) => setOrtho(v === 'ortho')}
+          options={[{ value: 'persp', label: 'Perspective' }, { value: 'ortho', label: 'Orthographic' }]} />
+        {GROUNDS.length > 1 && <Segmented label="Ground" value={ground} options={GROUNDS} onChange={setTerrainMode} />}
+        <Choice label="Controls" value={controlMode} onChange={setControlMode} options={[
+          { value: 'auto', label: 'Auto' }, { value: 'globe', label: flat ? 'Map' : 'Globe' }, { value: 'orbit', label: 'Orbit' },
+          { value: 'trackball', label: 'Trackball' }, ...(HANDHELD ? [] : [{ value: 'fly' as const, label: 'Fly (WASD)' }]),
+        ]} />
+        <Choice label="Bounds" value={debugMode} onChange={setDebugMode} options={[
+          { value: 'off', label: 'Off' }, { value: 'cells', label: 'Cells and scans' }, { value: 'cells-only', label: 'Cells only' },
+          { value: 'tiles', label: 'Every tile' },
+        ]} />
+      </div>
+      <footer className="mt-auto text-[11px] leading-snug text-muted-foreground">
+        {CREDIT[ground]}. <a className="underline underline-offset-2" href={`/?format=aggregate&preset=agg-world-sampler${flat ? '&projection=3857' : ''}`}>Open in the full viewer</a>
+      </footer>
+    </>
+  );
+
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden md:flex-row">
-      <div className="relative min-h-0 flex-1 overflow-hidden"><ThreeDTRjsViewer ref={handle} visible /></div>
-
-      <aside className="z-10 flex shrink-0 flex-col gap-3 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:w-72 md:gap-4 md:overflow-y-auto md:border-t-0 md:border-l md:p-4">
-        <header className="hidden md:block">
-          <h1 className="text-sm font-semibold">Open scans, one map</h1>
-          <p className="mt-1 text-xs text-muted-foreground">Meshes, point clouds and Gaussian splats from every inhabited continent, streamed as 3D Tiles.</p>
-        </header>
-
-        <div className="flex items-center gap-2">
-          {/* a phone: one row that scrolls sideways; a wide screen: wrapped */}
-          <nav aria-label="Sites" className="-ml-3 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pl-3 [scrollbar-width:none] md:ml-0 md:flex-wrap md:overflow-visible md:pl-0">
-            <SitePill active={!siteId} onClick={goHome}><Globe className="size-3.5" />Earth</SitePill>
-            {sites.map((d) => (
-              <SitePill key={d.id} active={site === d} onClick={() => goTo(d)} title={d.name}>
-                <span className="size-2 rounded-full" style={{ background: d.color }} />{shortName(d)}
-              </SitePill>
-            ))}
-          </nav>
-          <button type="button" aria-expanded={open} aria-controls="controls" aria-label={open ? 'Hide the controls' : 'Show the controls'}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border md:hidden" onClick={() => setOpen(!open)}>
-            {open ? <ChevronDown className="size-5" /> : <ChevronUp className="size-5" />}
-          </button>
-        </div>
-        {error && <p role="alert" className="text-xs text-destructive">The scans could not be loaded: {error}</p>}
-
-        {site ? (
-          <div className="text-xs leading-relaxed">
-            <p className="font-medium">{site.name}</p>
-            <p className="text-muted-foreground">
-              {KINDS[site.kind ?? 'mesh'].label} · {FORMATS[site.format] ?? site.format} · {site.attribution}
-              {site.licence && !site.attribution?.includes(site.licence) ? `, ${site.licence}` : ''}
-              {site.page && <a href={site.page} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-0.5 underline underline-offset-2">source<ExternalLink className="size-3" /></a>}
-            </p>
-          </div>
-        ) : (
-          <ul className={cn('flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground md:flex', open ? 'flex' : 'hidden')}>
-            {Object.values(KINDS).map((k) => <li key={k.label} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: k.color }} />{k.label}</li>)}
-          </ul>
-        )}
-
-        <div id="controls" className={cn('flex-col gap-2.5 md:flex md:border-t md:pt-4', open ? 'flex' : 'hidden')}>
-          <Segmented label="Projection" value={flat ? '3857' : 'globe'} onChange={(v) => void setUrl({ projection: v })}
-            options={[{ value: 'globe', label: 'Globe' }, { value: '3857', label: 'Flat map' }]} />
-          <Segmented label="Camera" value={ortho ? 'ortho' : 'persp'} onChange={(v) => setOrtho(v === 'ortho')}
-            options={[{ value: 'persp', label: 'Perspective' }, { value: 'ortho', label: 'Orthographic' }]} />
-          {GROUNDS.length > 1 && <Segmented label="Ground" value={ground} options={GROUNDS} onChange={setTerrainMode} />}
-          <Choice label="Controls" value={controlMode} onChange={setControlMode} options={[
-            { value: 'auto', label: 'Auto' }, { value: 'globe', label: flat ? 'Map' : 'Globe' }, { value: 'orbit', label: 'Orbit' },
-            { value: 'trackball', label: 'Trackball' }, ...(HANDHELD ? [] : [{ value: 'fly' as const, label: 'Fly (WASD)' }]),
-          ]} />
-          <Choice label="Bounds" value={debugMode} onChange={setDebugMode} options={[
-            { value: 'off', label: 'Off' }, { value: 'cells', label: 'Cells and scans' }, { value: 'cells-only', label: 'Cells only' },
-            { value: 'tiles', label: 'Every tile' },
-          ]} />
-        </div>
-
-        <footer className={cn('mt-auto text-[11px] leading-snug text-muted-foreground md:block', open ? 'block' : 'hidden')}>
-          {CREDIT[ground]}. <a className="underline underline-offset-2" href={`/?format=aggregate&preset=agg-world-sampler${flat ? '&projection=3857' : ''}`}>Open in the full viewer</a>
-        </footer>
-      </aside>
+    <div className="flex h-dvh w-full overflow-hidden">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={narrow ? { marginBottom: peek } : undefined}>
+        <ThreeDTRjsViewer ref={handle} visible />
+      </div>
+      {narrow ? (
+        <Sheet label="Scans and controls" open={open} onOpenChange={setOpen} onPeek={setPeek} peek={<>{pills}{about}</>}>{controls}</Sheet>
+      ) : (
+        <aside className="z-10 flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4">
+          <header>
+            <h1 className="text-sm font-semibold">Open scans, one map</h1>
+            <p className="mt-1 text-xs text-muted-foreground">Meshes, point clouds and Gaussian splats from every inhabited continent, streamed as 3D Tiles.</p>
+          </header>
+          {pills}{about}{controls}
+        </aside>
+      )}
     </div>
   );
 }

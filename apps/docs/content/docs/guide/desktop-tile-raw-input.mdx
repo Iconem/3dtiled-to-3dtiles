@@ -97,7 +97,7 @@ It is written on the tool's line, and the button reads *Download and run* when a
 - PDAL and untwine are **looked for on the machine**: `PATH`, a QGIS or OSGeo4W install (QGIS ships both), pixi,
   or the `PDAL_BIN` and `UNTWINE_BIN` environment variables;
 - the others are **downloaded the first time** from their authors' GitHub release, checked against a SHA-256
-  pinned in this repo, and kept in `%LOCALAPPDATA%\3D Tiled\tools` (13 to 24 MB each; mago 3DTiler is 390 MB);
+  pinned in this repo, and kept in `%LOCALAPPDATA%\3D Tiled\tools` (13 to 24 MB each; mago 3DTiler is 415 MB);
 - mago 3DTiler is a Java program and needs **Java 25**: a `java` of that version on the machine is used, else a
   Temurin runtime (59 MB) is downloaded next to it, the same way. Nothing is installed system-wide;
 - py3dtiles is a Python program: [uv](https://docs.astral.sh/uv/) installs a pinned version from PyPI into a
@@ -111,11 +111,19 @@ It is written on the tool's line, and the button reads *Download and run* when a
 
 ## The options
 
-The options are the tool's own, with its defaults. The rarer ones are under *More options*, next to the equivalent
-command line. A cloud or a mesh without a georeference takes a CRS or a longitude and latitude there. The CRS stays
+The options are the tool's own, with its defaults. The rarer ones are under *More options*, next to two
+command lines. A cloud or a mesh without a georeference takes a CRS or a longitude and latitude there. The CRS stays
 when you switch tools, and the command shows it as each tool reads it (a proj4 string for PotreeConverter, a bare
 code for py3dtiles, point-tiler and mago, `EPSG:n` for the others). Another input starts from the defaults again:
 the CRS typed for one file is not carried to the next.
+
+**The two command lines.** The first is the tool's own, with its arguments, one line per step: what the run starts, ready
+to copy into a terminal. It is there before the tool is installed. In PowerShell, put `&` before a program in quotes. The
+second does the same through this project's CLI, which also finds and downloads the tool.
+
+**A very large mesh in mago 3DTiler.** mago reads a mesh whole, and may need about 30 times the file's size in memory. The
+app says so above the options when that comes near what the machine can give. Split the mesh into pieces and give the
+folder; JPEG textures and *Photogrammetry pipeline* help too.
 
 ### Streamed SOG chunks (splat-transform)
 

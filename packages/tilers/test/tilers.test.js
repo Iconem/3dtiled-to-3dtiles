@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { TOOLS, RUNTIMES, SERVICES, RUST_BUILD, toolById, listTools, toolsFor, describeInput, parseDb, sniffPly, resolveOptions, planRun, unzip, untar, installTool, detectTool, detectRuntime, commandLine, stepLine } from '../index.js';
+import { TOOLS, RUNTIMES, SERVICES, RUST_BUILD, toolById, listTools, toolsFor, describeInput, parseDb, sniffPly, resolveOptions, planRun, unzip, untar, installTool, detectTool, detectRuntime, commandLine, stepLine, nativeCommand } from '../index.js';
+import { meshMemory } from '../tools.js';
 
 const found = (exe = ['tool.exe']) => ({ status: 'ready', source: 'path', exe });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tilers-test-'));
@@ -240,6 +241,32 @@ test('commands: each tool is called the way it documents', () => {
   assert.throws(() => planRun('pdal', las, out, {}, { status: 'missing', hint: 'not found: install QGIS' }), /not available: not found: install QGIS/);
   assert.throws(() => planRun('nope', las, out), /unknown tool/);
   assert.equal(commandLine(['a b.exe', 'x', 'say "hi"']), '"a b.exe" x "say \\"hi\\""');
+});
+
+test("a tool's own command line: shown before it is installed and while the form is being filled, no secret in it", () => {
+  const dir = tmp(), out = path.join(dir, 'out'), fbx = path.join(dir, 'a model.fbx');
+  fs.writeFileSync(fbx, 'x');
+  const saved = { home: process.env.TILED_TOOLS_DIR, jar: process.env.MAGO_3D_TILER_JAR };
+  try {
+    process.env.TILED_TOOLS_DIR = path.join(dir, 'no-tools'); delete process.env.MAGO_3D_TILER_JAR;
+    const n = nativeCommand('mago-3d-tiler', fbx, out, { lon: '2.3', lat: '48.8' });
+    assert.equal(n.installed, false);
+    assert.match(n.lines[0], /^java -XX:MaxRAMPercentage=70 -jar mago-3d-tiler-[\d.]+\.jar --input "/);
+    assert.match(n.lines[0], /--inputType fbx .*--longitude 2\.3 --latitude 48\.8/);
+    const db = nativeCommand('pg2b3dm', 'postgresql://gis:s3cret@h/city', out);      // its table is still to fill
+    assert.deepEqual(db.env, ['PGPASSWORD']);
+    assert.ok(!JSON.stringify(db).includes('s3cret'));
+    assert.match(db.lines[0], /--connection "Host=h;[^"]+" -t "" /, 'an empty value and a semicolon are quoted');
+    assert.throws(() => nativeCommand('obj2tiles', fbx, out), /takes \.obj/);
+  } finally { for (const [k, v] of [['TILED_TOOLS_DIR', saved.home], ['MAGO_3D_TILER_JAR', saved.jar]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+});
+
+test('mago 3DTiler says so when a mesh may not fit in memory', () => {
+  const dir = tmp(), big = path.join(dir, 'big.fbx');
+  const fd = fs.openSync(big, 'w'); fs.ftruncateSync(fd, 100e6); fs.closeSync(fd);      // sparse where the disk can
+  assert.equal(meshMemory(big, 'fbx', 128e9), null);
+  assert.match(meshMemory(big, 'fbx', 4e9), /may need about 3\.0 GB of memory, of the 2\.8 GB/);
+  assert.equal(meshMemory(big, 'las', 4e9), null, 'a point cloud is read in pieces');
 });
 
 test('a download that does not match its pinned hash installs nothing', async () => {

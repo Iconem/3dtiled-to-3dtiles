@@ -125,6 +125,23 @@ test('a host that fails under load is given fewer requests at a time, and gets t
   assert.ok(hostLimit(host) > lowered, `cap ${hostLimit(host)} climbed back from ${lowered}`);
 });
 
+test('a burst that fails counts once, and the cap then stays under the level that failed', async (t) => {
+  quiet(t);
+  let active = 0, refused = 0;
+  const server = http.createServer((req, res) => {
+    const over = ++active > 20;
+    setTimeout(() => { active--; if (over) { refused++; res.writeHead(503); return res.end(); } res.end('x'); }, 10);
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((r) => { server.close(r); server.closeAllConnections(); }));
+  const host = `127.0.0.1:${server.address().port}`;
+  await Promise.all(Array.from({ length: 32 }, (_, i) => fetchSource(`http://${host}/a/${i}`)));
+  assert.ok(refused > 1, 'several reads of the burst were refused');
+  assert.ok(hostLimit(host) >= 16, `lowered once, not once per refused read: ${hostLimit(host)}`);
+  await Promise.all(Array.from({ length: 900 }, (_, i) => fetchSource(`http://${host}/b/${i}`)));
+  assert.ok(hostLimit(host) <= 24, `the cap does not climb back to the level that failed: ${hostLimit(host)}`);
+});
+
 test('a failed build is not remembered for ever', async () => {
   let calls = 0;
   const load = memoizeAsync(async () => { if (++calls === 1) throw new Error('hung up'); return 'ok'; }, { failureTtlMs: 5 });

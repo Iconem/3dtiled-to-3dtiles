@@ -16,7 +16,7 @@ When a thread closes, move its row to [Closed or merged](#closed-or-merged) and 
 
 ## Drafted, not posted
 
-Eleven texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first. Checked on 2026-12-16: nothing merged upstream since makes one of them useless.
+Thirteen texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first. Checked on 2026-12-16: nothing merged upstream since makes one of them useless.
 
 **glTF-Transform has an AI policy since 2026-12-09** ([CONTRIBUTING.md](https://github.com/donmccurdy/glTF-Transform/blob/main/CONTRIBUTING.md#ai-policy)): tools may help with the code, but PR descriptions and comments must be written by a person, and PRs that look otherwise are closed. The texts of PR A and PR D below are therefore notes only. Jonathan has to write what is posted.
 
@@ -29,10 +29,12 @@ Eleven texts are written and wait for a decision. Each is given in full below it
 | Follow-up idea: point density per tile (#1792 itself is merged, see [Closed or merged](#closed-or-merged)) | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#discussion_r4922975797) | Review reply | 2026-12-15 | Garrett suggests measuring each tile's density at load, as Potree does. The reply confirms it, says since when, and offers a follow-up PR. |
 | `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Branch [`potree-uint16-colors`](https://github.com/jo-chemla/3DTilesRendererJS/tree/potree-uint16-colors) (`1e235b4d`, from upstream `master`), on the fork since 2026-12-16 as a backup. No PR opened. Not done upstream yet; merges cleanly (2026-12-16). |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 41 commits behind upstream `master`). Not opened. It overlaps #1792, now merged: `PotreePlugin.js` conflicts (2026-12-16), so `master` has to be merged into it first. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
-| `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. Not done upstream yet; merges cleanly (2026-12-16). |
+| `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. Not done upstream yet; merges cleanly (2026-12-16). **A strong example since 2026-12-17**: Strasbourg's public cloud has an 862 MB `hierarchy.bin`, so it never shows. The viewer carries the same change in its own `PotreePlugin`. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 | Roofer: streamed point clouds and footprints from a URL | [3DBAG/roofer](https://github.com/3DBAG/roofer) | Feature request | 2026-12-11 | No existing issue asks for it (checked 2026-12-16). Related: [#8](https://github.com/3DBAG/roofer/issues/8) (large inputs through `crop`, closed) and [#177](https://github.com/3DBAG/roofer/issues/177) (streamed CityJSONSeq output, closed 2026-11-22). |
 | Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. Rewritten 2026-12-16 with measured numbers: the viewer now places tiles one by one, Google 3D and Cesium terrain included. Not posted. #1704 is Garrett's own pull request, which conflicts with `master` in one file (2026-12-16); the comment comes first, with no pull request from us (2026-12-16). |
+| `TerrainRGBMeshPlugin`: tiles missing at the edge of the screen | [3DTilesRendererJS#1691](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691) | Comment, then a PR if wanted | 2026-12-17 | A tile not loaded yet takes its parent's height range, measured on a coarser grid, so its box can miss its own peaks and it is culled while in view. Measured on 3 views. Worked around in the viewer. |
+| Gaussian Splat Lite: splats tremble with a far orthographic camera | [Gaussian-Splat-Lite](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite) | Issue | 2026-12-17 | Tile offsets are stored relative to the camera in 32-bit numbers, and the globe's orthographic camera stands thousands of kilometres back. Worked around in the viewer. |
 
 Two other writer changes were dropped on 2026-12-10 and will not be offered upstream: views of the source arrays instead of copies, and one allocation for the whole binary chunk. The local patch was trimmed to #1877 and PR A, with the same bytes out.
 
@@ -542,6 +544,57 @@ space.
 </details>
 
 </details>
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
+<summary>#1691: terrain tiles missing at the edge of the screen (comment)</summary>
+
+````md
+**TL;DR:** In `TerrainRGBMeshPlugin`, a child inherits its parent's `HEIGHT_RANGE` until its own image is loaded. That range
+comes from the parent's coarser grid, so the child's box can miss its own peaks, and a tile that is on screen is culled.
+Would you take a PR that widens an inherited range?
+
+<details><summary>Details</summary>
+
+**What we see.** With Mapterhorn (Terrarium) terrain, mountain tiles are missing near the edge of the screen until the
+camera moves, with a perspective or an orthographic camera.
+
+**Measured** on loaded tiles: how many have heights more than 1 m outside the range they had inherited, and by how much at
+worst beyond the parent's geometric error.
+
+| View | Tiles | Outside | Worst |
+|---|---|---|---|
+| Mount Fuji | 282 | 92 | 185 m |
+| Nepal | 264 | 86 | 343 m |
+| The Alps | 286 | 98 | 370 m |
+
+**What we do in our viewer:** while a child still has its parent's range, we widen it at both ends by 30 % of the range or
+the parent's geometric error, whichever is larger. No tile is outside any more in these three views. It costs a few extra requests, and nothing once the tile is loaded.
+
+</details>
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
+<summary>Gaussian Splat Lite: splats tremble with a far orthographic camera (issue)</summary>
+
+````md
+**Title:** Splats tremble when an orthographic camera stands very far from the tiles
+
+**TL;DR:** Tile offsets are stored relative to the camera in float32. An orthographic camera can stand thousands of
+kilometres back with the same picture (`GlobeControls` of 3DTilesRendererJS does, about 7,000 km), and the offsets are then
+rounded to half a metre. Each tile shakes by that much as the view turns. Could the offsets be relative to a point near the
+tiles when the camera is orthographic?
+
+**Our workaround:** for the length of a render, we move the camera forward along its own axis to near the ground, fit its
+near and far planes, and put it back after. The picture is the same and the splats hold still.
 
 *Drafted with Claude Opus 5.5.*
 ````

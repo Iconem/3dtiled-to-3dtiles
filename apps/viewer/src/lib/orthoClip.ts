@@ -88,6 +88,42 @@ export function fitOrthoClip(camera: THREE.OrthographicCamera, ground: OrthoGrou
   return true;
 }
 
+/** Past this height of ground in view (metres), a float is finer than a pixel wherever the camera stands. */
+const WIDE_VIEW = 1e6;
+/**
+ * Draw an orthographic view from close to the ground it looks at. GlobeControls keeps that camera some 7,000 km back, and
+ * a flight from the whole Earth on the flat map leaves it as far. Nothing changes on screen, but what is stored relative
+ * to the camera in 32-bit floats is then rounded to half a metre: every splat tile (Gaussian Splat Lite keeps their
+ * offsets from the camera) shook by that much as the view turned. So for the length of one render the camera comes
+ * forward along its own axis, its planes set around the ground in view (a finer depth buffer too), and goes back after.
+ */
+export function drawOrthoFromNear(scene: THREE.Scene, ground: () => OrthoGround): () => void {
+  const before = scene.onBeforeRender, after = scene.onAfterRender, kept = new THREE.Vector3();
+  let moved: THREE.OrthographicCamera | null = null, near = 0, far = 0;
+  scene.onBeforeRender = (_renderer, _scene, cam) => {
+    const camera = cam as THREE.OrthographicCamera;
+    if (!camera.isOrthographicCamera) return;
+    const height = (camera.top - camera.bottom) / camera.zoom, g = ground();
+    if (height > WIDE_VIEW) return;
+    dir.set(0, 0, -1).transformDirection(camera.matrixWorld);
+    origin.setFromMatrixPosition(camera.matrixWorld);
+    const depth = g.earth ? earthDepth(0) : g.map ? -origin.z / dir.z : null;
+    const move = depth === null || !Number.isFinite(depth) ? 0 : depth - Math.max(2 * height, 100);
+    if (move < 1000) return;
+    moved = camera; near = camera.near; far = camera.far; kept.copy(camera.position);
+    camera.position.addScaledVector(dir, move);
+    if (!fitOrthoClip(camera, g, null, null)) { camera.near = near - move; camera.far = far - move; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+  };
+  scene.onAfterRender = () => {
+    if (!moved) return;
+    moved.position.copy(kept); moved.near = near; moved.far = far;
+    moved.updateProjectionMatrix(); moved.updateMatrixWorld();
+    moved = null;
+  };
+  return () => { scene.onBeforeRender = before; scene.onAfterRender = after; };
+}
+
 /** Raycaster.setFromCamera, with an orthographic ray starting at the near plane (it may be behind the camera). */
 export function setRayFromCamera(raycaster: THREE.Raycaster, ndc: THREE.Vector2, camera: THREE.Camera) {
   raycaster.setFromCamera(ndc, camera);

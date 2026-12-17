@@ -5,11 +5,42 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-17 (desktop: the tiler's own command)
+- **Tile raw input shows the tool's own command line**, with its arguments, next to the one that goes through our CLI. One line
+  per step, under *More options*, with a copy button, also for a tool that is not installed yet.
+- `GET /tilers/command?tool=&input=&out=&opt.<option>=` gives the same (desktop and `TILED_ALLOW_EXPORT=1` only).
+- **A warning before mago 3DTiler runs on a very large mesh.** It reads a mesh whole, at about 30 times the file's size in
+  memory. When it runs out it can end on "Total Node Count 0" and say no more. The error now repeats the warning.
+
+### Changed — 2026-12-17 (mago 3DTiler 1.18.1)
+- **mago 3DTiler goes from 1.17.0 to 1.18.1**: it reports running out of memory, reads the up axis of an FBX, and tiles
+  photogrammetry smaller than 25 m. The download is 415 MB.
+
+### Changed — 2026-12-17 (viewer: /world)
+- **Three scans replaced**, because their hosts do not let every browser read them: Palmyra, Salvation Mountain and Mount Fuji
+  make way for Strasbourg's cathedral, Portland and Kakegawa Castle. Every host of the set now sends its CORS header.
+- **Scans stand on the ground.** Helsinki was 18 m too low, Zomba 65 m and Gairagaun 39 m too high, Portland 1.5 m. The
+  offsets are in the set itself.
+- **The phone's panel is a sheet you drag**, by its handle or anywhere on it. The pills still scroll sideways.
+
+### Fixed — 2026-12-17 (viewer)
+- **Gaussian splats trembled in an orthographic view after flying in from afar.** The camera stood 7,000 km back, where 32-bit
+  numbers step by half a metre. It now stands near the ground while drawing, with the same picture.
+- **Terrain tiles went missing at the edge of the screen** with Mapterhorn. A tile whose own heights are not known yet used
+  its parent's, which are coarser, and could be taken for out of view.
+- A terrain tile its server fails to send is cut from the level above, instead of being drawn at sea level.
+- **A very large Potree 2 cloud never showed.** The whole hierarchy was downloaded first: 862 MB for Strasbourg's 77 billion
+  points. It is now read as you go down the cloud.
+
+### Fixed — 2026-12-17 (tile-server: hosts that refuse bursts)
+- **A host that drops connections under load is no longer pushed back to the level it refused** for ten minutes, and one failed
+  burst lowers its limit once. Each retry cost a 10 s timeout, which made Palmyra and Salvation Mountain take minutes.
+
 ### Added — 2026-12-16 (viewer: /world, a small demo page)
 - **`/world`: 11 open scans on every inhabited continent, on a globe or a flat map.** No top bar, one narrow panel: a pill per
   scan that flies to it, globe or flat map, perspective or orthographic, the controls, the ground (Google 3D, Cesium World
   Terrain, Mapterhorn) and the tiles' bounds. On a phone the panel is a sheet at the bottom. Its links keep the view:
-  `/world?site=palmyra&projection=3857`.
+  `/world?site=helsinki&projection=3857`.
 - **`set=world-sampler` holds open licences only**: 5 meshes, 4 point clouds and 2 Gaussian splats, under CC BY or city open
   data. It replaces the first version, where seven clouds were non-commercial. New in it: the Temple of Bel at Palmyra before
   2015 and two splats, aligned by hand on the satellite image.

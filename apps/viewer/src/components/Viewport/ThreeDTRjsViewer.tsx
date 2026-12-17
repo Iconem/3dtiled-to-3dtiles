@@ -71,7 +71,7 @@ import { RASTER_TERRAINS, resolveTerrainMode, sampleRasterTerrain, snapRasterFor
 import { basemapLayers, type BasemapId } from '@/lib/basemaps';
 import { tileDatasetId, type DatasetStyle } from '@/lib/datasetStyle';
 import { applyPointsPickTolerance, installFilteredRaycast, pickPoint, pointerNdc } from '@/lib/picking';
-import { fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
+import { drawOrthoFromNear, fitOrthoClip, scaleOrthoError, setRayFromCamera } from '@/lib/orthoClip';
 import { CLOSEST, holdOnScreen, installRelativeZoomLimits, screenOf } from '@/lib/zoomLimits';
 import { MERC_SIDE, applyOnGlobe, applyOnMap, mercLonLat, mercScaleAt, orthoSpan, setOrthoScale, setOrthoSpan, spanAt, viewFromGlobe, viewFromMap, type GroundView } from '@/lib/flatView';
 import { MapProjectionPlugin, ecefToMap, mapScaleOf, toMap } from '@/lib/mapProjection';
@@ -463,6 +463,9 @@ let terrariumTiles: TilesRendererImpl | null = null;
 /** The real-geometry terrain renderer on screen (World Terrain, Google 3D), if any. */
 let terrainTiles: TilesRendererImpl | null = null;
 
+/** The renderer's private symbol for a tile's measured heights. */
+const heightRangeOf = (tile: any) => Object.getOwnPropertySymbols(tile).find((s) => s.description === 'HEIGHT_RANGE') as any;
+
 /** One tile of Terrarium at 0 m (R 128, G 0, B 0), as PNG bytes. */
 const flatTerrarium = new Map<number, Promise<ArrayBuffer>>();
 function flatTerrariumTile(size: number) {
@@ -503,10 +506,36 @@ class TerrariumFallbackPlugin extends TerrariumMeshPlugin {
       }
       if (res && res.status !== 404 && res.status < 500) return res;
       const m = /(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(url);
-      const cut = m && await terrariumFromAncestor(this.terrainId, +m[1], +m[2], +m[3]);
+      const cut = m && await terrariumFromAncestor(this.terrainId, +m[1], +m[2], +m[3], res?.status !== 404).catch(() => null);
       return new Response(cut ?? await flatTerrariumTile(this.tileDimension));
     };
+    // An image that does not decode (cut short by a server that was still making it: 88 tiles around Mount Fuji on one
+    // first visit, none on the next): asked again past the HTTP cache, then cut out of an ancestor.
+    const fetchItem = source.fetchItem;
+    source.fetchItem = async (tokens: [number, number, number], signal: AbortSignal) => {
+      try { return await fetchItem.call(source, tokens, signal); } catch (e: any) { if (e?.name !== 'InvalidStateError') throw e; }
+      try {
+        const again = await fetchData(source.getUrl(...tokens), { ...source.fetchOptions, cache: 'reload', signal });
+        if (again.ok) return await source.processBufferToTexture(await again.arrayBuffer());
+      } catch (e) { if (signal?.aborted) throw e; }
+      const [x, y, z] = tokens, cut = await terrariumFromAncestor(this.terrainId, z, x, y, true).catch(() => null);
+      return source.processBufferToTexture(cut ?? await flatTerrariumTile(this.tileDimension));
+    };
     return tileset;
+  }
+  /**
+   * The heights a tile is given before its own are read are its parent's, sampled at the parent's 65 x 65 vertices: a
+   * ridge between them, or one the parent's coarser level smoothed, stood up to 370 m above its tile's volume (5 to 8 %
+   * of the tiles over Fuji, Nepal and the Alps). At the edge of the screen such a tile was culled while its ridge was in
+   * view. They are widened until the tile has its own.
+   */
+  _updateBoundingVolume(tile: any) {
+    const key = heightRangeOf(tile), range = key && tile[key];
+    if (range && tile.parent?.[key] === range) {
+      const more = Math.max((range.max - range.min) * 0.3, tile.parent.geometricError || 0);
+      tile[key] = { min: range.min - more, max: range.max + more };
+    }
+    super._updateBoundingVolume(tile);
   }
 }
 function TerrariumGlobe({ basemap, source, gl }: { basemap: BasemapId; source: RasterTerrainId; gl: THREE.WebGLRenderer }) {
@@ -1431,11 +1460,15 @@ function useTilesContent({ loadArgs, tilesRef, pickScene, flat = false }: {
   const gltfArgsRef = useRef(gltfArgs);
   gltfArgsRef.current = gltfArgs;
   const nativeRef = useRef(native);
+  const urlRef = useRef(tilesUrl);
+  urlRef.current = tilesUrl;
   nativeRef.current = native;
   const nativeArgs = useMemo(() => ({
     // read at construction: a renderer remount (new URL) picks up the checkbox's current state
     get mode() { return nativeRef.current ? 'native' : 'stream'; },
     pointScale: pointSizeRef.current / 2,
+    // a mosaic refines to 4 px, so that many clouds at once stay light; the /world set has one, seen up close: 2 px, as alone
+    get errorTarget() { return /[?&]set=world-sampler\b/.test(urlRef.current ?? '') ? 2 : null; },
     // a /stream child renderer gets the same plugin set as the parent's own /stream leaves
     createStreamPlugins: () => [
       new ImplicitTilingPlugin(),
@@ -2056,8 +2089,7 @@ const Scene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipCha
     if (c) contentSphere.set(c, lastSphereRadiusRef.current);
     fitOrthoClip(cam as THREE.OrthographicCamera, { earth: cam.position.length() > 6378137 * 0.5 }, c ? contentSphere : null, controlsRef.current?.target ?? null);
   }, -0.5);
-
-
+  useEffect(() => drawOrthoFromNear(scene, () => ({ earth: camera.position.length() > 6378137 * 0.5 })), [scene, camera]);
 
   // Canvas runs frameloop="demand" (see below) — controls/TilesRenderer/CameraTransition all invalidate()
   // themselves on their own 'change'/'needs-update' events, but a bare controls/plugin remount (switching
@@ -2836,6 +2868,7 @@ class MercatorTerrainPlugin extends TerrariumFallbackPlugin {
 const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: TooltipChannel; start: StartView }>(function FlatMapScene({ loadArgs, tooltip, start }, ref) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const store = useViewerStore;
   const basemap = useViewerStore((s) => s.basemap);
@@ -3105,6 +3138,8 @@ const FlatMapScene = forwardRef<ViewerHandle, { loadArgs: LoadArgs; tooltip: Too
     else if ('movementSpeed' in c) c.movementSpeed = Math.max(heightAboveGround(), 2) * 0.5 * mercScaleAt(camera.position.y);
     autoSwitch();
   });
+
+  useEffect(() => drawOrthoFromNear(scene, () => ({ map: { side: MERC_SIDE } })), [scene]);
 
   // Clip planes. EnvironmentControls never sets them (GlobeControls does, from the globe's horizon), so the flat map
   // drew with whatever the globe had left on the camera: after a zoomed-out globe, a near plane 14,000 km away and an

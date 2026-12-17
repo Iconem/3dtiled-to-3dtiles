@@ -44,7 +44,14 @@ test('a tiler output folder is served; other folders, paths outside it and its r
       assert.deepEqual([list.input.dir, list.input.exts], [true, ['glb', 'json']]);
       assert.deepEqual(list.for, ['mago-3d-tiler', 'rusty-tiles'], 'a folder is matched by what it holds');
 
+      const ask = (q) => fetch(`${base}/tilers/command?${new URLSearchParams(q)}`);
+      const cmd = await (await ask({ tool: 'rusty-tiles', input: path.join(dir, 'a b.glb'), out, 'opt.profile': 'balanced' })).json();
+      assert.ok(cmd.lines[0].includes(`--input "${path.join(dir, 'a b.glb')}"`) && cmd.lines[0].includes('--profile balanced'), "the tool's own command");
+      const bad = await ask({ tool: 'rusty-tiles', input: path.join(dir, 'a b.glb'), out, 'opt.nope': '1' });
+      assert.equal(bad.status, 400); assert.match((await bad.json()).error, /has no option "nope"/);
+
       process.env.TILED_ALLOW_EXPORT = '';
+      assert.equal((await ask({ tool: 'rusty-tiles', input: 'a.glb', out })).status, 403);
       assert.equal((await fetch(at(out, 'tileset.json'))).status, 403, 'off unless the server was started for it');
       assert.equal((await fetch(`${base}/tilers`)).status, 403);
     });
