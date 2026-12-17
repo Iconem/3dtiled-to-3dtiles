@@ -733,6 +733,15 @@ near and far planes, and put it back after. The picture is the same and the spla
 
 </details>
 
+## Watched closely
+
+Jonathan asked on 2026-12-18 to watch these two: both decide what loads first, and both are meta trackers for Garrett.
+
+| Thread | Kind | Last activity | Why it matters here | Our part |
+| --- | --- | --- | --- | --- |
+| [3DTilesRendererJS#790](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790) | Issue, open | 2026-08-24 | **Occlusion culling**: do not refine what walls hide. Matterport (lojjic, dbuck) describe their raycast "downgrade if not seen"; Garrett's plan is a low-resolution tile-ID pass read back to the CPU. It matters most for our interiors (a palazzo's rooms and floors). See [Loading what walls hide](/docs/guide/planning/occlusion-loading). | None yet. A measured plugin would be a natural contribution. |
+| [3DTilesRendererJS#424](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424) | Issue, open | 2023-12 | **Foveated loading**: load the tiles near the centre of the screen first, as CesiumJS's `foveatedConeSize` does. Garrett is open to a PR (on #496). | We opened [#496](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/496) (2024-03), closed in favour of #424. |
+
 ## Followed, with our replies
 
 <details open>

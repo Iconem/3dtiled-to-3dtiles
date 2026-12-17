@@ -14,47 +14,75 @@
  *      the highest point of the children there (give or take `below` and `above`), is taken out. A tower of the parent
  *      that rises above a scan of the ground floor stays.
  *
- * Only triangles go: vertices, textures and the tileset's volumes and errors stay as they are. A tile left with no
- * triangle loses its content. Files the cut does not change are hard links to the parent's (copies on another drive).
- * The outline is written beside the result as cut-mask.png, to look at.
+ * A triangle the edge crosses is split, down to about `split` metres, so the edge follows the outline. A strip of
+ * `skirt` metres hangs down from the opened edge, to hide thin cracks against the model that fills the hole.
+ * Textures and the tileset's volumes and errors stay as they are. An explicit tile left with no triangle loses its
+ * content; an implicit one keeps an empty GLB, as its file must stay. Files the cut does not change are hard links to
+ * the parent's (copies on another drive). A .3tz parent gives a folder. The outline is written beside the result as
+ * cut-mask.png, to look at.
  *
  * For a model seen from outside: an interior scan has the outline of the whole building, and the parent's walls
  * around it would go too.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ecefToLlh, mat4Multiply, eachTriangle, cutGlb, pngOf } from '3dtiles-convert-core';
-import { tilesetsOfFolder, volumePoints } from './merge.js';
+import { ecefToLlh, mat4Multiply, eachTriangle, cutGlb, emptyGlb, pngOf, openZip, buildExplicitTileset } from '3dtiles-convert-core';
+import { tilesetsOfFolder, volumePoints, find3tz } from './merge.js';
 
 const IDENT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const Y_UP_TO_Z_UP = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1];
 const translate = ([x, y, z]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (e) { throw new Error(`${file}: ${e.message}`); } };
-const tilesetFile = (p) => { const f = path.resolve(p); return fs.existsSync(f) && fs.statSync(f).isDirectory() ? path.join(f, 'tileset.json') : f; };
+const parseJson = (bytes, id) => { if (!bytes) throw new Error(`${id} not found`); try { return JSON.parse(bytes.toString('utf8').replace(/^﻿/, '')); } catch (e) { throw new Error(`${id}: ${e.message}`); } };
 
 /**
- * Every content of a tileset, external tilesets followed, with the matrix of its tile. `stop(tile)` keeps the walk from
- * going below a tile; `last` says the walk went no further there.
+ * Where a tileset's files are: a folder, or a .3tz archive. A file is named by its absolute path, or by
+ * `archive.3tz!member` inside an archive.
  */
-export function contentsOf(file, { stop = null, m = IDENT, docs = new Map() } = {}) {
-  const ts = readJson(file), dir = path.dirname(file), out = [];
-  docs.set(file, ts);
+export async function openSource(p) {
+  const f = path.resolve(p);
+  if (!fs.existsSync(f)) throw new Error(`${f} does not exist`);
+  if (/\.3tz$/i.test(f)) {
+    const zip = await openZip(f);
+    return { archive: f, top: `${f}!tileset.json`, dir: path.dirname(f), names: zip.names, read: async (id) => zip.read(id.slice(f.length + 1)), close: () => zip.close?.() };
+  }
+  const top = fs.statSync(f).isDirectory() ? path.join(f, 'tileset.json') : f;
+  return { archive: null, top, dir: path.dirname(top), read: async (id) => { try { return fs.readFileSync(id); } catch { return null; } }, close: () => {} };
+}
+const inArchive = (id) => /\.3tz!/i.exec(id);
+const resolveIn = (id, uri) => {
+  const a = inArchive(id);
+  if (!a) return path.resolve(path.dirname(id), uri);
+  const at = a.index + 4, member = path.posix.normalize(path.posix.join(path.posix.dirname(id.slice(at + 1)), uri));
+  if (member.startsWith('..')) throw new Error(`${id}: ${uri} points outside the archive`);
+  return `${id.slice(0, at)}!${member}`;
+};
+
+/**
+ * Every content of a tileset, external tilesets followed and implicit tilings made explicit, with the matrix of its
+ * tile. `stop(tile)` keeps the walk from going below a tile; `last` says the walk went no further there.
+ */
+export async function contentsOf(src, id, { stop = null, m = IDENT, docs = new Map() } = {}) {
+  const ts = parseJson(await src.read(id), id), out = [];
+  docs.set(id, ts);
   const up = ts.asset?.gltfUpAxis ?? 'Y';
-  const walk = (tile, pm) => {
-    if (tile.implicitTiling) throw new Error(`${file}: implicit tiling is not read yet; make it explicit first (3dtiled implicit-to-explicit)`);
+  const walk = async (tile, pm, implicit) => {
+    if (tile.implicitTiling) {
+      const { tileset } = await buildExplicitTileset({ asset: ts.asset, geometricError: ts.geometricError, root: tile }, (uri) => src.read(resolveIn(id, uri)), null, {}, () => {});
+      return walk(tileset.root, pm, true);
+    }
     const tm = tile.transform ? mat4Multiply(pm, tile.transform) : pm;
     const deeper = (tile.children ?? []).length && !stop?.(tile);
     for (const c of [tile.content, ...(tile.contents ?? [])].filter(Boolean)) {
       const uri = c.uri ?? c.url;
       if (!uri || /^[a-z][a-z0-9+.-]*:/i.test(uri)) continue;
-      const f = path.resolve(dir, decodeURIComponent(uri.split(/[?#]/)[0]));
-      if (/\.json$/i.test(f)) out.push(...contentsOf(f, { stop, m: tm, docs }));
-      else out.push({ file: f, m: tm, up, tile, content: c, tileset: file, last: !deeper });
+      const f = resolveIn(id, decodeURIComponent(uri.split(/[?#]/)[0]));
+      if (/\.json$/i.test(f)) out.push(...await contentsOf(src, f, { stop, m: tm, docs }));
+      else out.push({ file: f, m: tm, up, tile, content: c, tileset: id, last: !deeper, implicit });
     }
-    if (deeper) tile.children.forEach((k) => walk(k, tm));
+    if (deeper) for (const k of tile.children) await walk(k, tm, implicit);
   };
-  walk(ts.root, m);
+  await walk(ts.root, m, false);
   return out;
 }
 
@@ -132,11 +160,11 @@ function fillHoles(inside, nx, ny) {
 /**
  * The children's outline from above, as a grid in the frame. `test(x, y, z)` says whether a point is in the cut.
  */
-export async function outlineOf(childFiles, F, { cell = 0.5, close = 2, margin = 1, above = 3, below = 3, log = () => {} } = {}) {
+export async function outlineOf(children, F, { cell = 0.5, close = 2, margin = 1, above = 3, below = 3, log = () => {} } = {}) {
   // the grid covers the children's root volumes, with room for the closing around them
   let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
-  for (const f of childFiles) {
-    const ts = readJson(f);
+  for (const { src, id } of children) {
+    const ts = parseJson(await src.read(id), id);
     for (const p of volumePoints(ts.root.boundingVolume, ts.root.transform ?? IDENT)) {
       const x = F[0] * p[0] + F[4] * p[1] + F[8] * p[2] + F[12], y = F[1] * p[0] + F[5] * p[1] + F[9] * p[2] + F[13];
       lo = [Math.min(lo[0], x), Math.min(lo[1], y)]; hi = [Math.max(hi[0], x), Math.max(hi[1], y)];
@@ -166,15 +194,17 @@ export async function outlineOf(childFiles, F, { cell = 0.5, close = 2, margin =
       if (u >= 0 && v >= 0 && u + v <= 1) mark(i, j, zl, zh);
     }
   };
-  for (const f of childFiles) {
-    const list = contentsOf(f, { stop: (t) => Number(t.geometricError) <= cell }).filter((c) => c.last);
+  for (const { src, id } of children) {
+    const list = (await contentsOf(src, id, { stop: (t) => Number(t.geometricError) <= cell })).filter((c) => c.last);
     let n = 0;
     for (const c of list) {
-      const g = glbIn(fs.readFileSync(c.file), c.file);
+      const bytes = await src.read(c.file);
+      if (!bytes) throw new Error(`${c.file} not found`);
+      const g = glbIn(bytes, c.file);
       if (g) n += await eachTriangle(g.glb, sceneMatrix(F, c, g.rtc), draw);
     }
     triangles += n;
-    log(`  outline: ${path.relative(process.cwd(), f) || f}: ${list.length} tiles, ${n.toLocaleString('en')} triangles`);
+    log(`  outline: ${path.relative(process.cwd(), id) || id}: ${list.length} tiles, ${n.toLocaleString('en')} triangles`);
   }
   if (!triangles) throw new Error('the children hold no triangle: nothing to cut by');
 
@@ -223,70 +253,101 @@ const replace = (file, bytes) => { fs.rmSync(file, { force: true }); fs.writeFil
 
 /**
  * @param {object} o
- * @param {string}   o.parent   the general model: its tileset.json, or its folder
- * @param {string[]} o.by       the detailed models: tileset.json files, or folders holding them
+ * @param {string}   o.parent   the general model: its tileset.json, its folder, or a .3tz
+ * @param {string[]} o.by       the detailed models: tileset.json files, .3tz archives, or folders holding them
  * @param {string}   o.out      the folder to write the cut copy of the parent into
- * @param {number}   [o.margin=1] [o.cell=0.5] [o.close=2] [o.above=3] [o.below=3]   metres
+ * @param {number}   [o.margin=1] [o.cell=0.5] [o.close=2] [o.above=3] [o.below=3] [o.split=cell] [o.skirt=1]   metres
  */
-export async function cutTileset({ parent, by = [], out, margin = 1, cell = 0.5, close = 2, above = 3, below = 3, write = true, overwrite = false, log = () => {} }) {
-  const parentFile = tilesetFile(parent), parentDir = path.dirname(parentFile), outDir = path.resolve(out);
-  if (!fs.existsSync(parentFile)) throw new Error(`${parentFile} does not exist`);
-  for (const [k, v] of Object.entries({ margin, cell, close, above, below })) if (!(v >= 0) || (k === 'cell' && !(v > 0))) throw new Error(`--${k} is a distance in metres`);
-  const rel = path.relative(parentDir, outDir);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('the output must be outside the parent\'s folder');
-  if (write && fs.existsSync(outDir) && fs.readdirSync(outDir).length && !overwrite) throw new Error(`${outDir} is not empty; pass --overwrite to write into it`);
-  const children = [...new Set(by.flatMap((b) => {
-    const f = path.resolve(b);
-    if (!fs.existsSync(f)) throw new Error(`${f} does not exist`);
-    return fs.statSync(f).isDirectory() ? tilesetsOfFolder(f).files : [f];
-  }))];
-  if (!children.length) throw new Error('nothing to cut by: pass the detailed models with --by');
-  if (children.includes(parentFile)) throw new Error('the parent is also one of the models it is cut by');
-
-  // the frame: east-north-up in the middle of the children
-  const pts = children.flatMap((f) => { const ts = readJson(f); return volumePoints(ts.root.boundingVolume, ts.root.transform ?? IDENT); });
-  const mid = [0, 1, 2].map((i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2);
-  const frame = frameAt(mid);
-  const pb = readJson(parentFile), pPts = volumePoints(pb.root.boundingVolume, pb.root.transform ?? IDENT);
-  if ((Math.hypot(...pPts[0]) > 6.2e6) !== frame.onGlobe) throw new Error('the parent and the detailed models are not in the same coordinate system: one is on the globe, the other is not');
-
-  const outline = await outlineOf(children, frame.F, { cell, close, margin, above, below, log });
-  if (write) { fs.mkdirSync(outDir, { recursive: true }); fs.writeFileSync(path.join(outDir, 'cut-mask.png'), outline.png()); }
-  const result = { children: children.length, outline: { area: outline.area, filled: outline.filled, triangles: outline.triangles, ...outline.grid }, frame: frame.onGlobe ? { lon: frame.lon, lat: frame.lat } : null, tiles: 0, changed: 0, emptied: 0, kept: 0, dropped: 0, out: outDir };
-  if (!write) return result;
-
-  linkTree(parentDir, outDir);
-  const docs = new Map(), list = contentsOf(parentFile, { docs });
-  for (const c of list) if (path.relative(parentDir, c.file).startsWith('..')) throw new Error(`${c.file} is outside the parent's folder`);
-  const touched = new Set();
-  let next = 0;
-  const work = async () => {
-    for (let i = next++; i < list.length; i = next++) {
-      const c = list[i], buf = fs.readFileSync(c.file), g = glbIn(buf, c.file);
-      result.tiles++;
-      if (!g) continue;
-      const r = await cutGlb(g.glb, sceneMatrix(frame.F, c, g.rtc), outline.test);
-      result.kept += r.kept; result.dropped += r.dropped;
-      const to = path.join(outDir, path.relative(parentDir, c.file));
-      if (!r.dropped) continue;
-      if (!r.glb) {
-        fs.rmSync(to, { force: true });
-        if (c.tile.content === c.content) delete c.tile.content; else c.tile.contents = c.tile.contents.filter((x) => x !== c.content);
-        touched.add(c.tileset); result.emptied++;
-      } else { replace(to, g.head ? b3dmWith(g.head, r.glb) : r.glb); result.changed++; }
-      if (result.tiles % 200 === 0) log(`  ${result.tiles} / ${list.length} tiles`);
+export async function cutTileset({ parent, by = [], out, margin = 1, cell = 0.5, close = 2, above = 3, below = 3, split = null, skirt = 1, write = true, overwrite = false, log = () => {} }) {
+  split ??= cell;
+  for (const [k, v] of Object.entries({ margin, cell, close, above, below, split, skirt })) if (!(v >= 0) || (k === 'cell' && !(v > 0))) throw new Error(`--${k} is a distance in metres`);
+  const ps = await openSource(parent), outDir = path.resolve(out);
+  const opened = [ps];
+  try {
+    if (!ps.archive) {
+      const rel = path.relative(ps.dir, outDir);
+      if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('the output must be outside the parent\'s folder');
     }
-  };
-  await Promise.all(Array.from({ length: 4 }, work));
-  for (const f of touched) replace(path.join(outDir, path.relative(parentDir, f)), `${JSON.stringify(docs.get(f))}\n`);
-  return result;
+    if (write && fs.existsSync(outDir) && fs.readdirSync(outDir).length && !overwrite) throw new Error(`${outDir} is not empty; pass --overwrite to write into it`);
+    // the detailed models: tilesets, and archives that are not unpacked beside themselves
+    const files = [...new Set(by.flatMap((b) => {
+      const f = path.resolve(b);
+      if (!fs.existsSync(f)) throw new Error(`${f} does not exist`);
+      if (!fs.statSync(f).isDirectory()) return [f];
+      const found = new Set(tilesetsOfFolder(f).files.map((x) => path.resolve(x)));
+      // a folder that holds the parent too: the parent is left out of it
+      return [...found, ...find3tz(f).filter((z) => !found.has(path.join(z.replace(/\.3tz$/i, ''), 'tileset.json')))].filter((x) => x !== (ps.archive ?? ps.top));
+    }))];
+    if (!files.length) throw new Error('nothing to cut by: pass the detailed models with --by');
+    const children = [];
+    for (const f of files) { const src = await openSource(f); opened.push(src); if (src.top === ps.top) throw new Error('the parent is also one of the models it is cut by'); children.push({ src, id: src.top }); }
+
+    // the frame: east-north-up in the middle of the children
+    const pts = [];
+    for (const { src, id } of children) { const ts = parseJson(await src.read(id), id); pts.push(...volumePoints(ts.root.boundingVolume, ts.root.transform ?? IDENT)); }
+    const mid = [0, 1, 2].map((i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2);
+    const frame = frameAt(mid);
+    const pb = parseJson(await ps.read(ps.top), ps.top), pPts = volumePoints(pb.root.boundingVolume, pb.root.transform ?? IDENT);
+    if ((Math.hypot(...pPts[0]) > 6.2e6) !== frame.onGlobe) throw new Error('the parent and the detailed models are not in the same coordinate system: one is on the globe, the other is not');
+
+    const outline = await outlineOf(children, frame.F, { cell, close, margin, above, below, log });
+    if (write) { fs.mkdirSync(outDir, { recursive: true }); fs.writeFileSync(path.join(outDir, 'cut-mask.png'), outline.png()); }
+    const result = { children: children.length, outline: { area: outline.area, filled: outline.filled, triangles: outline.triangles, ...outline.grid }, frame: frame.onGlobe ? { lon: frame.lon, lat: frame.lat } : null, tiles: 0, changed: 0, emptied: 0, kept: 0, dropped: 0, split: 0, skirt: 0, out: outDir, tileset: path.join(outDir, ps.archive ? 'tileset.json' : path.basename(ps.top)) };
+    if (!write) return result;
+
+    // the copy: hard links to a folder, or the members of an archive
+    const outOf = (id) => {
+      const rel = ps.archive ? id.slice(ps.archive.length + 1) : path.relative(ps.dir, id);
+      const to = path.resolve(outDir, rel);
+      if (!to.startsWith(outDir + path.sep)) throw new Error(`${id} is outside the parent`);
+      return to;
+    };
+    if (ps.archive) {
+      for (const n of ps.names) {
+        if (n.endsWith('/') || n === '@3dtilesIndex1@') continue;
+        const to = outOf(`${ps.archive}!${n}`);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.writeFileSync(to, await ps.read(`${ps.archive}!${n}`));
+      }
+    } else linkTree(ps.dir, outDir);
+    const docs = new Map(), list = await contentsOf(ps, ps.top, { docs });
+    for (const c of list) outOf(c.file);
+    const touched = new Set(), empty = await emptyGlb();
+    let next = 0;
+    const work = async () => {
+      for (let i = next++; i < list.length; i = next++) {
+        const c = list[i], buf = await ps.read(c.file);
+        result.tiles++;
+        if (!buf) continue;                                          // a content the tileset names but does not hold
+        const g = glbIn(buf, c.file);
+        if (!g) continue;
+        const r = await cutGlb(g.glb, sceneMatrix(frame.F, c, g.rtc), outline.test, { split, skirt });
+        result.kept += r.kept; result.dropped += r.dropped; result.split += r.split; result.skirt += r.skirt;
+        if (!r.dropped) continue;
+        const to = outOf(c.file);
+        if (!r.glb && !c.implicit) {
+          fs.rmSync(to, { force: true });
+          if (c.tile.content === c.content) delete c.tile.content; else c.tile.contents = c.tile.contents.filter((x) => x !== c.content);
+          touched.add(c.tileset); result.emptied++;
+        } else {
+          const glb = r.glb ?? empty;
+          replace(to, g.head ? b3dmWith(g.head, glb) : glb);
+          if (r.glb) result.changed++; else result.emptied++;
+        }
+        if (result.tiles % 200 === 0) log(`  ${result.tiles} / ${list.length} tiles`);
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, work));
+    for (const f of touched) replace(outOf(f), `${JSON.stringify(docs.get(f))}\n`);
+    return result;
+  } finally { for (const s of opened) await s.close(); }
 }
 
-export const CUT_USAGE = `Usage: 3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5] [--close 2] [--above 3] [--below 3] [--overwrite] [--dry-run]`;
+export const CUT_USAGE = `Usage: 3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5] [--close 2] [--above 3] [--below 3] [--split 0.5] [--skirt 1] [--overwrite] [--dry-run]`;
 
 export async function cutCli(args) {
   const opt = { by: [], write: true, overwrite: false }, pos = [];
-  const num = { '--margin': 'margin', '--cell': 'cell', '--close': 'close', '--above': 'above', '--below': 'below' };
+  const num = { '--margin': 'margin', '--cell': 'cell', '--close': 'close', '--above': 'above', '--below': 'below', '--split': 'split', '--skirt': 'skirt' };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--by') { while (args[i + 1] && !args[i + 1].startsWith('--')) opt.by.push(args[++i]); }
@@ -304,7 +365,8 @@ export async function cutCli(args) {
   if (!r.tiles && !opt.write) console.log('  dry run: nothing written');
   else {
     console.log(`  ${r.tiles} tiles read, ${r.changed} cut, ${r.emptied} left empty; ${r.dropped.toLocaleString('en')} of ${(r.kept + r.dropped).toLocaleString('en')} triangles taken out (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-    console.log(`  written: ${path.join(r.out, path.basename(tilesetFile(pos[0])))}, and the outline in cut-mask.png`);
+    console.log(`  ${r.split.toLocaleString('en')} triangles split along the edge, a skirt on ${r.skirt.toLocaleString('en')} edges`);
+    console.log(`  written: ${r.tileset}, and the outline in cut-mask.png`);
   }
   return r;
 }

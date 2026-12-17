@@ -174,7 +174,7 @@ export function tilesetsOfFolder(dir, skip = null) {
 }
 
 /** Every .3tz archive under a folder, or the file itself. */
-const find3tz = (p) => (!fs.existsSync(p) ? [] : !fs.statSync(p).isDirectory() ? (/\.3tz$/i.test(p) ? [p] : [])
+export const find3tz = (p) => (!fs.existsSync(p) ? [] : !fs.statSync(p).isDirectory() ? (/\.3tz$/i.test(p) ? [p] : [])
   : fs.readdirSync(p, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? find3tz(path.join(p, e.name)) : /\.3tz$/i.test(e.name) ? [path.join(p, e.name)] : [])));
 
 /**

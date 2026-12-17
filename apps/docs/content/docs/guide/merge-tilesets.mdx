@@ -249,16 +249,24 @@ node packages/convert/cli.js merge recipe.json scene/tileset.json     # town-cut
    highest point of the scans there (`--below`, `--above`: 3 m each), is taken out. A tower of the town that rises above a
    scan of the ground floor stays.
 
-The result is a copy of the town's tileset: unchanged files are hard links, so it takes little room on the same drive. A tile
-left with no triangle loses its content. `cut-mask.png` beside it shows the outline: red is cut, pink is filled in, yellow
-is the margin. GLB and b3dm tiles are read, Draco and meshopt too. Implicit tilings, `.3tz` and glTF with separate
-files are not read yet.
+4. **The edge.** A triangle the edge crosses is split in four, again and again, until its sides are about `--split`
+   metres (the cell, 0.5 m). The new vertices take the average of every attribute, so textures stay in place. On a
+   made-up town of 20 m triangles, the hole was 1,600 m² with whole triangles and 1,091 m² split, for an outline of
+   1,097 m².
+5. **The skirt.** A strip of `--skirt` metres (1) hangs down from every edge the cut opened, both sides drawn, to hide
+   thin cracks against the scan. `--skirt 0` leaves it out.
+
+The result is a copy of the town's tileset: unchanged files are hard links, so it takes little room on the same drive. An
+explicit tile left with no triangle loses its content; an implicit one keeps an empty GLB, as its file must stay.
+`cut-mask.png` beside it shows the outline: red is cut, pink is filled in, yellow is the margin. GLB and b3dm tiles are
+read, Draco and meshopt too, explicit or implicit (subtrees), in folders or `.3tz`. A `.3tz` town gives a folder; a folder
+passed to `--by` is searched for tilesets and `.3tz`, the town left out. glTF with separate files is not read yet.
 
 **Why on the tilesets, and not on the source mesh?** The town is often delivered tiled. Each level is cut with the same
 outline. A coarse level has large triangles, so its edge is more ragged, but it is only seen from far.
 
-**Not done**: triangles that cross the outline are kept or dropped whole, not split; no skirt on the edge; the line does not
-look for flat ground. Not for an interior: its outline is the whole building, and the town's walls around it would go too.
+**Not done**: the line does not look for flat ground; a skirt only joins triangles of one tile, so a seam between two tiles
+of the town can stay open. Not for an interior: its outline is the whole building, and the town's walls around it would go too.
 
 ## When the holes were not cut: ideas
 

@@ -1,0 +1,198 @@
+/**
+ * implicit-expand.js — an implicit 3D Tiles 1.1 tileset (octree or quadtree, subtrees) as an explicit tree of tiles.
+ *
+ *   const { tileset } = await buildExplicitTileset(raw, readSubtree)   readSubtree(uri) → bytes or null
+ *
+ * Shared by implicit-to-explicit (local and remote) and the `3dtiled cut` reader.
+ */
+import { keyToCoords, coordsToKey, loadSubtree, subtreeBufferUri } from './tiling.js';
+import { implicitVolume } from './implicit-volume.js';
+
+// ── Morton decode (BigInt, safe for any level) ─────────────────────────────────
+
+function mortonDecode3D(m) {
+  let x = 0, y = 0, z = 0;
+  for (let i = 0; i < 21; i++) {
+    x |= Number((m >> BigInt(3*i))   & 1n) << i;
+    y |= Number((m >> BigInt(3*i+1)) & 1n) << i;
+    z |= Number((m >> BigInt(3*i+2)) & 1n) << i;
+  }
+  return { x, y, z };
+}
+
+function mortonDecode2D(m) {           // QUADTREE: interleave x (even bits) and y (odd bits)
+  let x = 0, y = 0;
+  for (let i = 0; i < 31; i++) {
+    x |= Number((m >> BigInt(2*i))   & 1n) << i;
+    y |= Number((m >> BigInt(2*i+1)) & 1n) << i;
+  }
+  return { x, y, z: 0 };
+}
+
+const mortonDecode = (scheme, m) => scheme === 'QUADTREE' ? mortonDecode2D(m) : mortonDecode3D(m);
+const childCount   = (scheme, d) => scheme === 'QUADTREE' ? 4 ** d : 8 ** d;
+
+// ── Availability collector ─────────────────────────────────────────────────────
+
+/**
+ * Returns { avail: Set<key>, content: Set<key> }
+ *   avail   — tileAvailability: nodes that exist (for hierarchy traversal + bounding volumes)
+ *   content — contentAvailability: nodes that have actual tile content files
+ * These differ in sparse datasets where interior nodes exist for traversal but have no file.
+ */
+/**
+ * Walks every subtree, at most `concurrency` reads at a time: a tree of 25 levels has tens of thousands of them, and
+ * firing them all at once buried the server that generates them (a Potree source's subtrees come from its .hrc chunks)
+ * under a queue nothing else could get through. `onSubtree(key, { content, buffers })` hears each subtree as soon as it
+ * is read, with the content keys it declares, so a caller can start on them before the walk ends; `onProgress(read)`
+ * counts the subtrees read so far.
+ */
+async function collectAvailability(uriTemplate, scheme, subtreeLevels, availableLevels, readSubtree, { onSubtree = null, onProgress = null, concurrency = 8, signal = null } = {}) {
+  const avail   = new Set();
+  const content = new Set();
+  const subtrees = new Set();                  // keys of the subtree files actually read
+  const buffers = new Map();                   // subtree key → the external buffers it names (uris as written)
+  let active = 0, read = 0;
+  const waiters = [];
+  const acquire = async () => { while (active >= concurrency) await new Promise((r) => waiters.push(r)); active++; };
+  const release = () => { active--; waiters.shift()?.(); };
+
+  async function walk(rootLevel, rootX, rootY, rootZ) {
+    if (availableLevels !== null && rootLevel >= availableLevels) return;
+    signal?.throwIfAborted();
+
+    const uri = uriTemplate
+      .replace(/\{level\}/g, rootLevel).replace(/\{x\}/g, rootX)
+      .replace(/\{y\}/g, rootY).replace(/\{z\}/g, rootZ);
+
+    const rootKey = coordsToKey(rootLevel, rootX, rootY, rootZ);
+    await acquire();
+    let sub;
+    try {
+      const buf = await readSubtree(uri);
+      if (!buf) return;
+      sub = await loadSubtree(buf, async (bufferUri) => {
+        const bytes = await readSubtree(subtreeBufferUri(uri, bufferUri));
+        if (!bytes) throw new Error(`subtree ${uri}: buffer ${bufferUri} not found`);
+        return bytes;
+      });
+    } finally { release(); }
+    subtrees.add(rootKey);
+    if (sub.bufferUris.length) buffers.set(rootKey, sub.bufferUris);
+    const localContent = [];
+
+    let bit = 0;
+    for (let d = 0; d < subtreeLevels; d++) {
+      const absLevel = rootLevel + d;
+      if (availableLevels !== null && absLevel >= availableLevels) break;
+      const stride = 2 ** d;
+      const n = childCount(scheme, d);
+      for (let m = 0; m < n; m++) {
+        const { x, y, z } = mortonDecode(scheme, BigInt(m));
+        const key = coordsToKey(absLevel, rootX*stride + x, rootY*stride + y, rootZ*stride + z);
+        if (sub.tileBit(bit)) avail.add(key);
+        if (sub.contentBit(bit)) { content.add(key); localContent.push(key); }
+        bit++;
+      }
+    }
+    onProgress?.(++read);
+    onSubtree?.(rootKey, { content: localContent, buffers: sub.bufferUris });
+
+    const childLevel  = rootLevel + subtreeLevels;
+    if (availableLevels !== null && childLevel >= availableLevels) return;
+    const childStride = 2 ** subtreeLevels;
+    const nc = childCount(scheme, subtreeLevels);
+    const tasks = [];
+    for (let m = 0; m < nc; m++) {
+      if (!sub.childBit(m)) continue;
+      const { x, y, z } = mortonDecode(scheme, BigInt(m));
+      tasks.push(walk(childLevel, rootX*childStride + x, rootY*childStride + y, rootZ*childStride + z));
+    }
+    // Every branch settles before the first failure is reported: a branch still running when its sibling failed
+    // would otherwise reject with nobody listening.
+    const failed = (await Promise.allSettled(tasks)).find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+
+  await walk(0, 0, 0, 0);
+  return { avail, content, subtrees, buffers };
+}
+
+// ── Explicit tree builder ──────────────────────────────────────────────────────
+
+/**
+ * Build an explicit tile tree from an implicit tileset object + availability set.
+ *
+ * @param {object} imp   the root.implicitTiling block
+ * @param {object} bv    root.boundingVolume  ({ box: [...] } or { region: [...] })
+ * @param {object} root  the root tile object (for refine, geometricError)
+ * @param {Set<string>} avail
+ * @param {(key:string)=>string|null} contentUriOf  null = no content
+ * @returns {object} explicit root tile
+ */
+function buildExplicit(imp, bv, root, avail, contentUriOf) {
+  const scheme = imp.subdivisionScheme, children = scheme === 'QUADTREE' ? 4 : 8, refine = root.refine || 'ADD';
+  const make = (key) => {
+    const { level, x, y, z } = keyToCoords(key);
+    const tile = { boundingVolume: implicitVolume(bv, scheme, level, x, y, z) ?? bv, geometricError: (root.geometricError || 0) / 2 ** level, refine };
+    const uri = contentUriOf(key);
+    if (uri) tile.content = { uri };
+    const kids = [];
+    for (let i = 0; i < children; i++) {
+      const child = coordsToKey(level + 1, 2 * x + (i & 1), 2 * y + ((i >> 1) & 1), children === 8 ? 2 * z + ((i >> 2) & 1) : 0);
+      if (avail.has(child)) kids.push(make(child));
+    }
+    if (kids.length) tile.children = kids;
+    return tile;
+  };
+  return make('0-0-0-0');
+}
+
+// ── Content URI template expansion ────────────────────────────────────────────
+
+function expandContentUri(template, level, x, y, z) {
+  return template
+    .replace(/\{level\}/g, level).replace(/\{x\}/g, x)
+    .replace(/\{y\}/g, y).replace(/\{z\}/g, z);
+}
+
+// ── Core: build explicit tileset from parsed JSON + readSubtree callback ──────
+
+export async function buildExplicitTileset(raw, readSubtree, maxLevels = null, walkOpts = {}, log = console.log) {
+  const imp = raw.root?.implicitTiling;
+  if (!imp) {
+    // Already explicit — return as-is
+    return { tileset: raw };
+  }
+
+  const scheme        = imp.subdivisionScheme || 'OCTREE';
+  const subtreeLevels = imp.subtreeLevels;
+  const declared      = imp.availableLevels ?? null;
+  const availLevels   = maxLevels == null ? declared : Math.min(declared ?? Infinity, maxLevels);
+  const subtreeUri    = imp.subtrees.uri;
+  const contentUri    = raw.root.content?.uri ?? null;
+
+  log(`[i→e] ${scheme} subtreeLevels=${subtreeLevels} availableLevels=${availLevels ?? 'walk'} …`);
+  const { avail, content, subtrees, buffers } = await collectAvailability(subtreeUri, scheme, subtreeLevels, availLevels, readSubtree, walkOpts);
+  log(`[i→e] ${avail.size} tile nodes, ${content.size} with content`);
+
+  // content Set drives actual URI assignment; avail Set drives hierarchy existence
+  const contentUriOf = contentUri
+    ? (key) => {
+        if (!content.has(key)) return null;
+        const {level,x,y,z} = keyToCoords(key);
+        return expandContentUri(contentUri, level, x, y, z);
+      }
+    : () => null;
+
+  const explicitRoot = buildExplicit(imp, raw.root.boundingVolume, raw.root, avail, contentUriOf);
+  if (raw.root.transform) explicitRoot.transform = raw.root.transform;
+
+  const tileset = {
+    asset: raw.asset,
+    geometricError: raw.geometricError ?? raw.root.geometricError,
+    root: explicitRoot,
+  };
+  return { tileset, avail, content, subtrees, buffers, availLevels };
+}
+
