@@ -68,6 +68,15 @@ node packages/convert/cli.js merge tiles/ tiles/tileset.json
 node packages/convert/cli.js merge recipe.json scene/tileset.json
 ```
 
+### Cut a hole where detailed models stand
+
+A copy of a general model (an airborne mesh) without the triangles where drone scans stand, cut along their outline from
+above. See [merge tilesets](/docs/guide/merge-tilesets#cut-a-finished-tileset-3dtiled-cut).
+
+```bash
+node packages/convert/cli.js cut town/tileset.json town-cut/ --by scans/ --margin 1
+```
+
 ### Tile raw input with a third-party tiler
 
 For input that is not tiled yet, `3dtiled tile` runs a third-party tiler and says what to open afterwards.

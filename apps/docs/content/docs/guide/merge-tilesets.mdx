@@ -34,6 +34,13 @@ does tell you what it found:
   regular grid: 16 columns every 50.0 m, 16 rows every 50.0 m, 1 layers
 ```
 
+Parts that overlap, as RealityScan's often do, fall several in a cell of such a grid: they are said not to be a grid
+(fixed 2026-12-18; before that, overlapping parts could be called a grid of 2 columns).
+
+**A folder with a `tileset.json` at its top.** When that file only points at other tilesets, as an index over the parts of
+one export, the merge takes those tilesets and says so. When it holds content of its own, it is merged as one tileset, and
+the merge lists the tilesets below it that are left out. Pass their folders instead to merge them.
+
 ### Steps
 
 1. **Export by parts**: Export > Model, OBJ or FBX, **Save mesh by parts: Yes**. Use one coordinate system for all
@@ -102,6 +109,8 @@ what is off screen. Larger groups will make sense once each has its own light me
 
 **Walls hide nothing from the loader.** From inside one room, the rooms behind the wall load as well if they are in the direction you look. For a
 very detailed interior, give each floor an entry of its own in a [recipe](#the-recipe), with `from`.
+What exists to load only what walls let through, and a plan for our viewer: [Loading what walls
+hide](/docs/guide/planning/occlusion-loading).
 
 ### What grouping does not do
 
@@ -129,7 +138,8 @@ In RealityScan: select the triangles of the focus area in the flyover, filter th
 two models overlap by a few centimetres rather than leave a gap. A merge cannot cut a hole: it only points at tilesets. A
 focus area put over an uncut flyover gives two surfaces that flicker through each other.
 
-When the holes were not cut, see [the ideas below](#when-the-holes-were-not-cut-ideas).
+When the holes were not cut and the detailed model is an exterior, `3dtiled cut` does it on the tilesets
+([below](#cut-a-finished-tileset-3dtiled-cut)). For the other cases, see [the ideas](#when-the-holes-were-not-cut-ideas).
 
 ### The recipe
 
@@ -221,10 +231,40 @@ is the part to write. A chunk whose first level has several textures needs them 
 
 Until then, do it by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.
 
+## Cut a finished tileset: `3dtiled cut`
+
+Built 2026-12-18, for a detailed **exterior** in a coarser model: drone scans of a few buildings in an airborne mesh of the
+town. Tested on made-up tilesets only, not yet on a real pair.
+
+```bash
+node packages/convert/cli.js cut town/tileset.json town-cut/ --by scans/ --margin 1
+node packages/convert/cli.js merge recipe.json scene/tileset.json     # town-cut as the flyover, the scans inside
+```
+
+1. **The outline.** The scans' triangles are drawn from above on a grid of `--cell` metres (0.5), taken from the level of
+   their tilesets about that fine. Gaps under `--close` (2 m) are filled, and so is anything the outline goes all around,
+   such as a courtyard the scan saw only from above.
+2. **The margin.** The outline is pulled inwards by `--margin` (1 m), so the two models overlap rather than leave a slit.
+3. **The cut.** Every triangle of the town, at every level, whose centre is inside the outline and between the lowest and
+   highest point of the scans there (`--below`, `--above`: 3 m each), is taken out. A tower of the town that rises above a
+   scan of the ground floor stays.
+
+The result is a copy of the town's tileset: unchanged files are hard links, so it takes little room on the same drive. A tile
+left with no triangle loses its content. `cut-mask.png` beside it shows the outline: red is cut, pink is filled in, yellow
+is the margin. GLB and b3dm tiles are read, Draco and meshopt too. Implicit tilings, `.3tz` and glTF with separate
+files are not read yet.
+
+**Why on the tilesets, and not on the source mesh?** The town is often delivered tiled. Each level is cut with the same
+outline. A coarse level has large triangles, so its edge is more ragged, but it is only seen from far.
+
+**Not done**: triangles that cross the outline are kept or dropped whole, not split; no skirt on the edge; the line does not
+look for flat ground. Not for an interior: its outline is the whole building, and the town's walls around it would go too.
+
 ## When the holes were not cut: ideas
 
-Cutting by hand in RealityScan stays the recommended way. These are ideas for when nobody did, from 2026-12-17. **Nothing in this section is built or
-tested.**
+Cutting by hand in RealityScan stays the recommended way. These are ideas for when nobody did, from 2026-12-17. **Only
+the outline from above is built** ([`3dtiled cut`](#cut-a-finished-tileset-3dtiled-cut)); nothing else in this section is
+built or tested.
 
 | Case | First idea to try | Why |
 |---|---|---|
@@ -232,8 +272,8 @@ tested.**
 | **Facades, bridges, overhangs** | Remove the parent's surface where it is **close to the child's** | A vertical cut would take the bridge and the ground under it together |
 | **Interior in an exterior** | Remove the triangles that **stand between a camera and what it photographed** | It needs no closed volume, and leaves the real walls alone |
 
-Always cut the **source mesh, before tiling**. Cutting a finished tileset means doing it again at every level, where the
-same triangle has another shape.
+The cleanest edge comes from cutting the **source mesh, before tiling**. `3dtiled cut` works on a finished tileset
+instead, level by level, which is what you have when the general model came tiled.
 
 ### An exterior in a coarser exterior
 
@@ -341,8 +381,8 @@ Source: [RealityScan's list of commands](https://rshelp.capturingreality.com/en-
 
 ### What to build first
 
-1. **The outline**, as a script: child mesh in, GeoJSON out. It serves the viewer mask at once, then the cut.
-2. **The cut** of the parent's OBJ or GLB with that outline, before tiling.
-3. **The lines of sight**, as a script that writes a list of false triangles to look at before removing anything.
+1. ~~**The outline** and **the cut**~~: built as `3dtiled cut`, on finished tilesets. Still to do: write the outline as
+   GeoJSON too, for the viewer mask.
+2. **The lines of sight**, as a script that writes a list of false triangles to look at before removing anything.
 
 To try it, one real pair of each kind is enough: an airborne model with a drone scan, and a palace with one room.

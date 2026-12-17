@@ -144,3 +144,31 @@ test('what cannot be merged is said', async (t) => {
   check(mergeTilesets({ inputs: [path.join(d, 'globe')], out, overwrite: true }), 1);     // does not find its own output
   await assert.rejects(mergeCli([d]), /Usage/);
 });
+
+test('overlapping parts cut by vertex count are not called a grid', (t) => {
+  const d = tmp(t);
+  // 31 long parts that overlap by half, as RealityScan cuts them
+  for (let i = 0; i < 31; i++) put(d, `p${i}`, [i * 3 + (i % 2) * 0.5, (i % 3) * 2, 5], 6, { transform: null });
+  const r = mergeTilesets({ inputs: [d], out: path.join(d, 'all', 'tileset.json') });
+  check(r, 31);
+  assert.equal(r.grid.regular, false);
+});
+
+test('a folder whose tileset.json only points at its parts merges the parts', (t) => {
+  const d = tmp(t);
+  for (let i = 0; i < 6; i++) put(d, `export/part${i}`, [i * 50, 0, 10], 25);
+  const ref = (i) => ({ boundingVolume: { box: [i * 50, 0, 10, 25, 0, 0, 0, 25, 0, 0, 0, 25] }, geometricError: 5, content: { uri: `part${i}/tileset.json` } });
+  fs.writeFileSync(path.join(d, 'export', 'tileset.json'), JSON.stringify({ asset: { version: '1.1' }, geometricError: 100, root: { boundingVolume: { box: [125, 0, 10, 150, 0, 0, 0, 25, 0, 0, 0, 25] }, geometricError: 50, children: [0, 1, 2, 3, 4, 5].map(ref) } }));
+  const r = mergeTilesets({ inputs: [path.join(d, 'export')], out: path.join(d, 'all', 'tileset.json') });
+  check(r, 6);
+  assert.match(r.notes[0], /only points at 6 other tilesets/);
+});
+
+test('a folder with a tileset of its own says which tilesets below it are left out', (t) => {
+  const d = tmp(t);
+  put(d, 'site', [0, 0, 10], 100);
+  put(d, 'site/detail', [10, 0, 10], 5);
+  const r = mergeTilesets({ inputs: [path.join(d, 'site')], out: path.join(d, 'all', 'tileset.json') });
+  check(r, 1);
+  assert.match(r.notes[0], /1 other tilesets below it are left out \(detail\)/);
+});

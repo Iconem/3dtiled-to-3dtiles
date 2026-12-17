@@ -84,21 +84,28 @@ const median = (v) => { const s = [...v].sort((a, b) => a - b), n = s.length; re
 /**
  * Do the chunks stand on a regular grid? Along each axis, their centres are put into lines; a regular grid has evenly
  * spaced lines. Edge chunks are trimmed to what they hold, so the median of a line is used, and 10% is allowed.
- * Says so and nothing more: the grouping does not depend on it.
+ * Says so and nothing more: the grouping does not depend on it. A grid has one chunk a cell: chunks that overlap, as
+ * photogrammetry parts cut by vertex count do, fall several in a cell and are not a grid.
  */
 export function gridOf(extents) {
+  const line = extents.map(() => []);
   const axes = [0, 1, 2].map((a) => {
     const size = median(extents.map((e) => e.max[a] - e.min[a]));
-    const centres = extents.map((e) => (e.min[a] + e.max[a]) / 2).sort((x, y) => x - y);
-    const lines = [[centres[0]]];
-    for (const c of centres.slice(1)) { if (c - lines.at(-1).at(-1) > size * 0.4) lines.push([c]); else lines.at(-1).push(c); }
+    const order = extents.map((e, i) => [(e.min[a] + e.max[a]) / 2, i]).sort((x, y) => x[0] - y[0]);
+    const lines = [[order[0][0]]];
+    line[order[0][1]][a] = 0;
+    for (const [c, i] of order.slice(1)) {
+      if (c - lines.at(-1).at(-1) > size * 0.4) lines.push([c]); else lines.at(-1).push(c);
+      line[i][a] = lines.length - 1;
+    }
     const at = lines.map(median), steps = at.slice(1).map((v, i) => v - at[i]);
     if (!steps.length) return { count: 1, step: null, regular: true };
     const step = median(steps);
     return { count: lines.length, step, regular: steps.every((s) => Math.abs(s / step - Math.round(s / step)) < 0.1 && s > step / 2) };
   });
   const cells = axes[0].count * axes[1].count * axes[2].count;
-  return { regular: axes.every((a) => a.regular) && cells <= extents.length * 4, axes };
+  const oneACell = new Set(line.map((l) => l.join())).size === extents.length;
+  return { regular: axes.every((a) => a.regular) && oneACell && cells <= extents.length * 4, axes };
 }
 
 /** Two, four or eight cells, cut at the middle of the centres. Null when the chunks all stand in one place. */
@@ -138,6 +145,32 @@ export function findTilesets(dir, skip = null) {
   if (fs.existsSync(here) && path.resolve(here) !== skip) return [here];
   const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   return entries.filter((e) => e.isDirectory()).flatMap((e) => findTilesets(path.join(dir, e.name), skip));
+}
+
+const contentsOf = (t, out = []) => {
+  for (const c of [t.content, ...(t.contents ?? [])]) if (c?.uri ?? c?.url) out.push(c.uri ?? c.url);
+  (t.children ?? []).forEach((k) => contentsOf(k, out));
+  return out;
+};
+
+/**
+ * A folder given as an input. When a tileset.json at its top only points at other tilesets (an index, as some tilers
+ * write over the parts of one export), those tilesets are merged, not the index. When it holds content of its own, it is
+ * merged as one, and tilesets below it that it does not point at are said to be left out.
+ */
+export function tilesetsOfFolder(dir, skip = null) {
+  const top = path.join(dir, 'tileset.json');
+  if (!fs.existsSync(top) || path.resolve(top) === skip) return { files: findTilesets(dir, skip), note: null };
+  let uris = [];
+  try { uris = contentsOf(JSON.parse(fs.readFileSync(top, 'utf8').replace(/^\uFEFF/, '')).root ?? {}); } catch { /* read again, with its error, as a chunk */ }
+  const local = uris.filter((u) => !/^[a-z][a-z0-9+.-]*:/i.test(u)).map((u) => path.resolve(dir, decodeURIComponent(u.split(/[?#]/)[0])));
+  if (local.length && local.length === uris.length && local.every((f) => /\.json$/i.test(f) && fs.existsSync(f))) {
+    const files = [...new Set(local)];
+    return { files, note: `${top} only points at ${files.length} other tilesets: those are merged` };
+  }
+  const below = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => findTilesets(path.join(dir, e.name), skip));
+  const used = new Set(local), left = below.filter((f) => !used.has(path.resolve(f)));
+  return { files: [top], note: left.length ? `${top} is merged as one tileset; ${left.length} other tilesets below it are left out (${left.slice(0, 3).map((f) => path.relative(dir, path.dirname(f))).join(', ')}${left.length > 3 ? ', …' : ''}). Pass their folders to merge them instead` : null };
 }
 
 /** Every .3tz archive under a folder, or the file itself. */
@@ -208,7 +241,7 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
   if (!/\.json$/i.test(outFile)) throw new Error('the output must be a .json file, for instance merged/tileset.json');
   if (loadFrom != null && !(loadFrom > 0)) throw new Error('from is a distance in metres');
   if (!(maxChildren >= 2)) throw new Error('max-children must be 2 or more');
-  const all = [], from = path.resolve(base ?? outDir), used = new Set();
+  const all = [], from = path.resolve(base ?? outDir), used = new Set(), notes = [];
   const chunk = (file, opts) => {
     const f = path.resolve(from, file);
     if (f === outFile) throw new Error(`${f} is both an input and the output`);
@@ -219,7 +252,8 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
   const search = (dir) => {
     const d = path.resolve(from, dir);
     if (!fs.existsSync(d)) throw new Error(`${d} does not exist`);
-    const files = fs.statSync(d).isDirectory() ? findTilesets(d, outFile) : [d];
+    let files = [d];
+    if (fs.statSync(d).isDirectory()) { const f = tilesetsOfFolder(d, outFile); files = f.files; if (f.note) notes.push(f.note); }
     if (!files.length) throw new Error(`no tileset.json under ${d}`);
     return files;
   };
@@ -280,7 +314,7 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(outFile, `${JSON.stringify(tileset, null, 1)}\n`);
   }
-  return { tileset, count: all.length, groups, depth, grid: all.length > 1 ? gridOf(all.map((c) => c.extent)) : null, onGlobe, out: outFile };
+  return { tileset, count: all.length, groups, depth, grid: all.length > 1 ? gridOf(all.map((c) => c.extent)) : null, onGlobe, out: outFile, notes };
 }
 
 export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
@@ -317,6 +351,7 @@ export async function mergeCli(args) {
   }
   const r = mergeTilesets({ ...(recipe ? { recipe } : { inputs: pos }), base, out, ...opt });
   const g = r.grid, axis = (a, n) => `${a.count}${a.step ? ` ${n} every ${a.step.toFixed(1)} m` : ` ${n}`}`;
+  for (const n of r.notes) console.log(`[3dtiled merge] ${n}`);
   console.log(`[3dtiled merge] ${r.count} tilesets, ${r.groups} groups, ${r.depth} levels${r.onGlobe ? '' : ', local coordinates (not on the globe)'}`);
   if (g && !recipe) console.log(g.regular ? `  regular grid: ${axis(g.axes[0], 'columns')}, ${axis(g.axes[1], 'rows')}, ${axis(g.axes[2], 'layers')}` : '  not a regular grid; grouped by position all the same');
   console.log(opt.write ? `  written: ${r.out}` : '  dry run: nothing written');

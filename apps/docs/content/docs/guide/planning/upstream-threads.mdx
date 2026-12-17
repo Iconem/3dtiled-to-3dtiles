@@ -27,7 +27,7 @@ Fourteen texts are written and wait for a decision. Each is given in full below 
 | CameraTransition: Only disable the controls during a transition | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-12-11 | Branch [`fix-camera-transition-controls`](https://github.com/jo-chemla/3DTilesRendererJS/tree/fix-camera-transition-controls) (`ed23dc9d`) from upstream `master`, on the fork since 2026-12-16 as a backup. No PR opened. A new test fails on master and passes with the fix; 774 tests pass. Still needed in 0.5.5 and merges cleanly (2026-12-16). |
 | Electrobun update speed: patches measured, file-level deltas proposed | [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Comment | 2026-12-11 | Post only once our CI really publishes patches (branch `chore/electrobun-update-patches`) and the numbers are confirmed: the text says we publish them. |
 | Follow-up idea: point density per tile (#1792 itself is merged, see [Closed or merged](#closed-or-merged)) | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#discussion_r4922975797) | Review reply | 2026-12-15 | Garrett suggests measuring each tile's density at load, as Potree does. The reply confirms it, says since when, and offers a follow-up PR. |
-| `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Branch [`potree-uint16-colors`](https://github.com/jo-chemla/3DTilesRendererJS/tree/potree-uint16-colors) (`1e235b4d`, from upstream `master`), on the fork since 2026-12-16. **Ready, Jonathan posts it.** Merged with upstream `master` (0.5.5) on 2026-12-17: the 787 tests pass, and ESLint on the Potree files. |
+| `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Branch [`potree-uint16-colors`](https://github.com/jo-chemla/3DTilesRendererJS/tree/potree-uint16-colors) (`1e235b4d`, from upstream `master`), on the fork since 2026-12-16. **Opened by Jonathan as [#1836](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1836) on 2026-12-17.** Merged with upstream `master` (0.5.5) on 2026-12-17: the 787 tests pass, and ESLint on the Potree files. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 41 commits behind upstream `master`). Not opened. It overlaps #1792, now merged: `PotreePlugin.js` conflicts (2026-12-16), so `master` has to be merged into it first. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. Not done upstream yet; merges cleanly (2026-12-16). **A strong example since 2026-12-17**: Strasbourg's public cloud has an 862 MB `hierarchy.bin`, so it never shows. The viewer carries the same change in its own `PotreePlugin`. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
@@ -40,11 +40,11 @@ Two other writer changes were dropped on 2026-12-10 and will not be offered upst
 
 ### Order decided on 2026-12-17
 
-None of these is posted yet. Jonathan posts them.
+Jonathan posts them. Only the uint16 PR is out (#1836, 2026-12-17).
 
 1. **First for Garrett**: the point density reply on #1792.
 2. **Then, as one issue**: the small fixes, so that Garrett can pick. The text is the first one below.
-3. **uint16 colours**: ready as a pull request. Garrett said they are open to it on #912, so it can go alone at any time.
+3. ~~**uint16 colours**~~: opened as [#1836](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1836) on 2026-12-17.
 4. **Kept aside**: the #1704 comment on the flat map. The #1691 comment too: the terrain fix is in the small fixes, and one place is enough.
 5. **Elsewhere**: a comment on 3d-tiles-tools#201, about grouping merged tilesets. The text is the second one below.
 
@@ -72,8 +72,9 @@ None of these is posted yet. Jonathan posts them.
 <summary>3d-tiles-tools#201: grouping merged tilesets (comment)</summary>
 
 ````md
-**TL;DR:** I now have a small merge that builds the hierarchy you describe: the tilesets on disk, one JSON, nothing copied. Would you
-take it as an option of `mergeJson`? I can open a PR.
+**TL;DR:** Coming back to `mergeJson`, which I asked for in #44: I now have a small merge that builds the hierarchy you
+describe, the tilesets on disk, one JSON, nothing copied. Would you take it as an option of `mergeJson`? I can open a PR,
+and fix two input cases on the way (below).
 
 <details><summary>How it groups, and what came up</summary>
 
@@ -90,6 +91,15 @@ Code: [merge.js](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/packa
 [docs](https://jo-chemla.github.io/3dtiled-to-3dtiles/docs/guide/merge-tilesets).
 
 Two questions: would you want it as `mergeJson --maxChildren 8`, or as the default? And for inputs that all have a `region`, a merged region first?
+
+**Input cases that still go wrong**, from reading `TilesetMerger.ts` and `Tilesets.determineTilesetDirectoryName` (not run):
+- `mergeJson` with a `.3tz` input: the directory becomes the folder that *holds* the archive, so the child points at
+  `<that folder>/tileset.json`. Two archives in one folder point at the same file. `mergeJson3tz` covers archives, but
+  `mergeJson` could say so instead of writing a wrong link.
+- `merge` with two tileset JSON files in one folder (`a.json`, `b.json`): each source is the whole folder, so it is copied
+  twice, as `dir` and a disambiguated `dir`.
+- A folder whose `tileset.json` is itself an index of parts is taken as one tileset. That is right, but our users expected
+  the parts; we now say which one we took.
 
 </details>
 

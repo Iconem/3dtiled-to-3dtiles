@@ -20,6 +20,8 @@
  *   3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
  *   3dtiled merge <recipe.json> <out/tileset.json>
  *     One tileset.json over many tilesets on disk, pointing at each root, grouped by neighbours (merge.js).
+ *   3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5]
+ *     A copy of a general model with a hole where detailed models stand: their outline from above (cut.js).
  *
  *   3dtiled export <tileset-url> <outDir> [--max-depth N] [--keep-implicit] [--pack 3tz,3dtiles] [--overwrite] [--verify off|counts|sample|full] [--hierarchy-errors error|warn]
  *     Materialise any 3D Tiles tileset (a remote one, or a /stream, /convert or /aggregate URL of a
@@ -39,6 +41,12 @@
  */
 // ── `3dtiled tile` — the one-stop tiler: a third-party tiler on raw input (packages/tilers/cli.js has the commands) ──
 if (process.argv[2] === 'tile') { process.argv.splice(2, 1); await import('../tilers/cli.js'); process.exit(process.exitCode ?? 0); }
+
+// ── `3dtiled cut` — a hole in a general model where detailed ones stand (cut.js) ──
+if (process.argv[2] === 'cut') {
+  const { cutCli } = await import('./cut.js');
+  try { await cutCli(process.argv.slice(3)); process.exit(0); } catch (e) { console.error(`[3dtiled cut] ${e.message}`); process.exit(1); }
+}
 
 // ── `3dtiled merge` — one tileset over many, on disk (merge.js) ──
 if (process.argv[2] === 'merge') {

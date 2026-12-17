@@ -1,0 +1,277 @@
+---
+title: Loading what walls hide
+description: Occlusion-aware tile refinement, what exists (Matterport, Cesium for Unreal, threedtiles) and a plan for 3DTilesRendererJS. Research from 2026-12-18, nothing built.
+---
+
+Research date: 2026-12-18. Research only. Nothing was posted anywhere.
+
+## TL;DR
+
+- **The Matterport mention is real, and it is in 3DTilesRendererJS issue [#790 "Concepts for supporting Occlusion Culling"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790)** (open, opened by gkjohnson on 2024-10-07). Two Matterport engineers, Jason Johnston (@lojjic) and Dave Buchhofer (@dbuck), explain there that Matterport uses **CPU raycasts** ("a couple dozen raycasts/frame accumulated") and **lowers the detail of tiles the rays never hit**. They tried WebGL2 occlusion queries and dropped them because of false positives.
+- **Nothing in 3DTilesRendererJS does this today** (0.5.5, the version in this repo). Issue #790 is still open. gkjohnson's latest plan there (2026-08-24): a low-resolution **tile-ID render with CPU readback**, run every frame or every few frames.
+- **Open-source implementations that do exist:**
+  - **Cesium for Unreal / cesium-native** (2022, still labelled experimental): hardware occlusion queries on proxy bounding boxes. Occluded tiles are **kept but not refined**. That cut tile loads by about 17 to 31 % in Cesium's tests.
+  - **ebeaufay/threedtiles** (`@jdultra/threedtiles`, three.js): an `OcclusionCullingService` renders the scene at 5 % resolution in per-tile colours and reads the pixels back. Its README says "hidden tiles aren't even downloaded".
+- **Not found in:** CesiumJS (horizon culling against the ellipsoid only), iTowns, Potree, Nexus, the ArcGIS JS SDK (I3S), or Google Earth. Absence in search results is not proof of absence; see "What I could not verify".
+- **The practical rule is the one Cesium and Bentley use: "select tile but don't refine (this avoids holes)".** That line is from the [Bentley HPG 2026 slides](https://www.highperformancegraphics.org/2026/_assets/slides/HPG%202026%20-%20Complex%20Models%20Simple%20Solutions.pdf), p. 28. Never cull an occluded tile outright. Keep drawing it at its current level and stop loading its children.
+- **Plan for us:** write a plugin that
+  1. renders the tiles drawn this frame into a small ID target,
+  2. reads it back asynchronously (`readRenderTargetPixelsAsync` exists in our three 0.187),
+  3. marks tiles with zero pixels over N frames as occluded,
+  4. forces the error of occluded tiles down to `errorTarget` so the traversal stops at them.
+
+  The plugin hook `calculateTileViewError` **cannot lower the error** (it takes a max). So the plugin has to wrap `tiles.calculateTileViewError` instead. A cheap first step is to run the ID pass in **measure-only mode**: count how many loaded tiles and bytes give zero pixels during a walk through the palace, before changing selection at all.
+
+---
+
+## 1. The Matterport mention
+
+### What the user remembered
+
+Garrett Johnson asked on X on 2024-09-09 who uses 3DTilesRendererJS ([tweet](https://x.com/garrettkjohnson/status/1833129483995623456)). Jason Johnston from Matterport replied the same day ([reply](https://x.com/lojjic/status/1833287038734352691)):
+
+> "All @Matterport digital twins captured since mid '22 are processed to 3D tiles and rendered via 3DTilesRendererJS. It's allowed us to handle much larger spaces with increased detail."
+
+**That reply, as the fxtwitter API returns it, says nothing about occlusion.** gkjohnson nevertheless cites it in #790 as the trigger: "your comments on Twitter are what led me to thinking through this a bit more". The occlusion detail was probably in a further reply in the same X thread or in the attached demo videos. I could not read the rest of the thread. Whatever was said there, it is restated in writing in #790.
+
+### What was said in issue #790
+
+- **gkjohnson, the opening post** ([#790](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790)):
+  > "If a tile can't be seen because it is behind other geometry … then it's not worth refining the tile to the next layers."
+
+  He lists four candidate methods, each to be added as a plugin that "shouldn't need to be synchronous":
+  - occlusion queries,
+  - GPU ID rasterisation with readback,
+  - CPU rasterisation in a worker,
+  - CPU raycasting.
+
+  He warns about two risks:
+  - Occlusion queries may report anything rasterised at all, not what is visible at the end of the frame. "The first mesh rendered in a scene will *always* be considered visible."
+  - Cyclic loading, like the frustum-culling cycles in #741.
+- **lojjic (Matterport):**
+  > "currently it's just a 'downgrade if not seen' while still using bbox distance … We did experiment briefly with webgl2 occlusion queries, but it gave false positives due to render order like you hinted at."
+- **dbuck (Matterport):**
+  > "at the time, safari 15 wasn't yet out! … we didn't give it a ton of experimentation/scrutiny when the raycast based occlusion would serve for all of our users for a couple dozen raycasts/frame accumulated."
+
+  He adds that the raycast distances were used only for their texture-streaming system.
+- **gkjohnson, 2026-08-24, the latest plan:**
+  > "On initial load, we skip any tiles that are not loaded and traverse it as though it IS loaded and IS visible so it's conservative … Once a geometry IS visible then we run OC on the tile, and DO NOT traverse it and children can be de-queued. OC is run every frame (or some stride) at a low resolution, read back to the CPU, and then ids checked. WebGPU could help with this but should be reasonable with WebGL, as well."
+
+  It links [#1711 "Dequeue unloaded, unused tiles"](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1711), now closed. Once a tile is found occluded, its queued children can then be dropped from the queue.
+
+The Matterport code itself is closed source. Neither commenter gave numbers or said how rays are distributed.
+
+The GitHub profiles confirm the affiliations:
+- [lojjic](https://github.com/lojjic): "Frontend/WebGL at Matterport"
+- [dbuck](https://github.com/dbuck): company "matterport"
+
+---
+
+## 2. Existing implementations
+
+### Cesium for Unreal and cesium-native: yes, open source, experimental
+
+- **Blog post:** [Occlusion culling in Cesium for Unreal](https://cesium.com/blog/2022/08/18/occlusion-culling-cesium-for-unreal) (2022-08-18), shipped in v1.16.2. It says the team integrated Unreal's occlusion culling into tile selection.
+  - **Policy:**
+    > "Instead of 'culling' the loading of occluded tiles, the selection algorithm can simply avoid further refining the tile. Although the occluded tile itself is loaded, this approach saves loading all of the tile's descendants."
+  - **Latency:**
+    > "Occlusion results can take several frames to arrive. By default, we do not traverse past a tile if it is still waiting for occlusion results."
+
+    They accept a 2 to 3 frame delay, which "breaks the conservativeness assumption".
+  - **Coherence heuristic:** a tile counts as visible if at least one child was confirmed visible before.
+  - **Results:**
+    - One view: 93 tiles loaded without occlusion culling, 51 with it.
+    - City flythrough: about 17 % fewer loads.
+    - Street-level flythrough: about 31 % fewer loads.
+    - Aerial views: almost no gain.
+- **Core interfaces:** [cesium-native PR #492 "Interfaces for hardware occlusion culling"](https://github.com/CesiumGS/cesium-native/pull/492).
+  - The renderer keeps a **pool of invisible bounding-volume proxies**. Each is tested with hardware occlusion queries against the previous frame's depth.
+  - The goal is to "cull them and all their descendants, thereby saving not only the draw calls but also the load times and memory cost".
+  - The PR notes that when proxies are scarce, they should be assigned breadth-first.
+  - Header: [`TileOcclusionRendererProxy.h`](https://github.com/CesiumGS/cesium-native/blob/main/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TileOcclusionRendererProxy.h). It defines the states `OcclusionUnavailable`, `NotOccluded` and `Occluded`. It also warns: never return "unavailable" forever, or the tile never refines.
+  - Options: [`TilesetOptions.h`](https://github.com/CesiumGS/cesium-native/blob/main/Cesium3DTilesSelection/include/Cesium3DTilesSelection/TilesetOptions.h) has `enableOcclusionCulling` and `delayRefinementForOcclusion`. The second one waits for a result before loading, trading a small delay for fewer wasted loads.
+- **Unreal side:**
+  - [cesium-unreal #899](https://github.com/CesiumGS/cesium-unreal/pull/899): the first implementation (UE5).
+  - [#919](https://github.com/CesiumGS/cesium-unreal/pull/919): collects occlusion results on the render thread.
+  - [#933](https://github.com/CesiumGS/cesium-unreal/pull/933): puts the feature behind a flag.
+  - [#928 "Fix 1-3 frame false-occlusion bug"](https://github.com/CesiumGS/cesium-unreal/pull/928): stale results from a recycled proxy. The fix ignores results older than the proxy's assignment to its new tile.
+  - [#1439](https://github.com/CesiumGS/cesium-unreal/pull/1439): the feature was silently broken by a UE 5.1 API change for about two years.
+- **Known issues:** forum users report flicker and missing tiles with the feature on, for example [Problems with tileset occlusion](https://community.cesium.com/t/problems-with-tileset-occlusion/39652). The [cesium-native selection docs](https://cesium.com/learn/cesium-native/ref-doc/selection-algorithm-details.html) still list "Occlusion Culling" as "not yet covered".
+- **Cesium for Unity:** I found no occlusion issue or code ([search](https://github.com/CesiumGS/cesium-unity/issues?q=occlusion)). It uses cesium-native, so the interface is available, but I found no evidence that Unity implements the proxies.
+
+### CesiumJS: horizon culling only
+
+- [`EllipsoidalOccluder`](https://app.unpkg.com/@cesium/engine@26.1.0/files/Source/Core/EllipsoidalOccluder.js) culls tiles hidden behind the Earth's curve. That is analytic horizon culling, not occlusion by geometry.
+- The Bentley slides give 5 to 30 % fewer tiles for horizon culling (p. 27) and 8 to 22 % for "hierarchical culling with children bounding volumes" (p. 26). See also the [Cesium blog post on that](https://cesium.com/blog/2017/02/17/hierarchical-culling-with-children-bounding-volumes).
+- 3DTilesRendererJS already does the children-bounding-volume check (`anyChildrenInFrustum` in `traverseFunctions.js`).
+- No CesiumJS issue about GPU occlusion culling turned up ([search](https://github.com/CesiumGS/cesium/issues?q=occlusion+culling)).
+
+### Bentley (iTwin), HPG 2026
+
+The slides [Complex Models, Simple Solutions](https://www.highperformancegraphics.org/2026/_assets/slides/HPG%202026%20-%20Complex%20Models%20Simple%20Solutions.pdf) are by Patrick Cozzi and Sean Lilley of Bentley Systems. Page 28, "GPU Occlusion Culling", says:
+
+> "1. Depth-only prepass 2. GPU occlusion query using tile bounding volume 3. If all pixels are occluded either: Cull tile / Select tile but don't refine (this avoids holes). Before: 192 tiles After: 96 tiles"
+
+Page 6 cites the 2008 TU Wien thesis "Visibility Driven Out-of-Core HLOD Rendering" by J. P. Charalambos ([pdf](https://www.cg.tuwien.ac.at/research/publications/2008/charalambos-thesis_hlod/charalambos-thesis_hlod-paper.pdf)). Its error metric feeds the results of hardware occlusion queries into HLOD refinement. It is the closest academic match to what we want.
+
+### three.js and 3D Tiles: ebeaufay/threedtiles
+
+[github.com/ebeaufay/threedtiles](https://github.com/ebeaufay/threedtiles) is open source on npm as `@jdultra/threedtiles`. Its README says:
+
+> "Occlusion culling prevents the refinment of data that is hidden by other data, like a wall. It can have a big impact on frame-rate and loading speed for interior scenes."
+
+and "hidden tiles aren't even downloaded". It also warns that the feature costs frame rate.
+
+The mechanism, from [`OcclusionCullingService.js`](https://github.com/ebeaufay/threedtiles/blob/master/src/tileset/OcclusionCullingService.js) (82 lines):
+1. It renders the whole scene with `scene.overrideMaterial` set to a vertex-colour `MeshBasicMaterial`. The target is a render target at 5 % of the window size, with depth.
+2. It reads the target with synchronous `readRenderTargetPixels`.
+3. It puts each colour it finds into a map. `hasID(id)` then tells whether a tile showed up on screen.
+
+This is the same "ID buffer with readback" that gkjohnson proposes in #790. I did not read the code that writes tile IDs into vertex colours or how the tileset uses `hasID`.
+
+### three.js core
+
+- `WebGPURenderer` has per-object occlusion queries: set `object.occlusionTest = true`, then call `renderer.isOccluded(object)`. See the [`webgpu_occlusion` example](https://github.com/mrdoob/three.js/blob/dev/examples/webgpu_occlusion.html). This works on both its WebGPU and WebGL2 backends.
+- [PR #35066](https://github.com/mrdoob/three.js/pull/35066), merged 2026-10-17, fixed results leaking between cameras.
+- The classic `WebGLRenderer` has no occlusion-query API ([forum](https://discourse.threejs.org/t/in-three-js-have-occlusion-culling/15076)).
+- Our three 0.187 `WebGLRenderer` has `readRenderTargetPixelsAsync`, which reads back without stalling. I checked this in `node_modules/three/src/renderers/WebGLRenderer.js`.
+
+### Other engines and libraries
+
+- **VTK.js WebGPU:** two-pass hierarchical Z-buffer occlusion culling in compute shaders ([docs](https://docs.vtk.org/en/latest/release_details/9.4/webgpu-occlusion-culler.html), [Kitware blog](https://kitware.com/webgpu-occlusion-culling-in-vtk)). It is a good reference for Hi-Z on WebGPU.
+- **three-virtual-geometry:** WebGPU only. It runs frustum, size and occlusion culling in compute shaders ([README](https://unpkg.com/three-virtual-geometry@0.1.3/README.md)). Not 3D Tiles.
+- **Godot 4:** CPU-rasterised occluders from baked meshes ([docs](https://docs.godotengine.org/en/stable/tutorials/3d/occlusion_culling.html)). The occluders are authored, so this does not fit streamed photogrammetry.
+- **Fyrox:** tile-based occlusion culling ([blog](https://fyrox.rs/blog/post/tile-based-occlusion-culling/)).
+- **OptiPixel:** a PlayCanvas library with occlusion queries and HZB ([forum](https://forum.playcanvas.com/t/optipixel-library/42206)). I did not verify it.
+
+### Not found
+
+- **Potree:** two issues mention occlusion, neither about culling for loading ([search](https://github.com/potree/potree/issues?q=occlusion)). A TU Wien [bachelor thesis](https://www.cg.tuwien.ac.at/research/publications/2019/Thann_2019_01/Thann_2019_01-Bachelor%20Thesis.pdf) studies occlusion culling for Potree-style octrees. I only saw its table of contents.
+- **Nexus/3DHOP:** no occlusion issue ([search](https://github.com/cnr-isti-vclab/nexus/issues?q=occlusion)).
+- **iTowns:** no occlusion issue ([search](https://github.com/iTowns/itowns/issues?q=occlusion)).
+- **ArcGIS JS SDK (I3S):** nothing found about occlusion in node selection ([scene layers guide](https://developers.arcgis.com/javascript/latest/working-with-scene-layers/)).
+- **deck.gl and Google Earth:** nothing found.
+
+---
+
+## 3. Papers and methods
+
+- **Hierarchical Z-buffer (Greene, Kass, Miller, SIGGRAPH 1993):** the classic Hi-Z method. I did not fetch it. Modern GPU versions are the VTK WebGPU one above and the "two-pass" previous-frame Hi-Z in most game engines.
+- **CHC++ (Mattausch, Bittner, Wimmer, 2008):** ([draft pdf](https://www.cg.tuwien.ac.at/research/publications/2008/mattausch-2008-CHC/mattausch-2008-CHC-draft.pdf)). Hardware occlusion queries in front-to-back hierarchy order. It uses the previous frame's visibility to predict, batches queries, and only queries the boundary of hidden nodes. Up to ten times faster than earlier methods. Background: [GPU Gems 2, chapter 6](https://developer.nvidia.com/gpugems/GPUGems2/gpugems2_chapter06.html) and [Bittner et al. 2004](https://www.cs.purdue.edu/cgvlab/popescu/Visibility/Additional%20References/Bittners%202004.pdf).
+- **Quick-VDR (Yoon, Salomon, Gayle, Manocha, Vis 2004 and TVCG 2005):** ([project](https://gamma.cs.unc.edu/QVDR)). Clusters of progressive meshes with conservative occlusion culling and out-of-core loading together.
+- **iWalk (Corrêa, Klosowski, Silva):** ([pdf](https://www.sci.utah.edu/~csilva/papers/iwalk.pdf)). From-point visibility decides which hierarchy nodes to fetch from an out-of-core cache.
+- **Charalambos 2008 HLOD thesis:** see section 2. Occlusion-query results feed the HLOD refinement metric.
+- **Peng and Cao, I3D 2013:** ([pdf](https://people.cs.vt.edu/~yongcao/publication/pdf/chao13_i3d.pdf)). Occlusion culling and parallel LOD together on the GPU, out of core.
+- **WebGL2 occlusion queries:**
+  - API: `gl.createQuery()`, `gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q)`, then poll `gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)`.
+  - The WebGL2 spec forbids the result from becoming available in the same frame, so it is at least one frame late. This is from my knowledge of the spec; I did not fetch it this session.
+  - Matterport saw false positives because of render order, when the queries ran interleaved with scene drawing.
+- **WebGPU occlusion queries:**
+  - API: an `occlusionQuerySet` on the render pass, `beginOcclusionQuery(i)` and `endOcclusionQuery()`, `resolveQuerySet`, then `mapAsync` to read the results.
+  - Also asynchronous, also from my knowledge of the spec.
+
+---
+
+## 4. Practical plan for our viewer (3DTilesRendererJS 0.5.5, three 0.187)
+
+### Where to plug in
+
+- `TilesRendererBase.calculateTileViewErrorWithPlugin` calls `this.calculateTileViewError(tile, target)` first. It then calls each plugin's `calculateTileViewError`. Plugins can only:
+  - raise the error (`Math.max(target.error, inRegionError)`), or
+  - mask the tile out (`inView = false`).
+
+  Both are in `node_modules/3d-tiles-renderer/src/core/renderer/tiles/TilesRendererBase.js`, around lines 1001 to 1074.
+- **Masking with `inView = false` is wrong for occlusion.** The tile becomes "not in frustum", so it is not drawn. A REPLACE parent with no child "in frustum" is also hidden (`traverseFunctions.js`, `markUsedTiles`). The result is holes.
+- **What we need is "select but don't refine".** In `canTraverse`, a tile stops refining when `tile.traversal.error <= renderer.errorTarget`. It is then `markUsed`, drawn, and its children are not queued. External tilesets still refine through `canUnconditionallyRefine`.
+- So the plugin should **wrap the instance method** in `init(tiles)`:
+
+  ```js
+  const base = tiles.calculateTileViewError.bind(tiles);
+  tiles.calculateTileViewError = (tile, target) => {
+    base(tile, target);
+    if (target.inView && this.isOccluded(tile)) {
+      target.error = Math.min(target.error, tiles.errorTarget);
+    }
+  };
+  ```
+
+  `errorFalloff`, applied afterwards, only lowers the error further, so it does not undo this. This is a monkey-patch. The clean upstream version would be a new plugin hook (e.g. `canRefineTile(tile)`), which fits #790.
+
+### Where the visibility comes from, cheapest first
+
+**A. ID buffer of drawn tiles, with async readback. Recommended first.** This is ebeaufay's method and gkjohnson's plan in #790.
+
+1. Every 2 to 4 frames, render the visible tile meshes into a small target, for example 1/8 of the canvas. Use an override material that writes a 24-bit tile index as its colour.
+2. Read it with `renderer.readRenderTargetPixelsAsync` so the main thread does not stall.
+3. Count pixels per tile.
+4. A drawn tile with zero pixels for K reads in a row is **occluded**. A tile with any pixel is **visible** at once. This asymmetric hysteresis means a tile coming into view refines without delay.
+5. A tile that is refined (its children are drawn) is visible if any drawn descendant had pixels.
+6. Tiles not yet loaded count as visible, so they stay conservative.
+
+Its main limitation: it only judges what is drawn. It does not stop a visible coarse tile's children from loading. That is fine, because those children are then judged and pruned at the next level.
+
+**B. Occlusion queries on bounding boxes (the Cesium way).** This one can judge a child **before it loads**: render its OBB against the depth of what is drawn now.
+- Classic `WebGLRenderer` has no query API, so we would call raw `gl` after the main render, against a depth texture we keep.
+- Run the queries **after** the full depth exists, with no colour or depth writes. That avoids the render-order false positives Matterport saw.
+- Treat the box as visible whenever the camera is inside it, or it crosses the near plane.
+- Results arrive one frame or more later. Recycled query objects need Cesium's #928 fix: ignore results older than the assignment to the current tile.
+- On `WebGPURenderer`, `object.occlusionTest` plus `renderer.isOccluded` would do most of this. Our main viewer appears to use the default `WebGLRenderer` through R3F; I did not check this in depth.
+
+**C. CPU raycasts (the Matterport way).** No GPU work, works everywhere. Cast a few dozen rays a frame through random pixels, using the tiles' raycast and three-mesh-bvh. Accumulate the tiles hit over a time window, and "downgrade if not seen". It is stochastic, so small tiles can be missed. Matterport ships it.
+
+**D. Precomputed visibility from the merger (cells and portals, or PVS).** The merger already knows the parts: rooms and floors. It could:
+- write room-to-room visibility, for example as 3D Tiles 1.1 metadata on each part's root tile;
+- let the viewer stop refining rooms that cannot be seen from the room the camera is in.
+
+This costs nothing at runtime. It needs a visibility bake (rays between rooms) and fails for open-plan spaces.
+
+The spec's `viewerRequestVolume` is a cruder built-in version. **3DTilesRendererJS 0.5.5 does not read it** (no match in `src`). It would also hide a room seen through a doorway from outside.
+
+The merger can help any runtime method too. Tight oriented boxes per room, instead of loose ones, make box queries (B) and frustum culling cut more.
+
+### Costs
+
+- **A:** one extra low-resolution draw of the visible tiles every few frames, plus a CPU loop over w×h pixels.
+  - At 1/8 of 1920×1080 that is about 32 k pixels: small.
+  - The extra draw costs as many draw calls as the main pass, unless it skips materials and textures (it does, with the override material).
+  - The async readback avoids `readPixels` stalls.
+- **B:** one draw per queried box plus query objects. Cap the count (Cesium uses a pool) and assign breadth-first.
+
+### Pitfalls
+
+- **Temporal lag:** results are one to three frames old. Mark tiles visible at once and occluded only after K frames. Do not dequeue a child on a single "occluded" reading.
+- **Popping:** an occluded tile coming into view shows its coarse level first, then refines. That is the price of "no holes". The `fadeDuration` in `TilesFadePlugin` softens it.
+- **Cyclic loading:** gkjohnson's #741 concern. A parent is visible, so it refines. The children all read zero pixels, so it collapses. The parent is visible again, and so on. This happens when coarse and fine geometry differ, or with ID-buffer aliasing at low resolution. Mitigations:
+  - give a tile a cooldown after it collapses;
+  - judge a refined parent by its children, not by its own geometry;
+  - count a tile as visible if it covers at least one pixel at a slightly higher resolution.
+- **Low resolution misses thin gaps:** doorways and banisters can let a far room show through at full resolution but not at 1/8 resolution. Use 1/4 resolution, or dilate the visible set to neighbours.
+- **Transparency, splats and points:** transparent or alpha-tested materials do not occlude. Exclude them from occluders, but test them as occludees.
+- **Multiple cameras or views:** the result must be per camera. three.js only fixed this for its own queries in 2026-10 (#35066).
+- **Proxy reuse:** see Cesium #928 above.
+
+### Cheap first step
+
+1. Build pass A in **measure-only mode**, behind a debug flag in the viewer. Each frame, log:
+   - drawn tiles with zero pixels;
+   - their bytes in GPU memory;
+   - how many of their children are queued or loaded.
+2. Walk through the palace interior along a fixed camera path. Our headless timeline probe can drive it.
+3. If, say, more than 30 % of bytes are in zero-pixel tiles, switch on the error override (the `Math.min` above) with K = 3 and compare loads and bytes along the same path.
+
+Cesium's numbers suggest 17 to 31 % fewer loads at street level, and interiors should do better. This is a guess until measured.
+
+Upstream, #790 is open and gkjohnson's plan matches pass A. A measured plugin would be a natural contribution. Nothing has been posted.
+
+---
+
+## What I could not verify
+
+- **The rest of the X thread after lojjic's reply.** The reply I could read only says Matterport uses 3DTilesRendererJS. The occlusion detail is confirmed only through #790.
+- **Matterport's real numbers and code.** Closed source. Nobody gave numbers in #790.
+- **Whether Cesium for Unity implements the occlusion proxies.** I found no code or issues.
+- **Google Earth, deck.gl, the ArcGIS JS SDK (I3S), Nexus, iTowns and Potree.** I found no occlusion culling for loading. I did not read their source to confirm there is none.
+- **The Potree occlusion thesis (Thann 2019).** I only saw its table of contents.
+- **The exact WebGL2 and WebGPU query rules** (results never ready in the same frame) come from my knowledge of the specs. I did not fetch them this session.
+- **Which three.js renderer our main viewer uses.** It appears to be the default `WebGLRenderer` through R3F. I did not check this in depth.
+- **ebeaufay's ID-writing code and how its tileset uses `hasID`.** I only read `OcclusionCullingService.js`.
