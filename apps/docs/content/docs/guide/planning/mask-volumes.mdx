@@ -1,0 +1,84 @@
+---
+title: "Masks made of many volumes"
+description: "How to hide or isolate parts of a mesh, a point cloud or splats with up to a million boxes, or with outlines drawn from two or three views: what exists, why a list of boxes in a shader is too slow, and what to build."
+---
+
+The need: draw many boxes (say a million), or outlines drawn from two or three views, and use them as a mask over any
+3D Tiles layer. Researched on 2026-12-17. Nothing here is built.
+
+## In short
+
+- **No ready tool was found** that lets you draw such volumes and writes them as a voxel tileset.
+- **A voxel tileset is the wrong vehicle for a mask.** The voxel extensions are for *showing* a volume. No viewer found uses one to clip another layer.
+- **Storage is not the problem, the loop is.** A million boxes fit in one texture, but no shader can test a million boxes for every pixel.
+- **Recommended**: keep the boxes as a plain list, and turn them into **one small 3D texture per tile**. The shader then does one lookup, whatever the number of boxes.
+
+## What exists
+
+| Tool | What it does | Fits? |
+|---|---|---|
+| `3DTILES_content_voxels` with `EXT_primitive_voxels` | Dense grids in an octree of tiles. Shown by CesiumJS and Cesium for Unreal; experimental | To show a volume, not to mask |
+| [GeoTOP 3D Tiles](https://geotop.bedrock.engineer/) | 910 million voxels of the Dutch subsoil in CesiumJS, made by the author's own Python pipeline | Proof that the format scales; not a tool to draw with |
+| [ortho-earth voxel](https://github.com/kenjiyoshidahome2026-bit/ortho-earth/tree/main/sdk/voxel) | Draws box, region and cylinder grids on its own globe, reads NetCDF and Zarr | A viewer |
+| [i3dm.export](https://github.com/Geodan/i3dm.export) | A PostGIS table of positions, sizes and angles to instanced 3D Tiles | **Yes, to show a million boxes**: one unit cube, scaled per row |
+| pg2b3dm | PostGIS solids to 3D Tiles | For extruded outlines |
+| Potree's polygon clip | Outlines drawn on the screen, each kept with its camera. Point clouds only, up to 8 corners each | **The right gesture** for two or three views |
+| CesiumJS clipping polygons | Hides what is inside outlines on the ground, at all heights | Holes seen from above |
+| Goxel, MagicaVoxel | Voxel editors, at the scale of a toy | No: no placement on a map |
+
+With i3dm.export, use `--use_scale_non_uniform` for three sizes per box, and `--use_gpu_instancing true` for turned boxes.
+
+## Why not all boxes in one texture
+
+A box needs 10 numbers (centre, size, rotation), so a 4096 × 4096 RGBA texture could hold about 5 million of them. Size is
+not what stops it:
+
+- Each pixel, point or splat would have to be tested against all of them, every frame. A few dozen is comfortable.
+- The shader would need a search tree to skip most boxes. That works, but it is slow to walk per pixel and hard to keep in
+  step across meshes, clouds and splats.
+- 32-bit numbers step by half a metre at the globe's scale, so boxes must be stored relative to something near.
+
+## What to build
+
+### The source: a list, not a tileset
+
+Two kinds of entry, in a small JSON or a table, each with a class or an *add / remove* sign:
+
+- **box**: centre, size, rotation;
+- **outline**: a polygon and the camera it was drawn with. Two or three outlines that belong together are intersected:
+  a point is inside when it falls inside each outline, seen from its camera. No 3D solid has to be computed, and
+  the outline may be concave.
+
+### In the viewer: a small grid per tile
+
+When a tile loads, a worker finds the volumes that touch its box (with a search tree: microseconds) and writes one of three
+answers:
+
+1. **nothing touches it**: the tile is drawn as it is;
+2. **it is entirely masked**: the tile is not drawn, nor its children requested;
+3. **in between**: a grid of 32 × 32 × 32 cells over the tile's box, 32 KB. The shader looks up one cell.
+
+Most tiles are in the first two cases. The cost on screen does not depend on the number of boxes. The edge is as fine as the
+tile: a 10 m tile has cells of 31 cm, and its children 16 cm. A grid that stores the *distance* to the edge, rather than in
+or out, gives straighter edges for the same size.
+
+The same grid serves all three kinds: a mesh reads it per pixel, a cloud per point, splats per splat centre. A mesh cut
+this way has a clean edge, a splat is kept or hidden whole.
+
+### Baked into the tiles
+
+For a file to hand over, or a viewer we do not control: the same test on the server or in an export, which drops the points
+and splats and cuts the triangles. Our [crop and extract](/docs/guide/planning/browser-crop-extract) code already walks a
+tileset and tests one oriented box. A list of boxes behind a search tree is the natural next step, and *keep what is
+outside* gives the [flyover's holes](/docs/guide/merge-tilesets#a-flyover-with-holes-and-its-focus-areas).
+
+### Which first
+
+| | Change the mask and see it at once | Works in any viewer | Effort |
+|---|---|---|---|
+| Grid per tile, in our viewer | yes | no | medium |
+| Baked by the server or an export | reload the tiles | **yes** | medium: the walk exists |
+| A voxel tileset | no | shown only, in CesiumJS | medium, and it masks nothing |
+
+**Start with the list of volumes and the baked path**: it needs no shader, gives a result every viewer shows, and settles
+the file format. The grid per tile then reads the same list. To only *look at* a million boxes today, use i3dm.export.

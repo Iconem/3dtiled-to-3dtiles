@@ -1,5 +1,5 @@
 /** The page's controls: shadcn's look on Base UI, sized for a finger under a coarse pointer. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Select } from '@base-ui/react/select';
@@ -77,22 +77,23 @@ export function useNarrow() {
 export function Sheet({ label, open, onOpenChange, peek, onPeek, children }: {
   label: string; open: boolean; onOpenChange: (open: boolean) => void; peek: ReactNode; onPeek: (height: number) => void; children: ReactNode;
 }) {
-  const top = useRef<HTMLDivElement>(null), all = useRef<HTMLDivElement>(null);
+  // state, not refs: the drawer's portal mounts them after this component's first effect has run
+  const [top, setTop] = useState<HTMLDivElement | null>(null), [all, setAll] = useState<HTMLDivElement | null>(null);
   const [heights, setHeights] = useState<[number, number]>([112, 400]);
   useLayoutEffect(() => {
+    if (!top || !all) return;
     const measure = () => {
-      if (!top.current || !all.current) return;
-      const pad = parseFloat(getComputedStyle(all.current).paddingBottom);
-      const low = Math.round(top.current.offsetHeight + pad), high = Math.min(all.current.offsetHeight, Math.round(innerHeight * 0.85));
+      const pad = parseFloat(getComputedStyle(all).paddingBottom);
+      const low = Math.round(top.offsetHeight + pad), high = Math.min(all.offsetHeight, Math.round(innerHeight * 0.85));
       setHeights((h) => (h[0] === low && h[1] === high ? h : [low, high]));
       onPeek(low);
     };
     const ro = new ResizeObserver(measure);
-    if (top.current) ro.observe(top.current);
-    if (all.current) ro.observe(all.current);
+    ro.observe(top);
+    ro.observe(all);
     addEventListener('resize', measure);
     return () => { ro.disconnect(); removeEventListener('resize', measure); };
-  }, [onPeek]);
+  }, [top, all, onPeek]);
   const [low, high] = heights;
   return (
     <Drawer.Root open modal={false} disablePointerDismissal swipeDirection="down" snapPoints={[low, high]} snapPoint={open ? high : low}
@@ -101,8 +102,8 @@ export function Sheet({ label, open, onOpenChange, peek, onPeek, children }: {
         <Drawer.Viewport className="pointer-events-none fixed inset-0 z-20 flex items-end">
           <Drawer.Popup aria-label={label} initialFocus={false} style={{ height: high }}
             className="pointer-events-auto w-full touch-none overflow-hidden rounded-t-2xl border-t bg-background shadow-[0_-4px_24px_rgb(0_0_0/0.25)] outline-none transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] data-swiping:select-none data-swiping:duration-0 motion-reduce:duration-0">
-            <div ref={all} className="flex flex-col gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <div ref={top} className="flex flex-col gap-2.5">
+            <div ref={setAll} className="flex flex-col gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div ref={setTop} className="flex flex-col gap-2.5">
                 <button type="button" aria-expanded={open} aria-label={open ? 'Hide the controls' : 'Show the controls'} onClick={() => onOpenChange(!open)}
                   className="-mx-3 flex h-6 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                   <span className="h-1 w-10 rounded-full bg-muted-foreground/40" />

@@ -17,6 +17,10 @@
  *     The one-stop tiler: run a third-party tiler (PotreeConverter, PDAL, untwine, splat-transform) on RAW input (a LAS,
  *     an E57, a splat PLY) to get something this CLI then serves. See packages/tilers/cli.js.
  *
+ *   3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--overwrite] [--dry-run]
+ *   3dtiled merge <recipe.json> <out/tileset.json>
+ *     One tileset.json over many tilesets on disk, pointing at each root, grouped by neighbours (merge.js).
+ *
  *   3dtiled export <tileset-url> <outDir> [--max-depth N] [--keep-implicit] [--pack 3tz,3dtiles] [--overwrite] [--verify off|counts|sample|full] [--hierarchy-errors error|warn]
  *     Materialise any 3D Tiles tileset (a remote one, or a /stream, /convert or /aggregate URL of a
  *     running server) into a self-contained folder: every tileset JSON and tile file, uris made
@@ -35,6 +39,12 @@
  */
 // ── `3dtiled tile` — the one-stop tiler: a third-party tiler on raw input (packages/tilers/cli.js has the commands) ──
 if (process.argv[2] === 'tile') { process.argv.splice(2, 1); await import('../tilers/cli.js'); process.exit(process.exitCode ?? 0); }
+
+// ── `3dtiled merge` — one tileset over many, on disk (merge.js) ──
+if (process.argv[2] === 'merge') {
+  const { mergeCli } = await import('./merge.js');
+  try { mergeCli(process.argv.slice(3)); process.exit(0); } catch (e) { console.error(`[3dtiled merge] ${e.message}`); process.exit(1); }
+}
 
 import { convert, detectFormat, supportedFormats } from './index.js';
 import { detectFormatByName } from '3dtiles-convert-core';

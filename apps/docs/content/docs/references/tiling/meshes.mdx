@@ -223,7 +223,8 @@ easy to confuse:
 | `combine -i out/merged -o out/combined` | One tileset with the external tilesets inlined: the root refers to the content files directly, no `tileset.json` below |
 
 `mergeJson` is the one to use on a disk of RealityScan or Metashape exports: the merged root costs a few kilobytes,
-and a `transform` can be added per child there to shift a whole sub-tileset (a Z offset, for instance).
+and a `transform` can be added per child there to shift a whole sub-tileset (a Z offset, for instance). Its result is
+flat: every input hangs from the root. [`3dtiled merge`](/docs/guide/merge-tilesets) does the same and groups neighbours.
 
 ## glTF-Transform
 

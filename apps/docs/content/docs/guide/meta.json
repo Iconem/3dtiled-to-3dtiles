@@ -8,6 +8,7 @@
     "cli-usage",
     "meta-tilesets",
     "aggregate-builder",
+    "merge-tilesets",
     "hierarchy-explorer",
     "potree-lab",
     "desktop-app",

@@ -4,7 +4,7 @@ description: "The upstream issues and pull requests this project follows: the on
 ---
 
 This page lists the issues and pull requests in other projects that this one depends on or follows.
-Every thread and every draft was checked on GitHub again on **2026-12-16**. "Ours" means opened by `jo-chemla`.
+Every thread and every draft was checked on GitHub again on **2026-12-16**, the three drafts Jonathan posts himself on **2026-12-17**. "Ours" means opened by `jo-chemla`.
 The date in each row is the last activity on the thread.
 
 - An issue and the pull request that answers it share one row.
@@ -16,7 +16,7 @@ When a thread closes, move its row to [Closed or merged](#closed-or-merged) and 
 
 ## Drafted, not posted
 
-Thirteen texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first. Checked on 2026-12-16: nothing merged upstream since makes one of them useless.
+Fourteen texts are written and wait for a decision. Each is given in full below its row. This section comes first so that what is left to post is seen first. Checked on 2026-12-16: nothing merged upstream since makes one of them useless.
 
 **glTF-Transform has an AI policy since 2026-12-09** ([CONTRIBUTING.md](https://github.com/donmccurdy/glTF-Transform/blob/main/CONTRIBUTING.md#ai-policy)): tools may help with the code, but PR descriptions and comments must be written by a person, and PRs that look otherwise are closed. The texts of PR A and PR D below are therefore notes only. Jonathan has to write what is posted.
 
@@ -27,16 +27,42 @@ Thirteen texts are written and wait for a decision. Each is given in full below 
 | CameraTransition: Only disable the controls during a transition | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-12-11 | Branch [`fix-camera-transition-controls`](https://github.com/jo-chemla/3DTilesRendererJS/tree/fix-camera-transition-controls) (`ed23dc9d`) from upstream `master`, on the fork since 2026-12-16 as a backup. No PR opened. A new test fails on master and passes with the fix; 774 tests pass. Still needed in 0.5.5 and merges cleanly (2026-12-16). |
 | Electrobun update speed: patches measured, file-level deltas proposed | [electrobun#642](https://github.com/blackboardsh/electrobun/issues/642) | Comment | 2026-12-11 | Post only once our CI really publishes patches (branch `chore/electrobun-update-patches`) and the numbers are confirmed: the text says we publish them. |
 | Follow-up idea: point density per tile (#1792 itself is merged, see [Closed or merged](#closed-or-merged)) | [3DTilesRendererJS#1792](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1792#discussion_r4922975797) | Review reply | 2026-12-15 | Garrett suggests measuring each tile's density at load, as Potree does. The reply confirms it, says since when, and offers a follow-up PR. |
-| `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Branch [`potree-uint16-colors`](https://github.com/jo-chemla/3DTilesRendererJS/tree/potree-uint16-colors) (`1e235b4d`, from upstream `master`), on the fork since 2026-12-16 as a backup. No PR opened. Not done upstream yet; merges cleanly (2026-12-16). |
+| `PotreeLoader`: point colors as normalized uint16 | [3DTilesRendererJS#912](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/912#issuecomment-7425432843) | PR | 2026-12-05 | Garrett is open to it (2026-12-04). Branch [`potree-uint16-colors`](https://github.com/jo-chemla/3DTilesRendererJS/tree/potree-uint16-colors) (`1e235b4d`, from upstream `master`), on the fork since 2026-12-16. **Ready, Jonathan posts it.** Merged with upstream `master` (0.5.5) on 2026-12-17: the 787 tests pass, and ESLint on the Potree files. |
 | `PotreePlugin`: a loader and a root transform | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Two options. **Loader**: `PotreePlugin` can use another reader than its built-in Potree loader, such as a COPC or EPT reader that returns the same metadata and hierarchy. Other octree point formats then reuse its tiles, geometric error, adaptive point size and eye dome lighting. **Root transform**: a matrix put on the octree's root tile, so a cloud stored in a projected CRS (UTM, Lambert) or a local frame lands at its place on the globe instead of being read as raw coordinates. Code and tests on the fork branch `octree-points-base` (`b901cb07`, 41 commits behind upstream `master`). Not opened. It overlaps #1792, now merged: `PotreePlugin.js` conflicts (2026-12-16), so `master` has to be merged into it first. This is what the COPC plugin needs instead of its four overrides. See [tiled formats in the browser](/docs/guide/planning/tiled-formats-plugin). |
 | `PotreeLoader`: the v2 hierarchy read chunk by chunk | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | PR | 2026-11-24 | Code and tests on the fork branch `potree-hierarchy-ranges`. Not opened. Not done upstream yet; merges cleanly (2026-12-16). **A strong example since 2026-12-17**: Strasbourg's public cloud has an 862 MB `hierarchy.bin`, so it never shows. The viewer carries the same change in its own `PotreePlugin`. |
 | A refined child without content counts as ready | [3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS) | Note, maybe a bug | 2026-11-14 | Written as "not sure this is a bug". Worked around here by reshaping the tree. |
 | Roofer: streamed point clouds and footprints from a URL | [3DBAG/roofer](https://github.com/3DBAG/roofer) | Feature request | 2026-12-11 | No existing issue asks for it (checked 2026-12-16). Related: [#8](https://github.com/3DBAG/roofer/issues/8) (large inputs through `crop`, closed) and [#177](https://github.com/3DBAG/roofer/issues/177) (streamed CityJSONSeq output, closed 2026-11-22). |
 | Hints for the 2D map projection | [3DTilesRendererJS#1704](https://github.com/NASA-AMMOS/3DTilesRendererJS/pull/1704) | Comment | 2026-12-11 | Garrett's `MapProjectionPlugin` example, open, last activity 2026-09-06. #1728 merged only the projected surface. The comment says what the viewer and the tile server do today. Rewritten 2026-12-16 with measured numbers: the viewer now places tiles one by one, Google 3D and Cesium terrain included. Not posted. #1704 is Garrett's own pull request, which conflicts with `master` in one file (2026-12-16); the comment comes first, with no pull request from us (2026-12-16). |
 | `TerrainRGBMeshPlugin`: tiles missing at the edge of the screen | [3DTilesRendererJS#1691](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1691) | Comment, then a PR if wanted | 2026-12-17 | A tile not loaded yet takes its parent's height range, measured on a coarser grid, so its box can miss its own peaks and it is culled while in view. Measured on 3 views. Worked around in the viewer. |
-| Gaussian Splat Lite: splats tremble with a far orthographic camera | [Gaussian-Splat-Lite](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite) | Issue | 2026-12-17 | Tile offsets are stored relative to the camera in 32-bit numbers, and the globe's orthographic camera stands thousands of kilometres back. Worked around in the viewer. |
+| Gaussian Splat Lite: splats tremble with a far orthographic camera | [Gaussian-Splat-Lite](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite) | Question, maybe expected | 2026-12-17 | **On hold**: each side is reasonable alone. Tile offsets are stored relative to the camera in 32-bit numbers, and the globe's orthographic camera stands thousands of kilometres back. Worked around in the viewer. |
 
 Two other writer changes were dropped on 2026-12-10 and will not be offered upstream: views of the source arrays instead of copies, and one allocation for the whole binary chunk. The local patch was trimmed to #1877 and PR A, with the same bytes out.
+
+### Order decided on 2026-12-17
+
+1. **Jonathan posts now**: the uint16 colours PR, the #1704 comment, the point density reply.
+2. **Later, as one batch of small fixes**: one issue that lists them, then one small PR each, so that Garrett can pick.
+   The text is the first one below.
+
+<details>
+<summary>Small fixes, in one issue (tracker text, for later)</summary>
+
+````md
+**Title:** A few small fixes we carry in our viewer
+
+**TL;DR:** We patch or work around these in our app. Each is small and independent. Tell me which ones you want, and I'll open one PR each.
+
+| Fix | Where | State |
+|---|---|---|
+| Potree 2: read `hierarchy.bin` in chunks. Today the whole file is downloaded first: [862 MB for one public cloud](https://demo.3dtiled.iconem.com/world?site=strasbourg) | `PotreeLoader` | Branch ready, with tests |
+| `<CameraTransition>` turns the controls back on at every frame, even when the app had disabled them | R3F components | Branch ready, with a test |
+| Terrain tiles missing at the edge of the screen: a child is culled with its parent's height range | `TerrainRGBMeshPlugin` | Fixed in our app, measured on 3 views |
+| Screen-space attenuation per tile in `PointCloudEffectsPlugin` | Follow-up to #1792 | Idea |
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
 
 <details>
 <summary>PR A: perf(core): Write interleaved and padded vertex attributes through typed arrays</summary>
@@ -652,8 +678,8 @@ near and far planes, and put it back after. The picture is the same and the spla
 | Thread | Kind | Last activity | Why it matters here |
 | --- | --- | --- | --- |
 | [glTF-Transform#1877](https://github.com/donmccurdy/glTF-Transform/pull/1877) | PR | 2026-12-10 | Faster GLB writing: a lone, unpadded accessor is copied whole. On 2026-12-10 Don asked for a simpler version (one buffer, a shorter test, `array.set`). It was drafted locally, then pushed the same day (`d6fc1013`) with a reply. Don put the PR in the Backlog milestone. Still open on 2026-12-16, no activity since. PR A (above) follows it. Once merged and released, `patches/@gltf-transform__core@4.4.0.patch` goes away. See [the writer patch](/docs/guide/gltf-transform#the-writer-patch). |
-| [cesium-native-python#2](https://github.com/calebbuffa/cesium-native-python/issues/2) | Issue | 2026-12-10 | Python 3.13 wheels and the minimum Python version. The bindings are how cesium-native is reached from Python, in Blender for one. **Waiting for our answer**: one PR is fine; should the import name become `cesna` instead of `cesium`; is the array work in the load threads still slow? |
-| [cesium-native-python#8](https://github.com/calebbuffa/cesium-native-python/issues/8) | Issue | 2026-12-10 | Moving the bindings from cesium-native v0.59.0 to v0.66.0: what it brings and what it costs. **Our move**: the maintainer agreed on 2026-12-10 to go straight to 0.66, or 0.67. |
+| [cesium-native-python#2](https://github.com/calebbuffa/cesium-native-python/issues/2) | Issue | 2026-12-10 | Python 3.13 wheels and the minimum Python version. The bindings are how cesium-native is reached from Python, in Blender for one. Handled by Jonathan with the Blender work (2026-12-17). |
+| [cesium-native-python#8](https://github.com/calebbuffa/cesium-native-python/issues/8) | Issue | 2026-12-10 | Moving the bindings from cesium-native v0.59.0 to v0.66.0: what it brings and what it costs. Handled by Jonathan with the Blender work (2026-12-17). |
 | [awesome-3d-tiles#8](https://github.com/pka/awesome-3d-tiles/pull/8) | PR | 2026-11-04 | Adds the `blender_ogc3dtiles` add-on to the list. |
 | [duckdb-spatial#912](https://github.com/duckdb/duckdb-spatial/issues/912) | Issue | 2026-11-05 | `ST_ReadOSM` should read lz4, zstd and raw PBF blobs. From the Blender side of the work. |
 

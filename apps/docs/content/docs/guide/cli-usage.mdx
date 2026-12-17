@@ -58,6 +58,16 @@ into the folder. The HTTP form is `POST /export {url, outDir, maxDepth, keepImpl
 `{method: "convert", src, format, options, pack}` for the offline converter) on a server started
 with `TILED_ALLOW_EXPORT=1`.
 
+### Merge tilesets on disk
+
+One `tileset.json` over many, pointing at each root, grouped by neighbours. See
+[merge tilesets](/docs/guide/merge-tilesets).
+
+```bash
+node packages/convert/cli.js merge tiles/ tiles/tileset.json
+node packages/convert/cli.js merge recipe.json scene/tileset.json
+```
+
 ### Tile raw input with a third-party tiler
 
 For input that is not tiled yet, `3dtiled tile` runs a third-party tiler and says what to open afterwards.

@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-17 (merge tilesets on disk)
+- **`3dtiled merge`**: one `tileset.json` over many, pointing at each root. A folder of chunks (RealityScan parts) is grouped by
+  neighbours, as a quadtree or an octree. A recipe nests models: a flyover with holes, a palace in one, its interior, which
+  loads only when the camera is near. Docs: *Merge tilesets*.
+- **Docs: *Masks made of many volumes***: what exists for masking with up to a million boxes, and what to build.
+- **/world: the legend stays visible** when a scan is selected, and the phone's sheet rests as high as its text needs.
+
 ### Added — 2026-12-17 (desktop: the tiler's own command)
 - **Tile raw input shows the tool's own command line**, with its arguments, next to the one that goes through our CLI. One line
   per step, under *More options*, with a copy button, also for a tool that is not installed yet.

@@ -1,0 +1,170 @@
+---
+title: "Merge tilesets: RealityScan parts, and a flyover with its focus areas"
+description: "One tileset.json over many tilesets on disk: the parts of a photogrammetry export grouped by neighbours, or a general flyover with holes filled by detailed models and interiors that load when you come close."
+---
+
+`3dtiled merge` writes **one `tileset.json` that points at the root of each tileset you give it**. No tile is copied or
+changed. Two cases:
+
+- **A folder of neighbouring chunks**, for instance one tileset per RealityScan part. They are grouped by neighbours,
+  then neighbours of neighbours.
+- **A recipe**, for a scene made of models that stand inside each other: a flyover with holes, a palace in one of them,
+  its interior in the palace.
+
+For tilesets already online, the [aggregate server](/docs/guide/meta-tilesets) groups them the same way from their URLs.
+This command is for files on disk. It also takes tilesets without a place on the globe.
+
+## RealityScan parts
+
+### First, do you need the parts?
+
+RealityScan (RealityCapture before 2.0) exports a whole model as one Cesium 3D Tiles tileset: **Export > Level of
+Detail**, format Cesium 3D Tiles. That tileset has coarse levels of the *whole* model, which separate chunks cannot have.
+Prefer it when the model fits in one export. Go by parts when it does not, when another tiler does the work, or when
+parts are redone one at a time.
+
+### Are the parts on a regular grid?
+
+Not necessarily. RealityScan's help only describes a limit, the **maximal vertex count per part** (5 million by default,
+key `mvsMaxVertexCountInPart`), and not how the cuts are placed. The merge does not need to know: it groups by position. It
+does tell you what it found:
+
+```
+[3dtiled merge] 256 tilesets, 85 groups, 4 levels
+  regular grid: 16 columns every 50.0 m, 16 rows every 50.0 m, 1 layers
+```
+
+### Steps
+
+1. **Export by parts**: Export > Model, OBJ or FBX, **Save mesh by parts: Yes**. Use one coordinate system for all
+   parts. Avoid *Shifted project output*, unless you note its shift and give it back to the tiler: the parts would fit
+   together but stand in the wrong place.
+2. **Tile each part** into its own folder. With the tools this project runs ([list](/docs/guide/desktop-tile-raw-input)):
+
+   ```bash
+   for part in parts/*.obj; do
+     node packages/convert/cli.js tile run mago-3d-tiler "$part" "tiles/$(basename "$part" .obj)"
+   done
+   ```
+
+   Run `tile list` for each tool's options: the coordinate system has to be given.
+3. **Merge**:
+
+   ```bash
+   node packages/convert/cli.js merge tiles tiles/tileset.json
+   ```
+
+Every `tileset.json` under `tiles/` is found. The search stops at the first one in each branch, so a tileset's own
+external tilesets are not listed as chunks. Keep the output next to the chunks, as it refers to them by relative paths.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--from <metres>` | by size | The distance from which the chunks load, on a 1080 px high screen |
+| `--max-children <n>` | 8 | How many chunks or groups one group may hold. 4 makes a quadtree on a flat grid |
+| `--overwrite` | off | Replace an existing output |
+| `--dry-run` | off | Say what would be written |
+
+### How the groups are made
+
+The area is cut in half along both horizontal axes, and along the vertical one when chunks are stacked. Each piece is cut
+again until it holds `max-children` or fewer. On a regular grid this is a quadtree, or an octree when chunks are stacked.
+
+- A group's box is the exact box around its children, along east, north and up.
+- A chunk's error is its size, "the error of not showing it", as in [the aggregates](/docs/guide/meta-tilesets#how-a-childs-geometric-error-is-chosen). A group has twice its largest child's.
+- Groups use `ADD` and have no content.
+
+### What grouping does not do
+
+**It adds no coarse model of the whole.** The groups let a viewer skip what is off screen. But when the whole site is in
+view, the root of every chunk loads: 256 chunks, 256 models. This has two effects:
+
+- Make each chunk's first level light (a few thousand triangles, one small texture).
+- By default chunks appear when a *group of neighbours* is about 16 px large, so a large site can be a couple of hundred
+  pixels wide before it shows. In the test below, 50 m chunks appear at about 4 km. `--from 20000` brings them in earlier.
+
+The cure is a merged, simplified mesh in each group, replaced by its children (`REPLACE`). It is not built yet:
+see [next](#not-built-yet).
+
+**It does not close seams.** Chunks were simplified apart, so thin cracks can show where neighbours are at different
+levels. A lower error target in the viewer hides most of them.
+
+## A flyover with holes, and its focus areas
+
+The way our Venice scene is made: a general flyover, a hole cut where a detailed model stands, the detailed model in the
+hole, and the same again one level down (the Palazzo Ducale's exterior, then its interior).
+
+### Cut the holes before tiling
+
+In RealityScan: select the triangles of the focus area in the flyover, filter them out, and export what remains. Let the
+two models overlap by a few centimetres rather than leave a gap. A merge cannot cut a hole: it only points at tilesets. A
+focus area put over an uncut flyover gives two surfaces that flicker through each other.
+
+### The recipe
+
+```json
+{
+  "name": "Venezia",
+  "children": [
+    { "name": "Flyover", "tileset": "flyover/tileset.json" },
+    { "name": "Palazzo Ducale", "children": [
+      { "name": "Exterior", "tileset": "ducale/exterior/tileset.json", "up": 0.4 },
+      { "name": "Interior", "tileset": "ducale/interior/tileset.json", "from": 150 }
+    ] },
+    { "name": "Campanile", "chunks": "campanile/parts" }
+  ]
+}
+```
+
+```bash
+node packages/convert/cli.js merge venezia.json venezia/tileset.json
+```
+
+| Key | Meaning |
+|---|---|
+| `tileset` | A `tileset.json`, relative to the recipe |
+| `chunks` | A folder of chunks, grouped as above |
+| `children` | What belongs inside: other entries, to any depth |
+| `name` | Kept in the tile's `extras` |
+| `up` | Metres to raise it (negative: lower), for models levelled apart. With `chunks` it applies to each chunk |
+| `from` | The distance in metres from which it loads |
+
+**`from` is for interiors.** Seen from outside, an interior costs downloads and shows nothing. `from` puts an empty tile in
+front of it that a viewer only opens when the camera is near. The distance holds for a 1080 px high screen, a 60°
+vertical field of view and an error target of 16 px. A lower target or a taller screen opens it from further away.
+
+**Do not put `from` on what fills a hole.** The hole would show until you come close. Without it, a focus area loads when
+it is about 16 px large or sooner.
+
+### Why not one `REPLACE` hierarchy?
+
+It would be better: the coarse flyover whole, without holes, and the holes only at the fine levels, where the detailed
+model replaces them. That needs the flyover's own tiles to be cut level by level, so the flyover must be tiled with that
+in mind. With exports from a photogrammetry suite, the hole is in every level and the focus area has to be there too, so
+flyover and focus areas are side by side (`ADD`). Each tileset keeps its own `REPLACE` hierarchy inside.
+
+## How it was checked
+
+On 2026-12-17, with a synthetic scene: 256 chunks of 50 m in a 16 × 16 grid, each with two levels, and one
+"interior" with `from: 200`. Opened in plain 3DTilesRendererJS 0.5.5 and CesiumJS 1.126.
+
+| Camera at | 3DTilesRendererJS: chunks | Interior |
+|---|---|---|
+| 6 km | none | not loaded |
+| 3.5 km | 256 | not loaded |
+| 260 m | those in view | not loaded |
+| 190 m | those in view, fine near the camera | loaded |
+
+CesiumJS opened the interior at 260 m already: its default 60° field of view is measured across the screen's width, so a
+wide screen shows things larger. With `--from 20000`, the chunks loaded at 15 km and not at 30 km.
+
+Tests also check that every parent encloses its children and that errors never grow on the way down. **No real RealityScan export by
+parts has been run through it yet.**
+
+## Not built yet
+
+- **A light merged mesh per group**, so that a wide view loads a few models instead of every chunk. The simplest start is
+  by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.
+- **Cutting the hole from the detailed model's outline**, in an already tiled flyover.
+  See [masks made of many volumes](/docs/guide/planning/mask-volumes).
+- Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
+  requests and changes nothing on screen.

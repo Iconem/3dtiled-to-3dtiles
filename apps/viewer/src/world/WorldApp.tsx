@@ -135,7 +135,8 @@ export default function WorldApp() {
         {site.page && <a href={site.page} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-0.5 underline underline-offset-2">source<ExternalLink className="size-3" /></a>}
       </p>
     </div>
-  ) : (
+  ) : null;
+  const legend = (
     <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {Object.values(KINDS).map((k) => <li key={k.label} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: k.color }} />{k.label}</li>)}
     </ul>
@@ -169,14 +170,14 @@ export default function WorldApp() {
         <ThreeDTRjsViewer ref={handle} visible />
       </div>
       {narrow ? (
-        <Sheet label="Scans and controls" open={open} onOpenChange={setOpen} onPeek={setPeek} peek={<>{pills}{about}</>}>{controls}</Sheet>
+        <Sheet label="Scans and controls" open={open} onOpenChange={setOpen} onPeek={setPeek} peek={<>{pills}{legend}{about}</>}>{controls}</Sheet>
       ) : (
         <aside className="z-10 flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4">
           <header>
             <h1 className="text-sm font-semibold">Open scans, one map</h1>
             <p className="mt-1 text-xs text-muted-foreground">Meshes, point clouds and Gaussian splats from every inhabited continent, streamed as 3D Tiles.</p>
           </header>
-          {pills}{about}{controls}
+          {pills}{legend}{about}{controls}
         </aside>
       )}
     </div>
