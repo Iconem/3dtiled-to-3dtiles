@@ -15,7 +15,7 @@
  *      that rises above a scan of the ground floor stays.
  *
  * A triangle the edge crosses is split, down to about `split` metres, so the edge follows the outline. A strip of
- * `skirt` metres hangs down from the opened edge, to hide thin cracks against the model that fills the hole.
+ * `skirt` metres (off by default) hangs down from the opened edge, to hide thin cracks against the model that fills the hole.
  * Textures and the tileset's volumes and errors stay as they are. An explicit tile left with no triangle loses its
  * content; an implicit one keeps an empty GLB, as its file must stay. Files the cut does not change are hard links to
  * the parent's (copies on another drive). A .3tz parent gives a folder. The outline is written beside the result as
@@ -256,9 +256,9 @@ const replace = (file, bytes) => { fs.rmSync(file, { force: true }); fs.writeFil
  * @param {string}   o.parent   the general model: its tileset.json, its folder, or a .3tz
  * @param {string[]} o.by       the detailed models: tileset.json files, .3tz archives, or folders holding them
  * @param {string}   o.out      the folder to write the cut copy of the parent into
- * @param {number}   [o.margin=1] [o.cell=0.5] [o.close=2] [o.above=3] [o.below=3] [o.split=cell] [o.skirt=1]   metres
+ * @param {number}   [o.margin=1] [o.cell=0.5] [o.close=2] [o.above=3] [o.below=3] [o.split=cell] [o.skirt=0]   metres
  */
-export async function cutTileset({ parent, by = [], out, margin = 1, cell = 0.5, close = 2, above = 3, below = 3, split = null, skirt = 1, write = true, overwrite = false, log = () => {} }) {
+export async function cutTileset({ parent, by = [], out, margin = 1, cell = 0.5, close = 2, above = 3, below = 3, split = null, skirt = 0, write = true, overwrite = false, log = () => {} }) {
   split ??= cell;
   for (const [k, v] of Object.entries({ margin, cell, close, above, below, split, skirt })) if (!(v >= 0) || (k === 'cell' && !(v > 0))) throw new Error(`--${k} is a distance in metres`);
   const ps = await openSource(parent), outDir = path.resolve(out);
@@ -343,7 +343,7 @@ export async function cutTileset({ parent, by = [], out, margin = 1, cell = 0.5,
   } finally { for (const s of opened) await s.close(); }
 }
 
-export const CUT_USAGE = `Usage: 3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5] [--close 2] [--above 3] [--below 3] [--split 0.5] [--skirt 1] [--overwrite] [--dry-run]`;
+export const CUT_USAGE = `Usage: 3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5] [--close 2] [--above 3] [--below 3] [--split 0.5] [--skirt 0] [--overwrite] [--dry-run]`;
 
 export async function cutCli(args) {
   const opt = { by: [], write: true, overwrite: false }, pos = [];

@@ -12,8 +12,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - **`3dtiled cut`**: a copy of a general model, an airborne mesh of a town, with a hole where detailed scans stand. The hole
   follows the scans' outline from above, pulled inwards by a margin, and only up to their height. It works on finished
   tilesets, every level, GLB and b3dm. Unchanged files are hard links. Docs: *Merge tilesets*.
-- **`3dtiled cut` follows the outline closely**: triangles the edge crosses are split down to half a metre, and a 1 m skirt
-  hangs from the opened edge to hide cracks. It reads implicit tilesets and `.3tz` archives too, as rusty-tiles writes them.
+- **`3dtiled cut` follows the outline closely**: triangles the edge crosses are split down to half a metre. A skirt
+  that hangs from the opened edge is there but off by default (`--skirt 1`): seams are better hidden at runtime. It reads implicit tilesets and `.3tz` archives too, as rusty-tiles writes them.
 - **Docs: *Loading what walls hide***: occlusion culling in Cesium for Unreal, threedtiles and Matterport's viewer, and a plan
   for ours. Not built.
 - **Docs: *Occlusion culling, a design***: an `OcclusionRefinePlugin` for the viewer, measured first, then capping refinement.

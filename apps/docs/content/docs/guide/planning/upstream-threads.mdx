@@ -676,6 +676,52 @@ near and far planes, and put it back after. The picture is the same and the spla
 </details>
 
 <details>
+<summary>3DTilesRendererJS#790: occlusion culling, prior art and our plugin (comment, wait for our numbers)</summary>
+
+Not posted. Post once the measure-only plugin has numbers on a real interior. Design: [Occlusion culling, a design](/docs/guide/planning/occlusion-design).
+
+````md
+**TL;DR:** Two open implementations exist, and they take opposite routes. Cesium for Unreal tests each tile's **bounding box**
+with hardware occlusion queries; threedtiles draws each tile's **content** in a flat colour at low resolution and reads it back.
+Both keep a hidden tile on screen and only stop it refining, which avoids holes. We are measuring the second route as a plugin,
+and the only hook it needs is a way to say "do not refine this tile".
+
+<details><summary>Cesium for Unreal / cesium-native (Apache-2.0)</summary>
+
+- Off by default: a project setting, "Enable Experimental Occlusion Culling Feature" (#933). Once on, each tileset uses it, with a pool of 500 proxies.
+- A proxy is an invisible box per tile. Unreal's occlusion queries test it against the depth of what is already drawn, so a child
+  can be judged **before it loads**.
+- An occluded tile is kept and drawn, but not refined (`TileOcclusionRendererProxy`: `Occluded`, `NotOccluded`, `OcclusionUnavailable`).
+  A parent is occluded only if all its children's boxes are. While a result is pending, refinement waits.
+- Hysteresis: one occluded result hides a tile; it comes back only when more than 1 % of its box's pixels show.
+- Their numbers: about 17 to 31 % fewer tile loads at street level.
+- A bug worth knowing: a recycled proxy returned stale results for 1 to 3 frames (#928).
+</details>
+
+<details><summary>threedtiles by ebeaufay (MIT)</summary>
+
+- Each tile's mesh gets a random flat colour; the scene is drawn at 5 % size and read back with a synchronous `readPixels`.
+- A tile with no pixel does not load its children. Meshes only, not points or splats.
+- No hysteresis: one empty frame stops refinement, so it can flicker.
+</details>
+
+<details><summary>What we are trying</summary>
+
+- Close to your tile-ID idea: every second frame, the visible tiles are drawn at 1/8 size with one override material that writes a
+  tile id. The read is asynchronous (PBO and fence), so the frame never waits.
+- A tile counts as seen with one pixel, summed over its drawn subtree (so ADD point clouds work). Three empty reads in a row
+  while in the frustum make it hidden. Once capped, it stays capped until the camera moves, so it does not flicker.
+- Today this needs wrapping `calculateTileViewError` and capping the error at `errorTarget`. A small hook such as
+  `canRefineTile( tile )` would make it clean, and would let box queries (Cesium's way) and ID passes share it.
+- Numbers to follow, on a church interior.
+</details>
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
 <summary>Four drafts dropped or overtaken</summary>
 
 | Draft | Where it would have gone | What happened |
@@ -739,7 +785,7 @@ Jonathan asked on 2026-12-18 to watch these two: both decide what loads first, a
 
 | Thread | Kind | Last activity | Why it matters here | Our part |
 | --- | --- | --- | --- | --- |
-| [3DTilesRendererJS#790](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790) | Issue, open | 2026-08-24 | **Occlusion culling**: do not refine what walls hide. Matterport (lojjic, dbuck) describe their raycast "downgrade if not seen"; Garrett's plan is a low-resolution tile-ID pass read back to the CPU. It matters most for our interiors (a palazzo's rooms and floors). See [Loading what walls hide](/docs/guide/planning/occlusion-loading). | None yet. A measured plugin would be a natural contribution. |
+| [3DTilesRendererJS#790](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790) | Issue, open | 2026-08-24 | **Occlusion culling**: do not refine what walls hide. Matterport (lojjic, dbuck) describe their raycast "downgrade if not seen"; Garrett's plan is a low-resolution tile-ID pass read back to the CPU. It matters most for our interiors (a palazzo's rooms and floors). See [Loading what walls hide](/docs/guide/planning/occlusion-loading). | A comment is drafted above (prior art from Cesium for Unreal and threedtiles, our plugin, a `canRefineTile` hook), to post with our numbers. Design: [Occlusion culling, a design](/docs/guide/planning/occlusion-design). |
 | [3DTilesRendererJS#424](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424) | Issue, open | 2023-12 | **Foveated loading**: load the tiles near the centre of the screen first, as CesiumJS's `foveatedConeSize` does. Garrett is open to a PR (on #496). | We opened [#496](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/496) (2024-03), closed in favour of #424. |
 
 ## Followed, with our replies

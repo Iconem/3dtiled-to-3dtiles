@@ -253,8 +253,10 @@ node packages/convert/cli.js merge recipe.json scene/tileset.json     # town-cut
    metres (the cell, 0.5 m). The new vertices take the average of every attribute, so textures stay in place. On a
    made-up town of 20 m triangles, the hole was 1,600 m² with whole triangles and 1,091 m² split, for an outline of
    1,097 m².
-5. **The skirt.** A strip of `--skirt` metres (1) hangs down from every edge the cut opened, both sides drawn, to hide
-   thin cracks against the scan. `--skirt 0` leaves it out.
+5. **The skirt, off by default.** `--skirt 1` hangs a 1 m strip down from every edge the cut opened, both sides drawn,
+   to hide thin cracks against the scan. It is set aside: baked into the tiles it only joins triangles of one tile, and
+   it stays when the scan is hidden. A seam is better hidden at runtime by the viewer, across tiles, the way MapLibre
+   hides the seams between terrain tiles. Not built.
 
 The result is a copy of the town's tileset: unchanged files are hard links, so it takes little room on the same drive. An
 explicit tile left with no triangle loses its content; an implicit one keeps an empty GLB, as its file must stay.
@@ -265,8 +267,7 @@ passed to `--by` is searched for tilesets and `.3tz`, the town left out. glTF wi
 **Why on the tilesets, and not on the source mesh?** The town is often delivered tiled. Each level is cut with the same
 outline. A coarse level has large triangles, so its edge is more ragged, but it is only seen from far.
 
-**Not done**: the line does not look for flat ground; a skirt only joins triangles of one tile, so a seam between two tiles
-of the town can stay open. Not for an interior: its outline is the whole building, and the town's walls around it would go too.
+**Not done**: the line does not look for flat ground; a thin crack can stay along the cut (see the skirt above). Not for an interior: its outline is the whole building, and the town's walls around it would go too.
 
 ## When the holes were not cut: ideas
 
@@ -294,7 +295,7 @@ All of it can run by itself, with one number to choose: the margin.
 3. Pull the outline **inwards by a margin**, so that the two models overlap. The rim of a photogrammetric model is its worst part.
 4. Cut the parent's triangles along it: drop those inside, split those that cross. This is plain polygon clipping. It needs no
    closed mesh, unlike the boolean tools (Manifold, three-bvh-csg).
-5. Hang a short vertical skirt on the cut edge, to hide thin cracks.
+5. Hide thin cracks along the cut: a baked skirt (`--skirt`, off by default), or better, at runtime in the viewer.
 
 **A better line than the plain outline**: let it wander inside the overlap, where the two surfaces are at the same height. This is how
 orthophoto seams are placed. The cut then runs along flat ground and avoids trees and cars.
