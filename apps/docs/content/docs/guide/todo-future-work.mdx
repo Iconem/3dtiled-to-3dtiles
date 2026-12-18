@@ -319,6 +319,22 @@ flowchart LR
 
 ## Rendering / viewer
 
+### Noted 2026-12-18
+
+- **Test the occlusion plugin yourself** (Jonathan): add `?occlusion=measure` (counts only) or `?occlusion=cap` to any
+  [demo viewer](https://demo.3dtiled.iconem.com/) link; a small panel shows the counts. Cases still being measured:
+  moving camera, real point clouds, Potree/COPC, flat map, crop box, splats, many closed rooms. See
+  [Occlusion culling, a design](/docs/guide/planning/occlusion-design).
+- **Preload a camera pose or a path**: a plugin that runs the traversal from a virtual camera (the next stop of a tour)
+  and downloads without drawing. Seen in another project: the wait at the next stop fell from 0.2–2.2 s to about 0.1 s.
+- **Prefetch a swept frustum**: predict the camera about 100 ms ahead, widen the frustum to cover the move, and load
+  those tiles at a lower priority.
+- **Coarser tiles while moving**: an `errorTarget` that follows camera speed, restored when it stops. Also in the
+  small-fixes draft on [Upstream threads](/docs/guide/planning/upstream-threads).
+- **Load by attention** (our foveated idea, [#424](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424)): nearest
+  and most central first, farther requests cancelled.
+
+
 - [ ] **Interactive transform gizmo → bake the result into `/stream` placement params.**
   Today's [globe placement](/docs/guide/cli-usage) is
   *type-the-numbers*: `&lon=&lat=&alt=&heading=&scale=`. That is the right wire format — it lives in
@@ -481,6 +497,14 @@ flowchart LR
   ENU→ECEF root transform) source of each format — worth a dedicated pass before trusting it universally.
 
 ## Encoding / extract
+
+### Export to a simulator (idea, 2026-12-18)
+
+Physics engines want a fixed local mesh, not a stream. A one-click "export to simulator" preset on the extract endpoint:
+crop a region at a chosen precision, export a GLB, convert it to USD (Isaac Sim) or MJCF (MuJoCo) with a convex
+decomposition for the colliders, and load it as the static environment, objects and agents added as separate bodies.
+Not built; today the GLB export is the starting point.
+
 
 - [ ] **Encode ops remainder** — geometry encode (`/stream?transform=meshopt|draco`) and in-process
   KTX2 texture encode (`/stream?transform=ktx|ktx-uastc`) are done; still to add: **WebP** texture

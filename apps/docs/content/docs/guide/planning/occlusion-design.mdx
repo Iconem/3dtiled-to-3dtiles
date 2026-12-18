@@ -3,6 +3,26 @@ title: Occlusion culling, a design
 description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18; a first version is built behind a URL flag and measured.
 ---
 
+<Callout type="info">
+**In short (2026-12-18).** The plugin is in the viewer behind `?occlusion=measure` or `?occlusion=cap`, off by default: add it
+to any [demo viewer](https://demo.3dtiled.iconem.com/) link. `measure` changes nothing and only counts; `cap` stops loading
+detail behind walls. Options for trials: `&occ=delay,scale=0.25,k=3`.
+
+- **Savings:** a made-up 36-room building, mesh: 6 % fewer files, 14 % with a refinement delay, and 0.07 % of pixels changed
+  at worst. San Pietro's interior mesh: 0 to 4 %, as it is one big open hall. Point clouds: not safe to cap yet.
+- **Cost:** about 1 ms of CPU per frame; the read comes back 13 to 36 ms later on a laptop GPU.
+- **Box test or tile ID:** a box test (Cesium) runs without the content, so it can judge a child before loading it, for one
+  cheap box draw; its gain is skipping loads earlier. The ID pass (ours, threedtiles) is exact, but only on tiles already
+  loaded. A big coarse tile counts as seen when any of its pixels show, so large tiles are rarely capped.
+- **MRT:** writing the id in the main pass saves the second draw. The id buffer is shrunk by taking one pixel per block
+  (nearest), never by filtering, so ids are not mixed.
+- **Two versions:** v1, a separate small pass, works now in WebGL. v2 puts the id in the main pass with MRT, through three's
+  TSL `mrt()`, and can wait for Garrett's WebGPU work. Then both are compared on the same camera path.
+- **Not tested yet:** a moving camera, a real point cloud on a GPU, Potree/COPC leaves, the flat map, the crop box, splats,
+  and a building with many closed rooms, where capping should pay.
+</Callout>
+
+
 Research date: 2026-12-18. Nothing was posted anywhere. The research and the design came first. A first version was then built the same day, behind a URL flag and off by default: **section 0 says what was built, what changed against the design, and the numbers.**
 
 It follows on from `apps/docs/content/docs/guide/planning/occlusion-loading.mdx`. It corrects that page in two places:

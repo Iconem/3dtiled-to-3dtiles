@@ -62,6 +62,9 @@ Jonathan posts them. Only the uint16 PR is out (#1836, 2026-12-17).
 | `<CameraTransition>` turns the controls back on at every frame, even when the app had disabled them | R3F components | Branch ready, with a test |
 | Terrain tiles missing at the edge of the screen: a child is culled with its parent's height range | `TerrainRGBMeshPlugin` | Fixed in our app, measured on 3 views |
 | Screen-space attenuation per tile in `PointCloudEffectsPlugin` | Follow-up to #1792 | Idea |
+| Babylon: the cache counts every tile as 1 byte (`bytes: 1`, a TODO), so the LRU never frees memory. Counting vertex data, indices and textures fixed it in an app (memory steady at 2.6–3.6 GB instead of climbing to 9 GB in 5 minutes); credit to @MTBAKALARS, who found and measured it | `babylonjs/renderer/tiles/TilesRenderer.js` | Idea, seen in another project |
+| `resetFailedTiles()` reads `tile.internal.loadingState` on tiles not set up yet and throws | `TilesRendererBase` | Idea, from the same project (@MTBAKALARS); checked on `main` 2026-12-18 |
+| Coarser tiles while the camera moves: an `errorTarget` that follows camera speed (6 px still, 14 walking, 24 flying in that project), restored when it stops | A small plugin | Idea |
 
 *Drafted with Claude Opus 5.5.*
 ````
@@ -731,6 +734,31 @@ place, so the ids could come out of the main pass instead of a second draw.
 </details>
 
 <details>
+<summary>fumadocs: Orama search ignores page titles (issue, not posted)</summary>
+
+Not posted. A quick search of fuma-nama/fumadocs issues on 2026-12-18 found none on this. Our fix: `apps/docs/src/components/search.tsx`.
+
+````md
+**Title:** Static Orama search: a page whose title matches can rank below pages that only mention the word
+
+**TL;DR:** In advanced mode, `searchAdvanced` searches the `content` property only and groups hits by page, so the page
+title gets no boost. On our docs, the page titled "Upstream threads" came 5th for "upstream". We now re-rank on the client:
+pages whose title matches first, then pages with a matching heading. Would a title boost (or a `type: 'page'` boost) in
+`searchAdvanced` be welcome? Happy to open a PR.
+
+<details><summary>Details</summary>
+
+- `fumadocs-core` 16.10.7, `createFromSource` + `staticGET`, client `oramaStaticClient`.
+- `searchSimple` already boosts `title: 2`; `searchAdvanced` has no equivalent.
+- Reproduced against the built index in Node; our workaround is about 20 lines.
+</details>
+
+*Drafted with Claude Opus 5.5.*
+````
+
+</details>
+
+<details>
 <summary>Four drafts dropped or overtaken</summary>
 
 | Draft | Where it would have gone | What happened |
@@ -795,7 +823,7 @@ Jonathan asked on 2026-12-18 to watch these two: both decide what loads first, a
 | Thread | Kind | Last activity | Why it matters here | Our part |
 | --- | --- | --- | --- | --- |
 | [3DTilesRendererJS#790](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/790) | Issue, open | 2026-08-24 | **Occlusion culling**: do not refine what walls hide. Matterport (lojjic, dbuck) describe their raycast "downgrade if not seen"; Garrett's plan is a low-resolution tile-ID pass read back to the CPU. It matters most for our interiors (a palazzo's rooms and floors). See [Loading what walls hide](/docs/guide/planning/occlusion-loading). | A comment is drafted above (prior art from Cesium for Unreal and threedtiles, our plugin, a `canRefineTile` hook), to post with our numbers. Design: [Occlusion culling, a design](/docs/guide/planning/occlusion-design). |
-| [3DTilesRendererJS#424](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424) | Issue, open | 2023-12 | **Foveated loading**: load the tiles near the centre of the screen first, as CesiumJS's `foveatedConeSize` does. Garrett is open to a PR (on #496). | We opened [#496](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/496) (2024-03), closed in favour of #424. |
+| [3DTilesRendererJS#424](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/424) | Issue, open | 2023-12 | **Foveated loading**: load the tiles near the centre of the screen first, as CesiumJS's `foveatedConeSize` does. Garrett is open to a PR (on #496). | We opened [#496](https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/496) (2024-03), closed in favour of #424. A related idea seen elsewhere (2026-12-18): load by attention, nearest and most central first, and cancel farther requests; it fits the existing priority callback. |
 
 ## Followed, with our replies
 

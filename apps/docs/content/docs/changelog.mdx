@@ -8,6 +8,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Docs — 2026-12-18 (roadmap and drafts)
+- *Occlusion culling, a design* opens with a short summary and how to try it on the demo viewer.
+- Roadmap: preload a camera path, prefetch a swept frustum, coarser tiles while moving, load by attention, and an
+  "export to simulator" idea (GLB to USD or MJCF). Upstream drafts: three more small fixes, and a fumadocs search issue.
+
 ### Added — 2026-12-18 (occlusion, measured)
 - **Viewer: `?occlusion=measure|cap`**, off by default, no control in the panel. A small ID pass of the drawn tiles finds
   those nothing shows; `measure` only counts what capping would save, `cap` stops refining them. On a made-up 36-room
