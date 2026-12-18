@@ -164,11 +164,11 @@ test('a folder whose tileset.json only points at its parts merges the parts', (t
   assert.match(r.notes[0], /only points at 6 other tilesets/);
 });
 
-test('a folder with a tileset of its own says which tilesets below it are left out', (t) => {
+test('a folder with a tileset of its own and other tilesets below it stops the merge', (t) => {
   const d = tmp(t);
   put(d, 'site', [0, 0, 10], 100);
   put(d, 'site/detail', [10, 0, 10], 5);
-  const r = mergeTilesets({ inputs: [path.join(d, 'site')], out: path.join(d, 'all', 'tileset.json') });
-  check(r, 1);
-  assert.match(r.notes[0], /1 other tilesets below it are left out \(detail\)/);
+  assert.throws(() => mergeTilesets({ inputs: [path.join(d, 'site')], out: path.join(d, 'all', 'tileset.json') }), /tileset\.json of its own, and 1 other tilesets below it .*\(detail\)/);
+  check(mergeTilesets({ inputs: [path.join(d, 'site', 'tileset.json')], out: path.join(d, 'all', 'tileset.json') }), 1);
+  check(mergeTilesets({ inputs: [path.join(d, 'site', 'detail')], out: path.join(d, 'one', 'tileset.json') }), 1);
 });

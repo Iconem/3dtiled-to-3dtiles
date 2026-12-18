@@ -98,8 +98,9 @@ Two questions: would you want it as `mergeJson --maxChildren 8`, or as the defau
   `mergeJson` could say so instead of writing a wrong link.
 - `merge` with two tileset JSON files in one folder (`a.json`, `b.json`): each source is the whole folder, so it is copied
   twice, as `dir` and a disambiguated `dir`.
-- A folder whose `tileset.json` is itself an index of parts is taken as one tileset. That is right, but our users expected
-  the parts; we now say which one we took.
+- A folder whose `tileset.json` is itself an index of parts is taken as one tileset. Our users expected the parts. In ours,
+  an index is replaced by the parts it points at; a folder with a tileset of its own *and* other tilesets below it stops
+  with an error, and you pass the one you mean.
 
 </details>
 
@@ -686,6 +687,9 @@ with hardware occlusion queries; threedtiles draws each tile's **content** in a 
 Both keep a hidden tile on screen and only stop it refining, which avoids holes. We are measuring the second route as a plugin,
 and the only hook it needs is a way to say "do not refine this tile".
 
+Your TSL / WebGPU direction would fit the ID route well: three's `mrt()` node adds a tile-id output to every node material in one
+place, so the ids could come out of the main pass instead of a second draw.
+
 <details><summary>Cesium for Unreal / cesium-native (Apache-2.0)</summary>
 
 - Off by default: a project setting, "Enable Experimental Occlusion Culling Feature" (#933). Once on, each tileset uses it, with a pool of 500 proxies.
@@ -711,6 +715,11 @@ and the only hook it needs is a way to say "do not refine this tile".
   tile id. The read is asynchronous (PBO and fence), so the frame never waits.
 - A tile counts as seen with one pixel, summed over its drawn subtree (so ADD point clouds work). Three empty reads in a row
   while in the frustum make it hidden. Once capped, it stays capped until the camera moves, so it does not flicker.
+- Box queries test without the content, so they can judge a child before it loads, at one cheap box draw each. The ID pass is
+  exact, but only on what is loaded. The two could share one hook.
+- Later, the ids could come from an extra render target in the main pass (WebGL2 MRT, or `mrt()` in TSL), or from a
+  post-processing step. Every material must then write the id. The buffer is shrunk before reading it back, by taking one
+  pixel per block (nearest), never by filtering, so ids are not mixed. We plan to compare both routes on the same camera path.
 - Today this needs wrapping `calculateTileViewError` and capping the error at `errorTarget`. A small hook such as
   `canRefineTile( tile )` would make it clean, and would let box queries (Cesium's way) and ID passes share it.
 - Numbers to follow, on a church interior.
@@ -779,7 +788,7 @@ and the only hook it needs is a way to say "do not refine this tile".
 
 </details>
 
-## Watched closely
+## Watched closely upstream [#watched-closely]
 
 Jonathan asked on 2026-12-18 to watch these two: both decide what loads first, and both are meta trackers for Garrett.
 

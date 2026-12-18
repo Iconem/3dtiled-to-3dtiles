@@ -8,6 +8,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-18 (docs search)
+- **Docs search puts pages whose title matches first**, then pages with a matching heading. Fumadocs ranked pages by their
+  best paragraph only, so *Upstream threads* came fifth for "upstream". Its *Watched closely upstream* section keeps the
+  `#watched-closely` link.
+- **Docs: how occlusion culling came about in Cesium for Unreal** (2022, Nithin Pranesh and Kevin Ring), on *Loading what
+  walls hide*. The #790 comment draft now leads with how TSL's `mrt()` would fit.
+
 ### Added — 2026-12-18 (cut a hole where detailed models stand)
 - **`3dtiled cut`**: a copy of a general model, an airborne mesh of a town, with a hole where detailed scans stand. The hole
   follows the scans' outline from above, pulled inwards by a margin, and only up to their height. It works on finished
@@ -22,7 +29,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed — 2026-12-18 (merge)
 - **`3dtiled merge` no longer calls overlapping parts a regular grid.**
 - **A folder whose `tileset.json` only points at other tilesets merges those tilesets**, and says so. A folder with a tileset of
-  its own still merges as one, and now lists the tilesets below it that are left out.
+  its own and other tilesets below it now stops the merge with an error that lists them: pass its `tileset.json` to
+  merge it as one, or the folders below it.
 
 ### Added — 2026-12-17 (merge tilesets on disk)
 - **`3dtiled merge`**: one `tileset.json` over many, pointing at each root. A folder of chunks (RealityScan parts) is grouped by

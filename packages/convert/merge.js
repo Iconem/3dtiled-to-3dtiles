@@ -156,7 +156,7 @@ const contentsOf = (t, out = []) => {
 /**
  * A folder given as an input. When a tileset.json at its top only points at other tilesets (an index, as some tilers
  * write over the parts of one export), those tilesets are merged, not the index. When it holds content of its own, it is
- * merged as one, and tilesets below it that it does not point at are said to be left out.
+ * merged as one; tilesets below it that it does not point at are listed in `left` (merge stops on them).
  */
 export function tilesetsOfFolder(dir, skip = null) {
   const top = path.join(dir, 'tileset.json');
@@ -170,7 +170,7 @@ export function tilesetsOfFolder(dir, skip = null) {
   }
   const below = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => findTilesets(path.join(dir, e.name), skip));
   const used = new Set(local), left = below.filter((f) => !used.has(path.resolve(f)));
-  return { files: [top], note: left.length ? `${top} is merged as one tileset; ${left.length} other tilesets below it are left out (${left.slice(0, 3).map((f) => path.relative(dir, path.dirname(f))).join(', ')}${left.length > 3 ? ', …' : ''}). Pass their folders to merge them instead` : null };
+  return { files: [top], left, note: left.length ? `${top} is merged as one tileset; ${left.length} other tilesets below it are left out (${left.slice(0, 3).map((f) => path.relative(dir, path.dirname(f))).join(', ')}${left.length > 3 ? ', …' : ''}). Pass their folders to merge them instead` : null };
 }
 
 /** Every .3tz archive under a folder, or the file itself. */
@@ -253,7 +253,14 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
     const d = path.resolve(from, dir);
     if (!fs.existsSync(d)) throw new Error(`${d} does not exist`);
     let files = [d];
-    if (fs.statSync(d).isDirectory()) { const f = tilesetsOfFolder(d, outFile); files = f.files; if (f.note) notes.push(f.note); }
+    if (fs.statSync(d).isDirectory()) {
+      const f = tilesetsOfFolder(d, outFile);
+      if (f.left?.length) {
+        const some = f.left.slice(0, 3).map((x) => path.relative(d, path.dirname(x))).join(', ') + (f.left.length > 3 ? ', …' : '');
+        throw new Error(`${d} has a tileset.json of its own, and ${f.left.length} other tilesets below it that it does not point at (${some}). Say which you mean: pass ${path.join(d, 'tileset.json')} to merge it as one, or pass the folders below it`);
+      }
+      files = f.files; if (f.note) notes.push(f.note);
+    }
     if (!files.length) throw new Error(`no tileset.json under ${d}`);
     return files;
   };

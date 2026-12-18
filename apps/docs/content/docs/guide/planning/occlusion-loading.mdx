@@ -101,6 +101,22 @@ The GitHub profiles confirm the affiliations:
 - **Known issues:** forum users report flicker and missing tiles with the feature on, for example [Problems with tileset occlusion](https://community.cesium.com/t/problems-with-tileset-occlusion/39652). The [cesium-native selection docs](https://cesium.com/learn/cesium-native/ref-doc/selection-algorithm-details.html) still list "Occlusion Culling" as "not yet covered".
 - **Cesium for Unity:** I found no occlusion issue or code ([search](https://github.com/CesiumGS/cesium-unity/issues?q=occlusion)). It uses cesium-native, so the interface is available, but I found no evidence that Unity implements the proxies.
 
+#### How it came about (researched 2026-12-18)
+
+Nithin Pranesh ([@nithinp7](https://github.com/nithinp7)) proposed and built it in 2022; Kevin Ring ([@kring](https://github.com/kring)) reviewed and merged it. It shipped in Cesium for Unreal 1.16.0 (2022-08-01), already behind the project flag. Licence: Apache-2.0.
+
+| Date | # | What, and why |
+|---|---|---|
+| 2022-04-11 | [unreal#818](https://github.com/CesiumGS/cesium-unreal/issues/818) | The proposal. Boxes because a query "only require[s] a bounding volume… which we have before the tile is loaded". Occluded tiles cannot be culled: Unreal would stop querying them and nobody would know when they show again. |
+| 2022-07-06 | [native#492](https://github.com/CesiumGS/cesium-native/pull/492) | `TileOcclusionRendererProxy` and its pool. An empty pool means "not occluded", so nothing waits forever. The PR itself says proxies should be handed out breadth-first. |
+| 2022-07-06 | [unreal#848](https://github.com/CesiumGS/cesium-unreal/pull/848) | The Unreal side. Without the refinement delay, 30–60 % of newly refined tiles had no result yet; with it the wait is about 1.3 frames. The way back from occluded went from 10 % of the screen to 1 % (no reason given), against flicker when only a few pixels show. |
+| 2022-08-01 | [unreal#928](https://github.com/CesiumGS/cesium-unreal/pull/928) | A recycled proxy kept the old tile's result: results older than the assignment are now ignored. Frustum-culled proxies count as definitely occluded. |
+| 2022-08-01 | [unreal#933](https://github.com/CesiumGS/cesium-unreal/pull/933) | Off by default: kring was "nervous" about the deep renderer hooks, and a per-tileset default saved into levels could never be turned on later. It was never turned on. |
+| 2022-08-18 | [blog](https://cesium.com/blog/2022/08/18/occlusion-culling-cesium-for-unreal/) | 17 % fewer loads on a flythrough, 31 % at ground level, little from the air. One dataset (Melbourne). |
+| 2024-06-02 | [unreal#1439](https://github.com/CesiumGS/cesium-unreal/pull/1439) | It had silently stopped working since UE 5.1 (about 18 months). Still open: [#956](https://github.com/CesiumGS/cesium-unreal/issues/956) (Sequencer renders wait), [#1288](https://github.com/CesiumGS/cesium-unreal/issues/1288) (flicker far from the origin). |
+
+No port to CesiumJS or Cesium for Unity was found.
+
 ### CesiumJS: horizon culling only
 
 - [`EllipsoidalOccluder`](https://app.unpkg.com/@cesium/engine@26.1.0/files/Source/Core/EllipsoidalOccluder.js) culls tiles hidden behind the Earth's curve. That is analytic horizon culling, not occlusion by geometry.

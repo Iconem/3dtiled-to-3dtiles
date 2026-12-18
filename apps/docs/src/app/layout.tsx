@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import { Inter } from 'next/font/google';
 import Script from 'next/script';
+import Search from '@/components/search';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -16,10 +17,11 @@ export default function Layout({ children }: LayoutProps<'/'>) {
             build. `from` carries the Pages basePath (client fetches aren't basePath-prefixed). */}
         <RootProvider
           search={{
+            // our dialog: the same static index, with pages whose title matches put first
+            SearchDialog: Search as never,
             options: {
-              type: 'static',
               api: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/api/search`,
-            },
+            } as never,
           }}
         >
           {children}

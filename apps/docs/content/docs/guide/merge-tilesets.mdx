@@ -38,8 +38,8 @@ Parts that overlap, as RealityScan's often do, fall several in a cell of such a 
 (fixed 2026-12-18; before that, overlapping parts could be called a grid of 2 columns).
 
 **A folder with a `tileset.json` at its top.** When that file only points at other tilesets, as an index over the parts of
-one export, the merge takes those tilesets and says so. When it holds content of its own, it is merged as one tileset, and
-the merge lists the tilesets below it that are left out. Pass their folders instead to merge them.
+one export, the merge takes those tilesets and says so. When it holds content of its own and other tilesets sit below it,
+the merge stops and lists them: pass the folder's `tileset.json` to merge it as one, or the folders below it.
 
 ### Steps
 
