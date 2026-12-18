@@ -1,9 +1,9 @@
 ---
 title: Occlusion culling, a design
-description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18, nothing built.
+description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18; a first version is built behind a URL flag and measured.
 ---
 
-Research date: 2026-12-18. Research and design only. No code was changed in the repo and nothing was posted anywhere.
+Research date: 2026-12-18. Nothing was posted anywhere. The research and the design came first. A first version was then built the same day, behind a URL flag and off by default: **section 0 says what was built, what changed against the design, and the numbers.**
 
 It follows on from `apps/docs/content/docs/guide/planning/occlusion-loading.mdx`. It corrects that page in two places:
 - Cesium's proxies are **not** assigned breadth-first. Breadth-first was only a wish in the PR.
@@ -46,7 +46,245 @@ Sources were read at these commits:
    4. Use asymmetric hysteresis: a tile is visible on 1 pixel, and occluded after 3 empty reads.
    5. Cap the error of occluded tiles at `errorTarget`.
    6. Start with **measure-only mode**.
-6. **Effort:** about 2–3 days for the measure-only pass, 3–5 days to cap refinement with tuning, and 1–2 days each for points, child renderers and the upstream write-up. The merger additions are 1 day (tight boxes) to about a week (room visibility bake).
+6. **Built the same day (section 0), behind a URL flag and off by default:** `?occlusion=measure` counts what a cap would save and changes nothing; `?occlusion=cap` caps. Meshes and point clouds. Splats are left out.
+7. **Measured in headless Chrome, on a fixed walk, against the same walk without the plugin:**
+   - `measure` asks for the same files and gives the same image.
+   - **A synthetic building of 36 rooms, as a mesh:** `cap` asks for 6 % fewer files, 14 % fewer with `delay`. The image is the same (0.01 % of the pixels differ). 30 % fewer tiles are drawn.
+   - **San Pietro's interior, a real mesh, one open hall:** 0 to 4 % fewer files.
+   - **The same building as a point cloud (ADD):** `cap` with `delay` asks for 13 % fewer files, but 0.7 % of the pixels change: far points seen through the gaps of a near wall stay coarse.
+   - **So the cap is safe on meshes, not yet on point clouds, and saves little on these scenes.** It stays behind the flag until `measure` shows more on a scene with many closed rooms.
+8. **Traps found by measuring, all fixed:**
+   - `renderBufferDirect` does not create a geometry's buffers. A pass that runs before the main render must have three list each geometry first, or new tiles read as hidden for ever.
+   - Points must be drawn in the pass exactly as small as in the real picture: discs as discs, and a parent's points at the smaller size the viewer gives them where children show. And with ADD a tile's points lie on its parents' surface, so points need a depth step first, then the ids.
+9. **Plan for the pass:** v1 is the separate small ID pass (built, WebGL). v2 is an id attachment in the main pass with three's TSL `mrt()`, once 3DTilesRendererJS has its WebGPU and TSL path; then compare both on the same walk (0.4). Box queries for tiles not yet loaded come after that, if `measure` shows the need (0.5).
+10. **Effort (estimated before building):** about 2–3 days for the measure-only pass, 3–5 days to cap refinement with tuning, and 1–2 days each for points, child renderers and the upstream write-up. The merger additions are 1 day (tight boxes) to about a week (room visibility bake).
+
+---
+
+## 0. Built on 2026-12-18: what changed, and the numbers
+
+The sections after this one are the design as first written. Where the code differs, this section says so and wins.
+
+### 0.1 What exists
+
+- `apps/viewer/src/lib/occlusionRefine.ts`: the plugin, the shared ID pass and the verdicts. It imports three only.
+- `apps/viewer/src/lib/occlusionFlag.ts`: the URL flag and a small text overlay. No UI.
+- `apps/viewer/scripts/occlusion-fixture.mjs`: writes a synthetic interior as 3D Tiles (see 0.2).
+- `apps/viewer/scripts/measure-occlusion.mjs`: flies a fixed camera path in headless Chrome and prints the counts for each mode.
+- `apps/viewer/scripts/occlusion-refine.test.mjs`: 14 tests on the verdicts, the cap and the wrapper chain (`node --test`).
+
+**The flag.** Nothing runs without it.
+
+| URL | Effect |
+|---|---|
+| `?occlusion=measure` | The pass and the verdicts run. Nothing is capped. The overlay shows what a cap would save. |
+| `?occlusion=cap` | Hidden tiles stop refining. |
+| `&occ=delay` | With `cap`: a tile waits for its first read before it refines (Cesium's delay-refinement). |
+| `&occ=quiet` | No overlay. |
+| `&occ=scale=0.25,points=0.5,stride=2,k=3,min=1` | Target size for meshes and for points, frames between passes, empty reads before "hidden", pixels for "visible". |
+
+**To measure:**
+
+```sh
+# in apps/viewer: a dev server (or a built copy under `vite preview`)
+pnpm exec vite --port 5199 --strictPort
+# from the repo root: the synthetic interior, four modes, screenshots compared with `off`
+node apps/viewer/scripts/measure-occlusion.mjs --viewer http://localhost:5199 --kind mesh --shots shots --out mesh.json
+node apps/viewer/scripts/measure-occlusion.mjs --viewer http://localhost:5199 --kind points
+# a real tileset: the address goes in the environment and is never printed
+OCCLUSION_TILESET=<url> node apps/viewer/scripts/measure-occlusion.mjs --viewer http://localhost:5199 --type mesh --level 0.06
+```
+
+- `--level 0.06` walks near the floor of the tileset's volume (0 is its bottom, 1 its top). `--path file.json` gives your own waypoints.
+- `--gpu` lets Chrome use the machine's GPU, for real times. The default is software rendering, the same on every machine.
+- `--occ scale=0.25,k=3` passes plugin options. `--trace 20` prints the first reads, tile by tile.
+
+- Each mode starts a fresh Chrome profile, so nothing is cached from the mode before.
+- The walk waits at every step until nothing loads and no read is pending. So the **counts** of `off` and `measure` do not depend on the machine, and those of the cap modes only a little. The **times** do: headless Chrome draws in software.
+- Do not edit any file under `apps/viewer` during a run on a dev server: it reloads the page. A built copy does not.
+
+### 0.2 The numbers
+
+**Set-up.** Headless Chrome, window 1280×720, the 3D view 992×504, so an ID target of 124×63 at 1/8. Software rendering (SwiftShader). Error target 16, the viewer's default, unless said. The viewer is this branch. Every mode walks the same path and stops at every step until nothing loads.
+
+- **Requests, MB:** what the tileset's host served over the whole walk, from Chrome's network events.
+- **Tiles drawn:** the average number of visible tiles at a settled step.
+- **Image:** the share of the 3D view's pixels that differ from `off` at each waypoint (more than 12 of 255 on a channel). Mean and worst waypoint.
+
+#### Synthetic interior, mesh (REPLACE)
+
+4×3 rooms on 3 floors, 24×18×12 m. A door in every interior wall, a stairwell in every slab. An octree of 1397 tiles, 25.4 MB, 4 levels below the root. The walk has 11 waypoints (21 steps): through rooms and doors, and up the stairs.
+
+| Mode | Requests | MB | Against `off` | Tiles drawn | Image: mean, worst |
+|---|---|---|---|---|---|
+| `off` | 862 | 16.6 | | 102 | |
+| `measure` | 862 | 16.6 | 0 % | 102 | 0 %, 0 % |
+| `cap` | 813 | 15.8 | −6 % requests, −5 % MB | 71 | 0.013 %, 0.073 % |
+| `cap` + `delay` | 741 | 14.6 | **−14 % requests, −12 % MB** | 73 | 0.013 %, 0.073 % |
+
+What `measure` reports on this walk:
+
+- At a settled step, 102 tiles are drawn and **64 of them have no pixel** (64 % of the drawn bytes).
+- 33 tiles want to refine. 12 of them are hidden, in 7 subtrees.
+- Over the walk, **229 of 861 model loads (27 %, 3.8 of 15.5 MB) happened below a tile that was hidden at the time.** That is the ceiling for a cap.
+- `cap` avoids 49 of them, `cap` + `delay` 121.
+- No tile opened again after closing (0 re-opens, 0 locked) in either cap mode.
+
+Cost:
+
+- The pass: 0.8 to 1.5 ms of CPU for about 100 tiles, in software and on a GPU alike. The decode: 0.1 ms.
+- The read does not block. In software rendering it comes back after 100 to 165 ms. **On a laptop GPU (Chrome with `--gpu`, ANGLE on Direct3D 11) it comes back after 13 to 36 ms**, one or two frames.
+- On the GPU, with the final code: 862 requests for `off` and for `measure`, 806 for `cap` (−6 %), 734 for `cap` + `delay` (−15 %). The image differs by 0.011 % and 0.013 % on average, 0.073 % at worst. So the cap modes depend a little on timing (813 and 741 in software), and the table above holds.
+- `measure`'s count of avoidable loads also depends on timing: 229 in software, 257 and 297 in two GPU runs.
+- The walk needs more frames, because the plugin keeps the demand loop awake until its verdicts stand: 292 frames for `off`, 419 for `measure`, 478 for `cap`, 497 for `cap` + `delay`.
+
+**Reading it.**
+
+- **The cap is safe here.** The image is the same to within 0.07 % of the pixels.
+- **It saves little here: 6 %, or 14 % with `delay`.** `measure` sees 64 of the 102 drawn tiles without a pixel, but a hidden tile is still loaded and drawn at its own level. Only what is **below** it is saved. In so shallow a tree most hidden tiles are already at the last level.
+- **Fewer tiles are drawn: 102 → 71.** That is 30 % fewer draw calls at rest.
+- **`delay` matters.** Without it the traversal asks for a tile's children before the tile has been drawn and read.
+- The go criterion of §4.9 was "25 % of bytes below hidden tiles". This walk gives 27 % of loads and 25 % of bytes: on the line.
+
+**One bug explains the earlier, worse numbers.** In the first runs `cap` changed 1.6 % of the pixels on average and 7 % at worst, tiles re-opened 66 times, and `measure` counted 432 avoidable loads. All of it came from tiles the pass had drawn before three had made their buffers (0.3, second row). They read as hidden for ever.
+
+#### Synthetic interior, point cloud (ADD)
+
+The same building as points: 1401 tiles, 27.6 MB. The same 11 waypoints, one step each. Error target 2, the viewer's value for point clouds. The ID target is 496×254 (1/2, because points are drawn). The viewer draws the points as discs, and draws a parent tile's points smaller where finer children show (`addRefinePointSize.ts`).
+
+`off` was run once, under load, and one of its steps hit the time limit; `measure` asks for the same files, so it is the base here. The image is compared with the pictures of `off`.
+
+| Mode | Requests | MB | Against `measure` | Tiles drawn | Image against `off`: mean, worst |
+|---|---|---|---|---|---|
+| `off` | 1388 | 27.8 | | | |
+| `measure` | 1342 | 27.0 | | 470 | 0.07 %, 0.55 % |
+| `cap` | 1334 | 26.8 | −1 % | 303 | **0.72 %, 1.80 %** |
+| `cap` + `delay` | 1165 | 23.9 | **−13 % requests, −12 % MB** | 303 | **0.67 %, 1.72 %** |
+
+- All three plugin runs end with every step settled. `off` and `measure` both end with 1341 models in the cache.
+- `measure`: at a settled step 470 tiles are drawn and nothing shows of 264 of them (50 % of the drawn bytes). 98 tiles want to refine, 38 are hidden. **795 of 1341 loads (59 %) happened below a hidden tile.**
+- **The saving is about the same as for the mesh: 13 % with `delay`.** A third fewer tiles are drawn (470 → 303).
+- **The image changes: 0.7 % of the pixels on average.** A wall of points has small gaps between its discs. In the real picture the rooms behind show through them. In the half-size target a gap thinner than one target pixel is closed, so some of those rooms read as hidden and stay coarse. What changes on screen is the sprinkle of far points seen through a near wall.
+- `measure` itself differs from `off` by 0.07 %: points at the same depth are not drawn in the same order twice.
+- The pass costs more with points: 3 to 5 ms of CPU for 300 to 470 tiles (two steps), and the read comes back after 0.9 to 1.4 s in software rendering. Not measured on a GPU.
+
+**Three faults were found on this scene, one run after the other. Each made the pass hide more than the real picture does:**
+
+| The pass… | `cap` + `delay`: requests | Image: mean, worst |
+|---|---|---|
+| drew squares at each tile's full size, in one step | 898 (−33 %) | 2.7 %, 6.4 % |
+| + two steps: a depth step first, so a tile's points do not lose to its parents' points on the same surface (0.3) | 928 (−31 %) | 2.6 %, 5.9 % |
+| + discs, as the viewer draws them | 1074 (−20 %) | 1.1 %, 2.6 % |
+| + the smaller size the viewer gives a parent's points where children show | **1165 (−13 %)** | **0.67 %, 1.72 %** |
+
+- So more than half of the first "saving" was wrong: it came from far rooms the pass could not see and the eye can.
+- A full-size target (`&occ=points=1`), tried at the third line, did not help by itself: 1045 requests, 1.3 % of the pixels. The sizes mattered more than the resolution.
+- **The rule: the pass must never draw a point larger than the real draw does.** Every shortcut on point size or shape shows up as a wrong "hidden".
+
+**For point clouds the cap is not yet safe by default:** 0.7 % of the pixels still change. It trades far detail seen through gaps for loads. A dense scan has fewer gaps than this synthetic cloud. Measure on a real interior scan before judging.
+
+#### San Pietro, the basilica's interior (a real photogrammetry mesh, REPLACE)
+
+A private Iconem scene, named here only. Its address was passed in the environment and is in no file. The walk is the script's default one, near the floor (`--level 0.06`): a straight line of 7 stops under the dome and around the baldacchino, then 3 turns on the spot.
+
+| Tileset | Mode | Requests | MB | Against `off` | Image: mean, worst |
+|---|---|---|---|---|---|
+| Light version, error target 16 | `off` | 265 | 71.0 | | |
+| | `measure` | 265 | 71.0 | 0 % | 0.003 %, 0.023 % |
+| | `cap` | 265 | 71.0 | 0 % | 0.002 %, 0.008 % |
+| | `cap` + `delay` | 265 | 71.0 | 0 % | 0.006 %, 0.030 % |
+| Full version, error target 8 | `off` | 516 | 124.9 | | |
+| | `measure` | 516 | 124.9 | 0 % | 0.002 %, 0.018 % |
+| | `cap` | 514 | 124.3 | −0.4 % | 0.005 %, 0.017 % |
+| | `cap` + `delay` | 495 | 121.6 | **−4 % requests, −3 % MB** | 0.080 %, 0.775 % |
+
+- `measure` differs from `off` by 0.002 to 0.003 % of the pixels. That is the noise of the method on this scene: `measure` draws the same tiles.
+- **Light version:** 22 tiles drawn at rest, 3 without a pixel. Nothing to cap.
+- **Full version:** 47 tiles drawn at rest, 11 without a pixel (24 % of the drawn bytes). 36 tiles want to refine, 3 are hidden. `measure` counts **26 of 429 loads (6 %) below a hidden tile**.
+- The worst image is 0.775 % of the pixels, at one waypoint with `delay`. The two pictures look the same to the eye; most likely a tile is one level coarser. That is the risk of a 1/8 target: a tile that shows through a gap thinner than one target pixel reads as hidden. `&occ=scale=0.25` is the knob. Not tried on this scene.
+- Tiles re-opened 3 and 4 times in the two cap modes. None was locked.
+- The full version at error target 4 did not settle within the step limit (downloads are the bottleneck), so it was not used.
+
+**Why so little.** The basilica is one very large open hall. From the floor, almost every tile shows at least a pixel between the piers. Occlusion at the size of a tile needs many closed rooms.
+
+**What the numbers say for now.**
+
+- **`measure` is the tool.** It changes nothing (same requests, same image) and tells, per scene, how much a cap could save. Run it on a scene before turning `cap` on.
+- **On meshes the cap is safe on what was tried:** the image stays the same to within 0.1 % of the pixels on average, and no tile cycles.
+- **On point clouds it is not yet:** 0.7 % of the pixels change on the synthetic cloud, for 13 % fewer requests.
+- **The saving is small on meshes:** 6 to 14 % of the requests in a 36-room synthetic building, 0 to 4 % in the real basilica. Cesium's 17 to 31 % at street level is not reached here.
+- **Where it should pay more, and is not measured yet:** deep trees with many closed rooms. A palace with its rooms as separate parts (our merged sets), a city seen from the street.
+- **So: keep it behind the flag.** Next, run `measure` on one merged palace set and one street-level photomesh. Build the rest (crop box, box queries, the upstream hook) only if `measure` shows more than about 25 % of the loads below hidden tiles there.
+
+### 0.3 What changed from the design
+
+| Design (sections 4.x) | Built | Why |
+|---|---|---|
+| Layers plus `scene.overrideMaterial`, ids set in `material.onBeforeRender` | A private scene with one "driver" mesh. Its `onBeforeRender` draws each tile object with `renderer.renderBufferDirect` and the ID material. | No layer bookkeeping on tile objects. The order is ours: nearest tile first, so the depth test rejects most hidden pixels. Uniforms, `side` and `depthWrite` change per draw and three applies them (checked by running it). |
+| (not foreseen) | **Each geometry is first listed in the pass's own `render()`**, on a stand-in mesh whose material is not visible. | `renderBufferDirect` binds a geometry's buffers but does not create them. A tile shown this very frame has not been through the main render yet. Drawn so, it leaves no pixel, and three keeps the empty vertex set-up for good. The tile then read as hidden for ever. This was the cause of the first broken `cap` + `delay` run. |
+| (not foreseen) | **With points the pass has two steps.** First the depth alone, each point standing back by its own size. Then the ids, tested against that depth and not written to it, coarse tiles first. | With ADD, a tile's points lie on the same surface as its parents' points. In one step the parents win the depth test. The tile reads as hidden and stops refining where it shows. See the point-cloud numbers in 0.2. Meshes alone keep the single step. |
+| Pass after the main render, from a `useFrame` | Pass from the tiles' `update-after` event, **before** the main render | The plugin needs no R3F hook, so it also works in nested renderers and outside R3F. The verdict is one frame earlier. |
+| Ids kept per object in a `WeakMap` | The id is the index in this pass's draw list | Each read is decoded with the list of the pass that wrote it. A stale result cannot be misread. |
+| One `scale` (1/8) | `scale` (1/8) for meshes, `pointsScale` (1/2) when any points are drawn | A GL point covers at least one pixel of the target. At 1/8 a sparse cloud becomes a solid wall and hides what really shows. |
+| Point size copied from the material | The real size, scaled to the target: `PointsMaterial` and the renderer's `PointCloudMaterial` formulas, with min and max. Points sized per point from the octree are drawn at their **minimum** size. **Discs are drawn as discs** (the renderer's point material is round unless told `square`). **A parent's points take the least of the sizes the viewer gives them** inside its visible children's boxes (`addRefinePointSize.ts`). | A point drawn too large hides too much. Too small only culls less. Squares and full-size parents closed the gaps between points (0.2). |
+| Clipping planes in the ID material | Not done | The crop box is not replicated in the pass. A cropped-away wall still hides. To do before `cap` is used with the crop box. |
+| Re-open guard: a closed tile always stays closed until the camera moves | A tile may open again at once. Only a tile that **closes twice from the same place** stays closed, until the camera moves `reopenMove × radius` or turns `reopenTurnDeg`. | The unconditional guard kept tiles closed that were closed by a wrong first verdict. The rule now needs evidence of a cycle. |
+| Collapse from the bottom | Same, and each level must be **read hidden on its own pixels** before the level above closes | Without it a whole subtree closed in one frame on a verdict made for its leaves only. |
+| `delayRefinement: true` | Default `false`; `&occ=delay` turns it on. A waiting tile refines anyway after 120 frames. | Measured both, see 0.2. |
+| Never capped: splats | Also never capped: a tile without content of its own, a failed tile, a **leaf**, a tile with nothing the pass can draw, and an ADD child no finer than its parent | Each would leave a hole or a tile that vanishes. The camera inside a leaf gives it an infinite error; it has nothing to refine into. |
+| Wrapper keeps "the previous value" | A chain of links that re-installs itself on top at every `update-before`, and unwinds through its own dead links on dispose | The cap must be the last word. It works with `MapProjectionPlugin` in both install orders and both dispose orders (tested). |
+| One plugin per renderer, pass shared | Done: one pass per `WebGLRenderer`, the first member draws for all | Not yet run on real Potree or COPC leaves. |
+| Several cameras: one pass each | One camera only. With several the plugin is inactive. | v1. |
+| Heat-map overlay | A text overlay only | v1. |
+
+### 0.4 Where the ID pass could live: its own pass, an MRT attachment, a post-processing hook
+
+**How the pass reads ids today.** It draws straight into the small target. The target is `RGBA8`, nearest filter, no MSAA, no mipmaps. Nothing is ever downsampled or filtered, so two ids are never mixed.
+
+**If an id buffer is ever downsampled, it must be nearest-neighbour, or "any-of" per block** (keep every id of the block, or the max). Never a filtered (linear, box, mipmap) downsample: the average of two ids is a third tile's id. A full-size id attachment would need exactly this step before the read. MSAA has the same problem: an id attachment must not be resolved by averaging.
+
+**(a) An MRT attachment in the main pass.** WebGL2 can write several targets in one draw. Each material would write the tile id to a second attachment.
+
+- What it saves: the second draw of the visible tiles. Ids match the main pass exactly: same depth, same point sizes, same clipping, same alpha test, same splats if their shader writes an id.
+- What it costs on WebGL:
+  - **Every material must be patched** to write the id: mesh, point, splat, and any plugin's own shader. That is `onBeforeCompile` on each, or a fork of each shader. This is what gkjohnson wanted to avoid in #790.
+  - The main render must go to a render target with two attachments, not to the canvas. Our canvas is the default framebuffer with MSAA. An integer or id attachment cannot be resolved.
+  - The id buffer is full size: 64 times more pixels to read at 1080p than at 1/8. It needs a nearest or any-of downsample pass before the read, which is one more pass again.
+  - Blended materials must not write ids, or must write them without blending (per-attachment blend state needs `OES_draw_buffers_indexed`).
+- **With three's WebGPU renderer and TSL it fits well:** `mrt({ output, tileId })` on the scene pass adds the attachment in one place for all node materials. The id comes from a per-object uniform node. No material is patched one by one.
+
+**A post-processing hook.** The ID pass could also hang off a post-processing chain: a pass of the effect composer (or a TSL `pass()` node) that renders ids. We do not use it. The plugin should not depend on the app having a composer.
+
+**Plan.**
+- **v1 (built): a separate small ID pass.** It works today on WebGL, touches no material, and costs one extra draw of the visible tiles every other frame while something changes.
+- **v2: an MRT id attachment in the main pass**, on three's WebGPU/TSL `mrt()` node. It can wait for Garrett's TSL/WebGPU work in 3DTilesRendererJS. Then compare both on the same camera path with `measure-occlusion.mjs`: loads, image difference, frame time.
+
+### 0.5 Box queries for children not yet loaded (the Cesium way)
+
+The ID pass is **exact on what is loaded**: it draws the real geometry, so a doorway is a doorway. But it cannot judge a tile before its model has loaded and been drawn. Without `delay`, a tile's children are requested before the tile itself has a verdict (wasted loads). With `delay`, every level waits for a read, also where nothing is hidden (slower to the final detail). Cesium's box queries **test without content**: one cheap box draw per tile against the depth already there, so a child has its verdict in its first frames, before its model arrives. That removes both the wasted loads and the wait. The price: a box is larger than its content, so a tile counts as visible when only an empty corner of its box shows; one draw per candidate; and results that come back a few frames late. The two fit together. Keep the ID pass for loaded tiles. For tiles **without a verdict yet**, draw their boxes into the same small target, after the tiles, depth test on and depth write off, each box with its own id: a box with no pixel is hidden. That reuses the pass, the read and the verdicts, and needs no occlusion-query objects. Note what neither does: a hidden child of a visible parent is still loaded at its own level, because an occluded tile is drawn, not removed. Only its descendants are saved. To skip such a child entirely the verdict would have to mask it, and a wrong verdict then leaves a hole. A box verdict is the safer base for that, since the box contains the content.
+
+### 0.6 Splats
+
+Splat tiles neither hide anything nor are capped in v1. The splat plugin (Gaussian Splat Lite, through `3d-tiles-rendererjs-3dgs-plugin`) keeps one scene-level renderer that draws the splats of all tiles in one sorted draw; each tile's `GaussianSplatTileMesh` holds data and draws nothing itself. The pass skips these objects, and a tile with nothing else to draw is never capped. To include splats, the splat renderer would need:
+1. a per-splat tile id (an attribute or a texture lookup) and an id output in its shader;
+2. a rule for "opaque enough": a splat writes its id and depth only above an alpha threshold, since blended splats have no single depth;
+3. either a second draw of the sorted splats into the ID target, or the MRT attachment of 0.4.
+
+### 0.7 Not tested
+
+- **A real GPU, beyond one run.** The mesh fixture ran once on a laptop GPU (0.2). The other times are from software rendering. Frame time with and without the pass was not measured.
+- **A moving camera.** The walk stops at every step. Flicker while flying is not measured; only settled views are compared.
+- **Potree and COPC leaves** (`NativeLeavesPlugin`): the plugin is registered on the child renderers and they share the pass. Never run on such a scene.
+- **The flat map** (`MapProjectionPlugin`) together with the plugin: the wrapper chain is unit-tested, not run in the viewer.
+- **The crop box:** clipping planes are not in the pass.
+- **A splat scene:** "never capped" is unit-tested, not run on a real splat tileset.
+- **Instanced, batched and skinned meshes:** the code paths exist, none was run.
+- **Transparent and alpha-tested tiles** as non-occluders: the default rule is in the code; both test scenes are opaque.
+- **Several cameras:** the plugin goes inactive; unit-tested only.
+- **Cache eviction under a cap** (a capped tile whose own model was evicted): not provoked. The images match on the walks.
+- **The overlay**, seen by a person in a normal browser: only headless runs so far.
+- **A real point cloud**, and point clouds on a GPU: only the synthetic cloud ran, in software rendering.
+- **A scene with many closed rooms and a deep tree**, which is where a cap should pay.
 
 ---
 
@@ -266,6 +504,8 @@ It is used in three places:
 ---
 
 ## 4. Design: `OcclusionRefinePlugin` for apps/viewer
+
+This is the design as written before the code. **Section 0.3 lists where the code differs.**
 
 ### 4.1 The context in our viewer (checked)
 
@@ -534,10 +774,10 @@ Suggested additions:
 - **Unreal's "Support Hardware Occlusion Queries" setting.** No Cesium code reads it. The idea that turning Unreal's occlusion queries off leaves every tile "unavailable", so tiles never refine with delay-refinement on, is my inference.
 - **The frame delay of Cesium for Unreal's results.** The "2 to 3 frames" comes from the blog post; I did not measure it.
 - **Whether the colour-truncation mismatch in threedtiles is real** (§2.2, `<<` truncation versus UNORM rounding). Their demo appears to work, so one of my assumptions may be wrong. I did not run it.
-- **Per-object state changes inside `material.onBeforeRender`** (uniforms, `depthWrite`, `side`, `clippingPlanes`) are applied for that draw in three 0.187. I read that the callback runs before `renderBufferDirect`, but I did not run it. Test it first.
-- **How `3d-tiles-rendererjs-3dgs-plugin` draws splats** (one mesh or per tile). I did not read it.
+- ~~Per-object state changes inside `material.onBeforeRender`.~~ **Settled by building it another way** (section 0.3): the pass calls `renderBufferDirect` itself, and uniforms, `side` and `depthWrite` set before each call do apply to that draw in three 0.187. Clipping planes were not tried.
+- ~~How `3d-tiles-rendererjs-3dgs-plugin` draws splats.~~ **Read:** one renderer for the scene draws all tiles' splats in one sorted draw (section 0.6).
 - **Whether `loadAncestors` / `recursivelyMarkPreviouslyUsed` really avoids holes when a parent is capped** while its own content was evicted. I read the code path but did not test it.
-- **Whether any viewer feature registers a second camera** with the content TilesRenderer.
-- **All cost numbers** in §4.3 and §7 are estimates, not measurements.
+- **Whether any viewer feature registers a second camera** with the content TilesRenderer. None did in the measured runs (the plugin reports itself inactive with several, and it stayed active).
+- **The cost numbers** in §4.3 and §7 are estimates. Section 0.2 has the measured ones, in software rendering only.
 - **Matterport's numbers, and the rest of the X thread,** as on the earlier page. Nothing new was found.
 - **three.js line links** point at tag `r187`. I checked the lines in the local `node_modules/three` 0.187.0, not on GitHub.

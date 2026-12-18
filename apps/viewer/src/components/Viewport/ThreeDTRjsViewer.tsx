@@ -84,6 +84,8 @@ import { datasetGroundSamples, offsetFromSamples, type GroundSample } from '@/li
 import { applyHeightColors, fitHeightRange, restoreHeightColors, type HeightRange } from '@/lib/pointColors';
 import { applyColorBy, createColorByState, fitColorByRange, isColorBy, type ColorByState } from '@/lib/pointColorBy';
 import { NativeLeavesPlugin, withNativeLeaves } from '@/lib/nativeLeaves';
+import { OcclusionRefinePlugin } from '@/lib/occlusionRefine';
+import { OCCLUSION, showOcclusionStats, hideOcclusionStats } from '@/lib/occlusionFlag';
 import { AddRefinePointSizePlugin } from '@/lib/addRefinePointSize';
 // Vendored from 3DTilesRendererJS master (unreleased), with local patches (size cap, child boxes).
 import { useUrlState } from '@/state/urlState';
@@ -1477,8 +1479,9 @@ function useTilesContent({ loadArgs, tilesRef, pickScene, flat = false }: {
       new AddRefinePointSizePlugin(),
     ],
     effectOptions: () => ({ ...effectsArgs }),
-    // every child renderer (native and /stream) drops the downloads the camera left behind
-    extraPlugins: () => [new StaleLoadAbortPlugin()],
+    // every child renderer (native and /stream) drops the downloads the camera left behind; with ?occlusion= it joins
+    // the parent's ID pass (lib/occlusionRefine.ts: one pass for a WebGLRenderer)
+    extraPlugins: () => [new StaleLoadAbortPlugin(), ...(OCCLUSION ? [new OcclusionRefinePlugin({ renderer: gl, mode: OCCLUSION.mode, ...OCCLUSION.options })] : [])],
     // on the flat map each child projects its own tiles (lib/mapProjection.ts)
     project: flat ? (frame: THREE.Matrix4, leaf: any) => (leaf.engineData.map ? new MapProjectionPlugin({ frame, lonNear: leaf.engineData.map.lon }) : null) : null,
     // a child's model is treated like one of the parent's own: pickable, styled, sized
@@ -1612,6 +1615,10 @@ function ContentPlugins({ url, tilesRef, isGoogleData, isSplat, gltfArgs, effect
   url: string; tilesRef: React.MutableRefObject<TilesRendererImpl | null>; flat?: boolean;
 } & ReturnType<typeof useTilesContent>['plugins']) {
   const debugMode = useViewerStore((s) => s.debugMode);
+  const gl = useThree((s) => s.gl);
+  // ?occlusion=measure|cap (lib/occlusionFlag.ts): no control in the side panel yet
+  const occlusionArgs = useMemo(() => (OCCLUSION ? { renderer: gl, mode: OCCLUSION.mode, onStats: showOcclusionStats, ...OCCLUSION.options } : null), [gl]);
+  useEffect(() => hideOcclusionStats, []);
   return (
     <>
       {flat && <TilesPlugin plugin={MapProjectionPlugin as any} />}
@@ -1638,6 +1645,8 @@ function ContentPlugins({ url, tilesRef, isGoogleData, isSplat, gltfArgs, effect
       <TilesPlugin plugin={StaleLoadAbortPlugin as any} />
       <TilesPlugin plugin={NativeLeavesPlugin as any} args={nativeArgs as any} />
       <TilesPlugin plugin={GaussianSplatPlugin as any} />
+      {/* last: the nested renderers of the native leaves update before its pass, and its cap is the last word on a tile's error */}
+      {occlusionArgs && <TilesPlugin plugin={OcclusionRefinePlugin as any} args={occlusionArgs as any} />}
       {debugMode === 'tiles' && <TilesPlugin plugin={DebugTilesPlugin as any} displayBoxBounds colorMode={7} />}
       {(debugMode === 'cells' || debugMode === 'cells-only') && <MosaicOutlines url={url} tilesRef={tilesRef} cellsOnly={debugMode === 'cells-only'} flat={flat} />}
     </>
