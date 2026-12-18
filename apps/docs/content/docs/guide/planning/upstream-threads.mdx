@@ -85,7 +85,7 @@ and fix two input cases on the way (below).
   that is your quadtree. On stacked data, such as the rooms of a building, it becomes an octree.
 - An axis is only cut when it is more than half as long as the longest one. This keeps groups compact without asking "quadtree or octree?".
 - Child volumes may overlap, as you said. No regular grid is needed.
-- It only adds culling. From far away, every input's root still loads. Fixing that needs geometry processing, so I'd leave it out.
+- It only adds culling and gating: a group has no content of its own, and an input appears once its own root is due (its error is at least its radius). Nothing coarse stands in for a group from far away; that needs geometry processing, so I'd leave it out.
 - **The geometric error needs a choice.** With an input's own error, a small input can be skipped until the camera is very close. I use at least the
   input's radius: "the error of not showing it at all".
 
