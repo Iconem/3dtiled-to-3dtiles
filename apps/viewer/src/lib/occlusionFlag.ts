@@ -5,7 +5,8 @@
  *   ?occlusion=cap            occluded tiles stop refining
  *   &occ=delay,scale=0.25     its options, for trials: delay (wait for a first read before refining), scale, points
  *                             (the target's size with points), stride, k (reads before a tile is occluded), min (pixels),
- *                             quiet (no panel)
+ *                             boxes (also test the boxes of the children not drawn yet, and count; nothing more is
+ *                             capped), quiet (no panel)
  *
  * Read once, when the page loads.
  */
@@ -23,6 +24,7 @@ function read(): Flag | null {
     const [key, value] = part.split('='), n = Number(value);
     if (key === 'delay') options.delayRefinement = value !== '0';
     else if (key === 'quiet') quiet = value !== '0';
+    else if (key === 'boxes') options.boxes = value !== '0';
     else if (!Number.isFinite(n) || n <= 0) continue;
     else if (key === 'scale') options.scale = Math.min(1, n);
     else if (key === 'points') options.pointsScale = Math.min(1, n);
@@ -50,8 +52,8 @@ export function showOcclusionStats(s: OcclusionStats) {
   }
   const { frame: f, read: r, total: t } = s;
   panel.textContent = [
-    `occlusion: ${s.mode}${s.active ? '' : ' (off: one camera only)'}   pass ${r.pass}  ${r.width}×${r.height}`,
-    `drawn ${r.drawn} tiles, ${r.zeroPixel} without a pixel (${mb(r.zeroPixelBytes)} of ${mb(r.drawnBytes)})`,
+    `occlusion: ${s.mode}${s.active ? '' : ' (off: one camera only)'}   pass ${r.pass}  ${r.width ? `${r.width}×${r.height}` : 'no tile to draw yet'}`,
+    r.width ? `drawn ${r.drawn} tiles, ${r.zeroPixel} without a pixel (${mb(r.zeroPixelBytes)} of ${mb(r.drawnBytes)})` : 'waiting for a tile with a mesh or points in view',
     `want to refine ${f.wantRefine}: hidden ${f.hidden} in ${f.hiddenTops} subtrees${s.mode === 'cap' ? `, capped ${f.capped}` : ''}${f.waiting ? `, waiting ${f.waiting}` : ''}${f.locked ? `, locked ${f.locked}` : ''}`,
     `below hidden: ${r.hiddenLoaded} loaded tiles, ${mb(r.hiddenLoadedBytes)}`,
     `loads ${t.loads} (${mb(t.loadBytes)}), avoidable ${t.avoidableLoads} (${mb(t.avoidableBytes)})`,

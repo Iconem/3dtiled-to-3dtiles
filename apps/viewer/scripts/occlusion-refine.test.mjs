@@ -6,7 +6,7 @@
 // Node 22.18 or later: it reads the TypeScript sources as they are.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OcclusionJudge, OcclusionRefinePlugin, UNKNOWN, VISIBLE, OCCLUDED, KEEP, HIDDEN, WAITING, LOCKED } from '../src/lib/occlusionRefine.ts';
+import { OcclusionIdPass, OcclusionJudge, OcclusionRefinePlugin, UNKNOWN, VISIBLE, OCCLUDED, KEEP, HIDDEN, WAITING, LOCKED } from '../src/lib/occlusionRefine.ts';
 import { MapProjectionPlugin } from '../src/lib/mapProjection.ts';
 
 // ── a renderer and tiles with just what the plugin reads ──────────────────────────────────────────────────────────
@@ -262,3 +262,166 @@ for (const order of [['map', 'occlusion'], ['occlusion', 'map']]) {
     });
   }
 }
+
+// ── points: the box has a say, and the pass draws a refining tile's points smaller ────────────────────────────────
+test('the judge asks before a tile is occluded: yes, no (visible), or not known yet (the verdict waits)', () => {
+  const j = new OcclusionJudge(1, 1), a = tile(), b = tile(), c = tile();
+  const answers = new Map([[a, true], [b, false], [c, undefined]]);
+  const r = j.judge(1, [a, b, c], [0, 0, 0], (t) => answers.get(t));
+  assert.deepEqual([j.stateOf(a), j.stateOf(b), j.stateOf(c)], [OCCLUDED, VISIBLE, UNKNOWN]);
+  assert.equal(r.pending, 1);
+  // an occluded tile whose box shows again is visible at once
+  answers.set(a, false);
+  j.judge(2, [a], [0], (t) => answers.get(t));
+  assert.equal(j.stateOf(a), VISIBLE);
+});
+
+const pointsScene = { traverse: (fn) => fn({ isPoints: true }) }, meshScene = { traverse: (fn) => fn({ isMesh: true }) };
+
+test('a tile of points is occluded only when its box is hidden too; a mesh, or a leaf of points, needs no box', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', occludedAfter: 1 });
+  p.init(tiles);
+  const cloud = tile(), leaf = tile(cloud), mesh = tile();
+  tile(mesh);
+  for (const [t, scene] of [[cloud, pointsScene], [leaf, pointsScene], [mesh, meshScene]]) tiles.dispatchEvent({ type: 'load-model', tile: t, scene });
+  assert.equal(p.needsBox(cloud), true);
+  assert.equal(p.needsBox(leaf), false);
+  assert.equal(p.needsBox(mesh), false);
+  // no answer about the box yet: the verdict waits, and the pass is asked to go on
+  assert.equal(read(p, [cloud, leaf, mesh], [0, 0, 0]), 1);
+  assert.equal(p.judge.stateOf(cloud), UNKNOWN);
+  assert.equal(p.judge.stateOf(mesh), OCCLUDED);
+  assert.equal(p.judge.stateOf(leaf), OCCLUDED);
+  // the pass now asks about its box (and about no other)
+  const wanted = [];
+  p.boxCandidates([], wanted);
+  assert.deepEqual(wanted, [cloud]);
+  // the box shows: visible, and counted
+  p.onBox(cloud, passes + 1, true);
+  assert.equal(read(p, [cloud], [0]), 0);
+  assert.equal(p.judge.stateOf(cloud), VISIBLE);
+  assert.equal(p.stats.total.boxKept, 1);
+  // and stays so, read after read, with nothing left to wait for (the pass can rest)
+  p.onBox(cloud, passes + 1, true);
+  assert.equal(read(p, [cloud], [0]), 0);
+  assert.equal(p.judge.stateOf(cloud), VISIBLE);
+  // the box is hidden: occluded; the answer of the pass before still counts, an old one does not
+  p.onBox(cloud, passes + 1, false);
+  read(p, [cloud], [0]);
+  assert.equal(p.judge.stateOf(cloud), OCCLUDED);
+  read(p, [cloud], [0]); read(p, [cloud], [0]);
+  assert.equal(p.judge.stateOf(cloud), OCCLUDED);
+  assert.equal(read(p, [cloud], [0]), 1);
+  assert.deepEqual([p.stats.total.boxQueries, p.stats.total.boxHidden], [3, 1]);
+  p.dispose();
+});
+
+test('a parent of points that its children replace is asked about too', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', occludedAfter: 1 });
+  p.init(tiles);
+  const parent = tile(), child = tile(parent);
+  tile(child);
+  for (const t of [parent, child]) tiles.dispatchEvent({ type: 'load-model', tile: t, scene: pointsScene });
+  read(p, [child], [0]);
+  const wanted = [];
+  p.boxCandidates([], wanted);
+  assert.deepEqual(new Set(wanted), new Set([parent, child]));
+  p.dispose();
+});
+
+test('the pass draws the points of a tile that still refines smaller, also once the cap has lowered its error', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', occludedAfter: 1 });
+  p.init(tiles);
+  const coarse = tile(null, { raw: 64 }), leaf = tile(coarse, { raw: 64 }), fine = tile(null, { raw: 8 });
+  tile(fine);
+  tiles.frame((e) => { for (const t of [coarse, leaf, fine]) t.traversal = { ...t.traversal, error: e(t) }; });
+  assert.equal(p.pointShrink(coarse), 0.25);
+  assert.equal(p.pointShrink(leaf), 1);
+  assert.equal(p.pointShrink(fine), 1);
+  read(p, [coarse], [0]);
+  tiles.frame((e) => { coarse.traversal.error = e(coarse); });
+  assert.equal(coarse.traversal.error, 16);
+  assert.equal(p.pointShrink(coarse), 0.25);
+  p.dispose();
+});
+
+test('boxes: a model that arrives with its box hidden is counted, and one that arrives before any answer', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'measure', occludedAfter: 1, boxes: true });
+  tiles.visibleTiles = new Set();
+  p.init(tiles);
+  const parent = tile(null, { raw: 64 }), behind = tile(parent), front = tile(parent), early = tile(parent);
+  parent.traversal = { error: 64 };
+  tiles.visibleTiles.add(parent);
+  const wanted = [];
+  p.boxCandidates([{ plugin: p, tile: parent }], wanted);
+  assert.deepEqual(wanted, [behind, front, early]);
+  p.onBox(behind, 1, false);
+  p.onBox(front, 1, true);
+  for (const t of [behind, front, early]) tiles.dispatchEvent({ type: 'load-model', tile: t, scene: meshScene });
+  const t = p.stats.total;
+  assert.deepEqual([t.boxHiddenLoads, t.boxOnlyLoads, t.boxUnreadLoads], [1, 1, 1]);
+  // drawn children are not asked about again
+  tiles.visibleTiles.add(behind);
+  wanted.length = 0;
+  p.boxCandidates([{ plugin: p, tile: parent }], wanted);
+  assert.deepEqual(wanted, [front, early]);
+  p.dispose();
+});
+
+test('delay: a tile read visible, then left with nothing drawn (its children are out of the view), does not wait again from the same view', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', occludedAfter: 1, delayRefinement: true });
+  p.init(tiles);
+  const edge = tile(), out = tile(edge);
+  let error;
+  // never read: it waits, at the target
+  tiles.frame((e) => { error = e(edge); });
+  assert.equal(error, 16);
+  assert.equal(p.stats.frame.waiting, 1);
+  // drawn and read visible: it refines; its child is visited and found out of the view, so nothing is drawn
+  read(p, [edge], [5]);
+  tiles.frame((e) => { error = e(edge); e(out, false); });
+  assert.equal(error, 100);
+  // the next read has nothing of it: its verdict lapses. It must not wait again (and be drawn, and refine, for ever)
+  read(p, [], []);
+  assert.equal(p.judge.stateOf(edge), UNKNOWN);
+  for (let i = 0; i < 3; i++) {
+    tiles.frame((e) => { error = e(edge); e(out, false); });
+    assert.equal(error, 100);
+    assert.equal(p.stats.frame.waiting, 0);
+    read(p, [], []);
+  }
+  // from another place it waits for a read again
+  tiles.moveCamera(5);
+  tiles.frame((e) => { error = e(edge); });
+  assert.equal(error, 16);
+  assert.equal(p.stats.frame.waiting, 1);
+  p.dispose();
+});
+
+// ── the pass ──────────────────────────────────────────────────────────────────────────────────────────────────────
+test('the first member drives the pass; when it stops updating, another takes over, and gives it back', () => {
+  const pass = new OcclusionIdPass({ getContext: () => ({ deleteQuery() {} }) });
+  const make = () => {
+    const tiles = new FakeTiles();
+    tiles.camera.projectionMatrix = { elements: new Array(16).fill(0) };
+    tiles.group = { visible: true, parent: null };
+    tiles.visibleTiles = new Set();
+    const p = plugin({ pass });
+    p.init(tiles);
+    return { tiles, p };
+  };
+  const a = make(), b = make();
+  const step = (x) => x.tiles.frame(() => {});
+  step(a); step(b); step(a); step(b);
+  assert.equal(pass.frame, 2);                       // only the first counts
+  for (let i = 0; i < 20; i++) step(b);
+  assert.ok(pass.frame > 2, 'the second member took over');
+  const before = pass.frame;
+  step(a);
+  assert.equal(pass.frame, before + 1);
+  step(b);
+  assert.equal(pass.frame, before + 1);              // the first leads again
+  // nothing to draw: one empty pass, reported as such
+  assert.equal(a.p.stats.read.width, 0);
+  a.p.dispose(); b.p.dispose();
+});

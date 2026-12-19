@@ -9,6 +9,10 @@
  *    no geometry is touched. The target is read back without stalling (a pixel buffer and a fence), one read at a time.
  *    The pass runs before the main render, so it first has three make the buffers of what it draws (see `list`).
  *    With points it takes two steps, so that the points of one surface do not hide each other (see `drawQueue`).
+ *    The renderer's clipping planes, and a tile material's own, cut in the pass as they do in the picture.
+ *    Boxes (see `drawBoxes`): a tile's bounding box is drawn against the depth of the pass inside a GPU occlusion
+ *    query, which tells whether any of it shows. A tile of points is occluded only when its box is hidden too. With
+ *    the option `boxes`, the boxes of the children not yet drawn are tested as well, and only counted.
  * 2. The verdicts (OcclusionJudge). A tile's pixels are those of everything drawn below it, itself included: with
  *    REPLACE a refined tile is not drawn, with ADD it is drawn among its children, and either way the question is
  *    whether the region shows. One read with a pixel makes a tile VISIBLE; `occludedAfter` reads in a row without any
@@ -52,6 +56,12 @@ export interface OcclusionOptions {
   reopenTurnDeg?: number;
   /** Does this object hide what is behind it? Default: opaque, not alpha-tested, depth-writing. */
   occluders?: (object: any, material: any) => boolean;
+  /**
+   * Also test the boxes of the children that are not drawn yet (occlusion queries), and count the models that arrive
+   * with their box hidden: what a verdict on boxes, before the content is there, would have kept from loading.
+   * Nothing is capped by it.
+   */
+  boxes?: boolean;
   /** After every read. */
   onStats?: (stats: OcclusionStats) => void;
   /** Left out, the plugins of one WebGLRenderer share one pass (a renderer nested in another's tile). */
@@ -102,6 +112,12 @@ export interface OcclusionStats {
     /** VISIBLE to OCCLUDED and back, summed over the tiles; closings and re-openings of refined tiles ('cap'). */
     flips: number; collapses: number; reopens: number;
     passMs: number; readMs: number; decodeMs: number;
+    /** Boxes tested, and those with nothing showing. */
+    boxQueries: number; boxHidden: number;
+    /** Tiles of points with no pixel that stayed visible because their box shows. */
+    boxKept: number;
+    /** With `boxes`: models that arrived with their box hidden, their bytes, those of them not below a hidden tile, and models that arrived before their box was tested. */
+    boxHiddenLoads: number; boxHiddenBytes: number; boxOnlyLoads: number; boxUnreadLoads: number;
   };
 }
 
@@ -119,6 +135,8 @@ class TileState {
   /** The frame the wrapper last found it hidden. */
   hiddenFrame = -1;
   cappedFrame = -1;
+  /** Its error before the cap lowered it. */
+  error = 0;
   /** Closings from about one place, and that place: camera position and direction. */
   collapses = 0;
   pose: number[] | null = null;
@@ -154,8 +172,12 @@ export class OcclusionJudge {
     this.states.delete(tile);
   }
 
-  /** `drawn[i]` had `pixels[i]` pixels in pass `pass`. A tile no pass draws under any more goes back to UNKNOWN. */
-  judge(pass: number, drawn: any[], pixels: ArrayLike<number>) {
+  /**
+   * `drawn[i]` had `pixels[i]` pixels in pass `pass`. A tile no pass draws under any more goes back to UNKNOWN.
+   * `confirm` has a say before a tile becomes, or stays, occluded: true (it is), false (something of it shows after
+   * all: visible), undefined (not known yet: the verdict waits).
+   */
+  judge(pass: number, drawn: any[], pixels: ArrayLike<number>, confirm?: (tile: any) => boolean | undefined) {
     const { touched, occludedAfter, minPixels } = this;
     touched.length = 0;
     for (let i = 0; i < drawn.length; i++) {
@@ -182,10 +204,16 @@ export class OcclusionJudge {
         visible++;
       } else {
         s.emptyReads++;
-        if (s.emptyReads >= occludedAfter) {
+        const sure = s.emptyReads >= occludedAfter ? (confirm ? confirm(t) : true) : undefined;
+        if (sure === true) {
           if (s.state === VISIBLE) this.flips++;
           s.state = OCCLUDED;
           occluded++;
+        } else if (sure === false) {
+          // its empty reads stay counted: the verdict stands on the next read too, with no further wait
+          if (s.state === OCCLUDED) this.flips++;
+          s.state = VISIBLE;
+          visible++;
         } else pending++;      // keeps the verdict it had: one empty read is not enough to change it
       }
     }
@@ -215,6 +243,7 @@ const ID_VERTEX = /* glsl */`
   #include <batching_pars_vertex>
   #include <skinning_pars_vertex>
   #include <logdepthbuf_pars_vertex>
+  #include <clipping_planes_pars_vertex>
   // x: size in target pixels (times 1 / depth when y is 1), z and w: the least and the most, in target pixels (w 0: none)
   uniform vec4 uPoint;
   // x: how far back a point stands in the depth pre-pass, in its own sizes (0: where it is); y: the world size of one
@@ -238,14 +267,17 @@ const ID_VERTEX = /* glsl */`
       gl_Position = projectionMatrix * back;
     }
     #include <logdepthbuf_vertex>
+    #include <clipping_planes_vertex>
   }`;
 const ID_FRAGMENT = /* glsl */`
   #include <common>
   #include <logdepthbuf_pars_fragment>
+  #include <clipping_planes_pars_fragment>
   uniform vec3 uId;
   // 1: the real draw cuts the corners of a point (a disc): the gaps between discs let through what is behind
   uniform float uRound;
   void main() {
+    #include <clipping_planes_fragment>
     if ( uRound > 0.5 ) {
       vec2 o = gl_PointCoord * 2.0 - 1.0;
       if ( dot( o, o ) > 1.0 ) discard;
@@ -273,17 +305,27 @@ export class OcclusionIdPass {
   dirty = true;
   frame = 0;
   private lastPassFrame = -Infinity;
+  /** The member whose updates drive the pass, and the updates of others since its last. */
+  private lead: OcclusionRefinePlugin | null = null;
+  private idle = 0;
   private scene = new THREE.Scene();
   private driver: THREE.Mesh;
   private camera: THREE.Camera | null = null;
   private view = new Float64Array(32);
-  private queue: { object: any; id: number; level: number }[] = [];
+  private queue: { object: any; id: number; level: number; shrink: number }[] = [];
   /** Points are drawn: the pass is in two steps (see `drawQueue`). */
   private surface = false;
   private proxies: THREE.Mesh[] = [];
   private instanced: THREE.InstancedMesh[] = [];
   private buffer = new Uint8Array(4);
   private counts = new Uint32Array(1);
+  /** A cube of side 2, placed on each box to test. */
+  private box: THREE.Mesh;
+  private boxes: { plugin: OcclusionRefinePlugin; tile: any; matrix: THREE.Matrix4 }[] = [];
+  private matrices: THREE.Matrix4[] = [];
+  /** Occlusion queries on their way, and query objects to use again. */
+  private asked: { query: WebGLQuery; plugin: OcclusionRefinePlugin; tile: any; pass: number }[] = [];
+  private spare: WebGLQuery[] = [];
   private clear = new THREE.Color();
   private disposed = false;
 
@@ -302,8 +344,10 @@ export class OcclusionIdPass {
     this.material = new THREE.ShaderMaterial({
       name: 'OcclusionId', vertexShader: ID_VERTEX, fragmentShader: ID_FRAGMENT,
       uniforms: { uId: { value: new THREE.Vector3() }, uPoint: { value: new THREE.Vector4(1, 0, 1, 0) }, uBack: { value: new THREE.Vector2() }, uRound: { value: 0 } },
-      blending: THREE.NoBlending, toneMapped: false, fog: false, lights: false,
+      blending: THREE.NoBlending, toneMapped: false, fog: false, lights: false, clipping: true,
     });
+    this.box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.material);
+    this.box.matrixAutoUpdate = false;
     // Drawn inside a render() of our own scene, so that three's state is the one it expects, and from one object's
     // onBeforeRender, so that the list and the order are ours (Lensflare draws this way). The object itself draws nothing.
     const geometry = new THREE.BufferGeometry();
@@ -329,6 +373,11 @@ export class OcclusionIdPass {
     this.target.dispose();
     this.material.dispose();
     this.driver.geometry.dispose();
+    this.box.geometry.dispose();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    for (const a of this.asked) gl.deleteQuery(a.query);
+    for (const q of this.spare) gl.deleteQuery(q);
+    this.asked.length = this.spare.length = 0;
     if (passes.get(this.renderer) === this) passes.delete(this.renderer);
   }
 
@@ -337,8 +386,18 @@ export class OcclusionIdPass {
 
   /** Called by each member after its update; the first one draws for all (the nested ones update inside its update). */
   tick(plugin: OcclusionRefinePlugin) {
-    if (plugin !== this.members[0] || this.disposed) return;
+    if (this.disposed) return;
+    // The first member leads. If its renderer stops updating while others go on (hidden, or left without a camera),
+    // one of those takes over, until the first comes back.
+    const first = this.members[0];
+    if (plugin === first || !this.lead || !this.members.includes(this.lead)) this.lead = first;
+    if (plugin !== this.lead) {
+      if (++this.idle <= 2 * this.members.length + 8) return;
+      this.lead = plugin;
+    }
+    this.idle = 0;
     this.frame++;
+    this.answers();
     const camera: any = plugin.camera;
     if (!camera) return;
     if (this.viewChanged(camera)) this.dirty = true;
@@ -382,12 +441,13 @@ export class OcclusionIdPass {
       scene.updateWorldMatrix(false, true);
       let level = 0;
       for (let t = d.tile.parent; t; t = t.parent) level++;
-      this.collect(scene, id, level);
+      this.collect(scene, id, level, d.plugin.pointShrink(d.tile));
       if (queue.length === from) continue;                       // nothing this pass can draw: no verdict for it
       for (let i = from; i < queue.length; i++) if (queue[i].object.isPoints) { points = true; break; }
       tiles.push(d);
     }
     if (tiles.length >= 1 << 24) return;                         // one colour a tile: 16 million
+    this.collectBoxes(tiles, camera);
     if (!tiles.length) {
       // nothing shown: every verdict lapses, and there is nothing to read
       queue.length = 0;
@@ -430,6 +490,7 @@ export class OcclusionIdPass {
     const bytes = width * height * 4;
     if (this.buffer.length !== bytes) this.buffer = new Uint8Array(bytes);
     const pass = ++this.index, frame = this.frame, passMs = performance.now() - t0;
+    for (const a of this.asked) if (a.pass < 0) a.pass = pass;
     this.lastPassFrame = frame;
     this.dirty = false;
     this.reading = true;
@@ -438,6 +499,7 @@ export class OcclusionIdPass {
       this.reading = false;
       if (this.disposed) return;
       const readMs = performance.now() - t1, t2 = performance.now();
+      this.answers();
       if (this.counts.length < tiles.length + 1) this.counts = new Uint32Array(Math.max(tiles.length + 1, this.counts.length * 2));
       const counts = this.counts.fill(0, 0, tiles.length + 1);
       // the id is in the three colour bytes; the read is little-endian RGBA
@@ -453,7 +515,7 @@ export class OcclusionIdPass {
       }
       // a verdict needs several reads, and the cap one more traversal: keep going until they stand
       if (pending > 0) this.dirty = true;
-      members[0]?.requestFrame();
+      (this.lead ?? members[0])?.requestFrame();
     }, () => { this.reading = false; this.dirty = true; });
   }
 
@@ -481,6 +543,13 @@ export class OcclusionIdPass {
       proxy.matrixAutoUpdate = false;
       scene.add(proxy);
     }
+    if (this.boxes.length) {
+      const proxy = proxies[n++] ??= new THREE.Mesh(undefined, UPLOAD_ONLY);
+      proxy.geometry = this.box.geometry;
+      proxy.frustumCulled = false;
+      proxy.matrixAutoUpdate = false;
+      scene.add(proxy);
+    }
     return n + k * 65536;
   }
 
@@ -491,11 +560,11 @@ export class OcclusionIdPass {
   }
 
   /** The meshes and points of a tile's model. Splats are left out, and so is a member renderer nested in it. */
-  private collect(root: any, id: number, level: number) {
+  private collect(root: any, id: number, level: number, shrink: number) {
     if (root.visible === false || this.groups.has(root)) return;
-    if ((root.isMesh || root.isPoints) && root.geometry?.attributes?.position && !isSplat(root)) this.queue.push({ object: root, id, level });
+    if ((root.isMesh || root.isPoints) && root.geometry?.attributes?.position && !isSplat(root)) this.queue.push({ object: root, id, level, shrink });
     const children = root.children;
-    for (let i = 0; i < children.length; i++) this.collect(children[i], id, level);
+    for (let i = 0; i < children.length; i++) this.collect(children[i], id, level, shrink);
   }
 
   /**
@@ -520,10 +589,88 @@ export class OcclusionIdPass {
       uBack.set(0, unit);
       for (const item of queue.slice().sort((a, b) => a.level - b.level)) this.draw(renderer, scene, camera, item, false);
     }
+    this.drawBoxes(renderer, scene, camera);
     material.depthWrite = true;
+    material.clippingPlanes = null;
   }
 
-  private draw(renderer: any, scene: any, camera: any, { object, id }: { object: any; id: number }, depthWrite: boolean) {
+  /**
+   * The boxes the members want tested this pass: for each, where its cube goes. A box the camera is in, or close to,
+   * is not asked about: its faces are behind the camera or cut by the near plane, and something of it surely shows.
+   */
+  private collectBoxes(tiles: { plugin: OcclusionRefinePlugin; tile: any }[], camera: any) {
+    const { boxes, matrices } = this, near = 2 * (camera.near ?? 0);
+    boxes.length = 0;
+    const members = new Set<OcclusionRefinePlugin>();
+    for (const t of tiles) members.add(t.plugin);
+    const wanted: any[] = [];
+    members.forEach((member) => {
+      wanted.length = 0;
+      member.boxCandidates(tiles, wanted);
+      const group = member.tiles.group.matrixWorld;
+      for (const tile of wanted) {
+        const matrix = matrices[boxes.length] ??= new THREE.Matrix4();
+        // not tested (too many, or no volume): taken as showing
+        if (boxes.length >= MAX_BOXES || !boxMatrix(tile, group, matrix)) { member.onBox(tile, -1, true); continue; }
+        // the camera in the box, or within a tenth of its size or twice the near plane of it
+        _point.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_local.copy(matrix).invert());
+        let outside = false;
+        for (let i = 0; i < 3; i++) {
+          const half = _half.setFromMatrixColumn(matrix, i).length();
+          if (Math.abs(_point.getComponent(i)) > 1.1 + near / Math.max(half, 1e-9)) outside = true;
+        }
+        if (!outside) { member.onBox(tile, -1, true); continue; }
+        boxes.push({ plugin: member, tile, matrix });
+      }
+    });
+  }
+
+  /**
+   * Each box in an occlusion query of its own, against the depth the pass has written, with no colour and no depth
+   * written: the answer, one or two frames later, is whether any fragment passed. Both faces are drawn.
+   */
+  private drawBoxes(renderer: any, scene: any, camera: any) {
+    const { boxes, material, box } = this;
+    if (!boxes.length) return;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    material.uniforms.uBack.value.x = 0;
+    material.uniforms.uRound.value = 0;
+    material.colorWrite = false;
+    material.depthWrite = false;
+    material.side = THREE.DoubleSide;
+    material.clippingPlanes = null;
+    material.uniformsNeedUpdate = true;
+    for (const b of boxes) {
+      box.matrixWorld.copy(b.matrix);
+      box.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, box.matrixWorld);
+      const query = this.spare.pop() ?? gl.createQuery();
+      if (!query) break;
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED, query);
+      renderer.renderBufferDirect(camera, scene, box.geometry, material, box, null);
+      gl.endQuery(gl.ANY_SAMPLES_PASSED);
+      this.asked.push({ query, plugin: b.plugin, tile: b.tile, pass: -1 });
+    }
+    material.colorWrite = true;
+    boxes.length = 0;
+  }
+
+  /** The answers that have come in. */
+  private answers() {
+    const { asked } = this;
+    if (!asked.length || this.disposed) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    let kept = 0;
+    for (const a of asked) {
+      if (a.pass >= 0 && gl.getQueryParameter(a.query, gl.QUERY_RESULT_AVAILABLE)) {
+        const shows = gl.getQueryParameter(a.query, gl.QUERY_RESULT) > 0;
+        if (a.plugin.tiles) a.plugin.onBox(a.tile, a.pass, shows);
+        this.spare.push(a.query);
+      } else asked[kept++] = a;
+    }
+    asked.length = kept;
+  }
+
+  private draw(renderer: any, scene: any, camera: any, { object, id, shrink }: { object: any; id: number; shrink: number }, depthWrite: boolean) {
     const material = this.material, uId = material.uniforms.uId.value, uPoint = material.uniforms.uPoint.value;
     const { height, scale, ratio } = this.pointUnits;
     const own = Array.isArray(object.material) ? object.material[0] : object.material;
@@ -536,6 +683,8 @@ export class OcclusionIdPass {
       // The pass takes the least of these sizes for the whole tile: larger, the tile would close gaps that are open.
       const sized = u?.uChildCount?.value | 0;
       for (let i = 0; i < sized; i++) size = Math.min(size, u.uChildSize.value[i]);
+      // and a tile that still wants to refine draws them at the size they will have once it has (see `pointShrink`)
+      size *= shrink;
       if (u?.uActiveNodes?.value) uPoint.set(0, 0, Math.max(least, scale), most);          // sized per point from the octree: its least
       else if (own?.sizeAttenuation && camera.isPerspectiveCamera) uPoint.set(size * height * 0.5 * (own.isPointCloudMaterial ? camera.projectionMatrix.elements[5] : 1) * scale, 1, least, most);
       else if (own?.sizeAttenuation && own.isPointCloudMaterial) uPoint.set(size * height * 0.5 * camera.projectionMatrix.elements[5] * scale, 0, least, most);
@@ -544,11 +693,35 @@ export class OcclusionIdPass {
     // the renderer's point material draws discs (or spheres) unless told 'square'; a plain PointsMaterial draws squares
     material.uniforms.uRound.value = object.isPoints && own?.isPointCloudMaterial && own.pointShape !== 'square' ? 1 : 0;
     material.side = own?.side ?? THREE.FrontSide;
+    // the tile's own clipping planes, if the renderer has local clipping on (its global planes apply by themselves)
+    material.clippingPlanes = own?.clippingPlanes ?? null;
+    material.clipIntersection = !!own?.clipIntersection;
     material.depthWrite = depthWrite && (this.members[0]?.occluders ?? DEFAULT_OCCLUDER)(object, own);
     material.uniformsNeedUpdate = true;
     object.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
     renderer.renderBufferDirect(camera, scene, object.geometry, material, object, null);
   }
+}
+
+/** Boxes tested in one pass, at most. */
+const MAX_BOXES = 1024;
+const _local = new THREE.Matrix4(), _point = new THREE.Vector3(), _centre = new THREE.Vector3(), _half = new THREE.Vector3();
+
+/** Where a cube of side 2 has to go to be the bounding box of a tile (a sphere: the cube around it). False without a volume. */
+function boxMatrix(tile: any, group: THREE.Matrix4, out: THREE.Matrix4): boolean {
+  const volume = tile.engineData?.boundingVolume, obb = volume?.obb ?? volume?.regionObb;
+  if (obb?.box && !obb.box.isEmpty()) {
+    obb.box.getCenter(_centre);
+    obb.box.getSize(_half).multiplyScalar(0.5);
+    out.makeScale(Math.max(_half.x, 1e-6), Math.max(_half.y, 1e-6), Math.max(_half.z, 1e-6)).setPosition(_centre).premultiply(obb.transform).premultiply(group);
+    return true;
+  }
+  const sphere = volume?.sphere;
+  if (sphere) {
+    out.makeScale(sphere.radius, sphere.radius, sphere.radius).setPosition(sphere.center).premultiply(group);
+    return true;
+  }
+  return false;
 }
 
 function shown(o: any): boolean {
@@ -567,6 +740,7 @@ export class OcclusionRefinePlugin {
   reopenMove: number;
   reopenTurnDeg: number;
   occluders: (object: any, material: any) => boolean;
+  boxes: boolean;
   onStats?: (stats: OcclusionStats) => void;
   judge: OcclusionJudge;
   pass: OcclusionIdPass | null;
@@ -574,6 +748,15 @@ export class OcclusionRefinePlugin {
   /** Tiles whose model has nothing the pass draws, and tiles that failed: never capped. */
   private undrawable = new WeakSet<object>();
   private failed = new WeakSet<object>();
+  /** With delayRefinement: the view (see viewEpoch) each tile was last read visible from. */
+  private seenFrom = new WeakMap<object, number>();
+  private epoch = 0;
+  private epochFrame = -1;
+  private epochPose = [NaN, NaN, NaN, NaN, NaN, NaN];
+  /** Tiles whose model has points. */
+  private pointTiles = new WeakSet<object>();
+  /** The last answer about a tile's box: the pass it was asked in, and whether anything of it showed. */
+  private boxOf = new WeakMap<object, { pass: number; shows: boolean }>();
   private tops: any[] = [];
   private lastTops: any[] = [];
   private pose = [0, 0, 0, 0, 0, -1];
@@ -584,7 +767,7 @@ export class OcclusionRefinePlugin {
   private links: Link[] = [];
 
   constructor({ renderer, mode = 'measure', scale = 1 / 8, pointsScale = 1 / 2, stride = 2, occludedAfter = 3, minPixels = 1, delayRefinement = false,
-    reopenMove = 0.1, reopenTurnDeg = 5, occluders = DEFAULT_OCCLUDER, onStats, pass }: OcclusionOptions) {
+    reopenMove = 0.1, reopenTurnDeg = 5, occluders = DEFAULT_OCCLUDER, boxes = false, onStats, pass }: OcclusionOptions) {
     this.renderer = renderer ?? null;
     this.mode = mode;
     this.scale = scale;
@@ -594,6 +777,7 @@ export class OcclusionRefinePlugin {
     this.reopenMove = reopenMove;
     this.reopenTurnDeg = reopenTurnDeg;
     this.occluders = occluders;
+    this.boxes = boxes;
     this.onStats = onStats;
     this.judge = new OcclusionJudge(occludedAfter, minPixels);
     this.pass = pass ?? null;
@@ -607,7 +791,8 @@ export class OcclusionRefinePlugin {
       read: { pass: 0, width: 0, height: 0, drawn: 0, objects: 0, zeroPixel: 0, zeroPixelBytes: 0, drawnBytes: 0, judged: 0, visible: 0, occluded: 0, pending: 0,
         hiddenLoaded: 0, hiddenLoadedBytes: 0, passMs: 0, readMs: 0, readFrames: 0, decodeMs: 0 },
       total: { frames: 0, passes: 0, reads: 0, loads: 0, loadBytes: 0, avoidableLoads: 0, avoidableBytes: 0, downloads: 0, avoidableDownloads: 0,
-        hiddenFrames: 0, cappedFrames: 0, waitingFrames: 0, flips: 0, collapses: 0, reopens: 0, passMs: 0, readMs: 0, decodeMs: 0 },
+        hiddenFrames: 0, cappedFrames: 0, waitingFrames: 0, flips: 0, collapses: 0, reopens: 0, passMs: 0, readMs: 0, decodeMs: 0,
+        boxQueries: 0, boxHidden: 0, boxKept: 0, boxHiddenLoads: 0, boxHiddenBytes: 0, boxOnlyLoads: 0, boxUnreadLoads: 0 },
     };
   }
 
@@ -716,10 +901,18 @@ export class OcclusionRefinePlugin {
   private onLoad = ({ scene, tile }: any) => {
     const t = this.stats.total, bytes = this.bytesOf(tile);
     t.loads++; t.loadBytes += bytes;
-    if (this.underHidden(tile)) { t.avoidableLoads++; t.avoidableBytes += bytes; }
-    let drawable = false;
-    scene?.traverse((o: any) => { if ((o.isMesh || o.isPoints) && !isSplat(o)) drawable = true; });
+    const under = this.underHidden(tile);
+    if (under) { t.avoidableLoads++; t.avoidableBytes += bytes; }
+    if (this.boxes) {
+      // was its box hidden when it arrived, as of an answer no older than a few passes?
+      const box = this.boxOf.get(tile);
+      if (!box || box.pass < (this.pass?.index ?? 0) - BOX_AGE) t.boxUnreadLoads++;
+      else if (!box.shows) { t.boxHiddenLoads++; t.boxHiddenBytes += bytes; if (!under) t.boxOnlyLoads++; }
+    }
+    let drawable = false, points = false;
+    scene?.traverse((o: any) => { if ((o.isMesh || o.isPoints) && !isSplat(o)) drawable = true; if (o.isPoints) points = true; });
     if (!drawable) this.undrawable.add(tile);
+    if (points) this.pointTiles.add(tile);
     if (this.pass) this.pass.dirty = true;
   };
 
@@ -750,6 +943,58 @@ export class OcclusionRefinePlugin {
     return false;
   }
 
+  /**
+   * The boxes to test in this pass, for the tiles of `drawn` that are this plugin's.
+   *
+   * 1. A tile of points that is, or is about to be, occluded. A tile's points are a sample of what is there: where a
+   *    near wall of points has gaps, the few points of a coarse tile may all fall behind discs while its finer points
+   *    would show through. Its box shows through any gap, so the tile is occluded only if its box is hidden as well.
+   * 2. With `boxes`: the children of a drawn tile that wants to refine, when they are not drawn themselves.
+   */
+  boxCandidates(drawn: { plugin: OcclusionRefinePlugin; tile: any }[], out: any[]) {
+    const tiles = this.tiles, judge = this.judge;
+    if (!tiles) return;
+    // judged tiles: the drawn ones and those above them (a parent its children replace is judged by them)
+    judge.states.forEach((s, tile) => { if (s.emptyReads >= judge.occludedAfter - 1 && this.needsBox(tile)) out.push(tile); });
+    if (!this.boxes) return;
+    for (let i = 0; i < drawn.length; i++) {
+      if (drawn[i].plugin !== this) continue;
+      const tile = drawn[i].tile;
+      if (!(tile.traversal?.error > tiles.errorTarget)) continue;
+      for (const c of kids(tile)) if (!tiles.visibleTiles.has(c) && c.internal?.hasRenderableContent !== false) out.push(c);
+    }
+  }
+
+  /** A tile of points that can be capped: its verdict also needs its box. (A leaf's verdict caps nothing.) */
+  needsBox(tile: any): boolean {
+    return this.pointTiles.has(tile) && kids(tile).length > 0;
+  }
+
+  /** An answer: did anything of this tile's box show in that pass? (-1: not asked, the camera is in it.) */
+  onBox(tile: any, pass: number, shows: boolean) {
+    const t = this.stats.total, known = this.boxOf.get(tile), at = pass < 0 ? (this.pass?.index ?? 0) + 1 : pass;
+    if (pass >= 0) { t.boxQueries++; if (!shows) t.boxHidden++; }
+    if (known) { if (at >= known.pass) { known.pass = at; known.shows = shows; } } else this.boxOf.set(tile, { pass: at, shows });
+  }
+
+  /**
+   * How much smaller the pass draws the points of a tile than the viewer does: 1, or target / error for a tile that
+   * still wants to refine.
+   *
+   * A point is drawn as a disc that faces the screen, as wide as the spacing of its level. On a wall seen at a grazing
+   * angle, a coarse disc covers the wall well behind its own centre: the finer points there fail the depth test against
+   * it, their tiles read as hidden and stop refining, and the coarse discs stay for good (measured: 2 % of the pixels
+   * of a corridor of points). The final picture has no such disc: once the tile has refined, its points are as small
+   * as the finest level's. So a tile that wants to refine hides only what it will still hide then. Size goes with the
+   * geometric error, and the finest level's error on screen is the target.
+   */
+  pointShrink(tile: any): number {
+    if (!this.tiles || !kids(tile).length) return 1;
+    const s = this.judge.states.get(tile), frame = this.tiles.frameCount, target = this.tiles.errorTarget;
+    const error = s && s.cappedFrame >= frame - 1 ? s.error : tile.traversal?.error;
+    return error > target ? target / error : 1;      // an infinite error (the camera inside the tile): the least size
+  }
+
   /** After the renderer's own error for a tile: count, and in 'cap' lower the error of a tile that must not refine. */
   private decide(tile: any, target: any) {
     const tiles = this.tiles;
@@ -771,8 +1016,21 @@ export class OcclusionRefinePlugin {
     }
     if (this.mode !== 'cap') return;
     s.cappedFrame = frame;
+    s.error = target.error;
     f.capped++;
     target.error = tiles.errorTarget;
+  }
+
+  /** A number that changes when the camera moves or turns. */
+  private viewEpoch(): number {
+    const frame = this.tiles.frameCount;
+    if (this.epochFrame === frame) return this.epoch;
+    this.epochFrame = frame;
+    const p = this.cameraPose(), q = this.epochPose;
+    let moved = false;
+    for (let i = 0; i < 6; i++) { if (p[i] !== q[i]) moved = true; q[i] = p[i]; }
+    if (moved) this.epoch++;
+    return this.epoch;
   }
 
   /** KEEP: refine as usual. HIDDEN, WAITING, LOCKED: do not. */
@@ -799,6 +1057,7 @@ export class OcclusionRefinePlugin {
       return HIDDEN;
     }
     if (state === VISIBLE) {
+      if (this.delayRefinement) this.seenFrom.set(tile, this.viewEpoch());
       if (!cap || !s!.pose) return KEEP;
       // Closed, and now its own, coarser model shows a pixel: it opens again. If it then closes again from the same
       // place, model and children disagree, and it would go round for ever (the cycle of #741): it stays closed until
@@ -808,7 +1067,10 @@ export class OcclusionRefinePlugin {
       if (s!.cappedFrame >= frame - 1) this.stats.total.reopens++;
       return KEEP;
     }
-    if (this.delayRefinement && !refinedLast(tile, frame)) {
+    // Not a tile already read visible from this very view. A REPLACE tile at the edge of the view, with no child in
+    // it, is taken off the screen by the renderer as soon as it refines: nothing is drawn of it or below it, its verdict
+    // lapses, and waiting again would draw it and take it away every other frame, for as long as the camera stands.
+    if (this.delayRefinement && !refinedLast(tile, frame) && this.seenFrom.get(tile) !== this.viewEpoch()) {
       // never for ever: a tile that is not drawn after a while (its load may be stuck behind others) refines
       const w = this.judge.get(tile);
       if (w.waitFrom < 0) w.waitFrom = frame;
@@ -847,7 +1109,14 @@ export class OcclusionRefinePlugin {
   onRead(pass: number, drawn: any[], pixels: number[], meta: { width: number; height: number; objects: number; passMs: number; readMs: number; decodeMs: number; readFrames: number }): number {
     const { stats, judge } = this, r = stats.read, t = stats.total;
     const before = judge.flips;
-    const j = judge.judge(pass, drawn, pixels);
+    // a tile of points with no pixel: occluded only if its box, asked about in this pass or just before, is hidden too
+    const j = judge.judge(pass, drawn, pixels, (tile) => {
+      if (!this.needsBox(tile)) return true;
+      const box = this.boxOf.get(tile);
+      if (!box || box.pass < pass - BOX_LAG) return undefined;
+      if (box.shows) t.boxKept++;
+      return !box.shows;
+    });
     t.flips += judge.flips - before;
     r.pass = pass; r.width = meta.width; r.height = meta.height; r.objects = meta.objects;
     r.drawn = drawn.length; r.judged = j.judged; r.visible = j.visible; r.occluded = j.occluded; r.pending = j.pending;
@@ -874,6 +1143,10 @@ export class OcclusionRefinePlugin {
   }
 }
 
+/** An answer about a box may come after the pixels of its pass: the one of this many passes before still counts. */
+const BOX_LAG = 2;
+/** Passes an answer about a box stays good for, when a model arrives. */
+const BOX_AGE = 4;
 /** Frames a tile waits for its first read under 'delayRefinement' before it refines anyway. */
 const WAIT_FRAMES = 120;
 

@@ -1,10 +1,16 @@
 // occlusion-fixture.mjs: a synthetic interior as 3D Tiles, for scripts/measure-occlusion.mjs.
 //
-//   node apps/viewer/scripts/occlusion-fixture.mjs <outDir> [--kind mesh|points|both] [--levels 4]
+//   node apps/viewer/scripts/occlusion-fixture.mjs <outDir> [--kind mesh|points|both] [--plan rooms|closed] [--levels n]
 //
-// A closed building of 4 × 3 rooms on 3 floors (24 × 18 × 12 m): every wall between two rooms has a door, every slab
-// between two floors a stairwell. From inside a room one sees that room, and slices of the others through the doors:
-// most of the building is behind a wall, as in a scanned palace or a crypt.
+// Two plans:
+//
+//   rooms   (default) a closed building of 4 × 3 rooms on 3 floors (24 × 18 × 12 m): every wall between two rooms has
+//           a door, every slab between two floors a stairwell. From inside a room one sees that room, and slices of the
+//           others through the doors: most of the building is behind a wall, as in a scanned palace or a crypt.
+//   closed  an office block of 5 floors (48 × 18 × 15 m): on each floor a corridor 3 m wide with 8 rooms on either
+//           side, 80 rooms in all. A room has one door, to the corridor, and no door to its neighbours. One door in
+//           five is open, the others are closed (a wall). One stairwell a slab, at alternate ends of the corridor.
+//           From the corridor one sees the corridor and slices of the few open rooms: where a cap should pay.
 //
 //   mesh    an explicit octree, refine REPLACE, one .glb a node. A level's surfaces are a grid of `cell / 16` (9 cm at
 //           the leaves), pushed in and out by a few centimetres and coloured from their position, so that two levels
@@ -19,12 +25,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const DOOR = { half: 0.6, height: 2.2 };
+const hash = (x, y, z) => { const t = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return t - Math.floor(t); };
+
+// ── plan 'rooms' ──────────────────────────────────────────────────────────────────────────────────────────────────
 const NX = 4, NY = 3, NF = 3, ROOM = 6, FLOOR = 4;
-const W = NX * ROOM, D = NY * ROOM, H = NF * FLOOR, SIDE = 24;
-const DOOR = { half: 0.6, height: 2.2 }, STAIR = { x0: 1, x1: 5, y0: 1.5, y1: 4.5 };
+const W = NX * ROOM, D = NY * ROOM, H = NF * FLOOR;
+const STAIR = { x0: 1, x1: 5, y0: 1.5, y1: 4.5 };
 
 // Each surface is a rectangle in (u, v) on the plane `axis = at`, with holes.
-function surfaces() {
+function roomsSurfaces() {
   const list = [];
   for (let f = 0; f <= NF; f++) {
     // a stairwell in the slab between two floors, in the room the path climbs through
@@ -43,6 +53,40 @@ function surfaces() {
   }
   return list;
 }
+const roomsRoom = (p) => Math.min(NX - 1, Math.floor(p[0] / ROOM)) + NX * Math.min(NY - 1, Math.floor(p[1] / ROOM)) + NX * NY * Math.min(NF - 1, Math.floor(p[2] / FLOOR));
+
+// ── plan 'closed' ─────────────────────────────────────────────────────────────────────────────────────────────────
+const C = { nx: 8, nf: 5, room: 6, floor: 3, y0: 7.5, y1: 10.5, w: 48, d: 18, h: 15 };
+/** The rooms the walk enters: [column, side (0: south of the corridor, 1: north), floor]. */
+const C_ENTERED = [[3, 0, 0], [5, 1, 1]];
+const closedOpen = (i, side, f) => C_ENTERED.some((r) => r[0] === i && r[1] === side && r[2] === f) || hash(i + 11, side + 5, f + 3) < 0.2;
+/** The stairwell in the slab under floor f: at the east end for odd f, the west end for even. */
+const closedStair = (f) => (f % 2 ? [C.w - 4.5, C.y0 + 0.4, C.w - 1, C.y1 - 0.4] : [1, C.y0 + 0.4, 4.5, C.y1 - 0.4]);
+function closedSurfaces() {
+  const list = [];
+  for (let f = 0; f <= C.nf; f++) list.push({ axis: 2, at: f * C.floor, u: [0, C.w], v: [0, C.d], holes: f > 0 && f < C.nf ? [closedStair(f)] : [] });
+  // the outer walls, and the two walls of the corridor with a door a room: most are closed
+  [0, C.y0, C.y1, C.d].forEach((y, k) => {
+    const holes = [];
+    if (k === 1 || k === 2) for (let i = 0; i < C.nx; i++) for (let f = 0; f < C.nf; f++) {
+      if (closedOpen(i, k - 1, f)) holes.push([(i + 0.5) * C.room - DOOR.half, f * C.floor, (i + 0.5) * C.room + DOOR.half, f * C.floor + DOOR.height]);
+    }
+    list.push({ axis: 1, at: y, u: [0, C.w], v: [0, C.h], holes });
+  });
+  // the walls between two rooms: no door, and the corridor goes through
+  for (let i = 0; i <= C.nx; i++) list.push({ axis: 0, at: i * C.room, u: [0, C.d], v: [0, C.h], holes: i > 0 && i < C.nx ? [[C.y0, 0, C.y1, C.h]] : [] });
+  return list;
+}
+const closedRoom = (p) => {
+  const band = p[1] < C.y0 ? 0 : p[1] <= C.y1 ? 1 : 2, f = Math.min(C.nf - 1, Math.floor(p[2] / C.floor));
+  return (band === 1 ? 0 : Math.min(C.nx - 1, Math.floor(p[0] / C.room))) + C.nx * band + 3 * C.nx * f;
+};
+
+const PLANS = {
+  rooms: { side: 24, levels: 4, surfaces: roomsSurfaces, room: roomsRoom, path: roomsPath },
+  closed: { side: 48, levels: 5, surfaces: closedSurfaces, room: closedRoom, path: closedPath },
+};
+let PLAN = PLANS.rooms;
 const inHole = (s, u, v) => s.holes.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]);
 /** (u, v) on a surface to x, y, z. */
 function place(s, u, v, out) {
@@ -53,7 +97,6 @@ function place(s, u, v, out) {
 }
 
 // value noise, the same at every level: a level samples it on its own grid
-const hash = (x, y, z) => { const t = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return t - Math.floor(t); };
 function noise(x, y, z) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
   const s = (t) => t * t * (3 - 2 * t), a = s(xf), b = s(yf), c = s(zf);
@@ -66,7 +109,7 @@ function noise(x, y, z) {
 }
 /** A room's own hue, darker joints every 75 cm, grain. */
 function colour(p, out) {
-  const room = Math.min(NX - 1, Math.floor(p[0] / ROOM)) + NX * Math.min(NY - 1, Math.floor(p[1] / ROOM)) + NX * NY * Math.min(NF - 1, Math.floor(p[2] / FLOOR));
+  const room = PLAN.room(p);
   const hue = hash(room, 7, 3) * 6, k = Math.floor(hue), f = hue - k;
   const rgb = [[1, f, 0], [1 - f, 1, 0], [0, 1, f], [0, 1 - f, 1], [f, 0, 1], [1, 0, 1 - f]][k % 6];
   const joint = [0, 1, 2].some((a) => Math.abs(((p[a] + 0.375) % 0.75) - 0.375) < 0.04) ? 0.55 : 1;
@@ -122,7 +165,7 @@ function tileGlb(pos, col, nor, index) {
 
 /** The cells of one level: key "x_y_z" to what the surfaces put in it. */
 function level(kind, l, quads) {
-  const cell = SIDE / 2 ** l, step = cell / quads, cells = new Map();
+  const cell = PLAN.side / 2 ** l, step = cell / quads, cells = new Map();
   const p = [0, 0, 0], c = [0, 0, 0], q = [0, 0, 0];
   const cellOf = (x, y, z) => {
     // a wall on the border of two cells belongs to the lower one
@@ -132,7 +175,7 @@ function level(kind, l, quads) {
     if (!t) cells.set(key, (t = { k, pos: [], col: [], nor: [], index: [], seen: new Map() }));
     return t;
   };
-  surfaces().forEach((s, si) => {
+  PLAN.surfaces().forEach((s, si) => {
     const nu = Math.round((s.u[1] - s.u[0]) / step), nv = Math.round((s.v[1] - s.v[0]) / step);
     const normal = [0, 0, 0]; normal[s.axis] = 1;
     const vertex = (t, iu, iv) => {
@@ -173,8 +216,11 @@ function level(kind, l, quads) {
 /**
  * Write the fixture; returns { tileset, tiles, bytes, path }. `path`: waypoints { p, look } in the tileset's frame.
  */
-export function buildFixture(outDir, { kind = 'mesh', levels = 4 } = {}) {
-  const quads = kind === 'mesh' ? 16 : 32, dir = path.join(outDir, kind);
+export function buildFixture(outDir, { kind = 'mesh', plan = 'rooms', levels } = {}) {
+  PLAN = PLANS[plan];
+  if (!PLAN) throw new Error(`unknown plan ${plan}: rooms or closed`);
+  levels ??= PLAN.levels;
+  const quads = kind === 'mesh' ? 16 : 32, dir = path.join(outDir, plan === 'rooms' ? kind : `${plan}-${kind}`);
   fs.rmSync(dir, { recursive: true, force: true });
   const all = [];
   for (let l = 0; l <= levels; l++) all.push(level(kind, l, quads));
@@ -207,19 +253,43 @@ export function buildFixture(outDir, { kind = 'mesh', levels = 4 } = {}) {
   const root = node(0, [0, 0, 0]);
   root.refine = kind === 'mesh' ? 'REPLACE' : 'ADD';
   fs.writeFileSync(path.join(dir, 'tileset.json'), JSON.stringify({ asset: { version: '1.1' }, geometricError: all[0].step * 2, root }));
-  return { tileset: path.join(dir, 'tileset.json'), tiles, bytes, path: fixturePath() };
+  return { tileset: path.join(dir, 'tileset.json'), folder: path.basename(dir), tiles, bytes, path: PLAN.path() };
+}
+
+/** The folder a fixture is written to under the output folder, and its walk, without writing it. */
+export function fixtureInfo(plan = 'rooms', kind = 'mesh') {
+  if (!PLANS[plan]) throw new Error(`unknown plan ${plan}: rooms or closed`);
+  return { folder: plan === 'rooms' ? kind : `${plan}-${kind}`, path: PLANS[plan].path() };
 }
 
 /** Eye height 1.6 m: along the middle row of the ground floor, into a corner room, up its stairwell, and back on the floor above. */
-export function fixturePath() {
+function roomsPath() {
   const eye = 1.6, room = (i, j, f = 0) => [(i + 0.5) * ROOM, (j + 0.5) * ROOM, f * FLOOR + eye];
   const stair = (f) => [(f % NX) * ROOM + 3, 3, f * FLOOR + eye];
-  const stops = [room(0, 1), room(1, 1), room(2, 1), room(3, 1), room(3, 0), room(2, 0), stair(1), [stair(1)[0], 3, FLOOR + eye], room(1, 1, 1), room(2, 1, 1), room(2, 2, 1)];
+  return looking([room(0, 1), room(1, 1), room(2, 1), room(3, 1), room(3, 0), room(2, 0), stair(1), [stair(1)[0], 3, FLOOR + eye], room(1, 1, 1), room(2, 1, 1), room(2, 2, 1)]);
+}
+export const fixturePath = roomsPath;
+
+/**
+ * Eye height 1.6 m: east along the ground floor's corridor, into an open room and out, to the stairwell at the east
+ * end, up, back west along the first floor's corridor, into an open room there and out.
+ */
+function closedPath() {
+  const eye = 1.6, y = (C.y0 + C.y1) / 2, door = (i) => (i + 0.5) * C.room, up = (C.w - 4.5 + C.w - 1) / 2;
+  const [a, b] = C_ENTERED, z0 = eye, z1 = C.floor + eye;
+  const stops = looking([[2, y, z0], [10, y, z0], [door(a[0]), y, z0], [door(a[0]), 3.5, z0], [door(a[0]), y, z0], [30, y, z0], [up, y, z0], [up, y, z1],
+    [door(b[0]) + 6, y, z1], [door(b[0]), y, z1], [door(b[0]), C.d - 3.5, z1], [door(b[0]), y, z1], [15, y, z1]]);
+  // under the stairwell: turn round and look back down the corridor while climbing
+  stops[6].look = [up - 1, y, z0];
+  return stops;
+}
+
+/** Waypoints { p, look } from positions: look where the walk goes, level. */
+function looking(stops) {
   const out = [];
   for (let i = 0; i < stops.length; i++) {
     const p = stops[i], next = stops[Math.min(i + 1, stops.length - 1)], prev = stops[Math.max(i - 1, 0)];
     const to = i + 1 < stops.length ? next : [2 * p[0] - prev[0], 2 * p[1] - prev[1], p[2]];
-    // look where the walk goes, level
     let dx = to[0] - p[0], dy = to[1] - p[1];
     if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
     const l = Math.hypot(dx, dy);
@@ -231,10 +301,10 @@ export function fixturePath() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
   const out = args[0] && !args[0].startsWith('--') ? args[0] : null;
-  if (!out) { console.error('usage: occlusion-fixture.mjs <outDir> [--kind mesh|points|both] [--levels 4]'); process.exit(1); }
+  if (!out) { console.error('usage: occlusion-fixture.mjs <outDir> [--kind mesh|points|both] [--plan rooms|closed] [--levels n]'); process.exit(1); }
   const kind = opt('kind', 'both');
   for (const k of kind === 'both' ? ['mesh', 'points'] : [kind]) {
-    const r = buildFixture(out, { kind: k, levels: Number(opt('levels', 4)) });
+    const r = buildFixture(out, { kind: k, plan: opt('plan', 'rooms'), levels: opt('levels', null) ? Number(opt('levels', null)) : undefined });
     console.log(`${k}: ${r.tiles} tiles, ${(r.bytes / 1048576).toFixed(1)} MB, ${r.tileset}`);
   }
 }
