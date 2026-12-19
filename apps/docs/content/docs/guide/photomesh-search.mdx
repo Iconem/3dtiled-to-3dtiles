@@ -5,21 +5,29 @@ description: How the worldwide search for streamable city photomeshes, splats an
 
 **TL;DR.** Between 2026-12-05 and 2026-12-06 a search of ArcGIS Online, city and national portals, GitHub, VC Map
 instances and vendor demo servers found well over a thousand large, textured, already-tiled 3D datasets that stream
-without a login. Each one was opened through this server before it went into a set. They are in eight committed sets:
+without a login. Each one was opened through this server before it went into a set. Later passes added every public
+integrated mesh of ArcGIS Online (2026-12-08) and its colour point clouds and splat tilesets, with PLATEAU's textured
+city models (2026-12-19). They are in eleven committed sets:
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 1,453 | City and regional photomeshes by public bodies and cities, from 67 countries: 1,211 I3S, 235 3D Tiles, 7 colour point clouds. |
-| `esri-sites` | 4,284 | ArcGIS integrated meshes of single sites (footprint under 5 km²) from 95 countries, from the crawl of the whole ArcGIS Online `IntegratedMesh` catalogue on 2026-12-08 (`scripts/photomesh-search/esri-catalogue/`). |
+| `photomeshes-world` | 1,456 | City and regional photomeshes by public bodies and cities, from 69 countries: 1,214 I3S, 235 3D Tiles, 7 colour point clouds. |
+| `esri-sites` | 4,309 | ArcGIS integrated meshes of single sites (footprint under 5 km²) from 95 countries, from the crawl of the whole ArcGIS Online `IntegratedMesh` catalogue on 2026-12-08 (`scripts/photomesh-search/esri-catalogue/`), and the 25 published since. |
+| `esri-pointclouds` | 2,632 | ArcGIS colour point clouds of single surveys from 71 countries (I3S point-cloud scene layers): drone, terrestrial and airborne surveys by 962 public and personal accounts, from the crawl of the whole ArcGIS Online `PointCloud` catalogue on 2026-12-18 (`scripts/photomesh-search/search6/`). |
+| `plateau` | 315 | PLATEAU's textured 3D city models of Japanese cities and wards, CC BY 4.0: 265 building sets (LOD2 to LOD4), 33 of bridges, 17 of roads (3D Tiles). |
 | `pointclouds-world` | 422 | Colour point clouds from 43 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
-| `vendor-meshes` | 2,300 | Vendor demos from 75 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
-| `splats-world` | 146 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ): the 115 of 1 GB or more on ArcGIS Online, out of 444 found, plus city splats from Skyline, Construkted and PropVR. |
+| `vendor-meshes` | 2,306 | Vendor demos from 75 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
+| `vendor-scans` | 902 | Colour point clouds (760) and splat tilesets (142) that survey, drone and engineering firms and Esri staff stream publicly on ArcGIS Online, from 44 countries. Not declared open data. |
+| `splats-world` | 336 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ) from 48 countries: the 115 of 1 GB or more on ArcGIS Online, city splats from Skyline, Construkted and PropVR, and since 2026-12-19 the 190 smaller or newer ones of public and personal ArcGIS accounts. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
-| `restricted-meshes` | 80 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton). |
+| `restricted-meshes` | 142 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like). |
 
-`open` holds the open sets (`photomeshes-world`, `esri-sites`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the
-older ones); `world` is `open` plus `vendor-meshes`, `restricted-meshes`, Aerometrex and Vexcel.
+`open` holds the open sets (`photomeshes-world`, `esri-sites`, `esri-pointclouds`, `plateau`, `splats-world`,
+`japan-pointclouds`, `heritage-meshes` and the older ones): 10,181 datasets since 2026-12-19. `world` is `open` plus
+`vendor-meshes`, `vendor-scans`, `restricted-meshes`, Aerometrex and Vexcel: 13,542.
+"Open" here means *not a vendor's and not under restricting terms*: each entry carries the licence its item states, and
+most ArcGIS Online items state none (see the licence column of the sources table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
 Every dataset found is in the [Aggregate sources](/docs/guide/aggregate-sources) table, with filters by format,
 licence, set, country and provider, tree and content figures, and a link to open it in the viewer.
@@ -30,7 +38,9 @@ licence, set, country and provider, tree and content figures, and a link to open
 An entry went in only when all of this held, checked by a script, not read off a page:
 
 - the root (`tileset.json`, or the I3S layer JSON) answers anonymously;
-- one or two leaf tiles were read and hold a texture (or colours, for point clouds; splat extensions for splats);
+- one or two leaf tiles were read and hold a texture (or colours, for point clouds; splat extensions for splats). For an
+  ArcGIS point cloud the RGB attribute of two nodes is decoded: at least 32 distinct colours, and not grey only
+  (intensity or class colours written as RGB do not count);
 - the dataset lands on the globe through `/stream` or `/proxy` (its bounds are baked into the manifest by
   `scripts/aggregate-bake-bounds.mjs`, which fails an entry it cannot place);
 - for photomeshes, it covers at least 3 km² (I3S) or 1 km² (3D Tiles), and its title is not one of a list of
@@ -221,6 +231,72 @@ published twice: a Frankfurt mesh four times, Queensland's Sunshine Coast blocks
 (18 found by the bake: a root sphere 56 to 6,000 km inside the planet, or no georeference; 2 on the equator, Sioux
 Falls among them); 1 that fails to load.
 
+### 7. ArcGIS colour point clouds, every splat tileset, PLATEAU (2026-12-19, `scripts/photomesh-search/search6/`)
+
+The aim was to take the open sets past 10,000 datasets with sources that hold one dataset per entry. Three sources,
+each crawled whole, then the same four steps as pass 6 (dedupe, probe, classify, bake and place):
+
+| Source | Listed | Kept | Where |
+|---|---|---|---|
+| ArcGIS Online point-cloud scene layers (`type:"Scene Service" typekeywords:"PointCloud"`, sliced by year under the 10,000 cap) | 12,541 items | 3,437 | 2,631 `esri-pointclouds`, 759 `vendor-scans`, 47 `restricted-meshes` |
+| ArcGIS Online 3D Tiles services (`type:"3DTiles Service"`, every item) | 1,022 items | 346 splat tilesets, 2 point clouds | 190 `splats-world`, 142 `vendor-scans`, 14 `restricted-meshes`; a point cloud each to `esri-pointclouds` and `vendor-scans` |
+| ArcGIS Online integrated meshes modified since 2026-12-06 | 120 items | 35 | 25 `esri-sites`, 3 `photomeshes-world`, 6 `vendor-meshes`, 1 `restricted-meshes` |
+| [PLATEAU VIEW data catalogue](https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets), 3D Tiles marked textured | 407 tilesets | 315 | `plateau` |
+
+`open` went from 7,016 to 10,181 datasets, `world` from 9,407 to 13,542, `world-all` from 9,520 to 13,655.
+
+**Point clouds.** A point-cloud scene layer is I3S: `/stream?format=i3s` turns its nodes into `.pnts`-like glTF points
+with the LEPCC-packed positions and colours decoded. The probe (`probe.mjs --kind=pc`) opens the layer, its first node
+page and the RGB attribute of two nodes (I3S 2.0 pages name the count `pointCount`, 1.x `vertexCount`). Of 11,671
+services no set held:
+
+- 3,488 answer *Token Required* (the item is public, the service is not: 2,438 of them are one account's tiles of
+  North Carolina's LiDAR), 104 are gone or unreadable;
+- 1,805 have no RGB attribute (elevation, intensity or class only), 196 hold under 32 distinct colours (one colour, or
+  class colours written as RGB), 77 are grey only;
+- 934 are parts of 21 grids or routes published as one layer a tile (one owner, one title pattern, more than 12
+  members spread out: a county's LiDAR tiles, a road in segments), 83 are older versions of a survey repeated on one
+  spot (the newest is kept);
+- 911 are spatial twins: the same cloud published twice, or the same site as several class layers (ground, vegetation,
+  buildings) of one footprint;
+- 437 have a generic name and no description (`PointCloud`, `LAS`, `Merged`), 114 say test, copy or sample,
+  24 cover a few square metres (an object, not a site), 4 are generated planning models, 1 is marked FOUO;
+- 56 failed the bake: no georeference or a grid the server does not read (28 centres far from the surface, 9 without
+  bounds), 10 at 0°, 0°, and 9 on the equator whose item has no usable extent (projected coordinates under a wrong
+  grid: a Washington trail survey landed in Gabon).
+
+For every kept layer whose item has a usable extent, the baked position is within 50 km of it.
+The largest owners are public bodies: FEMA (165 sites, many in Puerto Rico), Saitama Prefecture's land development
+offices (104 rivers and roads), the City of Madrid (92), Université Laval (36), the Historical Village of Hokkaido
+(39); Norway has 492 layers, mostly project areas cut by municipalities from the national laser mosaic, and Estonia
+30 towns. 85 entries state a licence; the others say "not stated".
+
+**Splats.** The first pass kept the splat tilesets of 1 GB or more. This one read a tile of every 3D Tiles service:
+436 hold `KHR_gaussian_splatting`, 67 are meshes (49 of them 3D-object or voxel layers, dropped) and 2 are point
+clouds. 62 splat sets failed the bake or were twins (11 are in the Dutch RD grid, which the server does not place).
+Most of the new ones are small: a water tower, a church, a campus, a bridge, by a university or a municipality.
+
+**PLATEAU.** The data catalogue API (no key) lists every 3D Tiles asset of every city and year with a `texture` flag
+and a `latest` wrapper tileset that points at the newest one. Kept: buildings and bridges of LOD2 and above, roads of
+LOD3, when a texture was found. The first leaf is not enough here: batch tables of several megabytes push the glTF
+past the first megabyte of a tile, and many tiles of a "textured" set are plain. The probe reads the deepest tile and
+up to 24 more spread over the tree, and range-reads the glTF behind the batch table. 315 of 407 passed (265 building
+sets, 33 of bridges, 17 of roads, in 246 cities and wards); 68 showed no texture in 25 tiles and 24 wrappers were
+empty. The national LOD1 tileset stays in `buildings-3d`.
+
+**Licences.** PLATEAU is CC BY 4.0. An ArcGIS item's licence field is free text, so every licence this pass kept was
+read. The list of restricting terms grew from "internal use only" to non-commercial clauses, "for demonstration /
+education / display only", "not without permission" and "the property of": 62 entries went to `restricted-meshes`
+for their own terms or for those their owner states on another item. Uploads of survey, drone and engineering firms
+and Esri staff (902) went to the new `vendor-scans`, which is in `world` only.
+
+**Left out on purpose.** USGS 3DEP and NOAA's EPT buckets (no colour, scanned in pass 4); IGN LiDAR HD and other
+national LiDAR as COPC tiles (a tile of a grid is not a dataset; the Slovenian and Japanese sets hold one entry per
+survey); Cesium ion (a token); SuperSplat and other splat galleries (no georeference);
+PLATEAU's street furniture, vegetation and LOD1 or untextured layers.
+
+Every drop is in `scripts/photomesh-search/search6/drops.jsonl` with its reason.
+
 ## Running it again
 
 ```bash
@@ -264,5 +340,10 @@ Singapore, Spain, Portugal, Italy outside a few cities, Finland outside Helsinki
 - **Salvador, Prague, the Danish twin, Korea's V-World**: a login or token.
 - **The EPT clouds** of Lille, Lyon and USGS 3DEP (22 billion points for Lille): the server reads COPC, Potree and LAS,
   not EPT yet.
-- **317 PLATEAU textured LoD2/LoD3 building sets**: found, not added (textured buildings, not photomeshes).
+- **92 PLATEAU tilesets marked textured**: no texture in the 25 tiles read, or an empty `latest` wrapper (see pass 7).
+- **3,488 ArcGIS point-cloud layers behind a token**, and the per-tile grids (IGN LiDAR HD, USGS 3DEP, a state's
+  LiDAR published as thousands of layers): one tile is not a dataset.
+- **About 40 ArcGIS layers in a grid the server does not read** (11 Dutch RD splat tilesets, 28 point clouds): they
+  land far from the surface. Adding their proj strings to `packages/core/epsg.js` would bring them in.
+- **ArcGIS textured 3D-object layers** (buildings with photo textures, over 10,000 items): not crawled yet.
 - **Spain's PNOA** has no public tile index for coverage maps; Denmark's needs a token.

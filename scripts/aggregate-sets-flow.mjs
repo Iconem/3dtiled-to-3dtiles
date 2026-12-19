@@ -12,7 +12,7 @@
  * The flow conserves datasets from left to right:
  *   world-all → world-small | world-large | flai → open | non-open → thematic group → leaf
  * A thematic group is the section of the Sources page (cities, buildings, heritage…). The leaves are the source sets,
- * with esri-sites and esri-3d drawn as one "Esri" leaf, and the vendor demos (vendor-meshes with aerometrex) split by
+ * with esri-sites and esri-3d drawn as one "Esri" leaf, and the vendor demos (vendor-meshes with vendor-scans and aerometrex) split by
  * vendor: the top five, then "others". Every column is checked to add up to world-all.
  * Only committed sets are read: machine-local ones (iconem-full, iconem-public) never appear. A set that needs a secret
  * the environment lacks (vexcel: VEXCEL_API_KEY) is left out, as the server leaves it out.
@@ -31,9 +31,9 @@ const OUT = typeof args.out === 'string' ? path.resolve(args.out) : path.join(RO
 // RESOURCES.md cities, no set file) goes with the cities.
 const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
-  'buildings-3d': 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
-  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'splats-world': 'splats', funes: 'splats',
-  'vendor-meshes': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted',
+  'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
+  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'splats-world': 'splats', funes: 'splats',
+  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],
   ['splats', 'Splats'], ['vendor', 'Vendor demos'], ['restricted', 'Restricted']];
@@ -127,7 +127,7 @@ for (const half of ['world-small', 'world-large']) for (const kind of ['open', '
 for (const [section, label] of SECTIONS) {
   if (!sectionValue[section]) continue;
   const kind = section === 'vendor' || section === 'restricted' ? 'non-open' : 'open';
-  node(`section:${section}`, 3, sectionValue[section], kind, section === 'vendor' ? { label: 'vendor-meshes', set: true, sub: '+ aerometrex', note: 'Vendor demos: aerometrex drawn inside vendor-meshes' } : { label });
+  node(`section:${section}`, 3, sectionValue[section], kind, section === 'vendor' ? { label: 'vendor-meshes', set: true, sub: '+ vendor-scans, aerometrex', note: 'Vendor demos: vendor-scans (point clouds and splats) and aerometrex drawn inside vendor-meshes' } : { label });
   links.push({ source: kind, target: `section:${section}`, value: counts.get(`${kind}>section:${section}`), group: kind });
   check(counts.get(`${kind}>section:${section}`) === sectionValue[section], `section ${section} is not all ${kind}`);
   const leaves = Object.keys(leafValue).filter((l) => counts.has(`section:${section}>${l}`))

@@ -1,0 +1,52 @@
+# ArcGIS colour point clouds, every splat tileset, PLATEAU (2026-12-19)
+
+The pass that took the open sets past 10,000 datasets: `open` 7,016 → 10,181, `world` 9,407 → 13,542, `world-all`
+9,520 → 13,655. Three sources crawled whole, each kept one dataset per entry:
+
+- every public ArcGIS Online point-cloud scene layer (`type:"Scene Service" typekeywords:"PointCloud"`), kept with real
+  colour → `esri-pointclouds` (new, open), `vendor-scans` (new, world only), `restricted-meshes`;
+- every public ArcGIS Online 3D Tiles service (`type:"3DTiles Service"`), the Gaussian-splat ones → `splats-world`,
+  `vendor-scans`, `restricted-meshes`;
+- the integrated meshes published since the 2026-12-08 catalogue crawl (`../esri-catalogue/`) → `esri-sites`,
+  `photomeshes-world`, `vendor-meshes`;
+- the textured 3D city models of the PLATEAU VIEW data catalogue → `plateau` (new, open, CC BY 4.0).
+
+All files of a run go to one work folder (`--work=<dir>`, `work/` here by default, git-ignored).
+
+| Step | Script | Output in the work folder |
+| --- | --- | --- |
+| 1. Crawl the ArcGIS Online search for a query, sliced by `modified` year under the 10,000-result cap | `agol-crawl.mjs --q=… --out=…` | `pc-items.json`, `3dt-items.json`, `im-new.json` |
+| 2. Dedupe: Esri test and publisher accounts, services a set holds, services an earlier import dropped, second items of one service; list the owners with an item whose terms restrict use | `dedupe.mjs --kind=pc\|3dt\|mesh --items=…` | `<kind>-candidates.json`, `<kind>-drops.jsonl`, `<kind>-restricted-owners.json` |
+| 3. Probe anonymously. Point cloud: layer, node page 0, the RGB attribute of two nodes decoded (LEPCC). 3D Tiles: down to the first file with contents, the deepest tile and `--tiles` more: splat extensions, textures, colours. Mesh: as `../esri-catalogue/probe.mjs`. 6 requests per host at most | `probe.mjs --kind=…` | `<kind>-probe.jsonl` (resumable) |
+| 4. Classify: public, vendor or restricted (`lib.mjs`); drop failed probes, point clouds without real colour (under 32 distinct colours, or grey only), grids and routes published one layer a part (over 12 members of one owner and title pattern), older versions on one spot, twins, tests, generic names without a description, objects of a few m², planning models | `classify.mjs` | `staged.json`, `groups.json`, `drops.jsonl` |
+| 5. PLATEAU: list the textured `latest` tilesets, probe them (`probe.mjs --kind=3dt --name=plateau --tiles=24 --per-host=3`), stage those with a texture | `plateau.mjs list`, `plateau.mjs stage` | `plateau-candidates.json`, `plateau-staged.json`, `plateau-drops.jsonl` |
+| 6. Bake bounds and footprints through a running tile server | `../esri-catalogue/bake-chunks.mjs --staged=<work>/staged.json --work=<work>/bake --server=http://[::1]:<port>`, `../../aggregate-bake-bounds.mjs <work>/plateau-staged.json --server=… --fresh` | the staged manifests, with bounds |
+| 7. Drop unbelievable bounds (none, far from the surface, at 0°, 0°, on the equator without a usable item extent, under 20 m²) and twins of what the sets hold; name each entry from Esri's reverse geocoder; write it into its set | `place.mjs [--dry-run]` | the set files, `placed.json`, `geocache.json`, `drops.jsonl` |
+
+Then `node scripts/aggregate-sources-stats.mjs` for the sources table and the Sankey figures.
+
+## Result
+
+| Source | Items | After dedupe | Kept |
+| --- | --- | --- | --- |
+| Point-cloud scene layers | 12,541 | 11,671 | 3,437: 2,631 `esri-pointclouds`, 759 `vendor-scans`, 47 `restricted-meshes` |
+| 3D Tiles services | 1,022 | 522 | 346 splat tilesets (190 `splats-world`, 142 `vendor-scans`, 14 `restricted-meshes`) and 2 point clouds (`esri-pointclouds`, `vendor-scans`) |
+| Integrated meshes since 2026-12-06 | 120 | 54 | 35: 25 `esri-sites`, 3 `photomeshes-world`, 6 `vendor-meshes`, 1 `restricted-meshes` |
+| PLATEAU textured tilesets | 407 | 407 | 315 `plateau`: 265 buildings (LOD2 to LOD4), 33 bridges, 17 roads |
+
+Point clouds dropped after dedupe (8,234): 3,488 behind a token, 104 gone or unreadable, 1,805 without an RGB
+attribute, 196 with one colour or class colours, 77 grey only, 934 parts of 21 grids or routes, 83 older versions,
+911 twins, 437 generic names, 114 tests, 24 tiny, 4 planning models, 1 marked FOUO, 56 the bake could not place
+(28 far from the surface, 9 without bounds, 10 at 0°, 0°, 9 on the equator).
+3D Tiles services: 436 hold splats, 67 are meshes (49 3D-object or voxel layers), 2 point clouds, 17 failed; 62 splat
+tilesets were twins or misplaced (11 in the Dutch RD grid). PLATEAU: 68 without a texture in 25 tiles, 24 empty
+`latest` wrappers.
+
+Checks after placing: every kept ArcGIS layer whose item has a usable extent lies within 50 km of it; every licence
+text kept was read, which widened `RESTRICTED_LICENCE` in `lib.mjs` (non-commercial, demonstration or education only,
+not without permission, "the property of") and moved 62 entries to `restricted-meshes`.
+
+Committed: the scripts and `drops.jsonl` (one line per dropped item, with its reason). Not committed: the work folder
+(crawls, probes, staged manifests, geocoder cache), about 50 MB, rebuilt by the scripts.
+
+The scripts read public endpoints only and save no token, cookie or signed URL.

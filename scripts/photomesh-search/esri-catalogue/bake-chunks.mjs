@@ -3,6 +3,7 @@
  * bake-chunks.mjs — scripts/aggregate-bake-bounds.mjs over staged.json in chunks, with a wall-clock limit per chunk.
  *
  *   node scripts/photomesh-search/esri-catalogue/bake-chunks.mjs --server=http://[::1]:<port> [--work=<dir>] [--parallel=3]
+ *     [--staged=<manifest>]   another staged manifest than this folder's staged.json (search6 uses it)
  *
  * One bake of 6,500 layers stalls for hours on a few (a huge tree, a layer in a CRS the server does not read), and
  * writes nothing until the end. Here: chunks of 100 entries, 3 bakes at a time (each at its default concurrency); a
@@ -23,7 +24,7 @@ if (!server) { console.error('--server=http://[::1]:<port> is required'); proces
 const work = path.resolve(opt('work', path.join(here, '.bake-work')));
 const PARALLEL = Number(opt('parallel', 3));
 fs.mkdirSync(work, { recursive: true });
-const stagedFile = path.join(here, 'staged.json');
+const stagedFile = path.resolve(opt('staged', path.join(here, 'staged.json')));
 const staged = JSON.parse(fs.readFileSync(stagedFile, 'utf8'));
 
 const bakeFile = (file, minutes) => new Promise((resolve) => {

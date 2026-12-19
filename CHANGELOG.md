@@ -5,6 +5,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (aggregate sets past 10,000 open)
+- **Aggregate sets: `open` passes 10,000 datasets** (7,016 → 10,181; `world` 13,542, `world-all` 13,655). Three new sets:
+  `esri-pointclouds` (2,632 ArcGIS colour point clouds of single surveys, real colour checked), `plateau` (315 PLATEAU
+  textured city models, CC BY 4.0) and `vendor-scans` (902 vendor point clouds and splats, in `world` only);
+  `splats-world` grows from 146 to 336.
+- Every licence text of the new entries was read: non-commercial, demonstration-only and "not without permission" items
+  went to `restricted-meshes` (80 → 142). Layers behind a token, tile grids, twins, tests and misplaced layers are left
+  out, each with its reason in `scripts/photomesh-search/search6/drops.jsonl`.
+- Docs: a dated section on *Finding public photomeshes*, new counts on *Meta-tilesets* and *Aggregate sources*; the
+  Sankey and sources table are regenerated.
+
 ### Added — 2026-12-19 (merge: coarse groups)
 - **`3dtiled merge --coarse`**: every group of neighbours gets a light mesh of its own (the coarsest level of its tilesets,
   merged, simplified to `--coarse-triangles` 200000, one texture of `--coarse-texture` 2048 px) and becomes `REPLACE`, so a

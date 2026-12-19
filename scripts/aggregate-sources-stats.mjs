@@ -65,14 +65,17 @@ const SET_INFO = {
   'esri-3d': { open: true, section: 'cities' },
   'esri-sites': { open: true, section: 'cities' },
   'buildings-3d': { open: true, section: 'buildings' },
+  plateau: { open: true, section: 'buildings' },
   'heritage-meshes': { open: true, section: 'heritage' },
   openheritage3d: { open: true, section: 'heritage' },
   flai: { open: true, section: 'pointclouds' },
   'japan-pointclouds': { open: true, section: 'pointclouds' },
   'pointclouds-world': { open: true, section: 'pointclouds' },
+  'esri-pointclouds': { open: true, section: 'pointclouds' },
   'splats-world': { open: true, section: 'splats' },
   funes: { open: true, section: 'splats' },
   'vendor-meshes': { open: false, section: 'vendor' },
+  'vendor-scans': { open: false, section: 'vendor' },
   aerometrex: { open: false, section: 'vendor' },
   vexcel: { open: false, section: 'vendor' },
   'restricted-meshes': { open: false, section: 'restricted' },
@@ -142,7 +145,10 @@ function childUrl(e) {
     + (e.crs ? `&crs=${encodeURIComponent(e.crs)}` : '') + place + params;
 }
 function assetType(e, set, stats) {
-  if (set === 'splats-world' || e.format === 'sog') return 'splat';
+  // (a splat outside the splat sets, in vendor-scans or restricted-meshes: the leaf read says so; when it failed, the entry's name,
+  // which search6/classify.mjs ends with "Gaussian splats" when the title lacks the word)
+  if (set === 'splats-world' || e.format === 'sog' || stats?.content?.splats) return 'splat';
+  if ((set === 'vendor-scans' || set === 'restricted-meshes') && e.format === '3dtiles' && (!stats?.content || stats.content.error) && /splat|gaussian|3dgs/i.test(e.name ?? '')) return 'splat';
   if (['potree', 'copc', 'ept'].includes(e.format) || set === 'japan-pointclouds' || /PointCloud/i.test(stats?.layerType ?? '') || stats?.content?.points) return 'pointcloud';
   return 'mesh';
 }
