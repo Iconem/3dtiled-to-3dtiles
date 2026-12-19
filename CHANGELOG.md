@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-19 (merge: coarse groups)
+- **`3dtiled merge --coarse`**: every group of neighbours gets a light mesh of its own (the coarsest level of its tilesets,
+  merged, simplified to `--coarse-triangles` 200000, one texture of `--coarse-texture` 2048 px) and becomes `REPLACE`, so a
+  far view loads one file instead of every chunk's root. Written beside the tileset in `<name>-coarse/`. Its error comes
+  from the mesh: the children's error, plus what the simplification moved, scaled by how much the texture shrank. Off by
+  default; tried on generated tilesets only (64 chunks: 2 files from 3 km up instead of 129).
+
 ### Docs — 2026-12-18 (roadmap and drafts)
 - *Occlusion culling, a design* opens with a short summary and how to try it on the demo viewer.
 - Roadmap: preload a camera path, prefetch a swept frustum, coarser tiles while moving, load by attention, and an

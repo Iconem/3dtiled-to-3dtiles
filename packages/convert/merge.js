@@ -11,6 +11,9 @@
  *
  * A group has no content of its own. What it brings is culling, and a distance under which its children load. It does
  * not bring a coarser model of the whole: from far away every chunk's own root is drawn.
+ *
+ *   await mergeTilesetsCoarse({ inputs, out })   the same, with a light mesh in each group of neighbours (merge-coarse.js):
+ *                                                 from far away one mesh is drawn for a group, and one for the whole
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -207,7 +210,7 @@ function readChunk(file, outDir, { name, up = 0 } = {}) {
   const rel = path.relative(outDir, file);
   if (path.isAbsolute(rel)) throw new Error(`${file} is on another drive than the output; a tileset can only point at files next to it`);
   return {
-    name: name ?? path.basename(path.dirname(file)), up, points,
+    name: name ?? path.basename(path.dirname(file)), up, points, file,
     error: Math.max(Number(ts.geometricError) || 0, Number(ts.root.geometricError) || 0),
     uri: rel.split(path.sep).map(encodeURIComponent).join('/'),
   };
@@ -227,16 +230,24 @@ function raise(c, onGlobe) {
 }
 
 /**
- * @param {object} o
- * @param {string[]} [o.inputs]   folders to search, or tileset.json files
- * @param {object}   [o.recipe]   { name?, tileset?, children: [{ tileset | chunks, name?, up?, from?, children? }] }
- * @param {string}   [o.base]     what the recipe's paths are relative to (default: the output's folder)
- * @param {string}   o.out        the tileset.json to write
- * @param {number}   [o.maxChildren=8]
- * @param {number}   [o.loadFrom] distance (m) from which a folder's chunks load; a recipe says it with `from`
- * @returns {{ tileset, count, groups, depth, grid, onGlobe, out }}
+ * The error of a tileset that declares none, in pixels of its group's texture: a pixel of the texture is then 2 px wide
+ * on screen when the group gives way (at 16 px of error).
  */
-export function mergeTilesets({ inputs = [], recipe = null, base = null, out, maxChildren = 8, loadFrom = null, write = true, overwrite = false }) {
+export const TEXELS_PER_ERROR = 8;
+
+/**
+ * The geometric error of a mesh made from content of error `held`: what the simplification moved comes on top, and a
+ * texture made half as large doubles it, as the tiler that wrote `held` matched it to the detail of its own texture.
+ * Content that declares no error at all (a tileset of one tile) counts from the size of a pixel of the new texture.
+ * A little above `held` in any case: a viewer goes straight through a tile whose error is its parent's.
+ */
+export const coarseError = (held, { simplify, shrink, texel }) => Math.max(held * 1.001 + simplify, held > 0 ? held / shrink : TEXELS_PER_ERROR * texel);
+
+/**
+ * The chunks read and grouped: a tree of tiles with volumes, and what each tile is (`info`). Errors come after, in
+ * setErrors, as a group with content of its own takes its error from that content.
+ */
+function planMerge({ inputs = [], recipe = null, base = null, out, maxChildren = 8, loadFrom = null }) {
   const outFile = path.resolve(out), outDir = path.dirname(outFile);
   if (!/\.json$/i.test(outFile)) throw new Error('the output must be a .json file, for instance merged/tileset.json');
   if (loadFrom != null && !(loadFrom > 0)) throw new Error('from is a distance in metres');
@@ -281,61 +292,144 @@ export function mergeTilesets({ inputs = [], recipe = null, base = null, out, ma
   const frame = frameOf(all);
   for (const c of all) { c.extent = extentIn(frame, c.points); c.centre = c.extent.min.map((v, i) => (v + c.extent.max[i]) / 2); }
 
-  let groups = 0, depth = 0;
-  const extents = new Map(), gates = new Set();
+  let groups = 0;
+  // tile → { chunk } for a tileset, { spatial } for a group of neighbours, { gate } for a tile that waits for the camera
+  const info = new Map(), radiusOf = (e) => len(e.max.map((v, i) => v - e.min[i])) / 2;
   const leaf = (c) => {
-    const radius = len(c.extent.max.map((v, i) => v - c.extent.min[i])) / 2;
+    const radius = radiusOf(c.extent);
     // the error of not showing this chunk at all is its size, whatever its own root declares
     const t = { boundingVolume: boxOf(frame, c.extent), geometricError: Math.max(Math.min(c.error, radius * 16), radius), refine: 'ADD', content: { uri: c.uri }, extras: { name: c.name } };
     // the volume is written as it lies before the tile's own transform, which a viewer applies to it
     if (c.move) { t.transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...c.move, 1]; c.move.forEach((v, i) => { t.boundingVolume.box[i] -= v; }); }
-    extents.set(t, c.extent);
+    info.set(t, { chunk: c, extent: c.extent, radius });
     return t;
   };
-  const wrap = (children, name) => {
-    const e = union(children.map((t) => extents.get(t)));
-    const t = { boundingVolume: boxOf(frame, e), geometricError: 2 * Math.max(...children.map((c) => c.geometricError)), refine: 'ADD', ...(name ? { extras: { name } } : {}), children };
-    extents.set(t, e); groups++;
+  const wrap = (children, name, spatial = false) => {
+    const e = union(children.map((t) => info.get(t).extent));
+    const t = { boundingVolume: boxOf(frame, e), geometricError: 0, refine: 'ADD', ...(name ? { extras: { name } } : {}), children };
+    info.set(t, { extent: e, radius: radiusOf(e), spatial }); groups++;
     return t;
   };
-  const toTile = (n) => (n.group ? wrap(n.group.map(toTile)) : leaf(n));
+  const toTile = (n) => (n.group ? wrap(n.group.map(toTile), null, true) : leaf(n));
   const build = (n) => {
     const tiles = [...groupChunks(n.own, maxChildren).map(toTile), ...n.children.map(build).filter(Boolean)];
     if (!tiles.length) return null;
-    if (!n.from) return tiles.length === 1 ? tiles[0] : wrap(tiles, n.name);
+    // a group of one folder's chunks is a group of neighbours; one that a recipe put together may hold a flyover and
+    // the models inside it, which no single mesh stands in for
+    if (!n.from) return tiles.length === 1 ? tiles[0] : wrap(tiles, n.name, !n.children.length);
     // An empty tile in front of the content decides when it loads: a viewer opens it once its error is over the target.
     // The groups of chunks inside open at the same distance; a nested "from" keeps its own, nearer one.
-    const t = wrap(tiles, n.name), gate = n.from / METRES_PER_ERROR;
-    const set = (k) => { k.geometricError = k.content || gates.has(k) ? Math.min(k.geometricError, gate) : gate; (k.children ?? []).forEach((c) => { if (gates.has(k)) c.geometricError = Math.min(c.geometricError, k.geometricError); else set(c); }); };
-    t.children.forEach(set);
-    t.geometricError = gate;
-    gates.add(t);
+    const t = wrap(tiles, n.name);
+    info.get(t).gate = n.from / METRES_PER_ERROR;
     return t;
   };
   let root = build(tree);
-  if (root.content || root.transform) root = wrap([root]);     // a tileset of its own, so that the root keeps its own volume
+  if (info.get(root).chunk || root.transform) root = wrap([root]);     // a tileset of its own, so that the root keeps its own volume
+  return { root, info, frame, all, onGlobe, notes, outFile, outDir, recipe, count: () => groups };
+}
+
+/**
+ * Geometric errors, from the chunks up. A group with nothing of its own doubles the largest of its children. A group
+ * with a mesh of its own (`coarse`) says how far that mesh is from what its children show (coarseError). A tile that
+ * waits for the camera holds everything below it to its distance. At the end no tile is above its parent.
+ */
+function setErrors(root, info, coarse) {
+  const gates = new Set();
+  const walk = (t) => {
+    const i = info.get(t);
+    if (i.chunk) return;
+    t.children.forEach(walk);
+    const c = coarse.get(t);
+    if (c) {
+      // a chunk counts for the error of the level that was read from it; one that gave no mesh, for not being shown
+      const held = t.children.map((k) => (info.get(k).chunk ? coarse.get(k)?.level : null) ?? k.geometricError);
+      t.geometricError = coarseError(Math.max(...held), c);
+      t.refine = 'REPLACE';
+      const { children } = t; delete t.children; t.content = { uri: c.uri }; t.children = children;
+    // above a group with a mesh, the error of showing nothing is the size of that group, not the error of its mesh
+    } else t.geometricError = 2 * Math.max(...t.children.map((k) => (coarse.has(k) && !info.get(k).chunk ? Math.max(k.geometricError, info.get(k).radius) : k.geometricError)));
+    if (i.gate == null) return;
+    const gate = i.gate;
+    const set = (k) => { k.geometricError = k.content || gates.has(k) ? Math.min(k.geometricError, gate) : gate; (k.children ?? []).forEach((c2) => { if (gates.has(k)) c2.geometricError = Math.min(c2.geometricError, k.geometricError); else set(c2); }); };
+    t.children.forEach(set);
+    t.geometricError = gate;
+    gates.add(t);
+  };
+  walk(root);
+  (function cap(t) { for (const k of t.children ?? []) { k.geometricError = Math.min(k.geometricError, t.geometricError); cap(k); } })(root);
+}
+
+function finishMerge(p, coarse, { write, overwrite }) {
+  const { root, info, outFile, outDir, recipe, all } = p;
+  setErrors(root, info, coarse);
+  let depth = 0;
   (function walk(t, d) { depth = Math.max(depth, d); (t.children ?? []).forEach((c) => walk(c, d + 1)); })(root, 0);
-  const tileset = { asset: { version: '1.1', generator: '3dtiled merge', ...(recipe?.name ? { extras: { name: recipe.name } } : {}) }, geometricError: 2 * root.geometricError, root };
+  // the error of not showing the tileset at all: twice its root's, and for a root with a mesh, no less than its size
+  const top = Math.max(root.geometricError, coarse.has(root) ? info.get(root).radius : 0);
+  const tileset = { asset: { version: '1.1', generator: '3dtiled merge', ...(recipe?.name ? { extras: { name: recipe.name } } : {}) }, geometricError: 2 * top, root };
   if (write) {
     if (fs.existsSync(outFile) && !overwrite) throw new Error(`${outFile} exists; pass --overwrite to replace it`);
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(outFile, `${JSON.stringify(tileset, null, 1)}\n`);
   }
-  return { tileset, count: all.length, groups, depth, grid: all.length > 1 ? gridOf(all.map((c) => c.extent)) : null, onGlobe, out: outFile, notes };
+  return { tileset, count: all.length, groups: p.count(), depth, grid: all.length > 1 ? gridOf(all.map((c) => c.extent)) : null, onGlobe: p.onGlobe, out: outFile, notes: p.notes };
 }
 
-export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
-       3dtiled merge <recipe.json> <out/tileset.json> [--overwrite] [--dry-run]`;
+/**
+ * @param {object} o
+ * @param {string[]} [o.inputs]   folders to search, or tileset.json files
+ * @param {object}   [o.recipe]   { name?, tileset?, children: [{ tileset | chunks, name?, up?, from?, children? }] }
+ * @param {string}   [o.base]     what the recipe's paths are relative to (default: the output's folder)
+ * @param {string}   o.out        the tileset.json to write
+ * @param {number}   [o.maxChildren=8]
+ * @param {number}   [o.loadFrom] distance (m) from which a folder's chunks load; a recipe says it with `from`
+ * @returns {{ tileset, count, groups, depth, grid, onGlobe, out }}
+ */
+export function mergeTilesets({ write = true, overwrite = false, ...o }) {
+  return finishMerge(planMerge(o), new Map(), { write, overwrite });
+}
+
+/**
+ * The same, and every group of neighbours gets **a mesh of its own**, so that something stands in for it from far
+ * away: the coarsest level of each of its tilesets (what the root holds, or else what the root's children hold, never
+ * deeper), merged, simplified to `coarseTriangles` and textured by one picture of `coarseTexture` pixels a side. A
+ * group above takes the meshes of its groups. The group then replaces its mesh by its children (`refine: REPLACE`)
+ * once the mesh's error shows. The meshes are written beside the tileset, in `<name>-coarse/`.
+ * A group a recipe puts together, and a tile that waits for the camera (`from`), get none.
+ * @param {number} [o.coarseTriangles=200000] [o.coarseTexture=2048]
+ * @param {(line: string) => void} [o.log]
+ * @returns the result of mergeTilesets, and `coarse`: one entry a mesh written
+ */
+export async function mergeTilesetsCoarse({ write = true, overwrite = false, coarseTriangles = 200000, coarseTexture = 2048, log = () => {}, ...o }) {
+  if (!(coarseTriangles >= 100)) throw new Error('coarse-triangles is a number of triangles, 100 or more');
+  if (!(coarseTexture >= 64 && coarseTexture <= 16384)) throw new Error('coarse-texture is a number of pixels a side, from 64 to 16384');
+  const p = planMerge(o);
+  if (write && fs.existsSync(p.outFile) && !overwrite) throw new Error(`${p.outFile} exists; pass --overwrite to replace it`);
+  let coarse = new Map(), built = [];
+  if (write) {
+    const { buildCoarse } = await import('./merge-coarse.js'), folder = `${path.basename(p.outFile).replace(/\.json$/i, '')}-coarse`;
+    const r = await buildCoarse({ root: p.root, info: p.info, frame: p.frame, dir: path.join(p.outDir, folder), uri: encodeURIComponent(folder), triangles: Math.round(coarseTriangles), texture: Math.round(coarseTexture), errorOf: coarseError, log });
+    coarse = r.coarse; built = r.built; p.notes.push(...r.notes);
+  }
+  return { ...finishMerge(p, coarse, { write, overwrite }), coarse: built };
+}
+
+export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--coarse] [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
+       3dtiled merge <recipe.json> <out/tileset.json> [--coarse] [--overwrite] [--dry-run]
+       --coarse: a mesh of its own for every group of neighbours [--coarse-triangles 200000] [--coarse-texture 2048]`;
 
 export async function mergeCli(args) {
   const opt = { maxChildren: 8, overwrite: false, write: true }, pos = [];
-  let unpack = false;
+  let unpack = false, coarse = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--overwrite') opt.overwrite = true;
     else if (a === '--dry-run') opt.write = false;
     else if (a === '--unpack') unpack = true;
     else if (a === '--from') opt.loadFrom = Number(args[++i]);
+    else if (a === '--coarse') coarse = true;
+    else if (a === '--coarse-triangles') { coarse = true; opt.coarseTriangles = Number(args[++i]); }
+    else if (a === '--coarse-texture') { coarse = true; opt.coarseTexture = Number(args[++i]); }
     else if (a === '--max-children') opt.maxChildren = Number(args[++i]);
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}\n${MERGE_USAGE}`);
     else pos.push(a);
@@ -356,11 +450,17 @@ export async function mergeCli(args) {
       pos.forEach((p, i) => { if (/\.3tz$/i.test(p)) pos[i] = p.replace(/\.3tz$/i, ''); });
     }
   }
-  const r = mergeTilesets({ ...(recipe ? { recipe } : { inputs: pos }), base, out, ...opt });
+  const t0 = Date.now(), what = { ...(recipe ? { recipe } : { inputs: pos }), base, out, ...opt };
+  const r = coarse ? await mergeTilesetsCoarse({ ...what, log: (m) => console.log(m) }) : mergeTilesets(what);
   const g = r.grid, axis = (a, n) => `${a.count}${a.step ? ` ${n} every ${a.step.toFixed(1)} m` : ` ${n}`}`;
   for (const n of r.notes) console.log(`[3dtiled merge] ${n}`);
   console.log(`[3dtiled merge] ${r.count} tilesets, ${r.groups} groups, ${r.depth} levels${r.onGlobe ? '' : ', local coordinates (not on the globe)'}`);
   if (g && !recipe) console.log(g.regular ? `  regular grid: ${axis(g.axes[0], 'columns')}, ${axis(g.axes[1], 'rows')}, ${axis(g.axes[2], 'layers')}` : '  not a regular grid; grouped by position all the same');
+  if (r.coarse?.length) {
+    const mb = (b) => `${(b / 1048576).toFixed(1)} MB`, sum = (k) => r.coarse.reduce((s, g) => s + g[k], 0), colour = r.coarse.filter((g) => g.mode === 'colour').length;
+    console.log(`  ${r.coarse.length} groups have a mesh of their own: ${sum('triangles').toLocaleString('en')} triangles, ${mb(sum('bytes'))} in ${path.basename(path.dirname(r.coarse[0].file))}/ (${((Date.now() - t0) / 1000).toFixed(0)} s)${colour ? `; ${colour} of them coloured by vertex, their texture given up to reach the budget` : ''}`);
+    console.log(`  the root's mesh gives way at ${Math.round(r.tileset.root.geometricError * METRES_PER_ERROR).toLocaleString('en')} m`);
+  } else if (coarse && opt.write) console.log('  no group got a mesh of its own: the tilesets hold no triangles at their root or just below it');
   console.log(opt.write ? `  written: ${r.out}` : '  dry run: nothing written');
   return r;
 }

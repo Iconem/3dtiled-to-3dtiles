@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { llhToEcef, writeZip } from '3dtiles-convert-core';
-import { mergeTilesets, mergeCli, volumePoints, METRES_PER_ERROR } from './merge.js';
+import { llhToEcef, writeZip, pngOf, buildSubtreeBuffer, compressGlb, mat4Invert, mat4Multiply, meshParts, coarseMesh, coarseGlb, decodeImage } from '3dtiles-convert-core';
+import { mergeTilesets, mergeTilesetsCoarse, mergeCli, volumePoints, METRES_PER_ERROR } from './merge.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 /** East-north-up at a place in Venice, as a root transform. */
@@ -23,14 +23,14 @@ const inside = (box, p) => [0, 1, 2].every((a) => { const h = box.slice(3 + 3 * 
 
 /** Every parent encloses its children, errors never grow on the way down, each chunk is there once. */
 function check(r, count) {
-  const all = tiles(r.tileset.root), leaves = all.filter(([t]) => t.content);
+  const all = tiles(r.tileset.root), held = all.filter(([t]) => t.content), leaves = held.filter(([t]) => !t.children);   // a group may hold a mesh of its own
   assert.equal(leaves.length, count);
   assert.equal(new Set(leaves.map(([t]) => t.content.uri)).size, count);
   for (const [t, up] of all) for (const p of up) {
     assert.ok(p.geometricError >= t.geometricError);
     for (const c of volumePoints(t.boundingVolume, t.transform ?? IDENT)) assert.ok(inside(p.boundingVolume.box, c), 'a child pokes out of its parent');
   }
-  for (const [t] of leaves) assert.ok(fs.existsSync(path.join(path.dirname(r.out), decodeURIComponent(t.content.uri))), t.content.uri);
+  for (const [t] of held) assert.ok(fs.existsSync(path.join(path.dirname(r.out), decodeURIComponent(t.content.uri))), t.content.uri);
 }
 
 test('a 16 × 16 grid of parts becomes a quadtree of neighbours', (t) => {
@@ -171,4 +171,253 @@ test('a folder with a tileset of its own and other tilesets below it stops the m
   assert.throws(() => mergeTilesets({ inputs: [path.join(d, 'site')], out: path.join(d, 'all', 'tileset.json') }), /tileset\.json of its own, and 1 other tilesets below it .*\(detail\)/);
   check(mergeTilesets({ inputs: [path.join(d, 'site', 'tileset.json')], out: path.join(d, 'all', 'tileset.json') }), 1);
   check(mergeTilesets({ inputs: [path.join(d, 'site', 'detail')], out: path.join(d, 'one', 'tileset.json') }), 1);
+});
+
+// ── --coarse: a mesh of its own for each group ─────────────────────────────────────────────────────────────────────
+// 16 chunks of 100 m on a 4 × 4 grid over one smooth surface, textured by where they are: red grows eastwards, green
+// northwards. Read back, a group's mesh must lie on that surface and wear those colours.
+const SIDE = 100, surface = (x, y) => 6 * Math.sin(x / 40) * Math.cos(y / 55);
+const colourAt = (x, y) => [Math.round(255 * x / 400), Math.round(255 * y / 400), 128];
+/** A GLB of one textured primitive. Positions are z up as given, and written y up. */
+function glbOf({ pos, uv, idx, png }) {
+  const P = new Float32Array(pos.length); for (let i = 0; i < pos.length; i += 3) { P[i] = pos[i]; P[i + 1] = pos[i + 2]; P[i + 2] = -pos[i + 1]; }
+  const min = [0, 1, 2].map((a) => Math.min(...P.filter((_, i) => i % 3 === a))), max = [0, 1, 2].map((a) => Math.max(...P.filter((_, i) => i % 3 === a)));
+  const parts = [Buffer.from(P.buffer), Buffer.from(new Float32Array(uv).buffer), Buffer.from(new Uint32Array(idx).buffer), png], views = [];
+  let at = 0;
+  const bin = Buffer.concat(parts.map((b) => { const pad = (4 - (b.length % 4)) % 4; views.push({ buffer: 0, byteOffset: at, byteLength: b.length }); at += b.length + pad; return Buffer.concat([b, Buffer.alloc(pad)]); }));
+  const json = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], extensionsUsed: ['KHR_materials_unlit'],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 }, extensions: { KHR_materials_unlit: {} } }],
+    textures: [{ source: 0 }], images: [{ bufferView: 3, mimeType: 'image/png' }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: P.length / 3, type: 'VEC3', min, max }, { bufferView: 1, componentType: 5126, count: uv.length / 2, type: 'VEC2' }, { bufferView: 2, componentType: 5125, count: idx.length, type: 'SCALAR' }],
+    bufferViews: views, buffers: [{ byteLength: bin.length }] };
+  let j = Buffer.from(JSON.stringify(json)); j = Buffer.concat([j, Buffer.alloc((4 - (j.length % 4)) % 4, 0x20)]);
+  const head = Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + j.length + bin.length, 8);
+  const chunk = (type, b) => { const h = Buffer.alloc(8); h.writeUInt32LE(b.length, 0); h.write(type, 4); return Buffer.concat([h, b]); };
+  return Buffer.concat([head, chunk('JSON', j), chunk('BIN\0', bin)]);
+}
+/** The picture of a chunk whose corner is at (cx, cy): the colour of the place, pixel by pixel. */
+function pictureOf(cx, cy, n = 64) {
+  const rgba = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba.set([...colourAt(cx + (i + 0.5) / n * SIDE, cy + (j + 0.5) / n * SIDE), 255], (j * n + i) * 4);
+  return pngOf(n, n, rgba);
+}
+/** A square of the surface, n × n quads, textured over its whole chunk. `o` is taken off the positions (a b3dm's RTC_CENTER). */
+function patchOf(cx, cy, x0, y0, size, n, o = [0, 0, 0]) {
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+    const x = x0 + size * i / n, y = y0 + size * j / n;
+    pos.push(x - o[0], y - o[1], surface(x, y) - o[2]); uv.push((x - cx) / SIDE, (y - cy) / SIDE);
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); }
+  return glbOf({ pos, uv, idx, png: pictureOf(cx, cy) });
+}
+function b3dmOf(glb, rtc) {
+  let ft = Buffer.from(JSON.stringify({ BATCH_LENGTH: 0, RTC_CENTER: rtc })); ft = Buffer.concat([ft, Buffer.alloc((8 - ((28 + ft.length) % 8)) % 8, 0x20)]);
+  const head = Buffer.alloc(28); head.write('b3dm'); head.writeUInt32LE(1, 4); head.writeUInt32LE(28 + ft.length + glb.length, 8); head.writeUInt32LE(ft.length, 12);
+  return Buffer.concat([head, ft, glb]);
+}
+const boxOfSquare = (x0, y0, size) => ({ box: [x0 + size / 2, y0 + size / 2, 0, size / 2, 0, 0, 0, size / 2, 0, 0, 0, 10] });
+const BAD = Buffer.from('a level that must not be read');
+/**
+ * One chunk, three levels: a root (error 4), four quarters (error 2), and below the first quarter four more whose
+ * files are not GLBs at all: reading deeper than the coarse level fails.
+ * kind: 'root' the root holds a mesh · 'children' it holds none, its quarters do · 'b3dm' a b3dm with an RTC_CENTER ·
+ *       'draco' Draco-compressed · 'implicit' an implicit octree in a .3tz
+ */
+async function chunkOf(dir, name, cx, cy, kind = 'root') {
+  const d = path.join(dir, name), files = {}, half = SIDE / 2;
+  const quarter = (i) => [cx + (i & 1) * half, cy + (i >> 1) * half];
+  if (kind === 'implicit') {
+    files['content/0/0/0/0.glb'] = patchOf(cx, cy, cx, cy, SIDE, 8);
+    for (let i = 0; i < 4; i++) files[`content/1/${i & 1}/${i >> 1}/0.glb`] = BAD;
+    files['subtrees/0/0/0/0.subtree'] = buildSubtreeBuffer('0-0-0-0', new Set(['0-0-0-0', '1-0-0-0', '1-1-0-0', '1-0-1-0', '1-1-1-0']), 2);
+    files['tileset.json'] = Buffer.from(JSON.stringify({ asset: { version: '1.1' }, geometricError: 8, root: { transform: placed, boundingVolume: boxOfSquare(cx, cy, SIDE), geometricError: 4, refine: 'REPLACE', content: { uri: 'content/{level}/{x}/{y}/{z}.glb' },
+      implicitTiling: { subdivisionScheme: 'OCTREE', subtreeLevels: 2, availableLevels: 2, subtrees: { uri: 'subtrees/{level}/{x}/{y}/{z}.subtree' } } } }));
+    fs.writeFileSync(`${d}.3tz`, writeZip(files, { store: true }));
+    return;
+  }
+  const children = [0, 1, 2, 3].map((i) => ({ boundingVolume: boxOfSquare(...quarter(i), half), geometricError: 2, refine: 'REPLACE', content: { uri: `q${i}.glb` },
+    ...(i ? {} : { children: [0, 1, 2, 3].map((k) => ({ boundingVolume: boxOfSquare(quarter(0)[0] + (k & 1) * half / 2, quarter(0)[1] + (k >> 1) * half / 2, half / 2), geometricError: 0, content: { uri: `deep${k}.glb` } })) }) }));
+  for (let k = 0; k < 4; k++) files[`deep${k}.glb`] = BAD;
+  for (let i = 0; i < 4; i++) files[`q${i}.glb`] = kind === 'children' ? patchOf(cx, cy, ...quarter(i), half, 6) : BAD;
+  const root = { transform: placed, boundingVolume: boxOfSquare(cx, cy, SIDE), geometricError: 4, refine: 'REPLACE', children };
+  if (kind === 'b3dm') { const rtc = [cx + half, cy + half, 0]; files['root.b3dm'] = b3dmOf(patchOf(cx, cy, cx, cy, SIDE, 8, rtc), rtc); root.content = { uri: 'root.b3dm' }; }
+  else if (kind !== 'children') { files['root.glb'] = kind === 'draco' ? (await compressGlb(patchOf(cx, cy, cx, cy, SIDE, 8), { draco: true, meshopt: false })).glb : patchOf(cx, cy, cx, cy, SIDE, 8); root.content = { uri: 'root.glb' }; }
+  files['tileset.json'] = Buffer.from(JSON.stringify({ asset: { version: '1.0' }, geometricError: 8, root }));
+  fs.mkdirSync(d, { recursive: true });
+  for (const [n, b] of Object.entries(files)) fs.writeFileSync(path.join(d, n), b);
+}
+const KINDS = { '1_1': 'children', '3_0': 'b3dm', '2_2': 'implicit', '0_3': 'draco' };
+async function grid(dir) {
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) await chunkOf(dir, `part_${x}_${y}`, x * SIDE, y * SIDE, KINDS[`${x}_${y}`]);
+}
+/** Distance from a point to a tile's box. */
+function distanceTo(box, p) {
+  const d = [p[0] - box[0], p[1] - box[1], p[2] - box[2]];
+  return Math.hypot(...[0, 1, 2].map((a) => { const h = box.slice(3 + 3 * a, 6 + 3 * a), n = Math.hypot(...h); return Math.max(Math.abs(h.reduce((s, v, i) => s + v / n * d[i], 0)) - n, 0); }));
+}
+/** What a viewer shows from `cam` (16 px of error on a 1080 px screen, 60° of view): the uris it loads. */
+function shownFrom(tileset, cam) {
+  const out = [];
+  (function visit(t) {
+    const uri = t.content?.uri;
+    if (uri && /\.json$/.test(uri)) { out.push(uri); return; }                      // a tileset it points at is always entered
+    const open = t.children?.length && t.geometricError * METRES_PER_ERROR > Math.max(distanceTo(t.boundingVolume.box, cam), 1e-6);
+    if (uri && (!open || t.refine === 'ADD')) out.push(uri);
+    if (open) t.children.forEach(visit);
+  })(tileset.root);
+  return out;
+}
+const camAt = (x, y, z) => [0, 1, 2].map((i) => placed[i] * x + placed[4 + i] * y + placed[8 + i] * z + placed[12 + i]);
+/** A group's mesh as it lies in the chunks' own frame, with the colour its texture gives each vertex. */
+async function meshIn(file) {
+  const inv = mat4Invert(placed), yz = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1];
+  const { prims, draco } = await meshParts(fs.readFileSync(file), mat4Multiply(inv, yz));
+  assert.equal(prims.length, 1);
+  const p = prims[0], im = p.tex ? await decodeImage(p.tex.bytes, p.tex.mime) : null;
+  const colour = (v) => { if (!im) return [...p.col.slice(v * 3, v * 3 + 3)]; const x = Math.min(im.width - 1, Math.floor(p.uv[v * 2] * im.width)), y = Math.min(im.height - 1, Math.floor(p.uv[v * 2 + 1] * im.height)); return [...im.data.slice((y * im.width + x) * 4, (y * im.width + x) * 4 + 3)]; };
+  return { ...p, draco, colour, triangles: p.idx.length / 3, vertices: p.pos.length / 3 };
+}
+
+test('--coarse gives every group of neighbours a mesh of its own, from the coarse level of its tilesets', async (t) => {
+  const d = tmp(t), out = path.join(d, 'all', 'tileset.json'), said = [], log = console.log;
+  await grid(path.join(d, 'parts'));
+  console.log = (m) => said.push(m); t.after(() => { console.log = log; });
+  const r = await mergeCli([path.join(d, 'parts'), out, '--unpack', '--coarse', '--max-children', '4', '--coarse-triangles', '300', '--coarse-texture', '128']);
+  console.log = log;
+  check(r, 16);
+  const all = tiles(r.tileset.root), groups = all.filter(([g]) => g.children);
+  assert.equal(groups.length, 5); assert.equal(r.coarse.length, 5);
+  for (const [g, up] of groups) {
+    assert.equal(g.refine, 'REPLACE');
+    assert.match(g.content.uri, /^tileset-coarse\/0(-\d)*\.glb$/);
+    assert.ok(!g.transform);
+    for (const p of up) assert.ok(p.geometricError > g.geometricError, 'a group is no finer than the group above it');
+    for (const c of g.children) assert.ok(c.geometricError <= g.geometricError);
+  }
+  // every chunk's own error is that of its coarse level (4 at a root, 2 at the quarters), never its size
+  const root = r.tileset.root, low = groups.filter(([g]) => g !== root);
+  for (const [g] of low) assert.ok(g.geometricError > 4 && g.geometricError < 20, `a group's error is ${g.geometricError}`);
+  assert.ok(r.tileset.geometricError >= 2 * 280, 'the tileset as a whole still counts for its size');
+  // the meshes: under the budget, on the surface, wearing the colours of the place, inside their tile's box
+  const byId = Object.fromEntries(r.coarse.map((g) => [g.id, g]));
+  for (const [g] of groups) {
+    const file = path.join(d, 'all', g.content.uri), b = r.coarse.find((x) => x.file === file), m = await meshIn(file);
+    assert.ok(m.triangles <= 300 * 1.25 && m.triangles > 100, `${m.triangles} triangles`);
+    assert.equal(m.triangles, b.triangles);
+    assert.equal(m.unlit, true);
+    assert.ok(b.texture[0] <= 128 && b.texture[1] <= 128);
+    // its error: its children's, and more by what the simplification moved and by how much smaller the picture got
+    const below = Math.max(...g.children.map((c) => (c.children ? c.geometricError : KINDS[c.extras.name.slice(5)] === 'children' ? 2 : 4)));
+    assert.ok(b.shrink < 1 && b.error > 0);
+    assert.ok(Math.abs(g.geometricError - Math.max(below * 1.001 + b.error, below / b.shrink)) < 1e-9, `${g.geometricError} for ${below} below`);
+    let worst = 0, colour = 0;
+    const toWorld = (v) => camAt(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]);
+    for (let v = 0; v < m.vertices; v++) {
+      const [x, y, z] = m.pos.slice(v * 3, v * 3 + 3);
+      worst = Math.max(worst, Math.abs(z - surface(x, y)));
+      const c = m.colour(v), want = colourAt(Math.min(399, Math.max(1, x)), Math.min(399, Math.max(1, y)));
+      colour = Math.max(colour, Math.abs(c[0] - want[0]), Math.abs(c[1] - want[1]), Math.abs(c[2] - want[2]));
+      if (v % 7 === 0) assert.ok(inside(g.boundingVolume.box, toWorld(v)), 'the mesh pokes out of its tile');
+    }
+    assert.ok(worst <= b.error + 0.3, `${worst.toFixed(2)} m off the surface, ${b.error.toFixed(2)} m declared`);
+    assert.ok(colour <= 24, `a colour is ${colour} off`);
+  }
+  // Draco in, Draco out: the group that holds the Draco chunk, and the root above it
+  assert.equal(byId['0'].compress, 'draco');
+  assert.equal(r.coarse.filter((g) => g.compress === 'draco').length, 2);
+  // the root's mesh is made of its four groups' meshes, not of the chunks again
+  assert.equal(byId['0'].tilesets, 16); assert.ok(byId['0'].from <= 4 * 300 * 1.25);
+  assert.ok(root.geometricError > Math.max(...low.map(([g]) => g.geometricError)));
+  // from far, one file; nearer, the groups; over a chunk, that chunk, and the far groups still as one mesh each
+  const far = shownFrom(r.tileset, camAt(200, 200, root.geometricError * METRES_PER_ERROR * 2));
+  assert.deepEqual(far, [root.content.uri]);
+  const mid = shownFrom(r.tileset, camAt(200, 200, root.geometricError * METRES_PER_ERROR * 0.9));
+  assert.ok(mid.length === 4 && mid.every((u) => /\.glb$/.test(u)), mid.join(' '));
+  const side = 0.85 * low[0][0].geometricError * METRES_PER_ERROR / Math.SQRT2;     // near enough for the corner group to open, not for the far one
+  const near = shownFrom(r.tileset, camAt(-side, -side, 0));
+  assert.ok(near.some((u) => /part_0_0\/tileset\.json$/.test(u)) && near.some((u) => /\.glb$/.test(u)) && near.filter((u) => /\.json$/.test(u)).length < 16, near.join(' '));
+  assert.ok(said.some((m) => /5 groups have a mesh of their own/.test(m)), said.join('\n'));
+  // nothing but the tileset and the meshes is written
+  assert.deepEqual(fs.readdirSync(path.join(d, 'all')).sort(), ['tileset-coarse', 'tileset.json']);
+  assert.equal(fs.readdirSync(path.join(d, 'all', 'tileset-coarse')).length, 5);
+});
+
+test('--coarse leaves alone what a recipe puts together and what waits for the camera', async (t) => {
+  const d = tmp(t);
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 2; y++) await chunkOf(path.join(d, 'parts'), `p${x}_${y}`, x * SIDE, y * SIDE);
+  await chunkOf(d, 'inside', 100, 0);
+  put(d, 'flyover', [200, 100, 20], 800, { ge: 200 });
+  const recipe = { children: [{ tileset: 'flyover/tileset.json' }, { chunks: 'parts' }, { tileset: 'inside/tileset.json', from: 80 }] };
+  const r = await mergeTilesetsCoarse({ recipe, base: d, out: path.join(d, 'a.json'), maxChildren: 4, coarseTriangles: 300, coarseTexture: 128 });
+  check(r, 10);
+  const all = tiles(r.tileset.root), root = r.tileset.root;
+  assert.ok(!root.content && root.refine === 'ADD');                                 // a flyover and what stands in it: no one mesh
+  const gate = all.find(([x]) => x.content?.uri.startsWith('inside'))[1].at(-1);
+  assert.ok(!gate.content && Math.abs(gate.geometricError * METRES_PER_ERROR - 80) < 1e-6);
+  const withMesh = all.filter(([g]) => g.children && g.content);
+  assert.equal(withMesh.length, 3);                                                  // the two groups of four chunks, and the folder over them
+  for (const [g] of withMesh) assert.ok(g.refine === 'REPLACE' && fs.existsSync(path.join(d, g.content.uri)));
+  // above a group with a mesh, the error of showing nothing is still a matter of size: the groups show from far
+  assert.ok(root.geometricError >= 2 * 200);
+  // a folder that waits for the camera: the gate stays empty, the groups inside keep their meshes, none above the gate
+  const g = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), maxChildren: 4, loadFrom: 300, coarseTriangles: 300, coarseTexture: 128 });
+  check(g, 8);
+  assert.ok(!g.tileset.root.content && Math.abs(g.tileset.root.geometricError * METRES_PER_ERROR - 300) < 1e-6);
+  for (const [x, up] of tiles(g.tileset.root)) if (up.length) assert.ok(x.geometricError <= g.tileset.root.geometricError);
+  assert.equal(tiles(g.tileset.root).filter(([x]) => x.children && x.content).length, 2);
+  assert.deepEqual(shownFrom(g.tileset, camAt(200, 100, 2000)), []);                 // beyond "from": nothing
+  assert.ok(shownFrom(g.tileset, camAt(200, 100, 250)).length >= 2);
+  // tilesets with no mesh at all: no group gets one, and the tree is the plain one
+  for (let i = 0; i < 6; i++) put(d, `empty/p${i}`, [i * 50, 0, 0], 25);
+  for (let i = 0; i < 6; i++) fs.writeFileSync(path.join(d, `empty/p${i}/r.b3dm`), Buffer.from('pnts'));
+  const e = await mergeTilesetsCoarse({ inputs: [path.join(d, 'empty')], out: path.join(d, 'c.json'), maxChildren: 4 });
+  const plain = mergeTilesets({ inputs: [path.join(d, 'empty')], out: path.join(d, 'c2.json'), maxChildren: 4 });
+  assert.deepEqual(e.tileset, plain.tileset);
+  assert.match(e.notes.join('\n'), /6 tilesets hold no triangles/);
+  assert.ok(!fs.existsSync(path.join(d, 'c-coarse')));
+  // a chunk whose coarse level is over the budget (128 triangles for 100) is simplified before it enters its group
+  const h = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 4, coarseTriangles: 100, coarseTexture: 128 });
+  check(h, 8);
+  assert.equal(h.coarse.length, 3);
+  for (const m of h.coarse) assert.ok(m.triangles <= 125 && m.from <= 4 * 125, `${m.from} → ${m.triangles}`);
+  for (const [x, up] of tiles(h.tileset.root)) if (x.children && up.length) assert.ok(x.geometricError > 4 && up.at(-1).geometricError > x.geometricError);
+  // written again with fewer groups, the meshes of the earlier run are gone
+  const one = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 8, coarseTriangles: 300, coarseTexture: 128 });
+  assert.equal(one.coarse.length, 1);
+  assert.deepEqual(fs.readdirSync(path.join(d, 'b-coarse')), ['0.glb']);
+  await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json') }), /--overwrite/);
+  await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'x.json'), coarseTexture: 8 }), /coarse-texture/);
+});
+
+test('a coarse mesh: the gaps of a texture do not bleed, and a mesh in too many islands is coloured by vertex', async () => {
+  // two islands of a black picture: a red one and a green one, each a small square of it
+  const n = 256, rgba = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba.set(i >= 20 && i < 52 && j >= 20 && j < 52 ? [220, 30, 30, 255] : i >= 150 && i < 182 && j >= 100 && j < 132 ? [30, 200, 30, 255] : [0, 0, 0, 255], (j * n + i) * 4);
+  const tex = { bytes: pngOf(n, n, rgba), mime: 'image/png', size: [n, n] };
+  const square = (x0, u0, v0) => ({ pos: Float32Array.from([x0, 0, 0, x0 + 10, 0, 0, x0 + 10, 10, 0, x0, 10, 0]), idx: Uint32Array.from([0, 1, 2, 0, 2, 3]), uv: Float32Array.from([u0, v0, u0 + 32 / n, v0, u0 + 32 / n, v0 + 32 / n, u0, v0 + 32 / n]), tex, col: null, factor: [255, 255, 255], unlit: true, normals: false, doubleSided: false });
+  const m = await coarseMesh([square(0, 20 / n, 20 / n), square(10, 150 / n, 100 / n)], { texture: 32 });
+  assert.equal(m.mode, 'texture'); assert.equal(m.triangles, 4);
+  assert.ok(m.texel > 0, 'the texture was made smaller, and says so');
+  const im = await decodeImage(m.jpeg, 'image/jpeg');
+  for (let p = 0; p < im.width * im.height; p++) assert.ok(im.data[p * 4] + im.data[p * 4 + 1] > 120, 'a dark pixel: the gap between the islands came through');
+  // a 40 × 40 grid where every quad has its own island of the picture: no two quads share a vertex
+  const prims = [], g = 40;
+  const quad = (i, j) => { const u = (i % 16) / 16, v = (j % 16) / 16, s = 1 / 32; return { pos: Float32Array.from([i, j, 0, i + 1, j, 0, i + 1, j + 1, Math.sin(i) * 0.1, i, j + 1, 0]), idx: Uint32Array.from([0, 1, 2, 0, 2, 3]), uv: Float32Array.from([u, v, u + s, v, u + s, v + s, u, v + s]), tex, col: null, factor: [255, 255, 255], unlit: true, normals: false, doubleSided: false }; };
+  for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) prims.push(quad(i, j));
+  const c = await coarseMesh(prims, { triangles: 200, texture: 64 });
+  assert.equal(c.mode, 'colour');
+  assert.ok(c.triangles <= 250 && c.col.length === c.vertices * 3 && !c.jpeg, `${c.triangles} triangles`);
+  assert.ok(c.error > 0 && c.texel > 0);
+  // and written and read again, it is where it was: far from the origin, and whatever compresses it (which may reorder it)
+  const spread = (pos) => [0, 1, 2].flatMap((a) => { let lo = Infinity, hi = -Infinity, sum = 0; for (let i = a; i < pos.length; i += 3) { lo = Math.min(lo, pos[i]); hi = Math.max(hi, pos[i]); sum += pos[i]; } return [lo, hi, sum / (pos.length / 3)]; });
+  for (const compress of [null, 'draco', 'meshopt']) {
+    const back = await meshParts(await coarseGlb(c, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4e6, 3e6, 4e6, 1], compress }), [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, -4e6, -3e6, -4e6, 1]);
+    assert.equal(back[compress] ?? true, true);
+    assert.equal(back.prims[0].idx.length / 3, c.triangles, compress);
+    assert.equal(back.prims[0].pos.length, c.pos.length, compress);
+    spread(back.prims[0].pos).forEach((v, i) => assert.ok(Math.abs(v - spread(c.pos)[i]) < 2e-3, `${compress}: ${v} for ${spread(c.pos)[i]}`));
+    assert.ok(back.prims[0].col.some((v) => v > 150), 'the colours came back');
+  }
 });

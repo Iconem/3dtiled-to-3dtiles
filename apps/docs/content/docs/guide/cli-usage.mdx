@@ -66,7 +66,12 @@ One `tileset.json` over many, pointing at each root, grouped by neighbours. See
 ```bash
 node packages/convert/cli.js merge tiles/ tiles/tileset.json
 node packages/convert/cli.js merge recipe.json scene/tileset.json
+node packages/convert/cli.js merge tiles/ tiles/tileset.json --coarse     # a light mesh in each group, shown from far
 ```
+
+`--coarse` merges the coarsest level of the tilesets of each group into one simplified mesh with one texture, written
+beside the output in `tileset-coarse/`. `--coarse-triangles` (200000) and `--coarse-texture` (2048) are the budgets of
+one mesh. See [a mesh of its own for each group](/docs/guide/merge-tilesets#a-mesh-of-its-own-for-each-group---coarse).
 
 ### Cut a hole where detailed models stand
 

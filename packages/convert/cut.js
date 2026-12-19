@@ -87,7 +87,7 @@ export async function contentsOf(src, id, { stop = null, m = IDENT, docs = new M
 }
 
 /** The GLB inside a content file, and the move it carries (b3dm's RTC_CENTER). Null for what holds no mesh. */
-function glbIn(buf, file) {
+export function glbIn(buf, file) {
   const magic = buf.toString('ascii', 0, 4);
   if (magic === 'glTF') {
     const json = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)));
@@ -112,7 +112,7 @@ function b3dmWith(head, glb) {
 }
 
 /** The matrix from a content's glTF scene to the frame. */
-const sceneMatrix = (F, c, rtc) => mat4Multiply(F, mat4Multiply(c.m, mat4Multiply(rtc ? translate(rtc) : IDENT, c.up === 'Z' ? IDENT : Y_UP_TO_Z_UP)));
+export const sceneMatrix = (F, c, rtc) => mat4Multiply(F, mat4Multiply(c.m, mat4Multiply(rtc ? translate(rtc) : IDENT, c.up === 'Z' ? IDENT : Y_UP_TO_Z_UP)));
 
 /** East-north-up at `o` when it is on the globe, the data's own axes otherwise; as a matrix from there to the frame. */
 function frameAt(o) {

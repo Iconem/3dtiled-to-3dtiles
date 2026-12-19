@@ -66,6 +66,9 @@ external tilesets are not listed as chunks. Keep the output next to the chunks, 
 
 | Option | Default | What it does |
 |---|---|---|
+| `--coarse` | off | Give every group a light mesh of its own, shown from far: [below](#a-mesh-of-its-own-for-each-group---coarse) |
+| `--coarse-triangles <n>` | 200000 | The most triangles of one group's mesh |
+| `--coarse-texture <px>` | 2048 | The most pixels a side of one group's texture |
 | `--from <metres>` | by size | The distance from which the chunks load, on a 1080 px high screen |
 | `--max-children <n>` | 8 | How many chunks or groups one group may hold. 4 makes a quadtree on a flat grid |
 | `--unpack` | off | Unpack each `part.3tz` into a folder `part` beside it first, once. It takes as much disk again |
@@ -89,7 +92,8 @@ long, narrow site (a street, a canal) gets four groups per level along its lengt
 
 - A group's box is the exact box around its children, along east, north and up.
 - A chunk's error is its size, "the error of not showing it", as in [the aggregates](/docs/guide/meta-tilesets#how-a-childs-geometric-error-is-chosen). A group has twice its largest child's.
-- Groups use `ADD` and have no content.
+- Groups use `ADD` and have no content. With `--coarse` they use `REPLACE` and hold a mesh, and their error comes from
+  that mesh.
 
 ### Interiors: rooms, floors and stairs
 
@@ -105,7 +109,8 @@ With a made-up palace of 75 × 100 m, 4 floors, 210 parts (rooms and two stair t
 | 27 | 3 | 21 × 21 × 25 m: a block of rooms, on all floors |
 
 **2 × 2 × 2 rather than 3 × 3 × 3.** All groups are in one small JSON, so a level more costs nothing, and smaller groups skip more of
-what is off screen. Larger groups will make sense once each has its own light mesh.
+what is off screen. With `--coarse` each level is a mesh to load on the way down, and larger groups (`--max-children 27`)
+make fewer of them.
 
 **Walls hide nothing from the loader.** From inside one room, the rooms behind the wall load as well if they are in the direction you look. For a
 very detailed interior, give each floor an entry of its own in a [recipe](#the-recipe), with `from`.
@@ -114,18 +119,109 @@ hide](/docs/guide/planning/occlusion-loading).
 
 ### What grouping does not do
 
-**It adds no coarse model of the whole.** The groups let a viewer skip what is off screen. But when the whole site is in
-view, the root of every chunk loads: 256 chunks, 256 models. This has two effects:
+**By itself it adds no coarse model of the whole.** The groups let a viewer skip what is off screen. But when the whole
+site is in view, the root of every chunk loads: 256 chunks, 256 models. This has two effects:
 
 - Make each chunk's first level light (a few thousand triangles, one small texture).
 - By default chunks appear when a *group of neighbours* is about 16 px large, so a large site can be a couple of hundred
   pixels wide before it shows. In the test below, 50 m chunks appear at about 4 km. `--from 20000` brings them in earlier.
 
-The cure is a merged, simplified mesh in each group, replaced by its children (`REPLACE`). It is not built yet:
-see [next](#not-built-yet).
+`--coarse` is the cure: a merged, simplified mesh in each group, replaced by its children.
 
 **It does not close seams.** Chunks were simplified apart, so thin cracks can show where neighbours are at different
 levels. A lower error target in the viewer hides most of them.
+
+## A mesh of its own for each group: `--coarse`
+
+Built 2026-12-19. Checked on made-up tilesets only: **no real export has been run through it yet**.
+
+```bash
+node packages/convert/cli.js merge tiles tiles/tileset.json --coarse
+```
+
+From far away, one mesh then stands in for a whole group of chunks, and the root's mesh for the whole site. A viewer
+loads the chunks of a group only when the group's mesh is no longer good enough.
+
+### What it does
+
+From the smallest groups up to the root, one group at a time:
+
+1. **Each chunk gives its coarsest level**: what its root tile holds, or else what the root's children hold. Never
+   deeper. GLB and b3dm are read, with Draco, meshopt, WebP and KTX2, in explicit and implicit tilesets. A tileset the
+   root points at is followed. Only the first subtree of an implicit tileset is read.
+2. **The group merges them**, each placed by its tileset's transforms. A group above merges the meshes of its groups,
+   not the chunks again.
+3. **One texture.** Every texture is drawn into one picture of at most `--coarse-texture` pixels a side, at the same
+   number of pixels per metre of surface for all, and the texture coordinates move with it. Only the pixels that
+   triangles use are averaged: the dark gaps between the islands of a photogrammetry texture do not bleed into them.
+4. **Simplified** by [meshoptimizer](https://meshoptimizer.org) down to `--coarse-triangles`. Open edges that touch a
+   chunk outside the group stay in place, so that neighbouring groups meet as well as their chunks did. They are let go
+   when they keep the budget out of reach.
+5. **Written** as `<output name>-coarse/<id>.glb` beside the tileset, with the group as `REPLACE`. Its geometry is
+   compressed the way the chunks' is (Draco, meshopt, or neither), so a viewer that reads the chunks reads the groups.
+   The texture is a JPEG.
+
+A chunk whose coarse level is over the budget is simplified by itself first, so that the memory in use stays near one
+group's worth of meshes, whatever the number of chunks.
+
+**When the texture is given up.** The simplifier does not collapse across the edge of a texture island. A mesh in many
+small islands therefore stops far above the budget. Above 1.25 times the budget, the texture is dropped for **one colour
+per vertex**, read from it; vertices are then merged across islands and the budget is always reached. Such a mesh is
+blurrier, and its error says so. The groups above it are coloured by vertex too.
+
+No `sharp` is involved: JPEG, PNG, WebP and KTX2 are decoded by the JavaScript and WebAssembly codecs the project
+already ships.
+
+### The errors
+
+- **A group with a mesh**: the largest error of what it was made from, plus the distance the simplification moved the
+  surface, as meshoptimizer reports it. A texture made half as large doubles it: the tiler that wrote a chunk's error
+  matched it to the detail of the chunk's own texture. For chunks that declare no error (one tile each), the error is 8 times the size of a
+  pixel of the group's texture on the surface: that pixel is then 2 px wide on screen when the group gives way.
+- **A chunk under such a group** keeps its rule, but is never above its group. What counts for the group is the error
+  of the level that was read (the root tile's, or its children's).
+- **Above a group with a mesh**, the error of showing nothing is still the group's size. The tileset's own
+  `geometricError` too.
+- **`from`** still holds: the tile that waits for the camera stays empty, and no group under it is above its distance.
+- **A group a recipe puts together** gets no mesh: it may hold a flyover and the models inside it. Groups made from a
+  `chunks` folder inside the recipe do get theirs.
+
+### What it costs, and what it saves
+
+On 2026-12-19, with a made-up town: 64 chunks of 100 m in an 8 × 8 grid, each with a root of 45,000 triangles and a
+1,024 px JPEG (52.6 MB of roots, half of them Draco). Default budgets, on a laptop (i7-12800H):
+
+| | |
+|---|---|
+| Groups with a mesh | 21, in 3 levels |
+| Time | 33 s |
+| Memory at its peak | 0.5 GB |
+| Written | 33 MB: 1.5 to 2.0 MB a group |
+| Triangles | 16 groups of four chunks: 180,000 each, not simplified; the 4 above and the root: 200,000 each |
+| Errors | chunks 0.7 m; groups 0.71 m, 1.44 m; root 2.88 m, so the root's mesh gives way at about 170 m |
+
+What plain 3DTilesRendererJS 0.5.5 fetches, camera looking straight down, 1920 × 1080:
+
+| Camera | Without `--coarse` | With `--coarse` |
+|---|---|---|
+| 3 km above the middle | 64 tilesets and 64 roots: 52.6 MB | the root's mesh: 2.0 MB |
+| 400 m above the middle | 48 tilesets and 48 roots | the root's mesh |
+| 150 m above a corner | 6 tilesets and 6 roots | 5 group meshes |
+| 40 m above one chunk | 1 tileset, 5 tiles | 9 group meshes, 4 tilesets, 8 tiles |
+
+The last row is the price: landing close, a viewer goes through the meshes of the groups on its way to the chunk. Coming
+from far, they are already there.
+
+### What it does not do
+
+- **Base colour only.** Normal maps and other textures are not carried, and transparency is ignored.
+- **A texture that repeats** across a primitive is replaced by its average colour.
+- **Chunks with no triangles** at their root or just below it (point clouds, splats) give nothing: their group has no
+  mesh, or a mesh without them, and the merge says how many.
+- **Every run builds every mesh again**, even when one chunk changed.
+- **Seams between groups** are those of the chunks' own coarse levels: locked edges do not close a crack that was
+  already there.
+- It is an option for now. Whether it becomes the default is open.
 
 ## A flyover with holes, and its focus areas
 
@@ -209,27 +305,25 @@ wide screen shows things larger. With `--from 20000`, the chunks loaded at 15 km
 Tests also check that every parent encloses its children and that errors never grow on the way down. **No real RealityScan export by
 parts has been run through it yet.**
 
+`--coarse`, on 2026-12-19: tests build 16 textured chunks of three levels (one with an empty root, one b3dm with an
+`RTC_CENTER`, one Draco, one implicit in a `.3tz`) whose colours say where they are. Read back, every group's mesh is
+under its budget, inside its tile's box, on the surface to within its declared error, and wears the colours of its
+place. The levels below the coarse one hold files that are not GLBs, so reading too deep fails. From far the tree shows
+one file. The numbers [above](#what-it-costs-and-what-it-saves) come from the real traversal of 3DTilesRendererJS, run
+in Node on files from disk, without drawing.
+
+The same set was then drawn in headless Chrome by plain three.js and 3DTilesRendererJS 0.5.5. From 1.3 km the root's
+mesh alone is on screen (2 requests). From 110 m up, looking across the town, four group meshes are (800,000
+triangles, 6 requests), where the merge without `--coarse` draws 54 chunk roots (2.43 million triangles, 109 requests);
+the two pictures look the same. **Not opened in CesiumJS, nor in our own viewer.**
+
 ## Not built yet
 
-- **A light merged mesh per group**, so that a wide view loads a few models instead of every chunk: [the plan](#the-plan-for-a-light-mesh-per-group).
 - **Cutting the holes automatically**: [ideas](#when-the-holes-were-not-cut-ideas).
 - Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
   requests and changes nothing on screen.
-
-### The plan for a light mesh per group
-
-With [glTF-Transform](https://gltf-transform.dev), from the smallest groups up to the root:
-
-1. Read the first level of each child, and put them in one frame.
-2. **One texture for the group**: shrink each child's texture and place them side by side as a grid, then move the texture
-   coordinates to match. Nothing has to be unwrapped again, as long as a child has one texture that does not repeat.
-3. `weld`, then `simplify` to a fixed budget (say 20 000 triangles), with the outer border locked so that neighbouring groups still meet.
-4. Write it as the group's content, with `REPLACE` and the error that `simplify` reports. The level above starts from this result.
-
-Each group then costs one model and one texture, whatever the number of chunks below. glTF-Transform has no texture grid of its own, so step 2
-is the part to write. A chunk whose first level has several textures needs them merged first.
-
-Until then, do it by hand: simplify the whole model in RealityScan, and let that one mesh stand for the site from afar.
+- For `--coarse`: a new texture for a mesh whose islands stop the simplifier (it gets colours by vertex today), and
+  building again only the groups whose chunks changed.
 
 ## Cut a finished tileset: `3dtiled cut`
 

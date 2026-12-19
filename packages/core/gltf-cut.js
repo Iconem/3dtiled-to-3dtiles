@@ -17,6 +17,8 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { PNG } from 'pngjs';
 
 let _io = null;
+/** One reader and writer for the process: Draco and meshopt, both ways. */
+export async function gltfIO() { return io(); }
 async function io() {
   if (_io) return _io;
   await MeshoptDecoder.ready; await MeshoptEncoder.ready;

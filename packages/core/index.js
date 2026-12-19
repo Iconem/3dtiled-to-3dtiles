@@ -28,4 +28,5 @@ export { requestSource, fetchSource, fetchSourceJson, fetchSourceRange, isAbsent
 export { openZip, writeZip } from './zip.js';
 export { SSE_TARGET, DENSITY_K, screenDiameterError, boxSides, largestFace, densitySpacing, densityError, i3sLodError, geRuleParam } from './geometric-error.js';
 export { eachTriangle, cutGlb, emptyGlb, pngOf } from './gltf-cut.js';
+export { meshParts, coarseMesh, coarseGlb, meshAsPart, decodeImage } from './gltf-coarse.js';
 export { buildExplicitTileset } from './implicit-expand.js';

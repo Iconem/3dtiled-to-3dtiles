@@ -78,6 +78,17 @@ const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'i
 /** KTX2 bytes → {img:Buffer, mime} (RGBA via Basis transcode, then encode to jpg|png|webp). `jpg` is
  *  the default: pure-JS jpeg-js encodes far faster than pngjs and is much smaller. `webp` (WASM,
  *  @jsquash) is ~25-30% smaller than jpg at similar quality. All no sharp/native dep. */
+/** KTX2 bytes → { width, height, data } as RGBA, by the Basis transcoder. */
+export async function ktx2ToRgba(ktx2Bytes) {
+  const mod = await basisModule(), file = new mod.KTX2File(ktx2Bytes);
+  try {
+    if (!file.startTranscoding()) throw new Error('KTX2File.startTranscoding failed');
+    const width = file.getWidth(), height = file.getHeight(), data = new Uint8Array(file.getImageTranscodedSizeInBytes(0, 0, 0, cTFRGBA32));
+    if (!file.transcodeImage(data, 0, 0, 0, cTFRGBA32, 0, -1, -1)) throw new Error('KTX2File.transcodeImage failed');
+    return { width, height, data };
+  } finally { file.close(); file.delete(); }
+}
+
 async function ktx2ToImage(ktx2Bytes, fmt = 'jpg', quality = 85, t = null) {
   const mod = await basisModule();
   const t0 = performance.now(); let t1 = t0;
