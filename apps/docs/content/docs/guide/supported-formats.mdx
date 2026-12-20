@@ -113,7 +113,7 @@ custom attributes, raw: `_INTENSITY` (uint16), `_CLASSIFICATION` (uint8), `_RETU
 `_GPS_TIME` as float32 seconds from the tile's earliest time, which the primitive's `extras.gpsTimeOffset` gives back
 (glTF has no float64 accessor). A Potree tile has `Intensity` and `Classification`. So does an I3S point cloud's: its `lepcc-intensity` attribute and its
 `CLASS_CODE` bytes, one more request a node each. Such a tile with no RGB, or with one colour for all its points, says so
-in the primitive's `extras.colorless`, and names its layer in `extras.layer`. Off by default: each adds 4 bytes a point (glTF aligns
+in the primitive's `extras.colorless`, and names its layer in `extras.layer`; so does a COPC or EPT tile whose source has no colour fields (the US lidar of USGS and NOAA). Off by default, but for one case since 2026-12-20: an ArcGIS point-cloud layer with no RGB attribute sends its intensity and its classification unasked, since it has nothing else to show (`&attributes=none` turns them off; a layer with RGB sends them only when asked). Elsewhere each adds 4 bytes a point (glTF aligns
 vertex attributes to 4 bytes, so a 61 k-point Autzen tile grows from 1.22 MB to 1.71 MB with both), and only the 3DTRjs viewer's intensity and classification colours read them. The offline converters always write them. A client that reads
 custom attributes (Blender's 3D Tiles add-on, QGIS, a Cesium style) ramps them itself. Intensity is not mapped into
 `COLOR_0`: its range depends on the scanner, so a cloud without RGB stays white in a client that does not read the attributes.

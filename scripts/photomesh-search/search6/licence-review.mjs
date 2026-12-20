@@ -11,16 +11,17 @@
  * permission", demonstration or education only) → restricted-meshes. A vendor's plain copyright notice ("all rights
  * reserved") with no limit on use → the vendor set of its type (vendor-meshes, vendor-scans): a vendor demo, not
  * declared open data. An open licence beside boilerplate the rule matches → kept, with `licenceNote`.
- * Open Heritage 3D (CC BY-NC-SA for most) and funes.world (CC BY-NC) are flagged too and left where they are: curated
- * sources whose set label states the licence, a decision of their own.
+ * Open Heritage 3D (CC BY-NC-SA for most) is flagged too and stays in `open` (the owner's decision, 2026-12-20): a
+ * curated source whose set label states the licence. funes.world (CC BY-NC) left `open` the same day: its set is now
+ * listed with the non-open ones (NON_OPEN_SETS in aggregate-live.js), so it is no longer reviewed here.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { args, setDir, inline, RESTRICTED_LICENCE } from './lib.mjs';
 
-const OPEN = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world',
-  'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity'];
-const CURATED = new Set(['openheritage3d', 'funes']);
+const OPEN = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world',
+  'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa'];
+const CURATED = new Set(['openheritage3d']);
 const CC_NC_ND = 'CC BY-NC-ND 4.0 (the item links https://creativecommons.org/licenses/by-nc-nd/4.0/ under the words "Creative Commons Attribution 4.0"): non-commercial, no derivatives';
 const NEARMAP = 'Restricted to access and use by Esri only; any other access, use, export or download is prohibited without the express written consent of Esri (Nearmap data; the item says to contact Nearmap)';
 /** service path (after /services/) → [target set or null to keep, the licence as read on the item, note for a kept entry] */

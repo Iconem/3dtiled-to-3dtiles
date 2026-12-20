@@ -78,4 +78,11 @@ Committed: the scripts and `drops.jsonl` (one line per dropped item, with its re
 
 `open` 10,181 → 10,944, `world` 13,542 → 14,328, `world-all` 13,655 → 14,441.
 
+**Second follow-up, same day.** The 380 colourless clouds left out above (340 vendor uploads, 40 under restricting
+terms) are placed beside their colour counterparts: `intensity.mjs --only=left-out`, then
+`classify.mjs --shade-groups=vendor,restricted`, the bake and `place.mjs`. 61 are twins, 16 the bake could not place
+or placed on a twin: 271 went to `vendor-scans`, 32 to `restricted-meshes`, each with `pointAttributes`. funes left
+`open` (CC BY-NC; `licence-review.mjs` no longer lists it as a curated open source), Open Heritage 3D stays. The
+rest of that pass is in `../search7/`.
+
 The scripts read public endpoints only and save no token, cookie or signed URL.

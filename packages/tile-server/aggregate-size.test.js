@@ -101,9 +101,13 @@ function request(env, url) {
   });
 }
 
-test('set membership: flai out of world and open, world-all = world + flai, each split adds up to its set', async () => {
-  for (const name of ['open', 'world']) assert.ok(!DEMO_SETS[name].include.includes('flai'), `${name} has no flai`);
-  assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, 'flai']);
+test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set', async () => {
+  const BLANKETS = ['flai', 'lidar-usa-regional'];
+  for (const name of ['open', 'world']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
+  assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, ...BLANKETS]);
+  // the US lidar surveys under 50 km are open data; funes.world (CC BY-NC) is in world only
+  assert.ok(DEMO_SETS.open.include.includes('lidar-usa'));
+  assert.ok(!DEMO_SETS.open.include.includes('funes') && DEMO_SETS.world.include.includes('funes'));
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-size-'));
   try {
     // no local sets, no shared folder: the committed manifests alone
@@ -113,7 +117,8 @@ test('set membership: flai out of world and open, world-all = world + flai, each
     const demo = JSON.parse(r.body);
     const n = (k) => demo[k].count;
     assert.ok(n('flai') > 100, 'flai is still a set of its own');
-    assert.equal(n('world-all'), n('world') + n('flai'));
+    assert.ok(n('lidar-usa-regional') > 2000, 'the regional US lidar is a set of its own');
+    assert.equal(n('world-all'), n('world') + n('flai') + n('lidar-usa-regional'));
     assert.equal(n('world-small') + n('world-large'), n('world'));
     assert.equal(n('photomeshes-world-small') + n('photomeshes-world-large'), n('photomeshes-world'));
     assert.ok(n('world-large') > 0 && n('world-small') > n('world-large'));

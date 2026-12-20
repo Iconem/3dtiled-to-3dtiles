@@ -189,7 +189,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
-      { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
+      { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews + regional US lidar', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Eleven scans under open licences, one or more per inhabited continent: what the /world page shows.
       { id: 'agg-world-sampler', label: '🧩 World sampler — a few open scans on every inhabited continent', type: 'pointcloud', url: agg('set=world-sampler&nest=geodetic') },
@@ -204,6 +204,10 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Lidar without RGB (intensity or classification only): their tiles carry those attributes, and the viewer
       // shades a tile without colour by its intensity, else by its classes.
       { id: 'agg-esri-pointclouds-intensity', label: '🧩 ArcGIS lidar without colour — intensity or classes only', type: 'pointcloud', url: agg('set=esri-pointclouds-intensity&nest=geodetic') },
+      // US public-domain lidar, one EPT per survey (USGS 3DEP projects, NOAA Digital Coast data sets): under 50 km in
+      // Open data, the regional ones apart (they blanket the country, as flai does).
+      { id: 'agg-lidar-usa', label: '🧩 US lidar surveys under 50 km — USGS 3DEP and NOAA (public domain)', type: 'pointcloud', url: agg('set=lidar-usa&nest=geodetic') },
+      { id: 'agg-lidar-usa-regional', label: '🧩 US regional lidar, 50 km and more — USGS 3DEP and NOAA (public domain)', type: 'pointcloud', url: agg('set=lidar-usa-regional&nest=geodetic') },
       // Not open data: survey, drone and engineering firms' point clouds and splat tilesets (mixed, so typed pointcloud).
       { id: 'agg-vendor-scans', label: '🧩 Vendor point clouds and splats (not open data)', type: 'pointcloud', url: agg('set=vendor-scans&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.

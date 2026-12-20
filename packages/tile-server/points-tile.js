@@ -46,8 +46,11 @@ export function lasScalarAttributes(view, keys = Object.keys(POINT_ATTRIBUTES), 
  *   `rgb8`: what 16-bit colours hold. true: 8-bit values (0–255), stored as bytes. 'auto': 8-bit when no value of the
  *   tile passes 255, and no colour at all (white) when every value is 0. 'none': no colour. Absent: full 16-bit
  *   values, as COPC writes them.
+ *   `layer`: a short name of the source (EPT: one per survey), written as `extras.layer` on a tile without colour that
+ *   carries its intensity or classes, beside `extras.colorless`: what an I3S lidar tile says (mesh-tile.js), so a viewer
+ *   shades it instead of drawing it white, on an intensity range of its own.
  */
-export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes = null, toLocal = null, subCube = null, records = null, rgb8 = false }) {
+export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes = null, toLocal = null, subCube = null, records = null, rgb8 = false, layer = null }) {
   const n = view.pointCount, [ox, oy, oz] = origin;
   const rec = lasRecords(records, n);
   const direct = rec && !rec.own.has('X') && !rec.own.has('Y') && !rec.own.has('Z');
@@ -91,6 +94,7 @@ export async function copcViewGlb(view, { origin, colors: colorsEnc, attributes 
   // scanners), so divided by 65535 it rendered near-black. It travels as `_INTENSITY` instead, with `_CLASSIFICATION`,
   // when the tile URL asks (`&attributes=`), so a tile is no heavier than its points and colours otherwise.
   const attrs = attributes ? lasScalarAttributes(view, wantedAttributes(attributes), records) : undefined;
+  if (!colors && attrs && (attrs._INTENSITY || attrs._CLASSIFICATION)) attrs.extras = { ...attrs.extras, colorless: true, ...(layer ? { layer } : {}) };
   return buildPointsGlb(pos, colors, n, { colors: colorsEnc, attributes: attrs });   // core applies the (E,U,−N) Y-up swizzle
 }
 

@@ -658,8 +658,9 @@ it, with no hillshade competing with the data.
 **Points without colour** are white, in streaming and in the offline converters alike, which reads
 well under eye-dome lighting. Sources with intensity but no RGB used to show intensity as grey; most
 scanners store small intensity values in a 16-bit field, so that grey came out near black.
-An I3S lidar cloud without colour is the exception, when its tiles carry its intensity or its classes (the set
-`esri-pointclouds-intensity`, or the *Intensity* and *Classification* point colours on the I3S pill): under *RGB*
+A lidar cloud without colour is the exception, when its tiles carry its intensity or its classes (an ArcGIS point
+layer with no RGB attribute, which sends them by default; the US lidar of `lidar-usa`, as EPT; or the *Intensity* and
+*Classification* point colours on the pill): under *RGB*
 the 3DTRjs viewer shades such a tile by its intensity, on a grey ramp fitted to each cloud, else by its classes.
 
 **Controls mode** (3DTRjs) offers, besides Globe, Orbit and Environment, **Trackball** (rotation

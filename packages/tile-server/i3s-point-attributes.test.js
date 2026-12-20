@@ -7,7 +7,7 @@ import { decodeLepccIntensity, fletcher32 } from '../i3s-to-3dtiles/src/lepccDec
 import { buildGlb } from '../i3s-to-3dtiles/src/glbBuild.js';
 import { i3sNodeGlb, i3sPointAttributes } from './mesh-tile.js';
 import { i3sTileTask } from './tile-tasks-mesh.js';
-import { i3sPointAttributeInfo } from './i3s-live.js';
+import { i3sPointAttributeInfo, i3sTileAttributes } from './i3s-live.js';
 import { childStreamAttributes } from './aggregate-live.js';
 
 /** A LEPCC Intensity blob as Esri's encoder writes it: 16 or 8 bits a point raw, else one BitStuffer2 array (simple mode). */
@@ -153,4 +153,31 @@ test('an aggregate entry without colour asks its stream for what it can be shade
   assert.equal(childStreamAttributes({ pointAttributes: ['classification', 'grey'] }), 'Classification');
   assert.equal(childStreamAttributes({ pointAttributes: ['grey'] }), '');
   assert.equal(childStreamAttributes({}), '');
+});
+
+test('a point layer without an RGB attribute sends intensity and classification by default; one with RGB only when asked', () => {
+  const pointAttrs = { _INTENSITY: { key: '2', encoding: 'lepcc-intensity', valueType: 'UInt16' }, _CLASSIFICATION: { key: '8', valueType: 'UInt8' } };
+  const lidar = { isPoint: true, rgbAttrKey: null, pointAttrs }, colour = { isPoint: true, rgbAttrKey: '4', pointAttrs };
+  // no colour: both by default, what is asked when something is, nothing with `none`
+  assert.deepEqual(i3sTileAttributes(lidar, undefined), ['_INTENSITY', '_CLASSIFICATION']);
+  assert.deepEqual(i3sTileAttributes(lidar, ''), ['_INTENSITY', '_CLASSIFICATION']);
+  assert.deepEqual(i3sTileAttributes(lidar, 'Classification'), ['_CLASSIFICATION']);
+  assert.deepEqual(i3sTileAttributes(lidar, 'none'), []);
+  assert.deepEqual(i3sTileAttributes(lidar, '0'), []);
+  // only the ones the layer has
+  assert.deepEqual(i3sTileAttributes({ isPoint: true, rgbAttrKey: null, pointAttrs: { _INTENSITY: pointAttrs._INTENSITY } }, undefined), ['_INTENSITY']);
+  assert.deepEqual(i3sTileAttributes({ isPoint: true, rgbAttrKey: null, pointAttrs: {} }, undefined), []);
+  // with RGB: off by default (a tile stays two requests), on when asked
+  assert.deepEqual(i3sTileAttributes(colour, undefined), []);
+  assert.deepEqual(i3sTileAttributes(colour, 'Intensity,Classification'), ['_INTENSITY', '_CLASSIFICATION']);
+  assert.deepEqual(i3sTileAttributes(colour, 'all'), ['_INTENSITY', '_CLASSIFICATION']);
+  assert.deepEqual(i3sTileAttributes(colour, 'none'), []);
+  // a mesh layer has none
+  assert.deepEqual(i3sTileAttributes({ isPoint: false, rgbAttrKey: null, pointAttrs }, 'all'), []);
+  // the layer's own attributeStorageInfo decides: a lidar layer as ArcGIS publishes it, with and without RGB
+  const info = [
+    { key: '2', name: 'INTENSITY', attributeValues: { valueType: 'UInt16', valuesPerElement: 1 }, encoding: 'lepcc-intensity' },
+    { key: '8', name: 'CLASS_CODE', attributeValues: { valueType: 'UInt8', valuesPerElement: 1 } },
+  ];
+  assert.deepEqual(i3sTileAttributes({ isPoint: true, rgbAttrKey: null, pointAttrs: i3sPointAttributeInfo({ attributeStorageInfo: info }) }), ['_INTENSITY', '_CLASSIFICATION']);
 });

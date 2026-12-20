@@ -7,7 +7,8 @@ description: How the worldwide search for streamable city photomeshes, splats an
 instances and vendor demo servers found well over a thousand large, textured, already-tiled 3D datasets that stream
 without a login. Each one was opened through this server before it went into a set. Later passes added every public
 integrated mesh of ArcGIS Online (2026-12-08) and its colour point clouds and splat tilesets, with PLATEAU's textured
-city models (2026-12-19). They are in twelve committed sets:
+city models (2026-12-19), then the US lidar surveys of USGS 3DEP and NOAA and the ArcGIS building layers with an
+open licence (2026-12-20). They are in fourteen committed sets:
 
 | Set | Entries | What |
 |---|---|---|
@@ -18,15 +19,17 @@ city models (2026-12-19). They are in twelve committed sets:
 | `plateau` | 315 | PLATEAU's textured 3D city models of Japanese cities and wards, CC BY 4.0: 265 building sets (LOD2 to LOD4), 33 of bridges, 17 of roads (3D Tiles). |
 | `pointclouds-world` | 421 | Colour point clouds from 43 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
 | `vendor-meshes` | 2,307 | Vendor demos from 75 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
-| `vendor-scans` | 903 | Colour point clouds (761) and splat tilesets (142) that survey, drone and engineering firms and Esri staff stream publicly on ArcGIS Online, from 44 countries. Not declared open data. |
+| `vendor-scans` | 1,174 | Colour point clouds (761), lidar clouds without colour (271) and splat tilesets (142) that survey, drone and engineering firms and Esri staff stream publicly on ArcGIS Online, from 49 countries. Not declared open data. |
+| `lidar-usa` | 841 | US airborne lidar surveys under 50 km as Entwine Point Tiles: 552 USGS 3DEP projects (public domain) and 289 NOAA Digital Coast data sets (NOAA open data). Shaded by intensity or class. |
+| `lidar-usa-regional` | 2,236 | The same two sources, surveys of 50 km and more (1,724 USGS, 512 NOAA). Open data, but in `world-all` only, like `flai`: they blanket the country. |
 | `splats-world` | 334 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ) from 48 countries: the 115 of 1 GB or more on ArcGIS Online, city splats from Skyline, Construkted and PropVR, and since 2026-12-19 the 190 smaller or newer ones of public and personal ArcGIS accounts. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
-| `restricted-meshes` | 163 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like; 19 meshes and 2 splat tilesets moved out of the open sets on 2026-12-20, once their licences were read). |
+| `restricted-meshes` | 195 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like; 19 meshes and 2 splat tilesets moved out of the open sets on 2026-12-20, once their licences were read; 32 lidar clouds without colour). |
 
 `open` holds the open sets (`photomeshes-world`, `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`,
-`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes` and the older ones): 10,944 datasets since
-2026-12-20. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, Aerometrex and Vexcel: 14,328.
+`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,812 datasets since
+2026-12-20. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,501.
 "Open" here means *not a vendor's and not under restricting terms*: each entry carries the licence its item states, and
 most ArcGIS Online items state none (see the licence column of the sources table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
@@ -321,17 +324,66 @@ and Esri staff (902) went to the new `vendor-scans`, which is in `world` only.
   Esri's licence boilerplate and then CC BY 4.0, the city's own licence. Reading the licences of the new set added
   three terms to the list ("for educational use", Esri's G-141 form, a Norwegian non-commercial clause), which
   moved one more Esri demo mesh (ETH Hönggerberg) out of `esri-sites`. Open Heritage 3D (CC BY-NC-SA for most) and
-  the two funes.world scenes (CC BY-NC) match the list too and stay in `open`: curated sources whose licences are
-  stated per entry.
+  the two funes.world scenes (CC BY-NC) match the list too and stayed in `open` that day, as curated sources whose
+  licences are stated per entry (funes left `open` in pass 8).
 
 `open` went from 10,181 to 10,944 datasets, `world` from 13,542 to 14,328, `world-all` from 13,655 to 14,441.
 
-**Left out on purpose.** USGS 3DEP and NOAA's EPT buckets (no colour, scanned in pass 4); IGN LiDAR HD and other
+### 8. US lidar surveys, building layers with an open licence, the colourless clouds left out (2026-12-20, `scripts/photomesh-search/search7/`)
+
+Three decisions of the owner first. Open Heritage 3D stays in `open`. The two funes.world scenes (CC BY-NC) leave
+it: `funes` is now listed with the sets that are not open data, so `world` still holds it. And the 380 colourless
+clouds pass 7 had left out (340 vendor uploads, 40 under restricting terms) are placed where their colour
+counterparts already are: after the same filters (61 twins of a cloud a set holds or of one another, 16 the bake
+could not place or placed on a twin), 271 are in `vendor-scans` and 32 in `restricted-meshes`, each with
+`pointAttributes`. Since this pass `/stream?format=i3s` sends the intensity and the classification of a point layer
+that has no RGB attribute without being asked (`&attributes=none` turns them off; a layer with RGB sends them only
+when asked), so such a layer is shaded in any viewer that opens its stream, not only through a mosaic.
+
+- *USGS 3DEP and NOAA Digital Coast, as Entwine Point Tiles* (`ept-us.mjs`). Earlier passes left these two public
+  buckets out for having no colour; now that a cloud without colour is shaded by intensity or class, they are data
+  like any other. The USGS bucket (`usgs-lidar-public`, [AWS Open Data](https://registry.opendata.aws/usgs-lidar/):
+  "US Government Public Domain") lists 2,287 resources, one EPT tree per 3DEP project; NOAA's
+  (`noaa-nos-coastal-lidar-pds`, [NODD](https://registry.opendata.aws/noaa-coastal-lidar/): "open to the public and
+  can be used as desired", attribution requested) 1,005, one per data set of the Digital Coast. One entry is one resource
+  as its agency publishes it, a whole survey, never a tile. Dropped: 97 NOAA data sets whose `ept.json` does not
+  answer, 95 NOAA copies of USGS surveys (the USGS bucket holds them under their own names), 17 twins of another
+  resource on the same footprint (a hydroflattened variant, a project under two names), 4 a set already held, 2
+  the bake could not place.
+  3,077 remain. Most are far wider than a site: a block of ten counties, a whole coast. Together they blanket the
+  United States, and in `open` they would lie over every city mesh and drone survey there, as flai's national
+  clouds did before 2026-12-08. So the size rule of the mosaics (50 km) splits them: the 841 under 50 km (a city,
+  a county, a stretch of coast, a forest) are the new set `lidar-usa`, in `open`; the 2,236 of 50 km and more are
+  `lidar-usa-regional`, in `world-all` beside `flai` and served alone as `set=lidar-usa-regional`. Names come from
+  the bucket key (state, place, year); NOAA entries without a state in their title were reverse-geocoded. The
+  streamed tile of a cloud without colour fields now says so (`extras.colorless` on the primitive, with one id per
+  cloud), as the I3S stream did, so the viewer shades it by intensity on a ramp fitted per cloud, else by class.
+- *ArcGIS 3D-object scene layers* (`agol-buildings.mjs`). The 134,104 public items of type scene service tagged
+  as 3D objects were listed (no key). 2,300 state a licence; 289 name an open one (CC BY, CC0, a German Datenlizenz,
+  an open government licence). Each of the 289 was read: 29 are kept in `buildings-3d`, one layer per city or
+  state (Berlin, München, Frankfurt, Hamburg LOD3, Bavaria LoD1, Zürich, Wien, Helsinki, Zwolle, Washington DC,
+  Connecticut, Boulder, Brisbane, Townsville, Christchurch …). Dropped, each with its reason in
+  `buildings-drops.jsonl`: 91 suburb or district layers of Wellington's buildings (a series, not datasets), 53
+  tutorials, trials and single buildings, 41 planning models of one development proposal, 42 copies, older versions
+  and other LODs of a model a set holds, 7 borough layers of Montréal and Toronto, 23 whose licence text restricts
+  use after all (ODbL estimates sold as research-only, CC BY-NC, Esri's master agreement), 2 Catastro layers that
+  ask for a token, and San Francisco's, whose tiles the stream could not decode. The layers that state no licence
+  (131,804) were not read: among buildings a missing licence is the rule, and nothing tells a city's model from a
+  consultant's.
+- *Looked at and not added.* PLATEAU's untextured LOD2 buildings (twins of the textured ones `plateau` holds) and
+  its vegetation and street-furniture layers (about 230, CC BY 4.0: single trees and lamp posts as a tileset each);
+  swisstopo's vegetation, PDOK's terrain layers and basemap.de's vector buildings (not scans, not building models).
+
+`open` went from 10,944 to 11,812 datasets (+841 `lidar-usa`, +29 `buildings-3d`, −2 `funes`), `world` from 14,328 to
+15,501, `world-all` from 14,441 to 17,850.
+
+**Left out on purpose.** IGN LiDAR HD and other
 national LiDAR as COPC tiles (a tile of a grid is not a dataset; the Slovenian and Japanese sets hold one entry per
 survey); Cesium ion (a token); SuperSplat and other splat galleries (no georeference);
 PLATEAU's street furniture, vegetation and LOD1 or untextured layers.
 
-Every drop is in `scripts/photomesh-search/search6/drops.jsonl` with its reason.
+Every drop is in `scripts/photomesh-search/search6/drops.jsonl` with its reason, and those of pass 8 in
+`search7/ept-drops.jsonl` and `search7/buildings-drops.jsonl`.
 
 ## Running it again
 
@@ -374,12 +426,11 @@ Singapore, Spain, Portugal, Italy outside a few cities, Finland outside Helsinki
 ## Still out
 
 - **Salvador, Prague, the Danish twin, Korea's V-World**: a login or token.
-- **The EPT clouds** of Lille, Lyon and USGS 3DEP (22 billion points for Lille): the server reads COPC, Potree and LAS,
-  not EPT yet.
 - **92 PLATEAU tilesets marked textured**: no texture in the 25 tiles read, or an empty `latest` wrapper (see pass 7).
 - **3,507 ArcGIS layers behind a token** (3,465 in organisations whose subscription has ended: nothing to wait for), and the per-tile grids (IGN LiDAR HD, USGS 3DEP, a state's
   LiDAR published as thousands of layers): one tile is not a dataset.
 - **About 40 ArcGIS layers in a grid the server does not read** (11 Dutch RD splat tilesets, 28 point clouds): they
   land far from the surface. Adding their proj strings to `packages/core/epsg.js` would bring them in.
-- **ArcGIS textured 3D-object layers** (buildings with photo textures, over 10,000 items): not crawled yet.
+- **ArcGIS 3D-object layers that state no licence** (131,804 of the 134,104 public ones): listed in pass 8, not read one by one.
+- **97 NOAA Digital Coast data sets** whose EPT index does not answer, and the EPT clouds of Lille and Lyon (not looked for again).
 - **Spain's PNOA** has no public tile index for coverage maps; Denmark's needs a token.

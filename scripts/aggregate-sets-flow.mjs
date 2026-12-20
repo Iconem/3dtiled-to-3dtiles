@@ -32,8 +32,8 @@ const OUT = typeof args.out === 'string' ? path.resolve(args.out) : path.join(RO
 const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
   'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
-  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'splats-world': 'splats', funes: 'splats',
-  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted',
+  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'lidar-usa': 'pointclouds', 'splats-world': 'splats',
+  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'restricted',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],
   ['splats', 'Splats'], ['vendor', 'Vendor demos'], ['restricted', 'Restricted']];
@@ -84,7 +84,12 @@ for (const [half, s] of [['world-small', small], ['world-large', large]]) {
     sectionValue[section] = (sectionValue[section] ?? 0) + 1;
   }
 }
-const flaiCount = worldAll.entries.filter((e) => e.set === 'flai').length;
+// open data outside `world` for their size (aggregate-live.js BLANKET_SETS): drawn beside the two halves
+const BLANKETS = [['flai', 'Flai — national LiDAR programmes', 'in world-all only: country-wide clouds would bury the sites'],
+  ['lidar-usa-regional', 'USGS 3DEP and NOAA — US lidar surveys of 50 km and more', 'in world-all only: regional lidar would lie over every site of the country']];
+const isBlanket = (id) => BLANKETS.some(([b]) => b === id);
+const blanketCount = Object.fromEntries(BLANKETS.map(([b]) => [b, worldAll.entries.filter((e) => e.set === b).length]));
+const flaiCount = blanketCount.flai, blanketTotal = Object.values(blanketCount).reduce((s, x) => s + x, 0);
 
 // the checks: the diagram cannot lie
 const sum = (a) => a.reduce((s, x) => s + x, 0);
@@ -94,8 +99,8 @@ const extra = worldAll.entries.filter((e) => !inWorld.has(`${e.set}|${e.url}`));
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
 check(open.entries.length + nonOpenTotal === world.entries.length, `open ${open.entries.length} + non-open ${nonOpenTotal} ≠ world ${world.entries.length}`);
 check(small.entries.length + large.entries.length === world.entries.length, `world-small ${small.entries.length} + world-large ${large.entries.length} ≠ world ${world.entries.length}`);
-check(extra.length === flaiCount && extra.every((e) => e.set === 'flai'), `world-all holds more than world + flai`);
-check(world.entries.length + flaiCount === worldAll.entries.length, `world ${world.entries.length} + flai ${flaiCount} ≠ world-all ${worldAll.entries.length}`);
+check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa-regional`);
+check(world.entries.length + blanketTotal === worldAll.entries.length, `world ${world.entries.length} + blankets ${blanketTotal} ≠ world-all ${worldAll.entries.length}`);
 check((counts.get('world-small>open') ?? 0) + (counts.get('world-large>open') ?? 0) === open.entries.length, 'the open shares of the two halves ≠ open');
 check(sum(Object.values(sectionValue)) === world.entries.length, 'the sections ≠ world');
 check(sum(Object.values(leafValue)) === world.entries.length, 'the leaves ≠ world');
@@ -114,8 +119,11 @@ for (const [half, s] of [['world-small', small], ['world-large', large]]) {
   node(half, 1, s.entries.length, 'world', { set: true, sub: sizeSub[half], note: sizeNote[half], breakdown: desc(by) });
   links.push({ source: 'world-all', target: half, value: s.entries.length, group: 'world' });
 }
-node('flai', 1, flaiCount, 'extra', { set: true, sub: 'Flai — national LiDAR programmes', note: 'in world-all only: country-wide clouds would bury the sites' });
-links.push({ source: 'world-all', target: 'flai', value: flaiCount, group: 'extra' });
+for (const [id, sub, note] of BLANKETS) {
+  if (!blanketCount[id]) continue;
+  node(id, 1, blanketCount[id], 'extra', { set: true, sub, note });
+  links.push({ source: 'world-all', target: id, value: blanketCount[id], group: 'extra' });
+}
 
 node('open', 2, open.entries.length, 'open', { set: true });
 node('non-open', 2, nonOpenTotal, 'non-open', { note: 'not a set: the part of world outside open' });
@@ -147,14 +155,14 @@ for (const n of nodes) {
   const inV = sum(links.filter((l) => l.target === n.id).map((l) => l.value));
   const outV = sum(links.filter((l) => l.source === n.id).map((l) => l.value));
   check(n.column === 0 || inV === n.value, `${n.id}: in ${inV} ≠ ${n.value}`);
-  check(n.column === 4 || n.id === 'flai' || outV === n.value, `${n.id}: out ${outV} ≠ ${n.value}`);
+  check(n.column === 4 || isBlanket(n.id) || outV === n.value, `${n.id}: out ${outV} ≠ ${n.value}`);
 }
 for (const c of [1, 2, 3, 4]) {
-  const v = sum(nodes.filter((n) => n.column === c || (c > 1 && n.id === 'flai')).map((n) => n.value));
+  const v = sum(nodes.filter((n) => n.column === c || (c > 1 && isBlanket(n.id))).map((n) => n.value));
   check(v === worldAll.entries.length, `column ${c}: ${v} ≠ world-all ${worldAll.entries.length}`);
 }
 
-const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, open: open.entries.length, 'non-open': nonOpenTotal };
+const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, 'lidar-usa-regional': blanketCount['lidar-usa-regional'], open: open.entries.length, 'non-open': nonOpenTotal };
 const out = { generatedAt: new Date().toISOString(), splitKm: SPLIT_KM, totals, nodes, links };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');

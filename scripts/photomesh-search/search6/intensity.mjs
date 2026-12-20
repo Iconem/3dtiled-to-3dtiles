@@ -5,6 +5,8 @@
  *
  *   node intensity.mjs items --work=<dir>     drops.jsonl ("no colour", "no real colour", "grey only") → the item of
  *                                             each, as it is today → <work>/pci-candidates.json, pci-drops.jsonl
+ *     [--only=left-out]                       only the layers the 2026-12-20 pass left out for being a vendor upload or
+ *                                             under restricting terms (then: classify.mjs --kinds=pci --shade-groups=vendor,restricted)
  *   node intensity.mjs probe --work=<dir>     → <work>/pci-probe.jsonl (one line per layer; resumable)
  *
  * The probe reads the layer, node page 0 and, for two nodes (the middle one and the last of the page), the INTENSITY
@@ -55,7 +57,7 @@ const stats = (v) => {
 };
 
 if (step === 'items') {
-  const drops = readJsonl(path.join(here, 'drops.jsonl')).filter((d) => d.kind === 'pc' && NO_COLOUR.test(d.reason));
+  const drops = readJsonl(path.join(here, 'drops.jsonl')).filter((d) => d.kind === 'pc' && NO_COLOUR.test(d.reason) && (args.only !== 'left-out' || /left out of the intensity set/.test(d.reason)));
   const out = path.join(work, 'pci-items.jsonl');
   const done = new Set(readJsonl(out).map((r) => r.id));
   const q = drops.filter((d) => !done.has(d.itemId));

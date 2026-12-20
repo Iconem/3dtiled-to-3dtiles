@@ -19,7 +19,8 @@
  *   restricted terms, any type → restricted-meshes
  *   PLATEAU textured city models → plateau (new, open)
  *   point clouds without colour (classify.mjs --kinds=pci), public → esri-pointclouds-intensity (new, open);
- *   vendor uploads and restricted terms among them are left out by classify.mjs
+ *   vendor uploads → vendor-scans and restricted terms → restricted-meshes (classify.mjs --shade-groups=vendor,restricted),
+ *   each with `pointAttributes`
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,7 +124,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 1) + '\n');
 
 const setOf = (g, km2) => {
-  if (g.shade) return 'esri-pointclouds-intensity';
+  if (g.shade && g.group === 'public') return 'esri-pointclouds-intensity';
   if (g.group === 'restricted') return 'restricted-meshes';
   if (g.type === 'mesh') return g.group === 'vendor' ? 'vendor-meshes' : km2 >= SITE_KM2 ? 'photomeshes-world' : 'esri-sites';
   if (g.group === 'vendor') return 'vendor-scans';
@@ -158,7 +159,7 @@ const NEW_HEAD = {
     provider: 'ArcGIS Online (each item’s owner)',
     attribution: '© the item’s owner on ArcGIS Online',
     source: 'The point clouds the ArcGIS Online crawl of 2026-12-18 dropped for having no real colour (scripts/photomesh-search/search6), read again: the intensity and classification attributes of two nodes decoded (intensity.mjs), then the same filters and bake as esri-pointclouds',
-    note: 'No colour: each entry says in `pointAttributes` what it can be shaded by (intensity: 16 distinct values or more in the nodes read; classification: 2 classes or more; grey: an RGB attribute that holds greys, intensity written as colour). The tile server does not pass the I3S intensity and classification attributes yet, so these draw white (or grey for the last kind) and can be coloured by height. In Open data and world. Public bodies, universities and personal accounts only; vendor uploads and restricted terms were left out. I3S through /stream?format=i3s.',
+    note: 'No colour: each entry says in `pointAttributes` what it can be shaded by (intensity: 16 distinct values or more in the nodes read; classification: 2 classes or more; grey: an RGB attribute that holds greys, intensity written as colour). The tile server sends the I3S intensity and classification of a layer without RGB by default, so a viewer shades these instead of drawing them white. In Open data and world. Public bodies, universities and personal accounts only; the vendor uploads of the same pass are in vendor-scans, those under restricting terms in restricted-meshes. I3S through /stream?format=i3s.',
   }),
   'vendor-scans': (n) => ({
     label: `Vendor point clouds and splats (${fmtN(n)}) — colour point clouds and Gaussian-splat tilesets streamed publicly on ArcGIS Online by survey, drone and engineering firms and Esri staff, not declared open data (${TODAY})`,

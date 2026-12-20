@@ -229,3 +229,19 @@ test('ept: a folder that is not an EPT is an error, an absent one a 404', async 
   assert.equal((await get(`${s}/stream/tileset.json?format=ept&url=${encodeURIComponent(`${h.base}/ept.json`)}`)).status, 502);
   assert.equal((await get(`${s}/stream/tileset.json?format=ept&url=${encodeURIComponent(`${h.base}/none/ept.json`)}`)).status, 404);
 });
+
+test('ept: a cloud without colour fields says so on its tiles when attributes are asked for, a coloured one does not', async (t) => {
+  quiet(t);
+  const grey = SCHEMA.map((d) => (['Red', 'Green', 'Blue'].includes(d.name) ? { ...d, name: `Pad${d.name}` } : d));
+  const [hc, hg] = [await host(t, ept()), await host(t, ept({ schema: grey }))];
+  const s = await streamServer(t);
+  const prim = async (h, extra = '') => readGlb((await get(`${s}/stream/tile/0-0-0-0.glb?format=ept&url=${encodeURIComponent(`${h.base}/ept.json`)}${extra}`)).body).json.meshes[0].primitives[0];
+  const flagged = await prim(hg, '&attributes=Intensity');
+  assert.ok('_INTENSITY' in flagged.attributes);
+  assert.equal(flagged.extras?.colorless, true);
+  assert.match(flagged.extras.layer, /^[0-9a-f]{8}$/, 'one id per cloud, so the viewer scales intensity over the whole cloud');
+  assert.equal((await prim(hg)).extras?.colorless, undefined, 'no attributes asked: nothing to shade by');
+  const coloured = await prim(hc, '&attributes=Intensity');
+  assert.ok('_INTENSITY' in coloured.attributes);
+  assert.equal(coloured.extras?.colorless, undefined);
+});

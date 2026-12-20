@@ -8,6 +8,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-20 (aggregate sets: US lidar, open buildings)
+- **Aggregate sets: `lidar-usa`** (841 US lidar surveys under 50 km: 552 USGS 3DEP projects, public domain, and 289
+  NOAA Digital Coast data sets, as EPT) joins `open`; **`lidar-usa-regional`** (2,236 surveys of 50 km and more) is in
+  `world-all` only, like `flai`.
+- `buildings-3d` gains 29 ArcGIS 3D-object layers whose item names an open licence (46 → 75).
+- 303 lidar clouds without colour added to `vendor-scans` (+271) and `restricted-meshes` (+32), shaded by intensity
+  or class.
+- `funes` (CC BY-NC) leaves `open` and stays in `world`. `open` 11,812, `world` 15,501, `world-all` 17,850.
+- **Tile server:** an ArcGIS point-cloud layer with no RGB attribute streams its intensity and classification by
+  default; `&attributes=none` turns them off. EPT and COPC tiles without colour fields say so (`extras.colorless`,
+  `extras.layer`), so the viewer shades them by intensity or class.
+- Docs: set tables, search pass 8, the Sankey diagram and the sources table know the second `world-all`-only set.
+
 ### Changed — 2026-12-20 (merge --coarse budgets and re-texture)
 - **`3dtiled merge --coarse`: default budgets are now 10,000 triangles and 1,024 px per group** (were 200,000 and
   2,048), about one tile of a photogrammetry tiler.

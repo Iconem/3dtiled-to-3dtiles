@@ -50,7 +50,9 @@
  *   GET /stream/tile/<key>.glb?format=i3s&url=<same URL>[&attributes=Intensity,Classification]
  * `&attributes=` (point clouds): the tiles carry the layer's intensity (`lepcc-intensity`, as `_INTENSITY`, uint16) and
  * its classification (CLASS_CODE, as `_CLASSIFICATION`, uint8) beside POSITION and COLOR_0, the glTF attributes the
- * COPC, EPT and Potree tiles use (core/points-glb.js). Each is one more request a node, so none is read unless asked.
+ * COPC, EPT and Potree tiles use (core/points-glb.js). Each is one more request a node, so a layer with an RGB
+ * attribute reads none unless asked. A layer without one (lidar with no colour) sends both by default, so it can be
+ * shaded; `&attributes=none` turns that off.
  * A node's key is its index in the node pages, or its id in a layer without them.
  *
  * Units. A layer in degrees has its heights in metres: the I3S specification says so, whatever unit the layer states. A
@@ -390,6 +392,22 @@ export function i3sPointAttributeInfo(sl) {
   return out;
 }
 
+/**
+ * The scalar attributes a point tile of this layer carries, by glTF name. Asked for (`&attributes=Intensity,…`): those
+ * the layer has. Nothing asked: none for a layer with an RGB attribute (its tiles stay two requests a node), and for one
+ * without colour its intensity and classification, so that a lidar cloud can be shaded instead of drawing white.
+ * `&attributes=none` (or `0`) asks for positions alone.
+ * @param {{isPoint:boolean, rgbAttrKey:any, pointAttrs:object}} ctx
+ * @param {string|null|undefined} asked
+ * @returns {string[]}
+ */
+export function i3sTileAttributes(ctx, asked) {
+  if (!ctx?.isPoint || !ctx.pointAttrs) return [];
+  if (/^(none|0|false)$/i.test(String(asked ?? '').trim())) return [];
+  if (asked) return wantedAttributeNames(asked).filter((k) => ctx.pointAttrs[k]);
+  return ctx.rgbAttrKey == null ? Object.keys(ctx.pointAttrs) : [];
+}
+
 // ── Node boxes larger than the layer ─────────────────────────────────────────────────────────────
 // Some published layers carry node OBBs far larger than the data: Lota_House_HR_SL (tiles.arcgis.com, a house in
 // Brisbane, store.extent 5 km wide) has leaf boxes with half-sizes of 400 to 5 600 km and a root of 162 744 km. A 3D
@@ -615,7 +633,8 @@ async function serveTileGlb(ctx, key, opts = {}) {
 
   const layout = ctx.geometryOf(node);
   // &attributes=: the ones asked for that this point cloud has, { glTF name: { key, encoding, valueType } }, or null
-  const wanted = ctx.isPoint && opts.attributes ? wantedAttributeNames(opts.attributes).filter((k) => ctx.pointAttrs[k]) : [];
+  // Nothing asked, and a point cloud without an RGB attribute: its intensity and classification (i3sTileAttributes).
+  const wanted = i3sTileAttributes(ctx, opts.attributes);
   const attrInfo = wanted.length ? Object.fromEntries(wanted.map((k) => [k, ctx.pointAttrs[k]])) : null;
   const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, zUnit: ctx.zUnit, center: node.obb?.center, originEcef: ctx.originEcef,
     EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, attributes: attrInfo, layerId: attrInfo ? ctx.layerId : undefined, geoid: ctx.geoid,

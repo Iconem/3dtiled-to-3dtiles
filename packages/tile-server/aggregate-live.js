@@ -1258,11 +1258,20 @@ try {
  * classification (each entry says which in `pointAttributes`); open on the same terms. Their streams are asked for those
  * attributes (`&attributes=`, see childStreamAttributes), so a viewer can shade them.
  *
+ * `funes` (two funes.world splat scenes, CC BY-NC 4.0) is in `world` only since 2026-12-20: a non-commercial licence is
+ * a term that restricts use. `openheritage3d` stays open by the owner's decision (its label states each licence).
+ *
+ * `lidar-usa` (USGS 3DEP projects and NOAA Digital Coast data sets under 50 km, public domain and NOAA open data, one
+ * EPT each) is open. `lidar-usa-regional` holds the same two archives' surveys of 50 km and more: like `flai` it is in
+ * neither `open` nor `world`, and `world-all` adds it.
+ *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity'];
-const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'aerometrex', 'vexcel'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa'];
+// open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
+const BLANKET_SETS = ['flai', 'lidar-usa-regional'];
+const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'funes', 'aerometrex', 'vexcel'];
 const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 
 /**
@@ -1283,14 +1292,14 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'World — every committed dataset: Open data + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel',
+    label: 'World — every committed dataset: Open data + vendor demo meshes + vendor point clouds and splats + restricted meshes + funes.world (CC BY-NC) + Aerometrex + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
@@ -1313,10 +1322,10 @@ export const DEMO_SETS = {
   },
   /** `world` plus the 113 national LiDAR overviews of flai: every committed dataset. */
   'world-all': {
-    label: 'World + flai — every committed dataset, the national LiDAR overviews included',
+    label: 'World + flai + regional US lidar — every committed dataset, the national LiDAR overviews and the US lidar surveys of 50 km and more included',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
-    include: [...WORLD_SETS, 'flai'],
+    include: [...WORLD_SETS, ...BLANKET_SETS],
   },
   'photomeshes-world-small': {
     label: 'Worldwide photomeshes, small datasets — footprint under 50 km on its longer side',

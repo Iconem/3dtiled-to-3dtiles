@@ -114,7 +114,8 @@ const drainOnRefine = new Map();
 const tokenLevel = (tok) => (/^r[0-7]*$/.test(tok) ? tok.length - 1 : Number(tok.split('-')[0]) || 0);
 
 /** `attributes=` as it is carried to the tiles: `all`, or the PDAL dimension names asked for (any case) as the table spells them; '' when nothing valid was asked. */
-const attributesParam = (v) => attributesSpec(v);
+// `none` (or `0`) is kept: an I3S point cloud without colour sends its intensity and classification unless told not to
+const attributesParam = (v) => (/^(none|0|false)$/i.test(String(v ?? '').trim()) ? 'none' : attributesSpec(v));
 
 // Append &format=<fmt> to every relative content/subtree URI (so the follow-up /stream/{tile,subtrees}
 // requests carry the format and dispatch to the same adapter), while the tileset is serialized: an adapter may

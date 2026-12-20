@@ -3,7 +3,7 @@
  * classify.mjs — turn the probed ArcGIS Online candidates of every kind into staged aggregate entries, or drop them
  * with a reason.
  *
- *   node classify.mjs --work=<dir> [--kinds=pc,3dt,mesh]
+ *   node classify.mjs --work=<dir> [--kinds=pc,3dt,mesh] [--shade-groups=public,vendor,restricted]
  *     ← <work>/{pc,3dt,mesh}-candidates.json, -probe.jsonl, -drops.jsonl (stage "dedupe")
  *     → <work>/staged.json   (a manifest the bake reads: one entry per kept service, provisional names)
  *     → <work>/groups.json   ({ url: { group, kind, … } }: public | vendor | restricted, and pc | splat | mesh)
@@ -19,7 +19,9 @@
  *   mesh   a textured integrated mesh (I3S, or a 3D Tiles service tagged IntegratedMesh).
  *   pci    (--kinds=pci, after intensity.mjs) a point cloud without colour that carries a lidar intensity that varies (16
  *          distinct values or more in the two nodes read), a classification (2 classes or more) or a grey RGB (intensity
- *          written as colour): what it can be shaded by goes on the entry as `pointAttributes`.
+ *          written as colour): what it can be shaded by goes on the entry as `pointAttributes`. Public ones only by
+ *          default; --shade-groups=vendor,restricted keeps the vendor uploads (→ vendor-scans) and those under
+ *          restricting terms (→ restricted-meshes) instead, the second run of 2026-12-20.
  * Dropped, all kinds: failed probes, test uploads, generic names without a description, models that are not captures
  * (generated planning scenes);
  * a series (one owner, one title pattern once digits are masked, more than 12 members): when its members sit on one
@@ -34,6 +36,7 @@ import { args, work, readJsonl, groupOf, RESTRICTED_LICENCE, TEST_NAME, CAMEL_TE
 const PC_WORD = /point ?cloud|pointcloud|lidar|\blas\b|\blasd\b|nuage|punkt|puntenwolk|nube|nuvem|点群|laser|scan/i;
 const MIN_DISTINCT = 32, MIN_COLOURED = 0.02, SERIES = 12, MIN_INTENSITIES = 16, MIN_CLASSES = 2;
 const KINDS = typeof args.kinds === 'string' ? args.kinds.split(',') : ['pc', '3dt', 'mesh'];
+const SHADE_GROUPS = new Set(typeof args['shade-groups'] === 'string' ? args['shade-groups'].split(',') : ['public']);
 const KEEP_TEST = new Set(['FEMA_HQ_IDM']);
 // 3D Tiles services tagged IntegratedMesh that hold generated planning scenes (terrain and buildings "after development"), not captures
 const DROP_OWNER = { ovesenbot: 'generated planning model, not a reality capture', kjetil_kursleder: 'generated planning model, not a reality capture' };
@@ -98,9 +101,12 @@ for (const kind of KINDS) {
     // an item extent at 0°, 0° is an extent nobody filled in: the layer's own bounds decide at the bake (place.mjs)
     let c = centreOf(m);
     if (c && Math.abs(c[1]) < 0.1 && Math.abs(c[0]) < 0.1) c = null;
-    const group = groupOf(m, restricted);
-    // without colour, only the public ones are kept: vendor-scans and restricted-meshes hold colour point clouds
-    if (shade && group !== 'public') { drop(m, `no colour (${shade.join(', ')} only) and ${group === 'vendor' ? 'a vendor upload' : 'restricted terms'}: left out of the intensity set`); continue; }
+    let group = groupOf(m, restricted);
+    // a layer the first intensity pass left out keeps the group it was given then (the owner lists were wider: every item crawled)
+    const was = /and (restricted terms|a vendor upload): left out of the intensity set/.exec(m.firstDrop || '')?.[1];
+    if (was && group === 'public') group = was === 'restricted terms' ? 'restricted' : 'vendor';
+    // without colour: the groups asked for (--shade-groups; the public ones by default, into esri-pointclouds-intensity)
+    if (shade && !SHADE_GROUPS.has(group)) { drop(m, group === 'public' ? `no colour (${shade.join(', ')} only), public: in esri-pointclouds-intensity or dropped by its pass` : `no colour (${shade.join(', ')} only) and ${group === 'vendor' ? 'a vendor upload' : 'restricted terms'}: left out of the intensity set`); continue; }
     cands.push({ m, p, title, km2, c, type, url, kind, shade, group });
   }
 }

@@ -19,6 +19,7 @@ import { verticalUnitOf, verticalCodeUnit } from '../core/vertical.js';
 import { proj4ForCode } from '../core/epsg.js';
 import { curvedFor, curvedBox, subCube, withCrsOverride } from './copc-live.js';
 import { eptTileGlb } from './points-tile.js';
+import { createHash } from 'node:crypto';
 
 const TILE_TASKS = new URL('./tile-tasks.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 const SUBTREE_LEVELS = 3;
@@ -160,6 +161,8 @@ const getCtx = memoizeAsync(async (url) => {
     // 16-bit colours holding 8-bit values, or no colour at all (Lille's RGB is all zeros): the schema's statistics say
     // so when it has them, else each tile looks
     rgb8: eptColourDepth(info.schema),
+    // a short name for this survey in its tiles without colour (extras.layer): a client fits one intensity range per survey
+    layerId: createHash('sha1').update(url).digest('hex').slice(0, 8),
     get warmed() { return warmed; }, set warmed(v) { warmed = v; } };
 }, { failureTtlMs: 60_000 });
 
@@ -270,7 +273,7 @@ export async function eptTile(url, key, opts = {}) {
   if (curved) { const { level, x, y, z } = keyToCoords(key); sc = subCube(ctx.cube, level, x, y, z); }
   const read = async () => ownBytes(await fetchSource(ctx.at(`ept-data/${ctx.keyPath ? ctx.keyPath(key) : key}.${DATA_EXT[ctx.dataType]}`)));
   const bytes = await read();
-  const task = { dataType: ctx.dataType, schema: ctx.info.schema, rgb8: ctx.rgb8, origin: ctx.origin, colors: opts.colors, attributes: opts.attributes ?? null, subCube: sc };
+  const task = { dataType: ctx.dataType, schema: ctx.info.schema, rgb8: ctx.rgb8, origin: ctx.origin, colors: opts.colors, attributes: opts.attributes ?? null, layer: opts.attributes ? ctx.layerId : null, subCube: sc };
   const here = async () => {
     // after a worker that ran out of memory the bytes were handed over (transferred): read them again
     const glb = await eptTileGlb(bytes.byteLength ? bytes : await read(), { ...task, toLocal: curved?.toLocal ?? null });

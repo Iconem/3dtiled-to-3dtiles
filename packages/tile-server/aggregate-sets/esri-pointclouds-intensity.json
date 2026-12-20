@@ -3,7 +3,7 @@
   "provider": "ArcGIS Online (each item’s owner)",
   "attribution": "© the item’s owner on ArcGIS Online",
   "source": "The point clouds the ArcGIS Online crawl of 2026-12-18 dropped for having no real colour (scripts/photomesh-search/search6), read again: the intensity and classification attributes of two nodes decoded (intensity.mjs), then the same filters and bake as esri-pointclouds",
-  "note": "No colour: each entry says in `pointAttributes` what it can be shaded by (intensity: 16 distinct values or more in the nodes read; classification: 2 classes or more; grey: an RGB attribute that holds greys, intensity written as colour). The tile server does not pass the I3S intensity and classification attributes yet, so these draw white (or grey for the last kind) and can be coloured by height. In Open data and world. Public bodies, universities and personal accounts only; vendor uploads and restricted terms were left out. I3S through /stream?format=i3s.",
+  "note": "No colour: each entry says in `pointAttributes` what it can be shaded by (intensity: 16 distinct values or more in the nodes read; classification: 2 classes or more; grey: an RGB attribute that holds greys, intensity written as colour). The tile server sends the I3S intensity and classification of a layer without RGB by default, so a viewer shades these instead of drawing them white. In Open data and world. Public bodies, universities and personal accounts only; the vendor uploads of the same pass are in vendor-scans, those under restricting terms in restricted-meshes. I3S through /stream?format=i3s.",
   "boundsBakedAt": "2026-12-20T14:41:20.179Z",
   "footprintsBakedAt": "2026-12-20T14:41:20.179Z",
   "entries": [

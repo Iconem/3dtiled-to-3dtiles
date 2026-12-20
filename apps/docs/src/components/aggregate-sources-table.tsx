@@ -510,8 +510,8 @@ export function SourcesSummary() {
               <td className="px-2 py-1 text-right text-xs tabular-nums">{read(x.key).toLocaleString('en-US')}</td>
             </tr>
           ))}
-          {/* `world` leaves flai out (meta-tilesets: world-all = world + flai) */}
-          {([['world', data.rows.filter((r) => r.set !== 'flai'), 'all but flai'], ['world-all', data.rows, '']] as [string, Row[], string][]).map(([label, rows, note]) => (
+          {/* `world` leaves flai and lidar-usa-regional out (meta-tilesets: world-all = world + those two) */}
+          {([['world', data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional'), 'all but flai and lidar-usa-regional'], ['world-all', data.rows, '']] as [string, Row[], string][]).map(([label, rows, note]) => (
             <tr key={label} id={`set-${label}`} className="border-t border-fd-border font-medium">
               <td className="px-2 py-1 text-xs" colSpan={3}><code>{label}</code>{note ? <span className={`ml-2 font-normal ${MUTED}`}>{note}</span> : null}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.length.toLocaleString('en-US')}</td>
