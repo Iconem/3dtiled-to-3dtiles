@@ -49,4 +49,33 @@ not without permission, "the property of") and moved 62 entries to `restricted-m
 Committed: the scripts and `drops.jsonl` (one line per dropped item, with its reason). Not committed: the work folder
 (crawls, probes, staged manifests, geocoder cache), about 50 MB, rebuilt by the scripts.
 
+## Follow-up, 2026-12-20
+
+| Step | Script | Output |
+| --- | --- | --- |
+| The point clouds dropped for having no colour, read again: the item of each as it is today, then the intensity (LEPCC, decoded in the script), class codes and RGB of two nodes | `intensity.mjs items`, `intensity.mjs probe` | `pci-candidates.json`, `pci-restricted-owners.json`, `pci-probe.jsonl` |
+| Classify them with the same filters; public ones only | `classify.mjs --kinds=pci` (`pc,pci` with a `pc-candidates.json` of colour layers to add) | `staged.json`, `groups.json`, `drops.jsonl` |
+| Bake and place as above | `bake-chunks.mjs`, `place.mjs` | `esri-pointclouds-intensity` (new, open), `esri-pointclouds` |
+| The entries of the open sets the licence rule flags, with the decision for each | `licence-review.mjs [--apply]` | the set files |
+
+- **No colour, 2,078 layers**: 1,445 carry an intensity that varies (16 distinct values or more), 1,049 a
+  classification (2 classes or more), 77 a grey RGB; 463 carry nothing to shade by. Kept: 785 in
+  `esri-pointclouds-intensity`, each with `pointAttributes` (684 intensity, 516 classification, 46 grey). Left out: 340
+  vendor uploads and 40 with restricting terms, 34 tests, 27 generic names, 89 parts of two grids and older versions,
+  220 twins of one another, 57 twins found after the bake (39 of a cloud a set holds, the colour version of the same
+  survey mostly, 18 of another new one), 3 tiny, 19 the bake could not place, 1 failed probe. /stream passes positions and RGB only: these draw white until it
+  passes the I3S `INTENSITY` (`lepcc-intensity`) and `CLASS_CODE` attributes as `_INTENSITY` and `_CLASSIFICATION`.
+- **Behind a token, 3,509 items**: 3,465 in an ArcGIS organisation whose subscription is disabled (2,897), cancelled
+  (563) or expired (5); 20 no longer public; 22 public items whose service is not shared, with no token on the item
+  or in the public web scenes of their owner that reference them; 2 that answer without a token today (one survey
+  twice: one entry added to `esri-pointclouds`). No token was looked for outside the owner's own public pages.
+- **Licences**: 23 older entries of the open sets flagged by the wider rule, each read: 20 to `restricted-meshes`,
+  1 to `vendor-meshes`, 1 to `vendor-scans`, 1 kept with a `licenceNote` (Helsinki, CC BY 4.0). The rule gained
+  "for educational use", Esri's G-141 form and a Norwegian non-commercial clause (and `education use only`, which
+  the old pattern missed): one more mesh went from `esri-sites` to `restricted-meshes`.
+- `drops.jsonl` follows: the 786 layers now kept are gone from it, and the token and no-colour lines say what the
+  second reading found.
+
+`open` 10,181 → 10,944, `world` 13,542 → 14,328, `world-all` 13,655 → 14,441.
+
 The scripts read public endpoints only and save no token, cookie or signed URL.

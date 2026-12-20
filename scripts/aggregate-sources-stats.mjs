@@ -72,6 +72,7 @@ const SET_INFO = {
   'japan-pointclouds': { open: true, section: 'pointclouds' },
   'pointclouds-world': { open: true, section: 'pointclouds' },
   'esri-pointclouds': { open: true, section: 'pointclouds' },
+  'esri-pointclouds-intensity': { open: true, section: 'pointclouds' },
   'splats-world': { open: true, section: 'splats' },
   funes: { open: true, section: 'splats' },
   'vendor-meshes': { open: false, section: 'vendor' },

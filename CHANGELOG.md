@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-20 (aggregate sets: intensity clouds, licence review)
+- **New `esri-pointclouds-intensity` set: 785 ArcGIS lidar point clouds without colour** from 40 countries, public
+  layers with an intensity (684), a classification (516) or a grey RGB (46); each entry says which in
+  `pointAttributes`. In `open`. They draw white until `/stream` passes the I3S intensity and class attributes.
+- **Licence review of the open sets:** 22 entries whose item restricts use left `open`: 20 to `restricted-meshes`
+  (163 now), one each to `vendor-meshes` and `vendor-scans`. The rule now also reads "for educational use", Esri's
+  G-141 form and a Norwegian non-commercial clause.
+- **The 3,509 ArcGIS layers behind a token, checked again:** 3,465 sit in organisations whose subscription ended,
+  20 are private, 22 have an unshared service and no published token. One answers again and joined `esri-pointclouds`.
+- `open` 10,944, `world` 14,328, `world-all` 14,441. Viewer presets and the desktop set list gain `plateau`,
+  `esri-pointclouds`, `esri-pointclouds-intensity`, `vendor-scans` (and `esri-sites` on desktop).
+
 ### Fixed — 2026-12-20 (merge review)
 - **`3dtiled merge --coarse`: a group's error counts each texture's loss against its own tileset's error.** A detailed
   model beside a flyover no longer raises the flyover's error (8.1 m → 5.9 m on a real set). KTX2 input now has a test.

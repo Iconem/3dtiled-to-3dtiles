@@ -32,7 +32,7 @@ const OUT = typeof args.out === 'string' ? path.resolve(args.out) : path.join(RO
 const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
   'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
-  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'splats-world': 'splats', funes: 'splats',
+  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'splats-world': 'splats', funes: 'splats',
   'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],

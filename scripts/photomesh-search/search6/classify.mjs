@@ -3,7 +3,7 @@
  * classify.mjs — turn the probed ArcGIS Online candidates of every kind into staged aggregate entries, or drop them
  * with a reason.
  *
- *   node classify.mjs --work=<dir>
+ *   node classify.mjs --work=<dir> [--kinds=pc,3dt,mesh]
  *     ← <work>/{pc,3dt,mesh}-candidates.json, -probe.jsonl, -drops.jsonl (stage "dedupe")
  *     → <work>/staged.json   (a manifest the bake reads: one entry per kept service, provisional names)
  *     → <work>/groups.json   ({ url: { group, kind, … } }: public | vendor | restricted, and pc | splat | mesh)
@@ -17,6 +17,9 @@
  *          2 % of the points or more that are not grey (one colour, class colours and intensity-in-RGB are dropped);
  *   splat  a 3D Tiles service whose leaf uses the Gaussian-splat glTF extensions;
  *   mesh   a textured integrated mesh (I3S, or a 3D Tiles service tagged IntegratedMesh).
+ *   pci    (--kinds=pci, after intensity.mjs) a point cloud without colour that carries a lidar intensity that varies (16
+ *          distinct values or more in the two nodes read), a classification (2 classes or more) or a grey RGB (intensity
+ *          written as colour): what it can be shaded by goes on the entry as `pointAttributes`.
  * Dropped, all kinds: failed probes, test uploads, generic names without a description, models that are not captures
  * (generated planning scenes);
  * a series (one owner, one title pattern once digits are masked, more than 12 members): when its members sit on one
@@ -26,10 +29,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { work, readJsonl, groupOf, RESTRICTED_LICENCE, TEST_NAME, CAMEL_TEST, GENERIC_NAME, clean, yearOf } from './lib.mjs';
+import { args, work, readJsonl, groupOf, RESTRICTED_LICENCE, TEST_NAME, CAMEL_TEST, GENERIC_NAME, clean, yearOf } from './lib.mjs';
 
 const PC_WORD = /point ?cloud|pointcloud|lidar|\blas\b|\blasd\b|nuage|punkt|puntenwolk|nube|nuvem|点群|laser|scan/i;
-const MIN_DISTINCT = 32, MIN_COLOURED = 0.02, SERIES = 12;
+const MIN_DISTINCT = 32, MIN_COLOURED = 0.02, SERIES = 12, MIN_INTENSITIES = 16, MIN_CLASSES = 2;
+const KINDS = typeof args.kinds === 'string' ? args.kinds.split(',') : ['pc', '3dt', 'mesh'];
 const KEEP_TEST = new Set(['FEMA_HQ_IDM']);
 // 3D Tiles services tagged IntegratedMesh that hold generated planning scenes (terrain and buildings "after development"), not captures
 const DROP_OWNER = { ovesenbot: 'generated planning model, not a reality capture', kjetil_kursleder: 'generated planning model, not a reality capture' };
@@ -44,11 +48,11 @@ const boxKm2 = (r) => {
 };
 
 // owners with an item whose terms restrict use, over the three kinds together and every item crawled (dedupe.mjs lists them)
-const restricted = new Set(['pc', '3dt', 'mesh'].flatMap((kind) => {
+const restricted = new Set(KINDS.flatMap((kind) => {
   const f = path.join(work, `${kind}-restricted-owners.json`);
   return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
 }));
-for (const kind of ['pc', '3dt', 'mesh']) {
+for (const kind of KINDS) {
   const cf = path.join(work, `${kind}-candidates.json`);
   if (!fs.existsSync(cf)) continue;
   const list = JSON.parse(fs.readFileSync(cf, 'utf8'));
@@ -62,7 +66,13 @@ for (const kind of ['pc', '3dt', 'mesh']) {
     if (!p) { drop(m, 'not probed'); continue; }
     const title = m.title || p.layer?.name || '';
     const desc = `${m.snippet || ''} ${m.description || ''}`.trim();
-    let type, km2, url = m.entryUrl;
+    let type, km2, url = m.entryUrl, shade;
+    if (kind === 'pci') {
+      if (!p.ok) { drop(m, /no intensity/.test(p.error) ? 'no colour, and no intensity or classification attribute' : `probe failed: ${p.error}`); continue; }
+      shade = [(p.intensity?.distinct ?? 0) >= MIN_INTENSITIES && 'intensity', (p.classes?.length ?? 0) >= MIN_CLASSES && 'classification', (p.rgbDistinct ?? 0) >= MIN_DISTINCT && 'grey'].filter(Boolean);
+      if (!shade.length) { drop(m, `no colour, and nothing to shade by: ${p.intensity ? `${p.intensity.distinct} distinct intensit${p.intensity.distinct === 1 ? 'y' : 'ies'}` : 'no intensity'}, ${p.classes ? `${p.classes.length} class${p.classes.length === 1 ? '' : 'es'}` : 'no classification'} in the nodes read`); continue; }
+      type = 'pc'; km2 = obbKm2(p.root?.obb); url = p.layerUrl;
+    } else
     if (kind === 'pc') {
       if (!p.ok) { drop(m, /no RGB attribute/.test(p.error) ? 'no colour: no RGB attribute' : `probe failed: ${p.error}`); continue; }
       if (p.distinct < MIN_DISTINCT) { drop(m, `no real colour: ${p.distinct} distinct colour${p.distinct === 1 ? '' : 's'} in the nodes read`); continue; }
@@ -88,7 +98,10 @@ for (const kind of ['pc', '3dt', 'mesh']) {
     // an item extent at 0°, 0° is an extent nobody filled in: the layer's own bounds decide at the bake (place.mjs)
     let c = centreOf(m);
     if (c && Math.abs(c[1]) < 0.1 && Math.abs(c[0]) < 0.1) c = null;
-    cands.push({ m, p, title, km2, c, type, url, kind, group: groupOf(m, restricted) });
+    const group = groupOf(m, restricted);
+    // without colour, only the public ones are kept: vendor-scans and restricted-meshes hold colour point clouds
+    if (shade && group !== 'public') { drop(m, `no colour (${shade.join(', ')} only) and ${group === 'vendor' ? 'a vendor upload' : 'restricted terms'}: left out of the intensity set`); continue; }
+    cands.push({ m, p, title, km2, c, type, url, kind, shade, group });
   }
 }
 const dropC = (x, reason) => drops.push({ stage: 'filter', kind: x.kind, title: x.m.title, owner: x.m.owner, itemId: x.m.id, url: x.m.entryUrl, reason });
@@ -140,7 +153,7 @@ for (const x of left) {
 const stagedFile = path.join(work, 'staged.json');
 const baked = new Map(fs.existsSync(stagedFile) ? JSON.parse(fs.readFileSync(stagedFile, 'utf8')).entries.filter((e) => e.bounds).map((e) => [e.url, e.bounds]) : []);
 const entries = [], groups = {};
-for (const { m, title, group, type, url, km2, c } of kept) {
+for (const { m, title, group, type, url, km2, c, shade } of kept) {
   let lic = (m.licenseInfo || '').trim();
   if (lic.length > 200) lic = lic.slice(0, 197).replace(/\s+\S*$/, '') + ' …';
   lic = lic || 'not stated';
@@ -157,7 +170,8 @@ for (const { m, title, group, type, url, km2, c } of kept) {
     url });
   if (baked.has(url)) e.bounds = baked.get(url);
   entries.push(e);
-  groups[url] = { group, type, itemId: m.id, owner: m.owner, centre: c, km2Root: km2 };
+  if (shade) e.pointAttributes = shade;
+  groups[url] = { group, type, itemId: m.id, owner: m.owner, centre: c, km2Root: km2, ...(shade ? { shade } : {}) };
 }
 fs.writeFileSync(path.join(work, 'staged.json'), `{\n  "label": "ArcGIS Online point clouds, splats and new meshes, staged for the bake",\n  "entries": [\n${entries.map((e) => '    ' + JSON.stringify(e)).join(',\n')}\n  ]\n}\n`);
 fs.writeFileSync(path.join(work, 'groups.json'), JSON.stringify(groups).replace(/\},"/g, '},\n"') + '\n');

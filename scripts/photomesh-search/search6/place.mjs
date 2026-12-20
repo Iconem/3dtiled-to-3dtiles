@@ -18,6 +18,8 @@
  *   meshes         public → photomeshes-world (5 km² and more) or esri-sites · vendor → vendor-meshes
  *   restricted terms, any type → restricted-meshes
  *   PLATEAU textured city models → plateau (new, open)
+ *   point clouds without colour (classify.mjs --kinds=pci), public → esri-pointclouds-intensity (new, open);
+ *   vendor uploads and restricted terms among them are left out by classify.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +58,7 @@ const boundsFaults = (b, g) => {
 };
 
 // what the sets hold already, by type, for the twin test
-const TYPE_OF_SET = { 'pointclouds-world': 'pc', 'japan-pointclouds': 'pc', openheritage3d: 'pc', flai: 'pc', 'esri-pointclouds': 'pc', 'splats-world': 'splat', funes: 'splat' };
+const TYPE_OF_SET = { 'pointclouds-world': 'pc', 'japan-pointclouds': 'pc', openheritage3d: 'pc', flai: 'pc', 'esri-pointclouds': 'pc', 'esri-pointclouds-intensity': 'pc', 'splats-world': 'splat', funes: 'splat' };
 const grid = new Map();
 const cellOf = (t, c) => `${t}|${Math.round(c[0] / 0.01)},${Math.round(c[1] / 0.01)}`;
 const addGrid = (t, c, km2, label) => { const k = cellOf(t, c); if (!grid.has(k)) grid.set(k, []); grid.get(k).push({ c, km2, label }); };
@@ -121,12 +123,13 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 1) + '\n');
 
 const setOf = (g, km2) => {
+  if (g.shade) return 'esri-pointclouds-intensity';
   if (g.group === 'restricted') return 'restricted-meshes';
   if (g.type === 'mesh') return g.group === 'vendor' ? 'vendor-meshes' : km2 >= SITE_KM2 ? 'photomeshes-world' : 'esri-sites';
   if (g.group === 'vendor') return 'vendor-scans';
   return g.type === 'splat' ? 'splats-world' : 'esri-pointclouds';
 };
-const out = { 'esri-pointclouds': [], 'vendor-scans': [], 'splats-world': [], 'photomeshes-world': [], 'esri-sites': [], 'vendor-meshes': [], 'restricted-meshes': [], plateau: plateauOk };
+const out = { 'esri-pointclouds': [], 'esri-pointclouds-intensity': [], 'vendor-scans': [], 'splats-world': [], 'photomeshes-world': [], 'esri-sites': [], 'vendor-meshes': [], 'restricted-meshes': [], plateau: plateauOk };
 for (const { e, g, c, km2 } of ok) {
   const geo = cache[key(c)] || {};
   const scene = geo.city || geo.region || null;
@@ -149,6 +152,13 @@ const NEW_HEAD = {
     attribution: '© the item’s owner on ArcGIS Online',
     source: 'ArcGIS Online public search type:"Scene Service" typekeywords:"PointCloud", every item (12,541 on 2026-12-18), deduplicated by service and against the other sets, each layer probed (the RGB attribute of two nodes decoded) and baked (scripts/photomesh-search/search6)',
     note: 'Public bodies, universities and personal accounts; each entry carries its item’s licence, most state none. Kept only with real colour (32 distinct colours or more in the nodes read, not grey only). Grids of tiles and route segments published as one layer each are left out; vendor uploads are in vendor-scans, restricted terms in restricted-meshes. I3S through /stream?format=i3s.',
+  }),
+  'esri-pointclouds-intensity': (n) => ({
+    label: `ArcGIS point clouds without colour, single surveys (${fmtN(n)}) — public lidar point-cloud scene layers from ArcGIS Online that carry intensity or a classification but no RGB: airborne, mobile and terrestrial surveys of a site, a road, a district (${TODAY})`,
+    provider: 'ArcGIS Online (each item’s owner)',
+    attribution: '© the item’s owner on ArcGIS Online',
+    source: 'The point clouds the ArcGIS Online crawl of 2026-12-18 dropped for having no real colour (scripts/photomesh-search/search6), read again: the intensity and classification attributes of two nodes decoded (intensity.mjs), then the same filters and bake as esri-pointclouds',
+    note: 'No colour: each entry says in `pointAttributes` what it can be shaded by (intensity: 16 distinct values or more in the nodes read; classification: 2 classes or more; grey: an RGB attribute that holds greys, intensity written as colour). The tile server does not pass the I3S intensity and classification attributes yet, so these draw white (or grey for the last kind) and can be coloured by height. In Open data and world. Public bodies, universities and personal accounts only; vendor uploads and restricted terms were left out. I3S through /stream?format=i3s.',
   }),
   'vendor-scans': (n) => ({
     label: `Vendor point clouds and splats (${fmtN(n)}) — colour point clouds and Gaussian-splat tilesets streamed publicly on ArcGIS Online by survey, drone and engineering firms and Esri staff, not declared open data (${TODAY})`,

@@ -199,6 +199,13 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Plain 3D Tiles: every 3D Tiles dataset of `world` as it is (no glTF 1.0 upgrade, no point-cloud or I3S conversion).
       { id: 'agg-world-3dtiles', label: '🧩 World — plain 3D Tiles only (no conversion, no upgrade)', type: 'pointcloud', url: agg('set=world&format=3dtiles&upgrade=0&nest=geodetic') },
       { id: 'agg-esri-sites', label: '🧩 ArcGIS integrated meshes — single sites under 5 km²', type: 'mesh', url: agg('set=esri-sites&nest=geodetic') },
+      { id: 'agg-plateau', label: '🧩 PLATEAU textured city models (Japan, CC BY 4.0)', type: 'mesh', url: agg('set=plateau&nest=geodetic') },
+      { id: 'agg-esri-pointclouds', label: '🧩 ArcGIS colour point clouds — single surveys', type: 'pointcloud', url: agg('set=esri-pointclouds&nest=geodetic') },
+      // Lidar without RGB (intensity or classification only). They draw white until the server passes the I3S
+      // intensity attribute; colour them by height.
+      { id: 'agg-esri-pointclouds-intensity', label: '🧩 ArcGIS lidar without colour — intensity or classes only', type: 'pointcloud', url: agg('set=esri-pointclouds-intensity&nest=geodetic') },
+      // Not open data: survey, drone and engineering firms' point clouds and splat tilesets (mixed, so typed pointcloud).
+      { id: 'agg-vendor-scans', label: '🧩 Vendor point clouds and splats (not open data)', type: 'pointcloud', url: agg('set=vendor-scans&nest=geodetic') },
       // Gaussian-splat tilesets (KHR_gaussian_splatting + SPZ): typed `splat` so the splat plugin is on for the mosaic.
       { id: 'agg-japan-pointclouds', label: '🧩 Japan colour aerial point clouds (Tokyo, Shizuoka, Yamanashi, Noto)', type: 'pointcloud', url: agg('set=japan-pointclouds&nest=geodetic') },
       { id: 'agg-splats-world', label: '🧩 Gaussian-splat tilesets worldwide', type: 'splat', url: agg('set=splats-world&nest=geodetic') },

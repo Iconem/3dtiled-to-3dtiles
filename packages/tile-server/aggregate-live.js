@@ -1254,11 +1254,14 @@ try {
  * `esri-pointclouds` (ArcGIS point-cloud scene layers with real colour, single surveys) follows the same rule: public
  * bodies, universities and personal accounts only; the uploads of vendors and survey firms, point clouds and splats, are
  * in `vendor-scans`, which is in `world` only. `plateau` (PLATEAU's textured city models, CC BY 4.0) is open.
+ * `esri-pointclouds-intensity` holds the public ArcGIS point clouds without colour that carry a lidar intensity or a
+ * classification (each entry says which in `pointAttributes`); open on the same terms. /stream does not pass those I3S
+ * attributes yet, so they draw white.
  *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'funes', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity'];
 const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'aerometrex', 'vexcel'];
 const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 
@@ -1280,7 +1283,7 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D, funes.world',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,

@@ -91,9 +91,12 @@ const RESTRICTED_OWNER = new Set(['TDIM_3D']);   // Queensland SISP: "restricted
 export const RESTRICTED_LICENCE = new RegExp([
   String.raw`internal (\w+ )?use only|for internal use|internal project use|internal use|not for (public )?(distribution|redistribution|release)|confidential|for official use only|\bFOUO\b|do not (share|distribute|copy)|all rights reserved|restricted under licen[cs]e|proprietary`,
   String.raw`non[- ]?commercial|no comercial|nicht[- ]kommerziell|\b(cc[- ])?by[- ]nc\b|no derivative`,
-  String.raw`(display|discussion|demonstrat\w*|demo|educational?|training|academic|teaching|research|evaluation)( and \w+| or \w+|, \w+)* (purposes?|use) only|\bdemo only\b|nur zu demonstrationszwecken|not intended for other purposes`,
+  String.raw`(display|discussion|demonstrat\w*|demo|education(al)?|training|academic|teaching|research|evaluation)( and \w+| or \w+|, \w+)* (purposes?|use) only|\bdemo only\b|nur zu demonstrationszwecken|not intended for other purposes`,
   String.raw`(is|are) provided for (demonstration|research|educational)|restricted (use|to)\b|use (of this data )?is restricted|master licen[cs]e agreement`,
   String.raw`without (the )?(\w+ ){0,2}(permission|consent|authori[sz]ation)|before using[^.]{0,60}contact|(is|remain) the property of`,
+  // added 2026-12-20, reading the licences of the point clouds without colour: a grant for education, Esri's G-141 form
+  // (a licence to Esri, not to the public), Norwegian "not in commercial services without an agreement"
+  String.raw`for education(al)? use\b|\bG-?141\b|kommersielle? \w+ uten avtale`,
 ].join('|'), 'i');
 const vendorOwner = (m) => VENDOR_LC.has(m.owner.toLowerCase()) || ESRI.test(m.owner)
   || (!PUBLIC.test(m.owner) && !PUBLIC.test(m.accessInformation || '') && (VENDOR_OWNER.test(m.owner) || VENDOR_CREDIT.test(m.accessInformation || '')));
