@@ -14,7 +14,7 @@ city models (2026-12-19). They are in twelve committed sets:
 | `photomeshes-world` | 1,443 | City and regional photomeshes by public bodies and cities, from 69 countries: 1,201 I3S, 235 3D Tiles, 7 colour point clouds. |
 | `esri-sites` | 4,302 | ArcGIS integrated meshes of single sites (footprint under 5 km²) from 95 countries, from the crawl of the whole ArcGIS Online `IntegratedMesh` catalogue on 2026-12-08 (`scripts/photomesh-search/esri-catalogue/`), and the 25 published since. |
 | `esri-pointclouds` | 2,633 | ArcGIS colour point clouds of single surveys from 71 countries (I3S point-cloud scene layers): drone, terrestrial and airborne surveys by 962 public and personal accounts, from the crawl of the whole ArcGIS Online `PointCloud` catalogue on 2026-12-18 (`scripts/photomesh-search/search6/`). |
-| `esri-pointclouds-intensity` | 785 | ArcGIS lidar point clouds without colour, from 40 countries: public layers that carry an intensity (684), a classification (516) or a grey RGB (46) and no real colour, brought back on 2026-12-20 from what the crawl had dropped. They draw white for now: `/stream` does not pass the I3S intensity and class attributes yet. |
+| `esri-pointclouds-intensity` | 785 | ArcGIS lidar point clouds without colour, from 40 countries: public layers that carry an intensity (684), a classification (516) or a grey RGB (46) and no real colour, brought back on 2026-12-20 from what the crawl had dropped. Their tiles carry the intensity and the class; the viewer shades them by intensity, else by class. |
 | `plateau` | 315 | PLATEAU's textured 3D city models of Japanese cities and wards, CC BY 4.0: 265 building sets (LOD2 to LOD4), 33 of bridges, 17 of roads (3D Tiles). |
 | `pointclouds-world` | 421 | Colour point clouds from 43 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
 | `vendor-meshes` | 2,307 | Vendor demos from 75 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
@@ -308,10 +308,10 @@ and Esri staff (902) went to the new `vendor-scans`, which is in `world` only.
   carry nothing to shade by (elevation only, or one value). After the same filters as the colour clouds (tests,
   generic names, grids, twins of one another and of the colour clouds on the same spot, the bake) and with vendor
   uploads (340) and restricting terms (40) left out, 785 are in the new open set `esri-pointclouds-intensity`; each
-  entry says in `pointAttributes` what it can be shaded by. `/stream?format=i3s` passes positions and RGB only, so
-  these draw white today (grey for the 46 with a grey RGB) and take the viewer's height colours; its intensity and
-  classification modes need the server to decode `lepcc-intensity` and `CLASS_CODE` into `_INTENSITY` and
-  `_CLASSIFICATION`, as it does for COPC and Potree.
+  entry says in `pointAttributes` what it can be shaded by. The mosaic asks each stream for those attributes, and
+  `/stream?format=i3s` decodes `lepcc-intensity` and `CLASS_CODE` into `_INTENSITY` and `_CLASSIFICATION`, as it
+  does for COPC and Potree. The viewer shades a tile without colour by its intensity, else by its classes (the 46
+  with a grey RGB keep their grey).
 - *Licences of the older entries.* The wider list of restricting terms flagged 23 entries the open sets already
   held. Each licence was read on its item (`licence-review.mjs` holds the decisions): 20 went to
   `restricted-meshes` (Cuxhaven's eight meshes, whose item links CC BY-NC-ND; Christchurch, CC BY-NC; two Nearmap

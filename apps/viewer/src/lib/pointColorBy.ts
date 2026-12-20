@@ -6,6 +6,11 @@
  * three's GLTFLoader lowercases a custom attribute's name, so a loaded Points geometry has `_intensity` /
  * `_classification`.
  *
+ * A tile that says it has no colour of its own (the primitive's `extras.colorless`, which GLTFLoader puts on the
+ * geometry's userData: I3S lidar without RGB) is painted by what it carries when the mode is RGB, intensity first
+ * (`autoColorBy`), instead of drawing white. Such tiles also name their layer (`extras.layer`), and the intensity range
+ * is then fitted per layer: a mosaic of surveys from different scanners has no range that suits them all.
+ *
  * Like the height mode (lib/pointColors.ts), the colours are written on the CPU into a replacement `color` attribute,
  * the tile's own kept on `userData.__origColor`: any point material draws them (plain PointsMaterial, the sprite shapes
  * of PointCloudEffectsPlugin, X-ray) with no shader of its own, and going back to RGB puts the original back. The two
@@ -31,8 +36,17 @@ export const COLOR_BY_ATTRIBUTE: Record<ColorBy, string> = { intensity: '_intens
  * The first tile painted (the root, a sample of the whole cloud) fixes it; `fitColorByRange` fits it again over every
  * loaded tile.
  */
-export type ColorByState = { intensity: [number, number] | null };
-export const createColorByState = (): ColorByState => ({ intensity: null });
+export type ColorByState = { intensity: [number, number] | null; layers?: Map<string, [number, number]> };
+export const createColorByState = (): ColorByState => ({ intensity: null, layers: new Map() });
+
+/** The layer a tile names (`extras.layer`), or null: its intensity range is kept apart from the tileset's. */
+const layerOf = (o: any): string | null => (typeof o.geometry?.userData?.layer === 'string' ? o.geometry.userData.layer : null);
+
+/** The attribute to paint a tile by when the mode is RGB and the tile says it has no colour: intensity, else classification, else null. */
+export function autoColorBy(o: any): ColorBy | null {
+  if (!o.isPoints || o.geometry?.userData?.colorless !== true) return null;
+  return hasColorBy(o, 'intensity') ? 'intensity' : hasColorBy(o, 'classification') ? 'classification' : null;
+}
 
 // glTF vertex colours are linear: THREE.Color converts these sRGB hex values on the way in.
 const lin16 = (c: THREE.Color): [number, number, number] => [Math.round(c.r * 65535), Math.round(c.g * 65535), Math.round(c.b * 65535)];
@@ -92,7 +106,12 @@ export function fitIntensityRange(objects: any[]): [number, number] | null {
 
 /** Fit the state's range of `by` again over these objects (a no-op for classification, which has a fixed palette). */
 export function fitColorByRange(state: ColorByState, by: ColorBy, objects: any[]) {
-  if (by === 'intensity') state.intensity = fitIntensityRange(objects) ?? state.intensity;
+  if (by !== 'intensity') return;
+  const byLayer = new Map<string, any[]>(), rest: any[] = [];
+  for (const o of objects) { const l = layerOf(o); if (l == null) rest.push(o); else byLayer.set(l, [...(byLayer.get(l) ?? []), o]); }
+  state.intensity = fitIntensityRange(rest) ?? state.intensity;
+  state.layers?.clear();
+  for (const [l, os] of byLayer) { const r = fitIntensityRange(os); if (r) state.layers?.set(l, r); }
 }
 
 /**
@@ -104,8 +123,16 @@ export function applyColorBy(o: any, by: ColorBy, state: ColorByState): boolean 
   if (!o.isPoints || !n) return false;
   const read = reader(o, by);
   if (!read) { restoreColorBy(o); return false; }
-  if (by === 'intensity' && !state.intensity) state.intensity = fitIntensityRange([o]);
-  const range = by === 'intensity' ? state.intensity ?? [0, 65535] : null;
+  const layer = by === 'intensity' ? layerOf(o) : null;
+  let range: [number, number] | null = null;
+  if (by === 'intensity' && layer != null && state.layers) {
+    // the first tile of a layer painted (its root, a sample of the whole cloud) fixes that layer's range
+    if (!state.layers.has(layer)) { const r = fitIntensityRange([o]); if (r) state.layers.set(layer, r); }
+    range = state.layers.get(layer) ?? [0, 65535];
+  } else if (by === 'intensity') {
+    if (!state.intensity) state.intensity = fitIntensityRange([o]);
+    range = state.intensity ?? [0, 65535];
+  }
   const key = range ? `${by}|${range.join('|')}` : by;
   const u = o.userData;
   if (u.__colorByKey === key) return true;

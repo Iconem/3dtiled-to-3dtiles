@@ -45,7 +45,7 @@
  *   (AllConst — every point is colormap[0]).
  */
 
-function fletcher32(buf, start, end) {
+export function fletcher32(buf, start, end) {
   let sum1 = 0xffff, sum2 = 0xffff;
   let i = start;
   let words = (end - start) >> 1;
@@ -298,4 +298,43 @@ export function decodeLepccRgb(buf) {
     throw new Error(`lepccDecode: ClusterRGB decoded ${o} bytes, expected blobSize ${blobSize}`);
 
   return { colors, vertexCount: numPoints };
+}
+
+/**
+ * Decode a LEPCC "Intensity" blob (the I3S point-cloud attribute `encoding: "lepcc-intensity"`; Intensity.cpp).
+ *   TopHeader (16B): char fileKey[10]="Intensity ", uint16 version, uint32 checkSum
+ *   Header1   (16B): int64 blobSize, uint32 numPoints, uint16 scaleFactor, Byte bpp, Byte reserved
+ *   then the values: raw uint16 (bpp 16), raw bytes (bpp 8), or one BitStuffer2 array of `bpp` bits a value;
+ *   each multiplied by scaleFactor when it is above 1.
+ * The points are in the order of the node's lepcc-xyz geometry.
+ * @param {Buffer} buf
+ * @returns {{ intensity: Uint16Array, vertexCount: number }}
+ */
+export function decodeLepccIntensity(buf) {
+  if (buf.length < 32 || buf.toString('latin1', 0, 10) !== 'Intensity ')
+    throw new Error('lepccDecode: bad Intensity fileKey');
+  const version = buf.readUInt16LE(10);
+  if (version > 1) throw new Error(`lepccDecode: unsupported Intensity version ${version}`);
+  const checkSum = buf.readUInt32LE(12);
+  const blobSize = Number(buf.readBigInt64LE(16));
+  const numPoints = buf.readUInt32LE(24), scale = buf.readUInt16LE(28), bpp = buf.readUInt8(30);
+  if (blobSize > buf.length)
+    throw new Error(`lepccDecode: blobSize ${blobSize} exceeds buffer length ${buf.length}`);
+  if (fletcher32(buf, 16, blobSize) !== checkSum)
+    throw new Error('lepccDecode: Intensity checksum mismatch');
+
+  const intensity = new Uint16Array(numPoints);
+  if (bpp === 16) {
+    if (32 + numPoints * 2 > blobSize) throw new Error('lepccDecode: Intensity blob too short');
+    for (let i = 0, o = 32; i < numPoints; i++, o += 2) intensity[i] = buf[o] | (buf[o + 1] << 8);
+  } else if (bpp === 8) {
+    if (32 + numPoints > blobSize) throw new Error('lepccDecode: Intensity blob too short');
+    intensity.set(buf.subarray(32, 32 + numPoints));
+  } else {
+    const [values] = bitStufferDecode(buf, 32);
+    if (values.length !== numPoints) throw new Error(`lepccDecode: Intensity holds ${values.length} values for ${numPoints} points`);
+    intensity.set(values);
+  }
+  if (scale > 1) for (let i = 0; i < numPoints; i++) intensity[i] = Math.min(65535, intensity[i] * scale);
+  return { intensity, vertexCount: numPoints };
 }

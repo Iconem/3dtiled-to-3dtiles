@@ -201,8 +201,8 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-esri-sites', label: '🧩 ArcGIS integrated meshes — single sites under 5 km²', type: 'mesh', url: agg('set=esri-sites&nest=geodetic') },
       { id: 'agg-plateau', label: '🧩 PLATEAU textured city models (Japan, CC BY 4.0)', type: 'mesh', url: agg('set=plateau&nest=geodetic') },
       { id: 'agg-esri-pointclouds', label: '🧩 ArcGIS colour point clouds — single surveys', type: 'pointcloud', url: agg('set=esri-pointclouds&nest=geodetic') },
-      // Lidar without RGB (intensity or classification only). They draw white until the server passes the I3S
-      // intensity attribute; colour them by height.
+      // Lidar without RGB (intensity or classification only): their tiles carry those attributes, and the viewer
+      // shades a tile without colour by its intensity, else by its classes.
       { id: 'agg-esri-pointclouds-intensity', label: '🧩 ArcGIS lidar without colour — intensity or classes only', type: 'pointcloud', url: agg('set=esri-pointclouds-intensity&nest=geodetic') },
       // Not open data: survey, drone and engineering firms' point clouds and splat tilesets (mixed, so typed pointcloud).
       { id: 'agg-vendor-scans', label: '🧩 Vendor point clouds and splats (not open data)', type: 'pointcloud', url: agg('set=vendor-scans&nest=geodetic') },

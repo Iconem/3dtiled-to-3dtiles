@@ -5,7 +5,7 @@
  */
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { decodeDefaultGeometry, geodeticToEnuYUp } from '../i3s-to-3dtiles/src/i3sParse.js';
-import { decodeLepccRgb } from '../i3s-to-3dtiles/src/lepccDecode.js';
+import { decodeLepccRgb, decodeLepccIntensity } from '../i3s-to-3dtiles/src/lepccDecode.js';
 import { buildGlb } from '../i3s-to-3dtiles/src/glbBuild.js';
 import { decodeCTM } from '../threemx-to-3dtiles/src/ctm-decode.js';
 import { parseOsgb, osgbUnits } from '../osgb-to-3dtiles/src/osgb-reader.js';
@@ -30,8 +30,11 @@ function projectedLocalizer({ crs, origin, transform, geoid, zUnit = 1 }) {
  *             layer's root frame), sc (the node's box in the CRS), geoid }
  * @param getTexture async () => { bytes, mimeType } | undefined — asked once the geometry is known to be there
  * @param getRgb async () => the node's LEPCC RGB attribute bytes, or null — asked only when the geometry has no colour
+ * @param getAttributes async () => the bytes of the scalar attributes `spec.attributes` names ({ _INTENSITY?, _CLASSIFICATION? }),
+ *             a point cloud's only. `spec.attributes` is { _INTENSITY?: { encoding }, _CLASSIFICATION?: { valueType } },
+ *             as the layer's attributeStorageInfo declares them.
  */
-export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
+export async function i3sNodeGlb(buf, spec, getTexture, getRgb, getAttributes) {
   const { originEcef, EAST, NORTH, UP } = spec;
   const g = decodeDefaultGeometry(buf, spec.schema);
   if (!g.vertexCount) return null;
@@ -109,8 +112,60 @@ export async function i3sNodeGlb(buf, spec, getTexture, getRgb) {
     } catch (e) { if (e.transient) throw e; /* no RGB for this node — render uncolored */ }
   }
 
-  return buildGlb({ mode: spec.isPoint ? 'POINTS' : 'TRIANGLES', positions, normals, colors, uvs: g.uv0, texture });
+  // PointCloud intensity and classification, when the tile URL asked for them (`&attributes=`) and the layer has them:
+  // per-node resources like the RGB, in the order of the points. One that is missing or does not decode is left out.
+  let attributes, extras;
+  if (spec.isPoint && spec.attributes && getAttributes) {
+    const bufs = await getAttributes();
+    attributes = i3sPointAttributes(bufs, spec.attributes, g.vertexCount);
+    // `colorless`: the tile has no colour of its own to show (no RGB, or one colour for every point), so a client may
+    // shade it by an attribute it carries instead of drawing it white.
+    // `layer`: a short name of the layer, the same in all its tiles, so a client can fit an intensity range per layer.
+    if (Object.keys(attributes).length) extras = { ...(hasOwnColours(colors, g.vertexCount) ? {} : { colorless: true }), ...(spec.layerId ? { layer: spec.layerId } : {}) };
+    else attributes = undefined;
+  }
+
+  return buildGlb({ mode: spec.isPoint ? 'POINTS' : 'TRIANGLES', positions, normals, colors, uvs: g.uv0, texture, attributes, extras });
 }
+
+/** Whether rgba bytes hold more than one colour. */
+function hasOwnColours(colors, n) {
+  if (!colors || !n) return false;
+  const r = colors[0], g = colors[1], b = colors[2];
+  for (let i = 4, end = n * 4; i < end; i += 4) if (colors[i] !== r || colors[i + 1] !== g || colors[i + 2] !== b) return true;
+  return false;
+}
+
+/**
+ * A point-cloud node's scalar attributes as glTF custom attributes: `_INTENSITY` (uint16, from a LEPCC intensity blob,
+ * or raw uint16 / uint8 values) and `_CLASSIFICATION` (uint8, the raw CLASS_CODE bytes; the low byte of wider values).
+ * An attribute whose bytes are missing, do not decode or do not hold `count` values is left out.
+ * @param {{_INTENSITY?:Uint8Array|null, _CLASSIFICATION?:Uint8Array|null}} bufs
+ * @param {{_INTENSITY?:{encoding?:string, valueType?:string}, _CLASSIFICATION?:{encoding?:string, valueType?:string}}} info
+ */
+export function i3sPointAttributes(bufs, info, count) {
+  const out = {};
+  // raw little-endian values, one or two bytes each (a wider or a float type is not read)
+  const raw = (b, valueType, Out) => {
+    const size = /8$/.test(valueType) ? 1 : /16$/.test(valueType) ? 2 : 0;
+    if (!/^u?int/i.test(valueType) || !size || b.length < count * size) return null;
+    const a = new Out(count);
+    if (size === 1) a.set(b.subarray(0, count));
+    else for (let i = 0, o = 0; i < count; i++, o += 2) a[i] = b[o] | (b[o + 1] << 8);   // a Uint8Array keeps the low byte
+    return a;
+  };
+  try {
+    const b = bufs?._INTENSITY, a = info?._INTENSITY;
+    if (b && a) {
+      const v = /lepcc/i.test(a.encoding || '') || b.toString('latin1', 0, 10) === 'Intensity ' ? decodeLepccIntensity(asNodeBuffer(b)).intensity : raw(b, a.valueType || 'UInt16', Uint16Array);
+      if (v && v.length === count) out._INTENSITY = v;
+    }
+  } catch { /* this node goes without its intensity */ }
+  const b = bufs?._CLASSIFICATION, a = info?._CLASSIFICATION;
+  if (b && a && !a.encoding) { const v = raw(b, a.valueType || 'UInt8', Uint8Array); if (v) out._CLASSIFICATION = v; }
+  return out;
+}
+const asNodeBuffer = (b) => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
 // Parse a .3mxb → { nodes, payload:Map<resourceId,{format,data}> }.
 export function parse3mxb(buf) {

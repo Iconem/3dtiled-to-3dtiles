@@ -82,7 +82,7 @@ import { MotionLodPlugin, flight, motionLodPlugins, setMotionLodInvalidate } fro
 import { fetchOutlines, outlineColor, type TileOutline } from '@/lib/mosaicOutlines';
 import { datasetGroundSamples, offsetFromSamples, type GroundSample } from '@/lib/datasetGround';
 import { applyHeightColors, fitHeightRange, restoreHeightColors, type HeightRange } from '@/lib/pointColors';
-import { applyColorBy, createColorByState, fitColorByRange, isColorBy, type ColorByState } from '@/lib/pointColorBy';
+import { applyColorBy, autoColorBy, createColorByState, fitColorByRange, isColorBy, type ColorByState } from '@/lib/pointColorBy';
 import { NativeLeavesPlugin, withNativeLeaves } from '@/lib/nativeLeaves';
 import { OcclusionRefinePlugin } from '@/lib/occlusionRefine';
 import { OCCLUSION, showOcclusionStats, hideOcclusionStats } from '@/lib/occlusionFlag';
@@ -296,7 +296,9 @@ function applyMaterialMode(o: any, { mode, opacity, points, color, range, stop, 
     const xray = mode === 'xray';
     // per object, unlike the rest: the colours live on the geometry, and a material can be shared
     const byHeight = points === 'height' && !!range;
-    const byAttr = !byHeight && isColorBy(points) && applyColorBy(o, points, colorBy);
+    // RGB on a tile that says it has no colour (I3S lidar: intensity or classes only): painted by what it carries
+    const by = isColorBy(points) ? points : points === 'rgb' ? autoColorBy(o) : null;
+    const byAttr = !byHeight && by != null && applyColorBy(o, by, colorBy);
     if (byHeight) applyHeightColors(o, range!, stop);
     else if (!byAttr) restoreHeightColors(o);
     const key = `${xray ? opacity : ''}|${byHeight || byAttr ? 'painted+' : points}|${points === 'color' ? color : ''}`;

@@ -6,7 +6,7 @@
  * applied to it). Used for I3S nodes (offline and live) and for the Bing 3D globe's tiles:
  *   - TRIANGLES (mode 4): POSITION [+ NORMAL] [+ COLOR_0] [+ TEXCOORD_0 + baseColorTexture],
  *     non-indexed (I3S geometry is a flat per-attribute vertex array; we draw it as a triangle soup).
- *   - POINTS    (mode 0): POSITION [+ COLOR_0].
+ *   - POINTS    (mode 0): POSITION [+ COLOR_0] [+ scalar attributes: `_INTENSITY`, `_CLASSIFICATION`].
  * No Draco — that path is gated out in index.js/i3s-live.js. The texture image (JPEG/PNG bytes,
  * already the raw file — no re-encode) is embedded as-is; DDS/KTX2/Basis-encoded textures are gated
  * out by the caller before reaching here (no decoder in this adapter, same as Draco geometry).
@@ -22,7 +22,9 @@ const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE);
 /**
  * @param {Object} g  { mode:'TRIANGLES'|'POINTS', positions:Float32Array(3N) (LOCAL),
  *                       normals?:Float32Array(3N), colors?:Uint8Array(4N), uvs?:Float32Array(2N),
- *                       texture?:{bytes:Uint8Array, mimeType:'image/jpeg'|'image/png'} }
+ *                       texture?:{bytes:Uint8Array, mimeType:'image/jpeg'|'image/png'},
+ *                       attributes?:{[name:string]: Uint8Array|Uint16Array|Float32Array} (N scalars each, glTF custom
+ *                       attributes such as `_INTENSITY`, raw and not normalized), extras?: object (the primitive's) }
  * @returns {Promise<Buffer>} the GLB
  */
 export async function buildGlb(g) {
@@ -42,6 +44,8 @@ export async function buildGlb(g) {
   // TEXCOORD_0 (only meaningful alongside a texture, but harmless to emit alone)
   const hasUv = !!(g.uvs && g.uvs.length === N * 2);
   if (hasUv) prim.setAttribute('TEXCOORD_0', accessor('VEC2', f32(g.uvs)));
+  for (const [name, array] of Object.entries(g.attributes ?? {})) if (array?.length === N) prim.setAttribute(name, accessor('SCALAR', array));
+  if (g.extras && Object.keys(g.extras).length) prim.setExtras(g.extras);
 
   // Always an EXPLICIT material — for BOTH mesh and point tiles. A primitive with no `material`
   // falls back to glTF's spec-mandated default (metallicFactor:1, roughnessFactor:1) — a fully metallic

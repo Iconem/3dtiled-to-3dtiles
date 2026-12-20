@@ -47,17 +47,21 @@
  *
  *   GET /stream/tileset.json?format=i3s&url=<3dSceneLayer.json | .slpk | SceneServer URL>[&ge=density]
  *   GET /stream/i3s/node/<key>.json?format=i3s&url=<same URL>[&ge=density]&pe=<error>   (the levels under one node)
- *   GET /stream/tile/<key>.glb?format=i3s&url=<same URL>
+ *   GET /stream/tile/<key>.glb?format=i3s&url=<same URL>[&attributes=Intensity,Classification]
+ * `&attributes=` (point clouds): the tiles carry the layer's intensity (`lepcc-intensity`, as `_INTENSITY`, uint16) and
+ * its classification (CLASS_CODE, as `_CLASSIFICATION`, uint8) beside POSITION and COLOR_0, the glTF attributes the
+ * COPC, EPT and Potree tiles use (core/points-glb.js). Each is one more request a node, so none is read unless asked.
  * A node's key is its index in the node pages, or its id in a layer without them.
  *
  * Units. A layer in degrees has its heights in metres: the I3S specification says so, whatever unit the layer states. A
  * layer in a projected CRS has them in the unit it states (core/vertical.js i3sVerticalUnit), metres when it states none.
  */
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
 import { geodeticToEcef, childIndices, obbToBox, obbToFrameBox, i3sBoxError, i3sNodeLod } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { i3sNodeGlb } from './mesh-tile.js';
-import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer } from '../core/index.js';
+import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer, wantedAttributeNames } from '../core/index.js';
 import { proj4ForCode } from '../core/epsg.js';
 import { i3sVerticalUnit } from '../core/vertical.js';
 import { sourceCrs } from './source-crs.js';
@@ -267,6 +271,9 @@ const getCtx = memoizeAsync(async (url) => {
   // convention wrinkle that hid this for a while). Find the attributeStorageInfo entry, if any.
   const rgbAttrInfo = (sl.attributeStorageInfo || []).find(a => /rgb/i.test(a.encoding || a.name || ''));
   const rgbAttrKey = rgbAttrInfo ? rgbAttrInfo.key : null;
+  const pointAttrs = i3sPointAttributeInfo(sl);
+  // a short name for this layer in its tiles (the primitive's extras.layer): a client fits one intensity range per layer
+  const layerId = createHash('sha1').update(url).digest('hex').slice(0, 8);
 
   // The nodes, read when a tree or a tile asks for them. With node pages, node i is on page floor(i / nodesPerPage),
   // and a page is read once. Without them (I3S 1.6 and older), each node is its own document, read once.
@@ -357,7 +364,7 @@ const getCtx = memoizeAsync(async (url) => {
   console.log(`[i3s-live] ${url} → ${layerType} v${sl.store?.version}, ${legacy ? 'node documents' : `node pages of ${nodesPerPage}`}, `
     + `${isGeographic ? 'WGS84' : projected ? `EPSG:${wkid}` : 'local'}${geoid && (isGeographic || projected) ? ', heights above sea level (+ EGM96 geoid)' : ''}`);
   return {
-    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, zUnit, projected, geoid, layerType, textureFormatFor, rgbAttrKey,
+    getFile, getNode, rootKey, legacy, loadAllPages, schema, geometryOf, isGeographic, zUnit, projected, geoid, layerType, textureFormatFor, rgbAttrKey, pointAttrs, layerId,
     textureEncoding: sl.store?.textureEncoding || [],
     isPoint: POINT_TYPES.has(layerType),
     // how a node's lodThreshold reads (mesh layers: nodePages; point clouds: store.index), for &ge=density
@@ -367,6 +374,21 @@ const getCtx = memoizeAsync(async (url) => {
     names: { textureExt: false, flatGeometry: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
   };
 });
+
+/**
+ * The scalar attributes of a point-cloud layer that /stream can pass (`&attributes=`), by glTF name, from its
+ * attributeStorageInfo: INTENSITY (`lepcc-intensity`, or plain integers) and CLASS_CODE (plain bytes).
+ * @returns {{_INTENSITY?:{key:string, encoding?:string, valueType?:string}, _CLASSIFICATION?:{key:string, encoding?:string, valueType?:string}}}
+ */
+export function i3sPointAttributeInfo(sl) {
+  const out = {}, info = sl?.attributeStorageInfo || [];
+  const pick = (a) => ({ key: String(a.key), encoding: a.encoding || undefined, valueType: a.attributeValues?.valueType });
+  const intensity = info.find((a) => /^lepcc-intensity$/i.test(a.encoding || '')) ?? info.find((a) => /^intensity$/i.test(a.name || '') && !a.encoding);
+  const cls = info.find((a) => /^class_?code$|^classification$/i.test(a.name || '') && !a.encoding);
+  if (intensity?.key != null) out._INTENSITY = pick(intensity);
+  if (cls?.key != null) out._CLASSIFICATION = pick(cls);
+  return out;
+}
 
 // ── Node boxes larger than the layer ─────────────────────────────────────────────────────────────
 // Some published layers carry node OBBs far larger than the data: Lota_House_HR_SL (tiles.arcgis.com, a house in
@@ -586,14 +608,17 @@ const EMPTY_GLB = (() => {
 
 const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
-async function serveTileGlb(ctx, key) {
+async function serveTileGlb(ctx, key, opts = {}) {
   const node = await ctx.getNode(key);
   if (!node || !nodeHasGeometry(node)) return EMPTY_GLB;
   const res = node.mesh?.geometry ? node.mesh.geometry.resource : node.resourceId;
 
   const layout = ctx.geometryOf(node);
+  // &attributes=: the ones asked for that this point cloud has, { glTF name: { key, encoding, valueType } }, or null
+  const wanted = ctx.isPoint && opts.attributes ? wantedAttributeNames(opts.attributes).filter((k) => ctx.pointAttrs[k]) : [];
+  const attrInfo = wanted.length ? Object.fromEntries(wanted.map((k) => [k, ctx.pointAttrs[k]])) : null;
   const spec = { schema: layout.schema, isGeographic: ctx.isGeographic, zUnit: ctx.zUnit, center: node.obb?.center, originEcef: ctx.originEcef,
-    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, geoid: ctx.geoid,
+    EAST: ctx.EAST, NORTH: ctx.NORTH, UP: ctx.UP, isPoint: ctx.isPoint, wantsRgb: ctx.isPoint && ctx.rgbAttrKey != null, attributes: attrInfo, layerId: attrInfo ? ctx.layerId : undefined, geoid: ctx.geoid,
     projected: ctx.projected && node.obb ? { crs: ctx.projected.crs, origin: ctx.projected.origin, transform: ctx.projected.transform, zUnit: ctx.projected.zUnit, sc: obbSourceBox(node.obb), geoid: ctx.geoid } : null };
   const getTexture = async () => {
     // Texture: node.mesh.material.{definition,resource} — resource is the SAME per-node resource
@@ -635,6 +660,11 @@ async function serveTileGlb(ctx, key) {
   // way, and they now overlap (they were one round trip after the other). Awaited where they were, errors included.
   const texP = getTexture(); texP.catch(() => {});
   const rgbP = spec.wantsRgb ? getRgb() : null; rgbP?.catch(() => {});
+  // The scalar attributes too: one resource each. One that cannot be read is left out of the tile (null), unless the
+  // failure is transient: the tile is then an error, so it is asked again rather than cached without its attribute.
+  const attrP = attrInfo ? Promise.all(wanted.map((k) => ctx.getFile(`nodes/${res}/attributes/${attrInfo[k].key}`).catch((e) => { if (e.transient) throw e; return null; })))
+    .then((bufs) => Object.fromEntries(wanted.map((k, i) => [k, bufs[i]]))) : null;
+  attrP?.catch(() => {});
 
   let buf;
   // The empty tile is for a node whose geometry is not there. One that could not be read is an error, so it gets asked again.
@@ -647,7 +677,7 @@ async function serveTileGlb(ctx, key) {
     catch (e2) { if (e2.transient) throw e2; return EMPTY_GLB; }
   }
 
-  const here = async () => { const glb = await i3sNodeGlb(buf, spec, () => texP, () => rgbP ?? getRgb()); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };
+  const here = async () => { const glb = await i3sNodeGlb(buf, spec, () => texP, () => rgbP ?? getRgb(), () => attrP); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };
   const pool = tilePoolFor(MESH_TASKS);
   if (!pool) return here();
   // TILED_WORKERS: this thread fetches what the node may need (geometry, texture, RGB attribute); a worker decodes
@@ -655,8 +685,9 @@ async function serveTileGlb(ctx, key) {
   const texture = await texP;
   let rgbBuf = null;
   if (spec.wantsRgb) { try { rgbBuf = await rgbP; } catch (e) { if (e.transient) throw e; } }
+  const attrBufs = await attrP;
   const geometry = ownBytes(buf);
-  const glb = await runTileTaskOr(pool, MESH_TASKS, 'i3sTileTask', { buf: geometry, spec, texture, rgbBuf }, [geometry.buffer], here);
+  const glb = await runTileTaskOr(pool, MESH_TASKS, 'i3sTileTask', { buf: geometry, spec, texture, rgbBuf, attrBufs }, [geometry.buffer], here);
   return !glb ? EMPTY_GLB : Buffer.isBuffer(glb) ? glb : Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
 }
 
@@ -669,7 +700,7 @@ export async function i3sTileset(url, opts = {}) {
 export async function i3sFragment(url, key, opts = {}) {
   return buildFragment(await getCtx(url), url, key, opts);
 }
-export async function i3sTile(url, key) { return serveTileGlb(await getCtx(url), key); }
+export async function i3sTile(url, key, opts = {}) { return serveTileGlb(await getCtx(url), key, opts); }
 
 // Direct /i3s/* HTTP routes were removed 2026-07-02 — /stream/tileset.json?format=i3s&url=<…> covers tileset serving.
 // The lazy fragment continuation (/stream/i3s/node/<key>.json) came back on 2026-12-05, cut by a node budget: reading

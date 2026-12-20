@@ -1255,8 +1255,8 @@ try {
  * bodies, universities and personal accounts only; the uploads of vendors and survey firms, point clouds and splats, are
  * in `vendor-scans`, which is in `world` only. `plateau` (PLATEAU's textured city models, CC BY 4.0) is open.
  * `esri-pointclouds-intensity` holds the public ArcGIS point clouds without colour that carry a lidar intensity or a
- * classification (each entry says which in `pointAttributes`); open on the same terms. /stream does not pass those I3S
- * attributes yet, so they draw white.
+ * classification (each entry says which in `pointAttributes`); open on the same terms. Their streams are asked for those
+ * attributes (`&attributes=`, see childStreamAttributes), so a viewer can shade them.
  *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
@@ -1469,9 +1469,19 @@ function childUrlFor(entry, origin, cache = 'none', prefetch = null) {
     ? `&lon=${entry.lon}&lat=${entry.lat}` + (entry.alt != null ? `&alt=${entry.alt}` : '') + (entry.heading != null ? `&heading=${entry.heading}` : '') : '';
   // `params`: further query parameters the entry's stream is given (a nested VPC's `overview=0&leafError=`)
   const params = Object.entries(entry.params ?? {}).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('');
+  const attrs = entry.params?.attributes == null ? childStreamAttributes(entry) : '';
   return `${origin}/stream/tileset.json?format=${encodeURIComponent(fmt)}&url=${encodeURIComponent(entry.url)}&cache=${cache}`
     + (prefetch != null ? `&prefetch=${prefetch}` : '')
-    + (entry.crs ? `&crs=${encodeURIComponent(entry.crs)}` : '') + place + params;
+    + (entry.crs ? `&crs=${encodeURIComponent(entry.crs)}` : '') + place + params + (attrs ? `&attributes=${attrs}` : '');
+}
+
+/**
+ * `&attributes=` for an entry's point stream: what its `pointAttributes` says it can be shaded by (`intensity`,
+ * `classification`; a cloud without colour, set esri-pointclouds-intensity), as /stream names them. '' for the others.
+ */
+export function childStreamAttributes(entry) {
+  const has = Array.isArray(entry?.pointAttributes) ? entry.pointAttributes : [];
+  return [has.includes('intensity') && 'Intensity', has.includes('classification') && 'Classification'].filter(Boolean).join(',');
 }
 
 const hasJsonPath = (url) => { try { return /\.json$/i.test(new URL(url).pathname); } catch { return true; } };

@@ -15,8 +15,9 @@ export default function MaterialSection({ activeHandleRef }: { activeHandleRef: 
   const [url] = useUrlState();
   const s = useViewerStore();
   const h = () => activeHandleRef.current;
-  // intensity / classification: asked of the server with the tiles (`&attributes=`), so where it can ship them
-  const byAttribute = (url.mode === 'stream' && canPointAttributes(url.format)) || s.pointColorMode === 'intensity' || s.pointColorMode === 'classification';
+  // intensity / classification: asked of the server with the tiles (`&attributes=`), so where it can ship them; a
+  // mosaic asks for them itself, for the entries that have no colour (the set esri-pointclouds-intensity)
+  const byAttribute = (url.mode === 'stream' && (canPointAttributes(url.format) || url.format === 'aggregate')) || s.pointColorMode === 'intensity' || s.pointColorMode === 'classification';
 
   return (
     <SidebarCollapsibleSection title="Material & Points" defaultOpen>

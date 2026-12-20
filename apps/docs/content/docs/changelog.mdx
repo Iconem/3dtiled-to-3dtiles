@@ -8,6 +8,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-20 (I3S intensity and classification)
+- **I3S point clouds pass intensity and classification.** `/stream?format=i3s&attributes=Intensity,Classification`
+  decodes the layer's `lepcc-intensity` and `CLASS_CODE` into `_INTENSITY` (uint16) and `_CLASSIFICATION` (uint8),
+  as COPC and Potree tiles carry them. Off unless asked: each is one more request a node and a few bytes a point.
+- **The `esri-pointclouds-intensity` set no longer draws white.** `/aggregate` asks each entry's stream for the
+  attributes its `pointAttributes` names. Under *RGB* the viewer shades a tile without colour by its intensity, on a
+  grey ramp fitted per cloud, else by its classes. The I3S pill and aggregates offer *Intensity* and *Classification*.
+- I3S point tiles with attributes say `extras.colorless` when they have no colour, and name their layer in `extras.layer`.
+
 ### Added — 2026-12-20 (aggregate sets: intensity clouds, licence review)
 - **New `esri-pointclouds-intensity` set: 785 ArcGIS lidar point clouds without colour** from 40 countries, public
   layers with an intensity (684), a classification (516) or a grey RGB (46); each entry says which in

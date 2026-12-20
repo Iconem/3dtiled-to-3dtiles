@@ -433,8 +433,9 @@ export const canSh = (fmt: string) => fmt === 'rad' || fmt === 'sog' || fmt === 
  *  density of the content instead (`&ge=density`; for I3S, from its own `lodThreshold` first). */
 export const canDensityError = (fmt: string) => fmt === 'i3s' || fmt === 'lcc' || fmt === 'lcc2' || fmt === 'geosplats';
 /** Formats whose /stream point tiles can carry LAS attributes (the server's `&attributes=`, packages/core/points-glb.js):
- *  COPC, EPT and Potree. A VPC mosaic does not pass it on to its COPC children yet. */
-export const canPointAttributes = (fmt: string) => fmt === 'copc' || fmt === 'ept' || fmt === 'potree';
+ *  COPC, EPT, Potree, and I3S point clouds (intensity and classification). A VPC mosaic does not pass it on to its
+ *  COPC children yet. */
+export const canPointAttributes = (fmt: string) => fmt === 'copc' || fmt === 'ept' || fmt === 'potree' || fmt === 'i3s';
 
 export const SNIPPETS: Record<string, { title: string; code: string; note: string }> = {
   pointcloud: {

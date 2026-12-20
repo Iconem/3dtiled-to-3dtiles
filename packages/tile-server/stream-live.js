@@ -166,7 +166,7 @@ async function handleOsgbNode(u, res) {
 
 // I3S's continuation: the next levels under one node of a layer too large for one tree (i3s-live.js). &pe is the error the
 // node has in the tileset above, which the fragment's root repeats. Its URIs are relative to this path (../../tile/…,
-// <key>.json for the next fragments) and get &format=i3s and the output options here, as the root's do in taggedJson.
+// <key>.json for the next fragments) and get &format=i3s, &attributes= and the output options here, as the root's do in taggedJson.
 async function handleI3sNode(u, res) {
   const n = u.pathname.match(/^\/stream\/i3s\/node\/([\w-]+)\.json$/);
   if (!n) return false;
@@ -175,7 +175,8 @@ async function handleI3sNode(u, res) {
   const pe = u.searchParams.has('pe') ? Number(u.searchParams.get('pe')) : undefined;
   const frag = await i3sFragment(url, n[1], { geRule: geRuleParam(u.searchParams.get('ge')), parentError: pe });
   if (!frag) { res.writeHead(404, CORS); res.end('no such node'); return true; }
-  const suffix = '&format=i3s' + outputQuery(u.searchParams);
+  const attrsQ = attributesParam(u.searchParams.get('attributes'));   // a point cloud's intensity and classification, carried to the tiles
+  const suffix = '&format=i3s' + (attrsQ ? `&attributes=${attrsQ}` : '') + outputQuery(u.searchParams);
   res.writeHead(200, { 'Content-Type': 'application/json', ...CORS, ...CACHED });
   res.end(JSON.stringify(frag, (k, v) => (k === 'uri' && typeof v === 'string' ? v + suffix : v)));
   return true;

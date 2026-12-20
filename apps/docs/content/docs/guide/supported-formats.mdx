@@ -111,10 +111,12 @@ custom attributes, raw: `_INTENSITY` (uint16), `_CLASSIFICATION` (uint8), `_RETU
 `_POINT_SOURCE_ID`, `_USER_DATA`, `_SCAN_ANGLE` (float32), `_SCANNER_CHANNEL`, `_INFRARED`, the flags
 `_SCAN_DIRECTION_FLAG`, `_EDGE_OF_FLIGHT_LINE`, `_SYNTHETIC`, `_KEY_POINT`, `_WITHHELD`, `_OVERLAP` as 0/1 bytes, and
 `_GPS_TIME` as float32 seconds from the tile's earliest time, which the primitive's `extras.gpsTimeOffset` gives back
-(glTF has no float64 accessor). A Potree tile has `Intensity` and `Classification`. Off by default: each adds 4 bytes a point (glTF aligns
-vertex attributes to 4 bytes, so a 61 k-point Autzen tile grows from 1.22 MB to 1.71 MB with both), and the viewers here ignore them. The offline converters always write them. A client that reads
+(glTF has no float64 accessor). A Potree tile has `Intensity` and `Classification`. So does an I3S point cloud's: its `lepcc-intensity` attribute and its
+`CLASS_CODE` bytes, one more request a node each. Such a tile with no RGB, or with one colour for all its points, says so
+in the primitive's `extras.colorless`, and names its layer in `extras.layer`. Off by default: each adds 4 bytes a point (glTF aligns
+vertex attributes to 4 bytes, so a 61 k-point Autzen tile grows from 1.22 MB to 1.71 MB with both), and only the 3DTRjs viewer's intensity and classification colours read them. The offline converters always write them. A client that reads
 custom attributes (Blender's 3D Tiles add-on, QGIS, a Cesium style) ramps them itself. Intensity is not mapped into
-`COLOR_0`: its range depends on the scanner, so a cloud without RGB stays white.
+`COLOR_0`: its range depends on the scanner, so a cloud without RGB stays white in a client that does not read the attributes.
 
 (Every format's rule is on one page: [Geometric error, format by format](/docs/guide/geometric-error).)
 

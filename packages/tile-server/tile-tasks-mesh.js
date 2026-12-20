@@ -10,9 +10,10 @@ const asBuffer = (u8) => (u8 ? Buffer.from(u8.buffer, u8.byteOffset, u8.byteLeng
 /** @param {{index:object, i:number, nodeBytes:Uint8Array, textures:[number,Uint8Array][]}} a one Nexus node's bytes and its textures' */
 export const nexusTileTask = ({ index, i, nodeBytes, textures }) => nexusNodeGlb(index, i, asBuffer(nodeBytes), new Map(textures.map(([t, b]) => [t, asBuffer(b)])));
 
-/** @param {{buf:Uint8Array, spec:object, texture?:{bytes:Uint8Array,mimeType:string}, rgbBuf?:Uint8Array|null}} a */
-export const i3sTileTask = ({ buf, spec, texture, rgbBuf }) =>
-  i3sNodeGlb(asBuffer(buf), spec, async () => (texture ? { ...texture, bytes: asBuffer(texture.bytes) } : undefined), async () => asBuffer(rgbBuf));
+/** @param {{buf:Uint8Array, spec:object, texture?:{bytes:Uint8Array,mimeType:string}, rgbBuf?:Uint8Array|null, attrBufs?:{[name:string]:Uint8Array|null}|null}} a */
+export const i3sTileTask = ({ buf, spec, texture, rgbBuf, attrBufs }) =>
+  i3sNodeGlb(asBuffer(buf), spec, async () => (texture ? { ...texture, bytes: asBuffer(texture.bytes) } : undefined), async () => asBuffer(rgbBuf),
+    async () => Object.fromEntries(Object.entries(attrBufs ?? {}).map(([k, b]) => [k, asBuffer(b)])));
 
 /** @param {{resources:{data:Uint8Array, textureId:any, texture:{format:string,data:Uint8Array}|null}[]}} a the geometry buffers of one 3MX node, with their textures */
 export const threemxTileTask = ({ resources }) => threemxResourcesGlb(resources);
