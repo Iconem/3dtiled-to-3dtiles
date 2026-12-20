@@ -5,6 +5,18 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-20 (merge --coarse budgets and re-texture)
+- **`3dtiled merge --coarse`: default budgets are now 10,000 triangles and 1,024 px per group** (were 200,000 and
+  2,048), about one tile of a photogrammetry tiler.
+- **`--coarse`: a mesh whose texture islands stop the simplifier gets a new texture**, drawn from the old one onto
+  simple charts, instead of colours by vertex. `--coarse-colours` keeps the old behaviour. On real RealityScan roots
+  the groups declare 52 / 26 / 11 m where they declared 540 / 280 / 24 m.
+- `--coarse`: a chunk with an empty root gives the first tiles with content in each branch, up to 4 levels down
+  (was the root's children only). A chunk is simplified on its own only above 200,000 triangles; the merge says how
+  many groups are no coarser than their chunks.
+- `merge --max-children` is a true maximum: 4 no longer gives 8 groups for stacked chunks.
+- Docs: the merge guide has the budget decision, the re-texture steps and a new table on real RealityScan roots.
+
 ### Added — 2026-12-20 (occlusion: box verdict before load)
 - **viewer: occlusion plugin, box verdict before load** (`?occlusion=cap&occ=boxes`, off by default): a tile whose
   bounding box is hidden behind a mesh is held back before its file is requested, and opens as soon as the box shows.

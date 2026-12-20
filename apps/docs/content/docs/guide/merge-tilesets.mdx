@@ -67,10 +67,11 @@ external tilesets are not listed as chunks. Keep the output next to the chunks, 
 | Option | Default | What it does |
 |---|---|---|
 | `--coarse` | off | Give every group a light mesh of its own, shown from far: [below](#a-mesh-of-its-own-for-each-group---coarse) |
-| `--coarse-triangles <n>` | 200000 | The most triangles of one group's mesh |
-| `--coarse-texture <px>` | 2048 | The most pixels a side of one group's texture |
+| `--coarse-triangles <n>` | 10000 | The most triangles of one group's mesh ([why](#the-budgets-10000-triangles-and-1024-px)) |
+| `--coarse-texture <px>` | 1024 | The most pixels a side of one group's texture |
+| `--coarse-colours` | off | Give a mesh whose texture stops the simplifier one colour per vertex, and no new texture (as before 2026-12-20) |
 | `--from <metres>` | by size | The distance from which the chunks load, on a 1080 px high screen |
-| `--max-children <n>` | 8 | A group with more chunks than this is cut again. A cut gives 2, 4 or 8 pieces, whatever this number: 4 makes a quadtree on a flat grid, and stacked chunks still give 8 |
+| `--max-children <n>` | 8 | The most children of a group. A group with more chunks is cut again, in 2, 4 or 8 pieces and never more than this number: with 4, stacked chunks are cut along their two longest axes first |
 | `--unpack` | off | Unpack each `part.3tz` into a folder `part` beside it first, once. It takes as much disk again |
 | `--overwrite` | off | Replace an existing output |
 | `--dry-run` | off | Say what would be written |
@@ -89,6 +90,10 @@ page may reach this computer: allow it. Add `--lon 12.34 --lat 45.43` to place a
 The area is cut in half along both horizontal axes, and along the vertical one when chunks are stacked. Each piece is cut
 again until it holds `max-children` or fewer. On a regular grid this is a quadtree, or an octree when chunks are stacked. A
 long, narrow site (a street, a canal) gets four groups per level along its length.
+
+`--max-children` is a true maximum since 2026-12-20. Before, 4 still gave 8 pieces for stacked chunks, and 2 gave 4.
+Now a cut takes as many axes as the number allows, the longest first: 2 or 3 cut one axis, 4 to 7 cut two. The one
+exception: chunks that all stand in the very same place stay in one group, as nothing tells them apart.
 
 - A group's box is the exact box around its children, along east, north and up.
 - A chunk's error is its size, "the error of not showing it", as in [the aggregates](/docs/guide/meta-tilesets#how-a-childs-geometric-error-is-chosen). A group has twice its largest child's.
@@ -134,6 +139,8 @@ levels. A lower error target in the viewer hides most of them.
 ## A mesh of its own for each group: `--coarse`
 
 Built 2026-12-19. Run on 2026-12-20 on the root tiles of real RealityScan exports: [what that showed](#on-real-realityscan-tiles).
+The same day its budgets went from 200,000 triangles and 2,048 px to **10,000 and 1,024**, and a mesh that cannot be
+simplified with its texture gets a new one.
 **No real export by parts has been run through it yet.**
 
 ```bash
@@ -147,9 +154,11 @@ loads the chunks of a group only when the group's mesh is no longer good enough.
 
 From the smallest groups up to the root, one group at a time:
 
-1. **Each chunk gives its coarsest level**: what its root tile holds, or else what the root's children hold. Never
-   deeper. GLB and b3dm are read, with Draco, meshopt, WebP and KTX2, in explicit and implicit tilesets. A tileset the
-   root points at is followed. Only the first subtree of an implicit tileset is read.
+1. **Each chunk gives its coarsest level**: what its root tile holds. When the root is empty, each branch gives the
+   first tiles that hold something, at most 4 levels down (since 2026-12-20; before, only the root's children were
+   looked at, and a chunk with two empty levels gave nothing). Never below a tile that holds something. GLB and b3dm
+   are read, with Draco, meshopt, WebP and KTX2, in explicit and implicit tilesets. A tileset the root points at is
+   followed. Only the first subtree of an implicit tileset is read.
 2. **The group merges them**, each placed by its tileset's transforms. A group above merges the meshes of its groups,
    not the chunks again.
 3. **One texture.** Every texture is drawn into one picture of at most `--coarse-texture` pixels a side, at the same
@@ -158,17 +167,40 @@ From the smallest groups up to the root, one group at a time:
 4. **Simplified** by [meshoptimizer](https://meshoptimizer.org) down to `--coarse-triangles`. Open edges that touch a
    chunk outside the group stay in place, so that neighbouring groups meet as well as their chunks did. They are let go
    when they keep the budget out of reach.
-5. **Written** as `<output name>-coarse/<id>.glb` beside the tileset, with the group as `REPLACE`. Its geometry is
+5. **A new texture, when the old one is in the way** ([below](#when-the-texture-is-drawn-again)).
+6. **Written** as `<output name>-coarse/<id>.glb` beside the tileset, with the group as `REPLACE`. Its geometry is
    compressed the way the chunks' is (Draco, meshopt, or neither), so a viewer that reads the chunks reads the groups.
    The texture is a JPEG.
 
-A chunk whose coarse level is over the budget is simplified by itself first, so that the memory in use stays near one
-group's worth of meshes, whatever the number of chunks.
+A chunk whose coarse level is heavy, over 200,000 triangles, is simplified by itself first, so that the memory in use
+stays bounded whatever the number of chunks. A lighter chunk enters its group as it is, even over the budget: it is
+then simplified once, with its neighbours.
 
-**When the texture is given up.** The simplifier does not collapse across the edge of a texture island. A mesh in many
-small islands therefore stops far above the budget. Above 1.25 times the budget, the texture is dropped for **one colour
-per vertex**, read from it; vertices are then merged across islands and the budget is always reached. Such a mesh is
-blurrier, and its error says so. The groups above it are coloured by vertex too.
+#### When the texture is drawn again
+
+Built 2026-12-20. The simplifier does not collapse across the edge of a texture island, and a photogrammetry tile is
+cut into hundreds of small islands. Such a mesh stops far above the budget, or reaches it by moving the surface a long
+way. Then:
+
+1. The copies of each vertex are made one, so the islands no longer count. The mesh is simplified by its shape alone.
+2. The simplified mesh is cut into **charts**: neighbouring triangles that face within 60° of the chart's largest one.
+   Each chart is laid flat, seen along that triangle's normal. A triangle or two left over, folded onto their
+   neighbours, join a neighbouring chart.
+3. The charts are packed into one texture, all at the same number of pixels per metre, the highest that fits
+   `--coarse-texture` and no higher than the textures that came in.
+4. Each pixel takes the colour of **the nearest point of the mesh that came in**, read from its texture. A triangle
+   that faces the other way counts as further: the two sides of a thin wall keep their own colours.
+
+When does it run? When the mesh stays above 1.25 times the budget with its own texture. Also when it reaches the
+budget but moved the surface by more than half the chunks' own error: both ways are then made, and the one with the
+lower error is kept.
+
+It needs no new dependency: no xatlas, no `sharp`. The charts are simple on purpose. Nothing is unwrapped, so a
+chart is stretched by up to 2 where it lies steepest. On the real tiles below a chart holds 3 to 7 triangles, and
+under half of the texture's pixels are used.
+
+`--coarse-colours` turns it off: the mesh then gets **one colour per vertex**, as before. That still happens by itself
+when chunks have colours per vertex and no texture, or when the charts do not fit the texture.
 
 No `sharp` is involved: JPEG, PNG, WebP and KTX2 are decoded by the JavaScript and WebAssembly codecs the project
 already ships.
@@ -181,6 +213,8 @@ already ships.
   texture since 2026-12-20. Before, the group's largest error was divided by the worst loss of any texture, so a
   detailed room beside a flyover raised the flyover's error (8.1 m for 5.9 m on a real set). For chunks that declare no error (one tile each), the error is 8 times the size of a
   pixel of the group's texture on the surface: that pixel is then 2 px wide on screen when the group gives way.
+- **A texture drawn again** counts the same way: each chunk's error is divided by what its texture lost, in the first
+  atlas and in the new one together. The stretch inside a chart is not counted.
 - **A chunk under such a group** keeps its rule, but is never above its group. What counts for the group is the error
   of the level that was read (the root tile's, or its children's).
 - **Above a group with a mesh**, the error of showing nothing is still the group's size. The tileset's own
@@ -192,7 +226,9 @@ already ships.
 ### What it costs, and what it saves
 
 On 2026-12-19, with a made-up town: 64 chunks of 100 m in an 8 × 8 grid, each with a root of 45,000 triangles and a
-1,024 px JPEG (52.6 MB of roots, half of them Draco). Default budgets, on a laptop (i7-12800H):
+1,024 px JPEG (52.6 MB of roots, half of them Draco). **With the budgets of that day, 200,000 triangles and 2,048 px**
+(`--coarse-triangles 200000 --coarse-texture 2048`), on a laptop (i7-12800H). Not measured again with today's defaults;
+for those, see [the real tiles](#on-real-realityscan-tiles).
 
 | | |
 |---|---|
@@ -217,47 +253,73 @@ from far, they are already there.
 
 ### On real RealityScan tiles
 
-On 2026-12-20, the root tiles of six RealityScan exports of one site were merged (an interior, four rooms, a square:
-`tileset.json` and root tile of each, nothing deeper). Then 64 copies of two of these roots, on a grid of 250 m, stood
+On 2026-12-20, the root tiles of nine RealityScan exports of one site were read (interiors, rooms, a square:
+`tileset.json` and root tile of each, nothing deeper). Then 64 copies of two of these roots, on a grid of 520 m, stood
 in for a large site cut in parts.
 
 **What a RealityScan root tile is** ([measured](/docs/references/tiling/meshes#commercial-tilers)): 2,500 to
-10,000 triangles, one to three JPEGs of 256 to 1,024 px, and a root error of 0.35 to 5.9 m. It is cut into **texture
-islands of 4 to 14 triangles** (350 to 1,330 islands in one tile).
+10,000 triangles, two or three JPEGs of 256 to 1,024 px, and a root error of 0.35 to 5.9 m. It is cut into **texture
+islands of 4 to 14 triangles** (350 to 1,330 islands in one tile). It is also crumpled: in the two roots used here, one
+pair of neighbouring triangles in six folds by more than 90°.
 
 **What follows:**
 
-- **The triangle budget is rarely reached.** A group of 4 to 8 such roots holds 20,000 to 45,000 triangles. Under the
-  default of 200,000 nothing is simplified until a group stands for about 35 chunks. Such a group is its chunks' roots
-  in one file, with their error: it saves requests, not bytes.
-- **Past the budget, the texture goes.** The simplifier cannot join islands this small. Halving the triangles of
-  these roots moved the surface by 4.8 m (their error is 5.9 m). Below about half, the mesh is coloured by vertex.
-  This holds at any budget.
-- **The errors stay honest.** A mesh coloured by vertex declares a large error, so it only shows from far: in the
-  table, from 2.2 km, where its vertices are 3 px apart.
+- **The old budget was never reached.** A group of 4 such roots holds 22,600 triangles, one of 16 holds 90,000. Under
+  200,000 nothing was simplified below the root, and a group was its chunks' roots in one file.
+- **With its own texture, a mesh cannot go below about half.** Halving these roots between their islands moved the
+  surface by 18 m, for roots whose error is 5.9 m.
+- **With a new texture it can.** The same group of 4, brought to 10,000 triangles and drawn again, moved by 5.4 m.
+- **Every level is then about twice as coarse as the one below**: 5.9 m in the chunks' roots, 11, 26 and 52 m in the
+  groups. This is the level that was missing on 2026-12-19, when groups past their budget fell to colours by vertex
+  and declared 280 to 540 m.
 
-64 chunks, camera above the middle, everything in view. A chunk counts for its `tileset.json` and root tile (235 KB,
-5,660 triangles). Laptop (i7-12800H):
+64 chunks, camera above the middle, everything in view. A chunk counts for its `tileset.json` and root tile (225 KB,
+5,660 triangles). Laptop (i7-12800H), each run 8 to 25 s:
 
-| `--coarse-triangles` | Errors: root, 16 chunks, 4 chunks | Coloured by vertex | From 8 km | From 3 km | From 1.5 km | From 300 m |
+| Budgets | Errors: root, 16 chunks, 4 chunks | Coloured by vertex | From 12 km | From 2.5 km | From 1.5 km | From 300 m |
 |---|---|---|---|---|---|---|
-| no `--coarse` | | | 128 files, 15.0 MB | 128 files, 15.0 MB | 128 files, 15.0 MB | 128 files, 15.0 MB |
-| 200000 (default) | 11.8, 5.9, 5.9 m | 0 of 21 | 1 file, 10.1 MB, 200k triangles | 1 file, 10.1 MB | 1 file, 10.1 MB | 44 files, 14.8 MB |
-| 65536 | 69, 7.5, 5.9 m | 1 | 1 file, 0.9 MB, 64k | 4 files, 14.0 MB | 4 files, 14.0 MB | 44 files, 14.8 MB |
-| 32768 | 78, 38, 5.9 m | 5 | 1 file, 0.4 MB, 31k | 4 files, 1.8 MB, 128k | 16 files, 14.7 MB | 44 files, 14.8 MB |
-| 16384, texture 1024 | 137, 69, 7.5 m | 5 | 4 files, 0.9 MB, 64k | 16 files, 12.4 MB | 16 files, 12.4 MB | 72 files, 13.7 MB |
+| no `--coarse` | | | 128 files, 14.4 MB | 128 files, 14.4 MB | 128 files, 14.4 MB | 128 files, 14.4 MB |
+| **10000, 1024 px (default)** | 52, 26, 11 m | 0 of 21 | 1 file, 0.55 MB, 8k triangles | 4 files, 2.1 MB, 37k | 16 files, 7.5 MB, 158k | 44 files, 9.2 MB |
+| 8192, 1024 px | 70, 27, 14 m | 0 | 1 file, 0.50 MB, 7k | 4 files, 1.9 MB, 30k | 16 files, 6.9 MB, 127k | 44 files, 8.8 MB |
+| 10000, 1024 px, `--coarse-colours` | 540, 280, 24 m | 5 | 16 files, 10.2 MB, 194k | 16 files, 10.2 MB | 16 files, 10.2 MB | 100 files, 13.3 MB |
+| 32768, 2048 px | 34, 15, 5.9 m | 0 | 1 file, 1.6 MB, 30k | 1 file, 1.6 MB | 4 files, 5.4 MB, 128k | 44 files, 14.1 MB |
+| 32768, 2048 px, `--coarse-colours` | 76, 38, 5.9 m | 5 | 1 file, 0.4 MB, 31k | 4 files, 1.7 MB, 128k | 16 files, 14.0 MB, 362k | 44 files, 14.1 MB |
+| 200000, 2048 px (default until 2026-12-20) | 11.8, 5.9, 5.9 m | 0 | 1 file, 9.6 MB, 200k | 1 file, 9.6 MB | 1 file, 9.6 MB | 44 files, 14.1 MB |
 
-Each run took 10 to 20 s. The root tiles of the chunks hold the error 5.9 m in every row: no budget makes a level
-between them and the groups that lost their texture. That level needs a new texture for the simplified mesh
-([not built](#not-built-yet)).
+How to read it:
 
-**Heavy inputs.** A made-up chunk of one tile with 10 million triangles and six 4,096 px JPEGs, beside one of 2
-million: 45 s and 2.1 GB of memory at its peak. Each is simplified alone before it enters its group. This mesh was a
-regular grid with one island per texture, the easy case.
+- **From far, the default sends 0.55 MB where the old one sent 9.6 MB**, and 14.4 MB without `--coarse`.
+- **On the way in it stays under what the chunks' roots weigh.** A group of 4 at 10,000 triangles is 480 KB, its 4
+  roots are 900 KB. At 32,768 and above, that group is its roots in one file (16 of 21 groups are no coarser than
+  their chunks; the merge says how many).
+- **The third row is the lower budget without the new texture**: the groups of 16 and the root fall to colours by
+  vertex, declare 280 and 540 m, and are skipped from any distance a site is looked at from.
+- Drawing the textures costs time: 22 s for the default row, 8 s with `--coarse-colours`.
 
-**Is 200,000 too many?** It is 13 to 40 times what RealityScan puts in a tile (5,000 to 15,000 at every level), and 6
-to 25 times the limit of the tilers that publish one (rusty-tiles 8,192; Nexus 32,768). The default is under review:
-32,768 is the candidate.
+The earlier table of this page (2026-12-19) used a grid of 250 m. One of the two roots is 500 m long, so the copies
+lay over each other. The numbers above are from copies that do not overlap, and replace it.
+
+Seen from above, drawn by a small software renderer, the group of 4 looks like its chunks' roots. The group of 16 is
+recognisable and visibly coarser in shape: it has 580 triangles a chunk. **Not opened in a viewer yet.**
+
+**Heavy inputs** (2026-12-19, not run again). A made-up chunk of one tile with 10 million triangles and six 4,096 px
+JPEGs, beside one of 2 million: 45 s and 2.1 GB of memory at its peak. Each is simplified alone, to 200,000 triangles,
+before it enters its group. This mesh was a regular grid with one island per texture, the easy case. A heavy chunk in
+small islands would have its texture drawn again from all its triangles, which takes more memory: not measured.
+
+### The budgets: 10,000 triangles and 1,024 px
+
+Decided 2026-12-20. Before, 200,000 triangles and 2,048 px.
+
+- **A group's mesh is one more tile, so it gets a tile's budget.** RealityScan puts 5,000 to 15,000 triangles in a
+  tile at every level. rusty-tiles stops at 8,192, Nexus at 32,768.
+- **10,000 rather than 8,192.** It is the middle of RealityScan's range. On the real roots above it declares lower
+  errors (52, 26, 11 m against 70, 27, 14 m) for 10% more bytes.
+- **1,024 px.** RealityScan's roots carry 256 to 1,024 px, rusty-tiles at most 1,024. With 10,000 triangles it is
+  about 100 pixels a triangle. A group of 4 roots then keeps 70% of their detail, a group of groups half: one level
+  of detail a step.
+- **Raise both for chunks with heavy roots** (a tiler that puts 45,000 triangles in a root):
+  `--coarse-triangles 32768 --coarse-texture 2048`.
 
 ### What it does not do
 
@@ -268,6 +330,11 @@ to 25 times the limit of the tilers that publish one (rusty-tiles 8,192; Nexus 3
 - **Every run builds every mesh again**, even when one chunk changed.
 - **Seams between groups** are those of the chunks' own coarse levels: locked edges do not close a crack that was
   already there.
+- **A group no coarser than its chunks is still written.** With small roots under both budgets, a group is its
+  chunks' roots in one file, with their error. It is kept: from far it is 1 request in place of 2 for each chunk. On
+  the way in, its bytes are loaded twice. The merge says how many groups are in this case.
+- **A texture drawn again is a simple one.** One sample per pixel, charts that are not unwrapped, and a new JPEG at
+  each level: a group of groups is drawn from textures that were drawn already.
 - It is an option for now. Whether it becomes the default is open.
 
 ## A flyover with holes, and its focus areas
@@ -364,13 +431,22 @@ mesh alone is on screen (2 requests). From 110 m up, looking across the town, fo
 triangles, 6 requests), where the merge without `--coarse` draws 54 chunk roots (2.43 million triangles, 109 requests);
 the two pictures look the same. **Not opened in CesiumJS, nor in our own viewer.**
 
+2026-12-20: tests build a surface with a ridge, cut into 2,304 islands, and bring it to 300 triangles. Read back, it
+has a texture in a few charts, and every triangle wears the colour of its place. Other tests: the most children of a
+group for `--max-children` 2 to 27, and the coarse level of chunks with one, two and three empty levels. The
+[real tiles](#on-real-realityscan-tiles) were measured with the same traversal as the tests, on files from disk.
+
 ## Not built yet
 
 - **Cutting the holes automatically**: [ideas](#when-the-holes-were-not-cut-ideas).
 - Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
   requests and changes nothing on screen.
-- For `--coarse`: a new texture for a mesh whose islands stop the simplifier (it gets colours by vertex today). On real
-  RealityScan tiles this is what keeps a group from being lighter than its chunks' roots, so it comes first.
+- ~~For `--coarse`: a new texture for a mesh whose islands stop the simplifier~~: built 2026-12-20
+  ([how](#when-the-texture-is-drawn-again)).
+- For `--coarse`: better charts. Unwrapping (LSCM, or xatlas compiled to WebAssembly) would give fewer, larger
+  charts than the 3 to 7 triangles of today, and use more than half of the texture. Several samples per pixel would
+  help where a texture is made much smaller.
+- For `--coarse`: skipping a group that is no coarser than its chunks, when a group above it has a mesh.
 - For `--coarse`: building again only the groups whose chunks changed.
 
 ## Cut a finished tileset: `3dtiled cut`

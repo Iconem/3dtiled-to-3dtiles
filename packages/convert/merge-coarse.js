@@ -5,16 +5,18 @@
  *   const { coarse, built, notes } = await buildCoarse({ root, info, frame, dir, uri, triangles, texture })
  *
  * From the bottom up, one group at a time:
- *   1. A tileset gives its coarsest level: what its root holds, or else what the root's children hold. Never deeper.
+ *   1. A tileset gives its coarsest level: what its root holds, or else, branch by branch, the first tiles below it
+ *      that hold something (at most DEEPEST levels down). Never below a tile that holds something.
  *      A tileset its root points at is followed; an implicit tiling is read down to its second level only.
  *   2. A group merges what its tilesets and its groups give, simplifies it to the triangle budget and draws the textures
  *      into one (core's gltf-coarse.js). Open edges that meet a tileset outside the group stay in place, so that
- *      neighbouring groups meet.
+ *      neighbouring groups meet. A mesh whose texture islands stop the simplifier gets a new texture.
  *   3. The mesh is written as `<dir>/<id>.glb`, its place on a glTF node (the group's tile has no transform: its
  *      children would inherit it), its geometry compressed the way the tilesets' is (Draco, meshopt or neither).
  *
- * Memory: the meshes of one group's children at a time (each under the budget), and those of the groups above it that
- * are waiting. A tileset whose coarse level is over the budget is simplified on its own before it enters its group.
+ * Memory: the meshes of one group's children at a time, and those of the groups above it that are waiting. A tileset
+ * whose coarse level is heavy (over HEAVY triangles, or over the budget when that is more) is simplified on its own
+ * before it enters its group; a lighter one enters as it is, so that it is simplified, and its texture drawn, once.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,12 +24,15 @@ import { buildExplicitTileset, mat4Multiply, meshParts, coarseMesh, coarseGlb, m
 import { glbIn, sceneMatrix } from './cut.js';
 
 const IDENT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** How far below a root with nothing of its own the first content is looked for, and how many triangles one tileset may bring to its group. */
+export const DEEPEST = 4, HEAVY = 200000;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } };
 
 /**
- * The coarsest level of a tileset on disk that holds something: the contents of its root, or else of the root's
- * children. `m` is the matrix above the root. `error` is the geometric error of the tiles that hold them.
+ * The coarsest level of a tileset on disk that holds something: the contents of its root, or else, in each branch, of
+ * the first tile that holds any, down to DEEPEST levels below the root. `m` is the matrix above the root. `error` is
+ * the largest geometric error of the tiles that hold them.
  * @returns {{ contents: { file, m, up }[], error: number }}
  */
 export async function coarseLevel(file, m = IDENT, seen = new Set()) {
@@ -54,8 +59,11 @@ export async function coarseLevel(file, m = IDENT, seen = new Set()) {
     }
     return { found, tm };
   };
-  const root = await explicit(ts.root), top = await held(root, m);
-  if (!top.found) for (const k of root.children ?? []) await held(await explicit(k), top.tm);
+  const walk = async (tile, pm, depth) => {
+    const t = await explicit(tile), h = await held(t, pm);
+    if (!h.found && depth < DEEPEST) for (const k of t.children ?? []) await walk(k, h.tm, depth + 1);
+  };
+  await walk(ts.root, m, 0);
   return out;
 }
 
@@ -65,11 +73,13 @@ export async function coarseLevel(file, m = IDENT, seen = new Set()) {
  * @param {string} o.dir                     where the meshes are written
  * @param {string} o.uri                     that folder as the tileset names it
  * @param {number} o.triangles, o.texture    the budgets of one mesh
+ * @param {boolean} [o.redraw=true]          a new texture for a mesh whose islands stop the simplifier (false: colours by vertex)
+ * @param {number} [o.heavy=HEAVY]           the triangles over which one tileset's coarse level is simplified on its own first
  * @param {(held, mesh) => number} o.errorOf  the error of a mesh made from content of error `held` (merge.js)
  * @returns {{ coarse: Map, built: object[], notes: string[] }}  `coarse`: tile → { uri, simplify, shrink, scaled, texel } for a
  *   group, { level } for a tileset (the error of the level read from it)
  */
-export async function buildCoarse({ root, info, frame, dir, uri, triangles, texture, errorOf, log = () => {} }) {
+export async function buildCoarse({ root, info, frame, dir, uri, triangles, texture, redraw = true, heavy = HEAVY, errorOf, log = () => {} }) {
   const coarse = new Map(), built = [], notes = [], none = [];
   const leaves = [...info.values()].filter((i) => i.chunk);
   // how near a point must be to a tileset's box to count as touching it
@@ -107,8 +117,8 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
     if (!count) { none.push(c.name); return null; }
     let error = Math.min(level.error, i.radius * 16), texel = 0;
     for (const p of prims) p.held = error;                   // each texture answers for the error of its own tileset
-    if (count > triangles) {                                 // too heavy to wait in memory beside its neighbours
-      const m = await coarseMesh(prims, { triangles, texture, lock: lockFor(new Set([i]), i.extent, origin) });
+    if (count > Math.max(triangles, heavy)) {                // too heavy to wait in memory beside its neighbours
+      const m = await coarseMesh(prims, { triangles: Math.max(triangles, heavy), texture, redraw, lock: lockFor(new Set([i]), i.extent, origin) });
       error = errorOf(error, { simplify: m.error, shrink: m.shrink, scaled: m.scaled, texel: m.texel }); texel = m.texel; prims = [meshAsPart(m, undefined, error)];
     }
     coarse.set(t, { level: error });
@@ -134,7 +144,7 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
       prims.push(...p.prims); chunks.push(...p.chunks); texel = Math.max(texel, p.texel); held = Math.max(held, p.held); draco ||= p.draco; meshopt ||= p.meshopt; source += p.triangles;
     }
     if (!prims.length) return null;
-    const mesh = await coarseMesh(prims, { triangles, texture, lock: lockFor(new Set(chunks), i.extent, origin) });
+    const mesh = await coarseMesh(prims, { triangles, texture, redraw, lock: lockFor(new Set(chunks), i.extent, origin) });
     if (!mesh) return null;
     const compress = draco ? 'draco' : meshopt ? 'meshopt' : null, glb = await coarseGlb(mesh, { matrix: toWorld(origin), compress });
     const file = path.join(dir, `${id}.glb`);
@@ -142,9 +152,11 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
     texel = Math.max(texel, mesh.texel);
     const made = { simplify: mesh.error, shrink: mesh.shrink, scaled: mesh.scaled, texel };
     coarse.set(t, { uri: `${uri}/${id}.glb`, ...made });
-    const b = { id, file, bytes: glb.length, triangles: mesh.triangles, vertices: mesh.vertices, from: mesh.source.triangles, tilesets: chunks.length, mode: mesh.mode, texture: mesh.size, error: mesh.error, shrink: mesh.shrink, scaled: mesh.scaled, texel, locked: mesh.locked, compress, missing };
+    const b = { id, file, bytes: glb.length, triangles: mesh.triangles, vertices: mesh.vertices, from: mesh.source.triangles, tilesets: chunks.length, mode: mesh.mode, texture: mesh.size, error: mesh.error, shrink: mesh.shrink, scaled: mesh.scaled, texel, locked: mesh.locked, compress, missing,
+      // a texture drawn again for the simplified mesh; and whether the mesh is any coarser than what it was made from
+      redrawn: mesh.redrawn ?? null, coarser: mesh.error > 0 || mesh.shrink < 0.99 };
     built.push(b);
-    log(`  group ${id}: ${chunks.length} tilesets, ${mesh.source.triangles.toLocaleString('en')} → ${mesh.triangles.toLocaleString('en')} triangles, ${mesh.mode === 'texture' ? `texture ${mesh.size.join(' × ')}` : 'colours by vertex'}, ${(glb.length / 1048576).toFixed(2)} MB${mesh.error ? `, moved by ${mesh.error.toFixed(2)} m` : ''}`);
+    log(`  group ${id}: ${chunks.length} tilesets, ${mesh.source.triangles.toLocaleString('en')} → ${mesh.triangles.toLocaleString('en')} triangles, ${mesh.mode === 'texture' ? `texture ${mesh.size.join(' × ')}${mesh.redrawn ? ` drawn again in ${mesh.redrawn.charts.toLocaleString('en')} charts` : ''}` : 'colours by vertex'}, ${(glb.length / 1048576).toFixed(2)} MB${mesh.error ? `, moved by ${mesh.error.toFixed(2)} m` : ''}`);
     return { mesh, origin, texel, draco, meshopt, chunks, triangles: source, held: errorOf(held, made) };
   };
 

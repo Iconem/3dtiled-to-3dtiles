@@ -12,8 +12,11 @@
  *   2. The triangles are simplified by meshoptimizer down to the budget. Vertices on an open edge that `lock` asks for
  *      stay where they are, so that two meshes simplified apart still meet.
  *   3. A mesh cut into many small texture islands cannot be simplified far with its texture: the simplifier does not
- *      collapse across an island's edge. When the budget is out of reach, the texture is given up for one colour a
- *      vertex, which has no such edges.
+ *      collapse across an island's edge. When the budget is out of reach, the copies of a vertex are made one, the mesh
+ *      is simplified without its texture, and **a new texture is drawn for it** (`redraw`): the simplified mesh is cut
+ *      into charts of triangles that face about the same way, each laid flat, and every pixel of a chart takes the
+ *      colour of the nearest point of the mesh that came in. When that fails, or is not asked for, the mesh gets one
+ *      colour a vertex.
  *
  * `error` is how far the result lies from what came in, in the units of the positions. `shrink` is how much of the
  * picture's detail is left, 1 for all of it: the factor the texture that lost most was made smaller by, or, with colours
@@ -120,10 +123,10 @@ export async function decodeImage(bytes, mime) {
 }
 
 /** Shelves, tallest first. Sets x, y on each piece (its outer corner, gutter included); null when it does not fit. */
-function pack(pieces, size) {
+function pack(pieces, size, gutter = GUTTER) {
   let x = 0, y = 0, shelf = 0, wide = 0;
   for (const r of [...pieces].sort((a, b) => b.h - a.h)) {
-    const w = r.w + 2 * GUTTER, h = r.h + 2 * GUTTER;
+    const w = r.w + 2 * gutter, h = r.h + 2 * gutter;
     if (w > size) return null;
     if (x + w > size) { y += shelf; x = 0; shelf = 0; }
     r.x = x; r.y = y; x += w; shelf = Math.max(shelf, h); wide = Math.max(wide, x);
@@ -296,6 +299,8 @@ async function buildAtlas(prims, size) {
   // the size of a pixel on the mesh, where a texture was made smaller
   const made = used.filter((g) => g.s < 0.99 && Number.isFinite(g.density));
   return { rgba, width: AW, height: AH, texel: made.length ? Math.max(...made.map((g) => 1 / (g.density * g.s))) : 0, density, pieces: pieces.length,
+    // each texture: its pixels a metre as it came, how much smaller it was made, the error of what it came with
+    parts: used.map((g) => ({ density: g.density, s: g.s, held: g.held })),
     // how much smaller the texture that lost most was made, and how many pixels of the textures the triangles used
     shrink: Math.min(1, ...used.filter((g) => Number.isFinite(g.density)).map((g) => g.s)),
     // the error of what each texture came with, by how much smaller that texture was made
@@ -341,16 +346,317 @@ function compact(idx, V) {
 }
 const gather = (src, w, map, count) => { const out = new src.constructor(count * w); for (let v = 0; v < map.length; v++) if (map[v] >= 0) for (let c = 0; c < w; c++) out[map[v] * w + c] = src[v * w + c]; return out; };
 
+const CHART_COS = 0.5;                                       // a chart's triangles face within 60° of its first one
+const CHART_SMALL = 4, CHART_FOLD = 0.34;                    // a chart this small gives its triangles away, when they lie within 70° of the taker
+const CHART_GUTTER = 2;
+
+/**
+ * A mesh cut into charts to lay flat: triangles that touch and face within 60° of the chart's first (largest) one,
+ * seen along that one's normal. A vertex is copied once a chart that uses it. Triangles of no surface are dropped.
+ * Simple on purpose: nothing is unwrapped, so a chart is stretched by up to 2 where it lies steepest (3 for a
+ * triangle folded into it).
+ * @returns {{ pos, idx, flat, from, charts: { u0, v0, wm, hm, first, count }[], chartOf }}  `flat`: a vertex in its
+ *   chart, in the units of the positions; `from`: the vertex it copies; `chartOf`: the chart of each triangle
+ */
+function chartsOf(pos, idx) {
+  const V = pos.length / 3, T = idx.length / 3, fn = new Float32Array(T * 3), area = new Float32Array(T);
+  for (let t = 0; t < T; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    const ex = pos[b] - pos[a], ey = pos[b + 1] - pos[a + 1], ez = pos[b + 2] - pos[a + 2], fx = pos[c] - pos[a], fy = pos[c + 1] - pos[a + 1], fz = pos[c + 2] - pos[a + 2];
+    const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, l = Math.hypot(nx, ny, nz);
+    area[t] = l / 2;
+    if (l > 0) { fn[t * 3] = nx / l; fn[t * 3 + 1] = ny / l; fn[t * 3 + 2] = nz / l; }
+  }
+  // who is across each edge
+  const adj = new Int32Array(T * 3).fill(-1), edges = new Map();
+  for (let t = 0; t < T; t++) for (let e = 0; e < 3; e++) {
+    const a = idx[t * 3 + e], b = idx[t * 3 + (e + 1) % 3], key = a < b ? a * V + b : b * V + a, o = edges.get(key);
+    if (o === undefined) edges.set(key, t * 3 + e);
+    else if (adj[o] < 0) { adj[o] = t; adj[t * 3 + e] = Math.floor(o / 3); }
+  }
+  const order = Uint32Array.from({ length: T }, (_, i) => i).sort((a, b) => area[b] - area[a]);
+  const chartOf = new Int32Array(T).fill(-1), normals = [], stack = [];
+  for (const seed of order) {
+    if (chartOf[seed] >= 0 || !(area[seed] > 0)) continue;
+    const id = normals.length, nx = fn[seed * 3], ny = fn[seed * 3 + 1], nz = fn[seed * 3 + 2];
+    normals.push([nx, ny, nz]); chartOf[seed] = id; stack.push(seed);
+    while (stack.length) {
+      const t = stack.pop();
+      for (let e = 0; e < 3; e++) {
+        const o = adj[t * 3 + e];
+        if (o < 0 || chartOf[o] >= 0 || !(area[o] > 0) || fn[o * 3] * nx + fn[o * 3 + 1] * ny + fn[o * 3 + 2] * nz < CHART_COS) continue;
+        chartOf[o] = id; stack.push(o);
+      }
+    }
+  }
+  // A crumpled surface leaves many charts of a triangle or two, folded over their neighbours, and each pays for its
+  // own gutter. Such a triangle joins a larger chart across one of its edges when it lies within 70° of it, whichever
+  // side it shows: it then shares the pixels of what it is folded over. A wall keeps its own chart.
+  const size = new Uint32Array(normals.length);
+  for (let t = 0; t < T; t++) if (chartOf[t] >= 0) size[chartOf[t]]++;
+  for (let pass = 0; pass < 3; pass++) for (let t = 0; t < T; t++) {
+    const c = chartOf[t];
+    if (c < 0 || size[c] > CHART_SMALL) continue;
+    let to = -1, most = CHART_FOLD;
+    for (let e = 0; e < 3; e++) {
+      const o = adj[t * 3 + e], k = o < 0 ? -1 : chartOf[o];
+      if (k < 0 || k === c || size[k] <= size[c]) continue;
+      const d = Math.abs(fn[t * 3] * normals[k][0] + fn[t * 3 + 1] * normals[k][1] + fn[t * 3 + 2] * normals[k][2]);
+      if (d >= most) { most = d; to = k; }
+    }
+    if (to >= 0) { size[c]--; size[to]++; chartOf[t] = to; }
+  }
+  // the triangles chart by chart, each chart with vertices of its own
+  const C = normals.length, first = new Uint32Array(C + 1);
+  let kept = 0;
+  for (let t = 0; t < T; t++) if (chartOf[t] >= 0) { first[chartOf[t] + 1]++; kept++; }
+  for (let c = 0; c < C; c++) first[c + 1] += first[c];
+  const at = first.slice(0, C), byChart = new Uint32Array(kept);
+  for (let t = 0; t < T; t++) if (chartOf[t] >= 0) byChart[at[chartOf[t]]++] = t;
+  const seen = new Int32Array(V).fill(-1), copy = new Uint32Array(V), outIdx = new Uint32Array(kept * 3), outChart = new Uint32Array(kept);
+  const outPos = new Float32Array(kept * 9), flat = new Float32Array(kept * 6), from = new Uint32Array(kept * 3), charts = [];
+  let n = 0;
+  for (let c = 0; c < C; c++) {
+    const [nx, ny, nz] = normals[c];
+    // two axes across the normal
+    let ux, uy, uz;
+    if (Math.abs(nx) <= Math.abs(ny) && Math.abs(nx) <= Math.abs(nz)) { ux = 0; uy = -nz; uz = ny; } else if (Math.abs(ny) <= Math.abs(nz)) { ux = nz; uy = 0; uz = -nx; } else { ux = -ny; uy = nx; uz = 0; }
+    const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+    const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux, start = n;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (let k = first[c]; k < first[c + 1]; k++) {
+      const t = byChart[k];
+      outChart[k] = charts.length;
+      for (let e = 0; e < 3; e++) {
+        const v = idx[t * 3 + e];
+        if (seen[v] !== c) {
+          seen[v] = c; copy[v] = n; from[n] = v;
+          const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], u = x * ux + y * uy + z * uz, w = x * vx + y * vy + z * vz;
+          outPos[n * 3] = x; outPos[n * 3 + 1] = y; outPos[n * 3 + 2] = z; flat[n * 2] = u; flat[n * 2 + 1] = w;
+          if (u < u0) u0 = u; if (u > u1) u1 = u; if (w < v0) v0 = w; if (w > v1) v1 = w;
+          n++;
+        }
+        outIdx[k * 3 + e] = copy[v];
+      }
+    }
+    if (n > start) charts.push({ u0, v0, wm: u1 - u0, hm: v1 - v0, first: start, count: n - start });
+  }
+  return { pos: outPos.slice(0, n * 3), idx: outIdx, flat: flat.slice(0, n * 2), from: from.slice(0, n), charts, chartOf: outChart };
+}
+
+/** The triangles of a mesh in a grid of cells, to find the one nearest a point. */
+function triangleGrid(pos, idx) {
+  const T = idx.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  let area = 0;
+  for (let t = 0; t < T; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    for (const v of [a, b, c]) for (let k = 0; k < 3; k++) { if (pos[v + k] < lo[k]) lo[k] = pos[v + k]; if (pos[v + k] > hi[k]) hi[k] = pos[v + k]; }
+    const ex = pos[b] - pos[a], ey = pos[b + 1] - pos[a + 1], ez = pos[b + 2] - pos[a + 2], fx = pos[c] - pos[a], fy = pos[c + 1] - pos[a + 1], fz = pos[c + 2] - pos[a + 2];
+    area += Math.hypot(ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx) / 2;
+  }
+  const ext = [0, 1, 2].map((k) => hi[k] - lo[k]);
+  let cell = Math.max(2 * Math.sqrt(area / T), Math.max(...ext) / 512, 1e-9), nx, ny, nz;
+  const cellOf = (v, k, n) => Math.min(n - 1, Math.max(0, Math.floor((v - lo[k]) / cell)));
+  const box = new Int32Array(6);
+  const span = (t) => {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3, n = [nx, ny, nz];
+    for (let k = 0; k < 3; k++) { box[k] = cellOf(Math.min(pos[a + k], pos[b + k], pos[c + k]), k, n[k]); box[3 + k] = cellOf(Math.max(pos[a + k], pos[b + k], pos[c + k]), k, n[k]); }
+  };
+  for (;;) {                                                 // cells large enough for the grid and its lists to stay small
+    nx = Math.floor(ext[0] / cell) + 1; ny = Math.floor(ext[1] / cell) + 1; nz = Math.floor(ext[2] / cell) + 1;
+    let total = nx * ny * nz > 2 ** 22 ? Infinity : 0;
+    for (let t = 0; t < T && total <= 8 * T + 2 ** 20; t++) { span(t); total += (box[3] - box[0] + 1) * (box[4] - box[1] + 1) * (box[5] - box[2] + 1); }
+    if (total <= 8 * T + 2 ** 20) break;
+    cell *= 1.5;
+  }
+  const start = new Uint32Array(nx * ny * nz + 1);
+  for (let t = 0; t < T; t++) { span(t); for (let z = box[2]; z <= box[5]; z++) for (let y = box[1]; y <= box[4]; y++) for (let x = box[0]; x <= box[3]; x++) start[(z * ny + y) * nx + x + 1]++; }
+  for (let i = 0; i < start.length - 1; i++) start[i + 1] += start[i];
+  const fill = start.slice(0, -1), list = new Uint32Array(start[start.length - 1]);
+  for (let t = 0; t < T; t++) { span(t); for (let z = box[2]; z <= box[5]; z++) for (let y = box[1]; y <= box[4]; y++) for (let x = box[0]; x <= box[3]; x++) list[fill[(z * ny + y) * nx + x]++] = t; }
+  // the box of each triangle: most of those in the cells around a point are further than one already found
+  const tb = new Float32Array(T * 6);
+  for (let t = 0; t < T; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    for (let k = 0; k < 3; k++) { tb[t * 6 + k] = Math.min(pos[a + k], pos[b + k], pos[c + k]); tb[t * 6 + 3 + k] = Math.max(pos[a + k], pos[b + k], pos[c + k]); }
+  }
+  const stamp = new Uint32Array(T), bary = new Float64Array(3), RINGS = 12, turned = (cell / 2) ** 2;
+  let query = 0, last = 0;
+  // the point asked for, the way its surface faces, and the nearest triangle so far
+  let px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0, best = Infinity, hit = -1;
+  const test = (t) => {
+    stamp[t] = query;
+    const o = t * 6, bx = Math.max(tb[o] - px, 0, px - tb[o + 3]), by = Math.max(tb[o + 1] - py, 0, py - tb[o + 4]), bz = Math.max(tb[o + 2] - pz, 0, pz - tb[o + 5]);
+    if (bx * bx + by * by + bz * bz >= best) return;
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, cc = idx[t * 3 + 2] * 3;
+    const abx = pos[b] - pos[a], aby = pos[b + 1] - pos[a + 1], abz = pos[b + 2] - pos[a + 2], acx = pos[cc] - pos[a], acy = pos[cc + 1] - pos[a + 1], acz = pos[cc + 2] - pos[a + 2];
+    const apx = px - pos[a], apy = py - pos[a + 1], apz = pz - pos[a + 2];
+    const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+    let v, w;                                        // the nearest point is a + v ab + w ac
+    const bpx = px - pos[b], bpy = py - pos[b + 1], bpz = pz - pos[b + 2], d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+    const cpx = px - pos[cc], cpy = py - pos[cc + 1], cpz = pz - pos[cc + 2], d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+    const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    if (d1 <= 0 && d2 <= 0) { v = 0; w = 0; }
+    else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; }
+    else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3 || 1); w = 0; }
+    else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; }
+    else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6 || 1); }
+    else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / ((d4 - d3) + (d5 - d6) || 1); v = 1 - w; }
+    else { const s = 1 / (va + vb + vc); v = vb * s; w = vc * s; }
+    const dx = apx - v * abx - w * acx, dy = apy - v * aby - w * acy, dz = apz - v * abz - w * acz;
+    let d = dx * dx + dy * dy + dz * dz;
+    if (d >= best) return;
+    if ((aby * acz - abz * acy) * qx + (abz * acx - abx * acz) * qy + (abx * acy - aby * acx) * qz < 0) { d += turned; if (d >= best) return; }
+    best = d; hit = t; bary[0] = 1 - v - w; bary[1] = v; bary[2] = w;
+  };
+  /**
+   * The triangle nearest a point, and in `bary` where on it. One that faces away from (nx, ny, nz) counts as half a
+   * cell further: the two sides of a thin wall are not taken for each other. -1 when none is within 12 cells.
+   */
+  const nearest = (x, y, z, nx_, ny_, nz_) => {
+    px = x; py = y; pz = z; qx = nx_; qy = ny_; qz = nz_; best = Infinity; hit = -1;
+    const gx = (px - lo[0]) / cell, gy = (py - lo[1]) / cell, gz = (pz - lo[2]) / cell;
+    const ix = Math.min(nx - 1, Math.max(0, Math.floor(gx))), iy = Math.min(ny - 1, Math.max(0, Math.floor(gy))), iz = Math.min(nz - 1, Math.max(0, Math.floor(gz)));
+    // how far the point is from the faces of its own cell: nothing outside the cells looked at is nearer than that
+    const own = Math.max(0, Math.min(gx - ix, ix + 1 - gx, gy - iy, iy + 1 - gy, gz - iz, iz + 1 - gz)) * cell;
+    if (++query === 0xffffffff) { stamp.fill(0); query = 1; }
+    test(last);                                              // the one found for the pixel before is often the one, or near it
+    for (let r = 0; r <= RINGS; r++) {
+      // the cells exactly r away, but those further from the point than what is found already
+      for (let cz = Math.max(0, iz - r); cz <= Math.min(nz - 1, iz + r); cz++) {
+        const dz = Math.max(cz - gz, 0, gz - cz - 1) * cell;
+        if (dz * dz >= best) continue;
+        for (let cy = Math.max(0, iy - r); cy <= Math.min(ny - 1, iy + r); cy++) {
+          const dy = Math.max(cy - gy, 0, gy - cy - 1) * cell, face = Math.abs(cz - iz) === r || Math.abs(cy - iy) === r;
+          if (dz * dz + dy * dy >= best) continue;
+          for (let cx = Math.max(0, ix - r); cx <= Math.min(nx - 1, ix + r); cx++) {
+            if (!face && Math.abs(cx - ix) !== r) continue;
+            const dx = Math.max(cx - gx, 0, gx - cx - 1) * cell;
+            if (dx * dx + dy * dy + dz * dz >= best) continue;
+            const c = (cz * ny + cy) * nx + cx;
+            for (let k = start[c]; k < start[c + 1]; k++) if (stamp[list[k]] !== query) test(list[k]);
+          }
+        }
+      }
+      const safe = r * cell + own;
+      if (best <= safe * safe) break;
+    }
+    if (hit >= 0) last = hit;
+    return hit;
+  };
+  return { nearest, bary };
+}
+
+/**
+ * A new texture for a simplified mesh that has none: charts laid flat and packed at one density of pixels a metre, the
+ * highest that fits `size` and no higher than the textures it is drawn from; each pixel takes the colour of the
+ * nearest point of the mesh that came in (`src`, textured by `atlas`). `col`: a colour a vertex (0 to 1), for a pixel
+ * with nothing near. Null when the charts do not fit.
+ */
+function redrawTexture({ pos, idx, col, src, atlas, size }) {
+  const m = chartsOf(pos, idx), G = CHART_GUTTER;
+  if (!m.charts.length) return null;
+  const fit = (d) => { for (const c of m.charts) { c.w = Math.max(1, Math.ceil(c.wm * d)) + 1; c.h = Math.max(1, Math.ceil(c.hm * d)) + 1; } return pack(m.charts, size, G); };
+  const finite = atlas.parts.filter((g) => Number.isFinite(g.density)).map((g) => g.density * g.s), top = finite.length ? Math.max(...finite) : 1;
+  let density = top, box = fit(top);
+  if (!box) {
+    let lo = 0, hi = top;
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (fit(mid)) lo = mid; else hi = mid; }
+    density = lo; box = lo > 0 ? fit(lo) : null;
+    if (!box) return null;
+  }
+  const pow2 = (v) => Math.min(size, 2 ** Math.ceil(Math.log2(Math.max(v, 4))));
+  const AW = pow2(box.wide), AH = pow2(box.high), V = m.pos.length / 3, T = m.idx.length / 3;
+  const px = new Float32Array(V * 2), uv = new Float32Array(V * 2);
+  for (const c of m.charts) for (let v = c.first; v < c.first + c.count; v++) {
+    px[v * 2] = c.x + G + 0.5 + (m.flat[v * 2] - c.u0) * density; px[v * 2 + 1] = c.y + G + 0.5 + (m.flat[v * 2 + 1] - c.v0) * density;
+    uv[v * 2] = px[v * 2] / AW; uv[v * 2 + 1] = px[v * 2 + 1] / AH;
+  }
+  const grid = triangleGrid(src.pos, src.idx), rgb = new Uint8Array(AW * AH * 3), tier = new Uint8Array(AW * AH), sw = atlas.width, sh = atlas.height, from = atlas.rgba;
+  let missed = 0;
+  const colourAt = (d, x, y, z, nx, ny, nz, t, l0, l1, l2) => {
+    const s = grid.nearest(x, y, z, nx, ny, nz);
+    if (s < 0) {                                             // nothing near: the colour of the vertices
+      const a = m.from[m.idx[t * 3]] * 3, b = m.from[m.idx[t * 3 + 1]] * 3, c = m.from[m.idx[t * 3 + 2]] * 3;
+      for (let k = 0; k < 3; k++) rgb[d * 3 + k] = Math.round(255 * Math.min(1, Math.max(0, l0 * col[a + k] + l1 * col[b + k] + l2 * col[c + k])));
+      missed++; return;
+    }
+    const a = src.idx[s * 3] * 2, b = src.idx[s * 3 + 1] * 2, c = src.idx[s * 3 + 2] * 2, [w0, w1, w2] = grid.bary;
+    const fx = Math.min(sw - 1, Math.max(0, (w0 * src.uv[a] + w1 * src.uv[b] + w2 * src.uv[c]) * sw - 0.5)), fy = Math.min(sh - 1, Math.max(0, (w0 * src.uv[a + 1] + w1 * src.uv[b + 1] + w2 * src.uv[c + 1]) * sh - 0.5));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(sw - 1, x0 + 1), y1 = Math.min(sh - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+    const o00 = (y0 * sw + x0) * 4, o10 = (y0 * sw + x1) * 4, o01 = (y1 * sw + x0) * 4, o11 = (y1 * sw + x1) * 4;
+    for (let k = 0; k < 3; k++) rgb[d * 3 + k] = Math.round((from[o00 + k] * (1 - tx) + from[o10 + k] * tx) * (1 - ty) + (from[o01 + k] * (1 - tx) + from[o11 + k] * tx) * ty);
+  };
+  // first the pixels whose centre is in a triangle, then those a triangle only reaches into (a pixel and a half)
+  for (let pass = 2; pass >= 1; pass--) for (let t = 0; t < T; t++) {
+    const i = m.idx[t * 3], j = m.idx[t * 3 + 1], k = m.idx[t * 3 + 2], c = m.charts[m.chartOf[t]];
+    const ax = px[i * 2], ay = px[i * 2 + 1], bx = px[j * 2], by = px[j * 2 + 1], cx = px[k * 2], cy = px[k * 2 + 1];
+    const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (Math.abs(area) < 1e-9) continue;
+    const reach = pass === 1 ? 1.5 : 0;
+    const x0 = Math.max(c.x, Math.floor(Math.min(ax, bx, cx) - reach)), x1 = Math.min(c.x + c.w + 2 * G - 1, Math.floor(Math.max(ax, bx, cx) + reach));
+    const y0 = Math.max(c.y, Math.floor(Math.min(ay, by, cy) - reach)), y1 = Math.min(c.y + c.h + 2 * G - 1, Math.floor(Math.max(ay, by, cy) + reach));
+    const s0 = reach * Math.hypot(cx - bx, cy - by) / Math.abs(area), s1 = reach * Math.hypot(ax - cx, ay - cy) / Math.abs(area), s2 = reach * Math.hypot(bx - ax, by - ay) / Math.abs(area);
+    const A = i * 3, B = j * 3, C = k * 3, P = m.pos;
+    const ex = P[B] - P[A], ey = P[B + 1] - P[A + 1], ez = P[B + 2] - P[A + 2], fx = P[C] - P[A], fy = P[C + 1] - P[A + 1], fz = P[C + 2] - P[A + 2];
+    const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const d = y * AW + x;
+      if (tier[d]) continue;
+      const qx = x + 0.5, qy = y + 0.5;
+      let l0 = ((bx - qx) * (cy - qy) - (cx - qx) * (by - qy)) / area, l1 = ((cx - qx) * (ay - qy) - (ax - qx) * (cy - qy)) / area, l2 = 1 - l0 - l1;
+      if (pass === 2) { if (l0 < -1e-6 || l1 < -1e-6 || l2 < -1e-6) continue; }
+      else {
+        if (l0 < -s0 || l1 < -s1 || l2 < -s2) continue;
+        l0 = Math.max(0, l0); l1 = Math.max(0, l1); l2 = Math.max(0, l2);
+        const sum = l0 + l1 + l2; l0 /= sum; l1 /= sum; l2 /= sum;
+      }
+      tier[d] = pass;
+      colourAt(d, l0 * P[A] + l1 * P[B] + l2 * P[C], l0 * P[A + 1] + l1 * P[B + 1] + l2 * P[C + 1], l0 * P[A + 2] + l1 * P[B + 2] + l2 * P[C + 2], nx, ny, nz, t, l0, l1, l2);
+    }
+  }
+  // the pixels no triangle uses take the colour of their neighbours, a few pixels out; the rest, the average
+  const mean = [0, 0, 0];
+  let n = 0;
+  for (let d = 0; d < tier.length; d++) if (tier[d]) { mean[0] += rgb[d * 3]; mean[1] += rgb[d * 3 + 1]; mean[2] += rgb[d * 3 + 2]; n++; }
+  for (let pass = 0; pass < 6; pass++) {
+    const add = [];
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const d = y * AW + x;
+      if (tier[d]) continue;
+      let r = 0, g = 0, b = 0, k = 0;
+      if (x > 0 && tier[d - 1]) { r += rgb[d * 3 - 3]; g += rgb[d * 3 - 2]; b += rgb[d * 3 - 1]; k++; }
+      if (x < AW - 1 && tier[d + 1]) { r += rgb[d * 3 + 3]; g += rgb[d * 3 + 4]; b += rgb[d * 3 + 5]; k++; }
+      if (y > 0 && tier[d - AW]) { const e = (d - AW) * 3; r += rgb[e]; g += rgb[e + 1]; b += rgb[e + 2]; k++; }
+      if (y < AH - 1 && tier[d + AW]) { const e = (d + AW) * 3; r += rgb[e]; g += rgb[e + 1]; b += rgb[e + 2]; k++; }
+      if (k) add.push(d, Math.round(r / k), Math.round(g / k), Math.round(b / k));
+    }
+    if (!add.length) break;
+    for (let i = 0; i < add.length; i += 4) { const d = add[i]; rgb[d * 3] = add[i + 1]; rgb[d * 3 + 1] = add[i + 2]; rgb[d * 3 + 2] = add[i + 3]; tier[d] = 3; }
+  }
+  const back = n ? mean.map((v) => Math.round(v / n)) : [128, 128, 128], rgba = new Uint8Array(AW * AH * 4);
+  for (let d = 0; d < tier.length; d++) { const o = tier[d] ? [rgb[d * 3], rgb[d * 3 + 1], rgb[d * 3 + 2]] : back; rgba[d * 4] = o[0]; rgba[d * 4 + 1] = o[1]; rgba[d * 4 + 2] = o[2]; rgba[d * 4 + 3] = 255; }
+  // what each texture that came in lost: what the first atlas took, and what this one takes on top
+  let texel = 0, shrink = 1, scaled = 0;
+  for (const g of atlas.parts) {
+    const s = Number.isFinite(g.density) ? Math.min(g.s, density / g.density) : 1;
+    shrink = Math.min(shrink, s); scaled = Math.max(scaled, g.held / s);
+    if (s < 0.99 && Number.isFinite(g.density)) texel = Math.max(texel, 1 / (g.density * s));
+  }
+  return { pos: m.pos, idx: m.idx, uv, rgba, width: AW, height: AH, density, charts: m.charts.length, missed, texel, shrink, scaled, used: n / (AW * AH) };
+}
+
 /**
  * @param {object[]} prims   as meshParts gives them, all in one frame
  * @param {object} o
- * @param {number} [o.triangles=200000]  the most triangles of the result
- * @param {number} [o.texture=2048]      the most pixels a side of its texture
+ * @param {number} [o.triangles=10000]   the most triangles of the result
+ * @param {number} [o.texture=1024]      the most pixels a side of its texture
  * @param {(x, y, z) => boolean} [o.lock] true where a vertex on an open edge must stay (another mesh meets it there)
- * @returns the mesh (pos, idx, and uv + jpeg or col), with `error`, `shrink`, `scaled`, `texel`, `mode`, `source` and `locked`; null when
- *          the primitives hold no triangle
+ * @param {boolean} [o.redraw=true]      draw a new texture for a mesh whose own one stops the simplifier; false: colours by vertex
+ * @returns the mesh (pos, idx, and uv + jpeg or col), with `error`, `shrink`, `scaled`, `texel`, `mode`, `source` and `locked`;
+ *          `redrawn` ({ charts, missed, used }) when its texture was drawn again; null when the primitives hold no triangle
  */
-export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lock = null, quality = 85 } = {}) {
+export async function coarseMesh(prims, { triangles = 10000, texture = 1024, lock = null, quality = 85, redraw = true } = {}) {
   await MeshoptSimplifier.ready;
   prims = prims.filter((p) => p.idx.length >= 3);
   let V = 0, I = 0;
@@ -368,11 +674,16 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
   const target = triangles * 3, stats = { source: { triangles: I / 3, vertices: V, textures: atlas?.pieces ?? 0 }, error: 0, locked: false };
   // what the colours came in as: the pixels the triangles used, and a vertex each where the colours were per vertex
   const samples = (atlas?.pixels ?? 0) + prims.reduce((n, p) => n + (p.col && !p.tex ? p.pos.length / 3 : 0), 0);
-  let mode = prims.some((p) => p.col && !p.tex) || !atlas ? 'colour' : 'texture', col = null;
+  let mode = prims.some((p) => p.col && !p.tex) || !atlas ? 'colour' : 'texture', col = null, again = false, drawn = null, kept = null;
+  const held = prims.reduce((m, p) => Math.max(m, p.held ?? 0), 0);
+  // what a mesh costs to look at, as merge.js counts it: what it was made from, moved by `e`, with the texture `pic`
+  const cost = (e, pic) => Math.max(held + e, held > 0 ? pic.scaled : 8 * pic.texel);
   if (mode === 'texture' && I > target) {
     const r = reduce(idx, pos, new Float32Array(0), [], lock ? lockOf(idx, pos, lock) : null, target);
-    // a mesh in many small texture islands stops far above the budget: its texture is given up
-    if (r.idx.length > target * 1.25) mode = 'colour';
+    // a mesh in many small texture islands stops far above the budget: its texture is given up, and drawn again after
+    if (r.idx.length > target * 1.25) { mode = 'colour'; again = redraw; }
+    // one that reaches the budget between its islands may have moved far to get there: then both ways are tried
+    else if (redraw && r.error > Math.max(0.5 * held, 2 / atlas.density)) { kept = r; mode = 'colour'; again = true; }
     else { const c = compact(r.idx, V); pos = gather(pos, 3, c.map, c.count); uv = gather(uv, 2, c.map, c.count); idx = c.idx; stats.error = r.error; stats.locked = r.locked; }
   }
   if (mode === 'colour') {
@@ -397,8 +708,10 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
       if (a !== b && b !== c && a !== c) { welded[n] = a; welded[n + 1] = b; welded[n + 2] = c; n += 3; }
     }
     let out = welded.subarray(0, n);
+    const src = { pos, idx, uv };
     if (n > target) {
-      const r = reduce(out, pos, sum, [0.5, 0.5, 0.5], lock ? lockOf(out, pos, lock) : null, target);
+      // with a texture to come, the colours do not steer the simplifier: the surface alone does
+      const r = reduce(out, pos, again ? new Float32Array(0) : sum, again ? [] : [0.5, 0.5, 0.5], lock ? lockOf(out, pos, lock) : null, target);
       out = r.idx; stats.error = r.error; stats.locked = r.locked;
       if (out.length > target * 1.25) {                     // still stuck (a mesh in pieces): by a grid, whatever the topology
         const [s, e] = MeshoptSimplifier.simplifySloppy(welded.subarray(0, n), pos, 3, null, target, 1);
@@ -408,22 +721,30 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
     const c = compact(out, V);
     pos = gather(pos, 3, c.map, c.count); idx = c.idx; uv = null;
     const lin = gather(sum, 3, c.map, c.count);
-    col = new Uint8Array(lin.length);
-    for (let i = 0; i < lin.length; i++) col[i] = Math.round(Math.min(1, Math.max(0, lin[i])) * 255);
+    drawn = again ? redrawTexture({ pos, idx, col: lin, src, atlas, size: texture }) : null;
+    if (kept && !(drawn && cost(stats.error, drawn) < cost(kept.error, atlas))) {             // its own texture, between its islands, was the better
+      const k = compact(kept.idx, V);
+      pos = gather(src.pos, 3, k.map, k.count); uv = gather(src.uv, 2, k.map, k.count); idx = k.idx; stats.error = kept.error; stats.locked = kept.locked; mode = 'texture'; drawn = null;
+    } else if (drawn) { pos = drawn.pos; idx = drawn.idx; uv = drawn.uv; mode = 'texture'; }
+    else {
+      col = new Uint8Array(lin.length);
+      for (let i = 0; i < lin.length; i++) col[i] = Math.round(Math.min(1, Math.max(0, lin[i])) * 255);
+    }
   }
-  const count = pos.length / 3, held = prims.reduce((m, p) => Math.max(m, p.held ?? 0), 0);
+  const count = pos.length / 3, picture = drawn ?? atlas;
   const mesh = {
     pos, idx, uv, col, jpeg: null, size: null, mode, ...stats,
     triangles: idx.length / 3, vertices: count,
     // what the texture no longer shows: a pixel of it, or the gap between two vertices when the colours are theirs
-    texel: mode === 'texture' ? atlas.texel : (textured || stats.error > 0 ? Math.sqrt(area / Math.max(count, 1)) : 0),
-    shrink: mode === 'texture' ? atlas.shrink : Math.min(1, Math.sqrt(count / Math.max(samples, 1))),
+    texel: mode === 'texture' ? picture.texel : (textured || stats.error > 0 ? Math.sqrt(area / Math.max(count, 1)) : 0),
+    shrink: mode === 'texture' ? picture.shrink : Math.min(1, Math.sqrt(count / Math.max(samples, 1))),
     unlit: prims.every((p) => p.unlit), normals: prims.some((p) => p.normals), doubleSided: prims.some((p) => p.doubleSided),
   };
-  mesh.scaled = mode === 'texture' ? atlas.scaled : held / mesh.shrink;
+  mesh.scaled = mode === 'texture' ? picture.scaled : held / mesh.shrink;
+  if (drawn) mesh.redrawn = { charts: drawn.charts, missed: drawn.missed, used: drawn.used };
   if (mode === 'texture') {
-    mesh.jpeg = jpeg.encode({ data: Buffer.from(atlas.rgba.buffer), width: atlas.width, height: atlas.height }, quality).data;
-    mesh.size = [atlas.width, atlas.height];
+    mesh.jpeg = jpeg.encode({ data: Buffer.from(picture.rgba.buffer), width: picture.width, height: picture.height }, quality).data;
+    mesh.size = [picture.width, picture.height];
   }
   return mesh;
 }

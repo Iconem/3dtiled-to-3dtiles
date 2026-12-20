@@ -20,7 +20,8 @@
  *   3dtiled merge <folder | tileset.json>… <out/tileset.json> [--coarse] [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
  *   3dtiled merge <recipe.json> <out/tileset.json> [--coarse]
  *     One tileset.json over many tilesets on disk, pointing at each root, grouped by neighbours (merge.js).
- *     --coarse [--coarse-triangles 200000] [--coarse-texture 2048]: a light mesh of its own in each group (merge-coarse.js).
+ *     --coarse [--coarse-triangles 10000] [--coarse-texture 1024] [--coarse-colours]: a light mesh of its own in each
+ *     group (merge-coarse.js), with a new texture when its own stops the simplifier (--coarse-colours: colours by vertex).
  *   3dtiled cut <parent tileset.json | folder> <out folder> --by <tileset.json | folder>… [--margin 1] [--cell 0.5]
  *     A copy of a general model with a hole where detailed models stand: their outline from above (cut.js).
  *

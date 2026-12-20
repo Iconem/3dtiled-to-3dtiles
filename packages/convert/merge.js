@@ -111,13 +111,17 @@ export function gridOf(extents) {
   return { regular: axes.every((a) => a.regular) && oneACell && cells <= extents.length * 4, axes };
 }
 
-/** Two, four or eight cells, cut at the middle of the centres. Null when the chunks all stand in one place. */
-function cutInHalf(chunks) {
+/**
+ * Two, four or eight cells, cut at the middle of the centres, and never more than `most`: the longest axes are cut
+ * first. Null when the chunks all stand in one place.
+ */
+function cutInHalf(chunks, most = 8) {
   const ext = [0, 1, 2].map((a) => { const c = chunks.map((k) => k.centre[a]); return [Math.min(...c), Math.max(...c)]; });
   const span = ext.map(([lo, hi]) => hi - lo), longest = Math.max(...span);
   if (!(longest > 1e-6)) return null;
   // an axis much shorter than the longest is left for a deeper level, which keeps the groups compact
-  const cut = [0, 1, 2].filter((a) => span[a] > longest / 2).map((a) => [a, (ext[a][0] + ext[a][1]) / 2]);
+  const axes = [0, 1, 2].filter((a) => span[a] > longest / 2).sort((a, b) => span[b] - span[a]).slice(0, Math.max(1, Math.floor(Math.log2(most)))).sort();
+  const cut = axes.map((a) => [a, (ext[a][0] + ext[a][1]) / 2]);
   const cells = new Map();
   for (const c of chunks) {
     const key = cut.map(([a, at]) => (c.centre[a] >= at ? 1 : 0)).join('');
@@ -127,10 +131,13 @@ function cutInHalf(chunks) {
   return { axes: cut.length, cells: [...cells].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => v) };
 }
 
-/** Split chunks in two along each axis at the middle of their centres, until a group holds `maxChildren` or fewer. */
+/**
+ * Split chunks in two along each axis at the middle of their centres, until a group holds `maxChildren` or fewer. No
+ * group gets more than `maxChildren` children, but for chunks that all stand in one place: nothing tells them apart.
+ */
 function groupChunks(chunks, maxChildren) {
   if (chunks.length <= maxChildren) return chunks;
-  const halves = cutInHalf(chunks);
+  const halves = cutInHalf(chunks, maxChildren);
   if (!halves) return chunks;                             // all in one place: nothing tells them apart
   let { cells } = halves;
   // A long, narrow site (a street, a canal) is cut along one axis only. Its halves are cut again at once, for four
@@ -392,17 +399,26 @@ export function mergeTilesets({ write = true, overwrite = false, ...o }) {
 }
 
 /**
+ * The budgets of one group's mesh: about what a photogrammetry tiler puts in one tile (RealityScan 5,000 to 15,000
+ * triangles and textures of 256 to 2,048 px; rusty-tiles at most 8,192 and 1,024 px).
+ */
+export const COARSE_TRIANGLES = 10000, COARSE_TEXTURE = 1024;
+
+/**
  * The same, and every group of neighbours gets **a mesh of its own**, so that something stands in for it from far
  * away: the coarsest level of each of its tilesets (what the root holds, or else what the root's children hold, never
- * deeper), merged, simplified to `coarseTriangles` and textured by one picture of `coarseTexture` pixels a side. A
+ * deeper), merged, simplified to `coarseTriangles` and textured by one picture of `coarseTexture` pixels a side (drawn
+ * again for the simplified mesh when its texture islands stop the simplifier; `coarseRedraw: false` gives colours by vertex). A
  * group above takes the meshes of its groups. The group then replaces its mesh by its children (`refine: REPLACE`)
  * once the mesh's error shows. The meshes are written beside the tileset, in `<name>-coarse/`.
  * A group a recipe puts together, and a tile that waits for the camera (`from`), get none.
- * @param {number} [o.coarseTriangles=200000] [o.coarseTexture=2048]
+ * @param {number} [o.coarseTriangles=10000] [o.coarseTexture=1024]
+ * @param {boolean} [o.coarseRedraw=true]
+ * @param {number} [o.coarseHeavy=200000]  the triangles over which one tileset's coarse level is simplified on its own, before its group
  * @param {(line: string) => void} [o.log]
  * @returns the result of mergeTilesets, and `coarse`: one entry a mesh written
  */
-export async function mergeTilesetsCoarse({ write = true, overwrite = false, coarseTriangles = 200000, coarseTexture = 2048, log = () => {}, ...o }) {
+export async function mergeTilesetsCoarse({ write = true, overwrite = false, coarseTriangles = COARSE_TRIANGLES, coarseTexture = COARSE_TEXTURE, coarseRedraw = true, coarseHeavy = undefined, log = () => {}, ...o }) {
   if (!(coarseTriangles >= 100)) throw new Error('coarse-triangles is a number of triangles, 100 or more');
   if (!(coarseTexture >= 64 && coarseTexture <= 16384)) throw new Error('coarse-texture is a number of pixels a side, from 64 to 16384');
   const p = planMerge(o);
@@ -410,7 +426,7 @@ export async function mergeTilesetsCoarse({ write = true, overwrite = false, coa
   let coarse = new Map(), built = [];
   if (write) {
     const { buildCoarse } = await import('./merge-coarse.js'), folder = `${path.basename(p.outFile).replace(/\.json$/i, '')}-coarse`;
-    const r = await buildCoarse({ root: p.root, info: p.info, frame: p.frame, dir: path.join(p.outDir, folder), uri: encodeURIComponent(folder), triangles: Math.round(coarseTriangles), texture: Math.round(coarseTexture), errorOf: coarseError, log });
+    const r = await buildCoarse({ root: p.root, info: p.info, frame: p.frame, dir: path.join(p.outDir, folder), uri: encodeURIComponent(folder), triangles: Math.round(coarseTriangles), texture: Math.round(coarseTexture), redraw: coarseRedraw, heavy: coarseHeavy, errorOf: coarseError, log });
     coarse = r.coarse; built = r.built; p.notes.push(...r.notes);
   }
   return { ...finishMerge(p, coarse, { write, overwrite }), coarse: built };
@@ -418,7 +434,8 @@ export async function mergeTilesetsCoarse({ write = true, overwrite = false, coa
 
 export const MERGE_USAGE = `Usage: 3dtiled merge <folder | tileset.json>… <out/tileset.json> [--coarse] [--from <metres>] [--max-children 8] [--unpack] [--overwrite] [--dry-run]
        3dtiled merge <recipe.json> <out/tileset.json> [--coarse] [--overwrite] [--dry-run]
-       --coarse: a mesh of its own for every group of neighbours [--coarse-triangles 200000] [--coarse-texture 2048]`;
+       --coarse: a mesh of its own for every group of neighbours [--coarse-triangles ${COARSE_TRIANGLES}] [--coarse-texture ${COARSE_TEXTURE}]
+                 [--coarse-colours]: colours by vertex, not a new texture, for a mesh whose texture stops the simplifier`;
 
 export async function mergeCli(args) {
   const opt = { maxChildren: 8, overwrite: false, write: true }, pos = [];
@@ -432,6 +449,7 @@ export async function mergeCli(args) {
     else if (a === '--coarse') coarse = true;
     else if (a === '--coarse-triangles') { coarse = true; opt.coarseTriangles = Number(args[++i]); }
     else if (a === '--coarse-texture') { coarse = true; opt.coarseTexture = Number(args[++i]); }
+    else if (a === '--coarse-colours') { coarse = true; opt.coarseRedraw = false; }
     else if (a === '--max-children') opt.maxChildren = Number(args[++i]);
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}\n${MERGE_USAGE}`);
     else pos.push(a);
@@ -460,7 +478,9 @@ export async function mergeCli(args) {
   if (g && !recipe) console.log(g.regular ? `  regular grid: ${axis(g.axes[0], 'columns')}, ${axis(g.axes[1], 'rows')}, ${axis(g.axes[2], 'layers')}` : '  not a regular grid; grouped by position all the same');
   if (r.coarse?.length) {
     const mb = (b) => `${(b / 1048576).toFixed(1)} MB`, sum = (k) => r.coarse.reduce((s, g) => s + g[k], 0), colour = r.coarse.filter((g) => g.mode === 'colour').length;
-    console.log(`  ${r.coarse.length} groups have a mesh of their own: ${sum('triangles').toLocaleString('en')} triangles, ${mb(sum('bytes'))} in ${path.basename(path.dirname(r.coarse[0].file))}/ (${((Date.now() - t0) / 1000).toFixed(0)} s)${colour ? `; ${colour} of them coloured by vertex, their texture given up to reach the budget` : ''}`);
+    const redrawn = r.coarse.filter((g) => g.redrawn).length, same = r.coarse.filter((g) => !g.coarser).length;
+    console.log(`  ${r.coarse.length} groups have a mesh of their own: ${sum('triangles').toLocaleString('en')} triangles, ${mb(sum('bytes'))} in ${path.basename(path.dirname(r.coarse[0].file))}/ (${((Date.now() - t0) / 1000).toFixed(0)} s)${redrawn ? `; ${redrawn} with a texture drawn again for the simplified mesh` : ''}${colour ? `; ${colour} of them coloured by vertex, their texture given up to reach the budget` : ''}`);
+    if (same) console.log(`  ${same} of them are no coarser than their tilesets' own coarse levels (under both budgets): they save requests, not bytes`);
     console.log(`  the root's mesh gives way at ${Math.round(r.tileset.root.geometricError * METRES_PER_ERROR).toLocaleString('en')} m`);
   } else if (coarse && opt.write) console.log('  no group got a mesh of its own: the tilesets hold no triangles at their root or just below it');
   console.log(opt.write ? `  written: ${r.out}` : '  dry run: nothing written');

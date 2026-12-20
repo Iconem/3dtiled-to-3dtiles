@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { llhToEcef, writeZip, pngOf, buildSubtreeBuffer, compressGlb, mat4Invert, mat4Multiply, meshParts, coarseMesh, coarseGlb, decodeImage } from '3dtiles-convert-core';
-import { mergeTilesets, mergeTilesetsCoarse, mergeCli, volumePoints, coarseError, METRES_PER_ERROR } from './merge.js';
+import { mergeTilesets, mergeTilesetsCoarse, mergeCli, volumePoints, coarseError, METRES_PER_ERROR, COARSE_TRIANGLES, COARSE_TEXTURE, MERGE_USAGE } from './merge.js';
+import { coarseLevel, DEEPEST } from './merge-coarse.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 /** East-north-up at a place in Venice, as a root transform. */
@@ -57,6 +58,25 @@ test('parts stacked in height are split in height too', (t) => {
   check(r, 64);
   assert.equal(r.onGlobe, false);
   assert.equal(r.tileset.root.children.length, 8);
+});
+
+test('--max-children is the most children of any group, whatever the number', (t) => {
+  const d = tmp(t);
+  for (let i = 0; i < 64; i++) put(d, `cube/p${i}`, [(i & 3) * 10, ((i >> 2) & 3) * 10, (i >> 4) * 10], 5, { transform: null });
+  for (const [max, top] of [[2, 2], [3, 2], [4, 4], [5, 4], [7, 4], [8, 8], [27, 8]]) {
+    const r = mergeTilesets({ inputs: [path.join(d, 'cube')], out: path.join(d, `all${max}`, 'tileset.json'), maxChildren: max });
+    check(r, 64);
+    assert.equal(r.tileset.root.children.length, top, `max-children ${max}`);
+    for (const [g] of tiles(r.tileset.root)) assert.ok((g.children?.length ?? 0) <= max, `a group of ${g.children?.length} with max-children ${max}`);
+  }
+  // a flat grid with 4: the height is not cut before the two long axes, and a long site still gets four a level
+  for (let x = 0; x < 16; x++) put(d, `street/p${x}`, [x * 50, 0, 0], 25);
+  for (const max of [2, 3, 4]) {
+    const r = mergeTilesets({ inputs: [path.join(d, 'street')], out: path.join(d, `street${max}.json`), maxChildren: max });
+    check(r, 16);
+    assert.equal(r.tileset.root.children.length, max === 4 ? 4 : 2);
+    for (const [g] of tiles(r.tileset.root)) assert.ok((g.children?.length ?? 0) <= max);
+  }
 });
 
 test('parts of any size and place are grouped, and said not to be a grid', (t) => {
@@ -379,11 +399,15 @@ test('--coarse leaves alone what a recipe puts together and what waits for the c
   assert.deepEqual(e.tileset, plain.tileset);
   assert.match(e.notes.join('\n'), /6 tilesets hold no triangles/);
   assert.ok(!fs.existsSync(path.join(d, 'c-coarse')));
-  // a chunk whose coarse level is over the budget (128 triangles for 100) is simplified before it enters its group
-  const h = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 4, coarseTriangles: 100, coarseTexture: 128 });
+  // a chunk whose coarse level is heavy (128 triangles, with "heavy" at 100) is simplified before it enters its group
+  const h = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 4, coarseTriangles: 100, coarseTexture: 128, coarseHeavy: 100 });
   check(h, 8);
   assert.equal(h.coarse.length, 3);
   for (const m of h.coarse) assert.ok(m.triangles <= 125 && m.from <= 4 * 125, `${m.from} → ${m.triangles}`);
+  // one that is only over the budget enters as it is: its group simplifies it once
+  const l = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 4, coarseTriangles: 100, coarseTexture: 128 });
+  assert.deepEqual(l.coarse.filter((m) => m.tilesets === 4).map((m) => m.from), [512, 512]);
+  for (const m of l.coarse) assert.ok(m.triangles <= 125 && m.coarser, `${m.from} → ${m.triangles}`);
   for (const [x, up] of tiles(h.tileset.root)) if (x.children && up.length) assert.ok(x.geometricError > 4 && up.at(-1).geometricError > x.geometricError);
   // written again with fewer groups, the meshes of the earlier run are gone
   const one = await mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json'), overwrite: true, maxChildren: 8, coarseTriangles: 300, coarseTexture: 128 });
@@ -391,6 +415,36 @@ test('--coarse leaves alone what a recipe puts together and what waits for the c
   assert.deepEqual(fs.readdirSync(path.join(d, 'b-coarse')), ['0.glb']);
   await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json') }), /--overwrite/);
   await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'x.json'), coarseTexture: 8 }), /coarse-texture/);
+});
+
+test('the coarse level of a tileset: the first tiles that hold something, branch by branch, and never below them', async (t) => {
+  const d = tmp(t), box = { box: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10] }, files = (r) => r.contents.map((c) => path.basename(c.file)).sort();
+  const tile = (uri, ge, children) => ({ boundingVolume: box, geometricError: ge, ...(uri ? { content: { uri } } : {}), ...(children ? { children } : {}) });
+  const write = (name, root) => { fs.writeFileSync(path.join(d, name), JSON.stringify({ asset: { version: '1.1' }, geometricError: 16, root })); return path.join(d, name); };
+  // nothing at the root, nor in its first child: that branch gives its two grandchildren (and not what they hold
+  // below); the second child holds something and gives it; the third has it three levels down
+  const deep = write('deep.json', tile(null, 16, [
+    tile(null, 8, [tile('a.glb', 4, [tile('below-a.glb', 2)]), tile('b.glb', 3)]),
+    tile('c.glb', 8, [tile('below-c.glb', 4)]),
+    tile(null, 8, [tile(null, 4, [tile('e.glb', 2, [tile('below-e.glb', 1)])])]),
+  ]));
+  const r = await coarseLevel(deep);
+  assert.deepEqual(files(r), ['a.glb', 'b.glb', 'c.glb', 'e.glb']);
+  assert.equal(r.error, 8, 'the error of the level: the largest of the tiles that give it');
+  // a root that holds something gives that, and nothing of its children
+  assert.deepEqual(files(await coarseLevel(write('top.json', tile('root.glb', 16, [tile('q.glb', 8)])))), ['root.glb']);
+  // content further down than DEEPEST levels is not looked for: the tileset gives nothing
+  let chain = tile('far.glb', 1);
+  for (let i = 0; i <= DEEPEST; i++) chain = tile(null, 2 ** (i + 1), [chain]);
+  assert.deepEqual(files(await coarseLevel(write('far.json', chain))), []);
+  assert.deepEqual(files(await coarseLevel(write('near.json', chain.children[0]))), ['far.glb']);
+  // a tileset the root points at is followed, with the same rule inside
+  assert.deepEqual(files(await coarseLevel(write('outer.json', tile(null, 32, [tile('deep.json', 16), tile('f.glb', 16)])))), ['a.glb', 'b.glb', 'c.glb', 'e.glb', 'f.glb']);
+});
+
+test('the defaults of --coarse are those of one tile of a photogrammetry tiler, and the usage says them', () => {
+  assert.equal(COARSE_TRIANGLES, 10000); assert.equal(COARSE_TEXTURE, 1024);
+  assert.match(MERGE_USAGE, /--coarse-triangles 10000\] \[--coarse-texture 1024\]/);
 });
 
 test('a coarse mesh: a fine texture made smaller does not raise the error of the coarse one beside it, and KTX2 is read', async () => {
@@ -417,6 +471,53 @@ test('a coarse mesh: a fine texture made smaller does not raise the error of the
   for (let v = 0; v < 4; v++) { const c = at(v), want = prims[0].uv[v * 2] ? 30 : 220; assert.ok(Math.abs(c[0] - want) < 24 && Math.abs(c[1] - 200) < 24, `vertex ${v}: ${c}`); }
 });
 
+test('a coarse mesh in too many islands gets a new texture, drawn from the old one', async () => {
+  // a 48 × 48 m surface with a ridge, every quad its own island (no two quads share a vertex) of a picture whose
+  // colour says the place: red grows with x, green with y
+  const g = 48, n = 256, rgba = new Uint8Array(n * n * 4), place = (x, y) => [40 + 200 * x / g, 40 + 200 * y / g, 90];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba.set([...place((i + 0.5) / n * g, (j + 0.5) / n * g).map(Math.round), 255], (j * n + i) * 4);
+  const tex = { bytes: pngOf(n, n, rgba), mime: 'image/png', size: [n, n] }, z = (x, y) => Math.max(0, 8 - Math.abs(x - 24) * 2) + 0.3 * Math.sin(y / 3);
+  const prims = [];
+  for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
+    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+    prims.push({ pos: Float32Array.from(c.flatMap(([x, y]) => [x, y, z(x, y)])), idx: Uint32Array.from([0, 1, 2, 0, 2, 3]), uv: Float32Array.from(c.flatMap(([x, y]) => [x / g, y / g])), tex, col: null, factor: [255, 255, 255], unlit: true, normals: false, doubleSided: false, held: 0.5 });
+  }
+  const m = await coarseMesh(prims, { triangles: 300, texture: 256 });
+  assert.equal(m.mode, 'texture');
+  assert.ok(m.redrawn && m.redrawn.charts >= 2 && m.redrawn.charts < 60 && m.redrawn.missed === 0, JSON.stringify(m.redrawn));
+  assert.ok(m.triangles <= 375 && m.triangles > 100 && m.jpeg && !m.col && m.uv.length === m.vertices * 2, `${m.triangles} triangles`);
+  assert.ok(m.size[0] <= 256 && m.size[1] <= 256);
+  assert.ok(m.error > 0 && m.error < 2, `moved by ${m.error}`);
+  // what it lost is said: the picture came in at 5.3 px a metre and no chart is drawn finer than that
+  assert.ok(m.shrink > 0.3 && m.shrink <= 1 && m.scaled >= 0.5 && Math.abs(m.scaled - 0.5 / m.shrink) < 1e-6, `shrink ${m.shrink}, scaled ${m.scaled}`);
+  // every triangle wears the colour of its place, on both slopes of the ridge and on the flat
+  const im = await decodeImage(m.jpeg, 'image/jpeg');
+  let worst = 0, steep = 0;
+  for (let t = 0; t < m.triangles; t++) {
+    const [a, b, c] = [m.idx[t * 3], m.idx[t * 3 + 1], m.idx[t * 3 + 2]], mid = (arr, w, k) => (arr[a * w + k] + arr[b * w + k] + arr[c * w + k]) / 3;
+    const x = mid(m.pos, 3, 0), y = mid(m.pos, 3, 1), o = (Math.min(im.height - 1, Math.floor(mid(m.uv, 2, 1) * im.height)) * im.width + Math.min(im.width - 1, Math.floor(mid(m.uv, 2, 0) * im.width))) * 4, want = place(x, y);
+    for (const v of [m.uv[a * 2], m.uv[b * 2], m.uv[c * 2], m.uv[a * 2 + 1]]) assert.ok(v >= 0 && v <= 1);
+    const e = [0, 1, 2].map((k) => m.pos[b * 3 + k] - m.pos[a * 3 + k]), f = [0, 1, 2].map((k) => m.pos[c * 3 + k] - m.pos[a * 3 + k]);
+    if (Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) < 0.2) continue;       // a sliver has no pixel of its own
+    worst = Math.max(worst, Math.abs(im.data[o] - want[0]), Math.abs(im.data[o + 1] - want[1]));
+    if (Math.abs(x - 24) > 0.5 && Math.abs(x - 24) < 3.5) steep++;
+  }
+  assert.ok(worst <= 28, `a colour is ${worst} off its place`);
+  assert.ok(steep > 10, 'the ridge is still there');
+  // no pixel of the new texture is left dark: the gutters take their neighbours' colours
+  for (let p = 0; p < im.width * im.height; p++) assert.ok(im.data[p * 4] + im.data[p * 4 + 1] > 60, 'a dark pixel between two charts');
+  // written and read again, it has its texture and its place
+  const back = await meshParts(await coarseGlb(m, { compress: 'meshopt' }));
+  assert.equal(back.prims[0].idx.length / 3, m.triangles); assert.ok(back.prims[0].tex && back.prims[0].uv);
+  // a group above takes it as it takes any textured mesh
+  const up = await coarseMesh([{ ...back.prims[0], held: 1 }], { triangles: 100, texture: 128 });
+  assert.equal(up.mode, 'texture'); assert.ok(up.triangles <= 125 && up.scaled >= 1);
+  // asked not to draw: one colour a vertex, as before
+  const c = await coarseMesh(prims, { triangles: 300, texture: 256, redraw: false });
+  assert.equal(c.mode, 'colour'); assert.ok(!c.redrawn && !c.jpeg && c.col.length === c.vertices * 3 && c.triangles <= 375);
+  assert.ok(c.scaled > 4 * m.scaled, `colours by vertex lose far more: ${c.scaled} for ${m.scaled}`);
+});
+
 test('a coarse mesh: the gaps of a texture do not bleed, and a mesh in too many islands is coloured by vertex', async () => {
   // two islands of a black picture: a red one and a green one, each a small square of it
   const n = 256, rgba = new Uint8Array(n * n * 4);
@@ -432,7 +533,7 @@ test('a coarse mesh: the gaps of a texture do not bleed, and a mesh in too many 
   const prims = [], g = 40;
   const quad = (i, j) => { const u = (i % 16) / 16, v = (j % 16) / 16, s = 1 / 32; return { pos: Float32Array.from([i, j, 0, i + 1, j, 0, i + 1, j + 1, Math.sin(i) * 0.1, i, j + 1, 0]), idx: Uint32Array.from([0, 1, 2, 0, 2, 3]), uv: Float32Array.from([u, v, u + s, v, u + s, v + s, u, v + s]), tex, col: null, factor: [255, 255, 255], unlit: true, normals: false, doubleSided: false }; };
   for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) prims.push(quad(i, j));
-  const c = await coarseMesh(prims, { triangles: 200, texture: 64 });
+  const c = await coarseMesh(prims, { triangles: 200, texture: 64, redraw: false });
   assert.equal(c.mode, 'colour');
   assert.ok(c.triangles <= 250 && c.col.length === c.vertices * 3 && !c.jpeg, `${c.triangles} triangles`);
   assert.ok(c.error > 0 && c.texel > 0);

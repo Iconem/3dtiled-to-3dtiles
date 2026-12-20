@@ -70,8 +70,9 @@ node packages/convert/cli.js merge tiles/ tiles/tileset.json --coarse     # a li
 ```
 
 `--coarse` merges the coarsest level of the tilesets of each group into one simplified mesh with one texture, written
-beside the output in `tileset-coarse/`. `--coarse-triangles` (200000) and `--coarse-texture` (2048) are the budgets of
-one mesh. See [a mesh of its own for each group](/docs/guide/merge-tilesets#a-mesh-of-its-own-for-each-group---coarse).
+beside the output in `tileset-coarse/`. `--coarse-triangles` (10000) and `--coarse-texture` (1024) are the budgets of
+one mesh, about those of one tile of a photogrammetry tiler. A mesh that cannot be simplified with its texture gets a
+new one; `--coarse-colours` gives it colours by vertex. `--max-children` (8) is the most children of a group. See [a mesh of its own for each group](/docs/guide/merge-tilesets#a-mesh-of-its-own-for-each-group---coarse).
 
 ### Cut a hole where detailed models stand
 
