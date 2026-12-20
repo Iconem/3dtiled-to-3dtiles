@@ -261,6 +261,19 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
 - **RealityScan** (Epic Games; RealityCapture until the 2.0 rename in 2025): Export > Level of Detail > Cesium 3D
   Tiles, b3dm. If large triangles come out untextured in the tiles, raise "Large Triangle Removal Threshold" or
   lower "Maximum node triangle count" from its default 10 000 to about 1 000.
+  **What its tree looks like** (measured 2026-12-19 on one RealityScan / RealityCapture export of a building
+  interior, 1 158 tiles):
+  - **One set of axes.** Every box of the tileset is aligned to the root's axes, exactly.
+  - **Tight boxes.** Each box fits its own tile's vertices to within 0.01 mm. Neighbouring boxes therefore overlap,
+    because the content does: a split does not cut triangles, it hands each one to one side whole.
+  - **Irregular splits.** A node has 2 to 7 children, and the split positions sit on no grid. It is closer to a k-d
+    tree than to an octree.
+  - **Thin overlaps.** Sibling boxes overlap by 3.6 cm in the median along their thinnest axis (10th to 90th
+    percentile: 1.8 to 11.9 cm).
+
+  So a reader cannot assume an octree (no implicit tiling, no cell grid to snap to), and a box test between
+  siblings is never exact: two siblings both "contain" a point in the overlap strip. Culling and occlusion are
+  unaffected, since a tight box is the best a test can get.
 - **Bentley iTwin Capture Modeler** (ContextCapture): exports 3D Tiles, 3MX and OSGB from the same reconstruction;
   the OSGB and 3MX trees are what [OSGB](../mesh-generic/osgb) reads. Its fourth output, **3SM** (Scalable Mesh,
   one file with the whole hierarchy and the CRS inside), is Bentley's own: no published layout, no reader outside

@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Docs — 2026-12-20
+- **docs: what a RealityScan / RealityCapture tileset's tree looks like** (tiling references, meshes): boxes all on the
+  root's axes and tight to 0.01 mm, so siblings overlap (3.6 cm median); 2 to 7 children on no grid, closer to a
+  k-d tree than an octree.
+
 ### Fixed — 2026-12-19 (occlusion plugin, second round of tests)
 - **viewer: occlusion plugin (`?occlusion=`), point clouds are now safe to cap.** A refining tile's points are drawn
   smaller in the ID pass, and a tile of points is occluded only if its bounding box is hidden too (WebGL2 occlusion query).
