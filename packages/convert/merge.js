@@ -238,10 +238,12 @@ export const TEXELS_PER_ERROR = 8;
 /**
  * The geometric error of a mesh made from content of error `held`: what the simplification moved comes on top, and a
  * texture made half as large doubles it, as the tiler that wrote `held` matched it to the detail of its own texture.
+ * `scaled` is that product taken texture by texture (each tileset's error by how much its own texture lost); without
+ * it the largest error is divided by the worst loss, which overstates a set of fine and coarse tilesets.
  * Content that declares no error at all (a tileset of one tile) counts from the size of a pixel of the new texture.
  * A little above `held` in any case: a viewer goes straight through a tile whose error is its parent's.
  */
-export const coarseError = (held, { simplify, shrink, texel }) => Math.max(held * 1.001 + simplify, held > 0 ? held / shrink : TEXELS_PER_ERROR * texel);
+export const coarseError = (held, { simplify, shrink, texel, scaled = null }) => Math.max(held * 1.001 + simplify, held > 0 ? (scaled > 0 ? scaled : held / shrink) : TEXELS_PER_ERROR * texel);
 
 /**
  * The chunks read and grouped: a tree of tiles with volumes, and what each tile is (`info`). Errors come after, in

@@ -70,7 +70,7 @@ external tilesets are not listed as chunks. Keep the output next to the chunks, 
 | `--coarse-triangles <n>` | 200000 | The most triangles of one group's mesh |
 | `--coarse-texture <px>` | 2048 | The most pixels a side of one group's texture |
 | `--from <metres>` | by size | The distance from which the chunks load, on a 1080 px high screen |
-| `--max-children <n>` | 8 | How many chunks or groups one group may hold. 4 makes a quadtree on a flat grid |
+| `--max-children <n>` | 8 | A group with more chunks than this is cut again. A cut gives 2, 4 or 8 pieces, whatever this number: 4 makes a quadtree on a flat grid, and stacked chunks still give 8 |
 | `--unpack` | off | Unpack each `part.3tz` into a folder `part` beside it first, once. It takes as much disk again |
 | `--overwrite` | off | Replace an existing output |
 | `--dry-run` | off | Say what would be written |
@@ -133,7 +133,8 @@ levels. A lower error target in the viewer hides most of them.
 
 ## A mesh of its own for each group: `--coarse`
 
-Built 2026-12-19. Checked on made-up tilesets only: **no real export has been run through it yet**.
+Built 2026-12-19. Run on 2026-12-20 on the root tiles of real RealityScan exports: [what that showed](#on-real-realityscan-tiles).
+**No real export by parts has been run through it yet.**
 
 ```bash
 node packages/convert/cli.js merge tiles tiles/tileset.json --coarse
@@ -175,8 +176,10 @@ already ships.
 ### The errors
 
 - **A group with a mesh**: the largest error of what it was made from, plus the distance the simplification moved the
-  surface, as meshoptimizer reports it. A texture made half as large doubles it: the tiler that wrote a chunk's error
-  matched it to the detail of the chunk's own texture. For chunks that declare no error (one tile each), the error is 8 times the size of a
+  surface, as meshoptimizer reports it. A texture made half as large doubles the error of the chunk it belongs to: the
+  tiler that wrote a chunk's error matched it to the detail of the chunk's own texture. This is counted texture by
+  texture since 2026-12-20. Before, the group's largest error was divided by the worst loss of any texture, so a
+  detailed room beside a flyover raised the flyover's error (8.1 m for 5.9 m on a real set). For chunks that declare no error (one tile each), the error is 8 times the size of a
   pixel of the group's texture on the surface: that pixel is then 2 px wide on screen when the group gives way.
 - **A chunk under such a group** keeps its rule, but is never above its group. What counts for the group is the error
   of the level that was read (the root tile's, or its children's).
@@ -211,6 +214,50 @@ What plain 3DTilesRendererJS 0.5.5 fetches, camera looking straight down, 1920 Ã
 
 The last row is the price: landing close, a viewer goes through the meshes of the groups on its way to the chunk. Coming
 from far, they are already there.
+
+### On real RealityScan tiles
+
+On 2026-12-20, the root tiles of six RealityScan exports of one site were merged (an interior, four rooms, a square:
+`tileset.json` and root tile of each, nothing deeper). Then 64 copies of two of these roots, on a grid of 250 m, stood
+in for a large site cut in parts.
+
+**What a RealityScan root tile is** ([measured](/docs/references/tiling/meshes#commercial-tilers)): 2,500 to
+10,000 triangles, one to three JPEGs of 256 to 1,024 px, and a root error of 0.35 to 5.9 m. It is cut into **texture
+islands of 4 to 14 triangles** (350 to 1,330 islands in one tile).
+
+**What follows:**
+
+- **The triangle budget is rarely reached.** A group of 4 to 8 such roots holds 20,000 to 45,000 triangles. Under the
+  default of 200,000 nothing is simplified until a group stands for about 35 chunks. Such a group is its chunks' roots
+  in one file, with their error: it saves requests, not bytes.
+- **Past the budget, the texture goes.** The simplifier cannot join islands this small. Halving the triangles of
+  these roots moved the surface by 4.8 m (their error is 5.9 m). Below about half, the mesh is coloured by vertex.
+  This holds at any budget.
+- **The errors stay honest.** A mesh coloured by vertex declares a large error, so it only shows from far: in the
+  table, from 2.2 km, where its vertices are 3 px apart.
+
+64 chunks, camera above the middle, everything in view. A chunk counts for its `tileset.json` and root tile (235 KB,
+5,660 triangles). Laptop (i7-12800H):
+
+| `--coarse-triangles` | Errors: root, 16 chunks, 4 chunks | Coloured by vertex | From 8 km | From 3 km | From 1.5 km | From 300 m |
+|---|---|---|---|---|---|---|
+| no `--coarse` | | | 128 files, 15.0 MB | 128 files, 15.0 MB | 128 files, 15.0 MB | 128 files, 15.0 MB |
+| 200000 (default) | 11.8, 5.9, 5.9 m | 0 of 21 | 1 file, 10.1 MB, 200k triangles | 1 file, 10.1 MB | 1 file, 10.1 MB | 44 files, 14.8 MB |
+| 65536 | 69, 7.5, 5.9 m | 1 | 1 file, 0.9 MB, 64k | 4 files, 14.0 MB | 4 files, 14.0 MB | 44 files, 14.8 MB |
+| 32768 | 78, 38, 5.9 m | 5 | 1 file, 0.4 MB, 31k | 4 files, 1.8 MB, 128k | 16 files, 14.7 MB | 44 files, 14.8 MB |
+| 16384, texture 1024 | 137, 69, 7.5 m | 5 | 4 files, 0.9 MB, 64k | 16 files, 12.4 MB | 16 files, 12.4 MB | 72 files, 13.7 MB |
+
+Each run took 10 to 20 s. The root tiles of the chunks hold the error 5.9 m in every row: no budget makes a level
+between them and the groups that lost their texture. That level needs a new texture for the simplified mesh
+([not built](#not-built-yet)).
+
+**Heavy inputs.** A made-up chunk of one tile with 10 million triangles and six 4,096 px JPEGs, beside one of 2
+million: 45 s and 2.1 GB of memory at its peak. Each is simplified alone before it enters its group. This mesh was a
+regular grid with one island per texture, the easy case.
+
+**Is 200,000 too many?** It is 13 to 40 times what RealityScan puts in a tile (5,000 to 15,000 at every level), and 6
+to 25 times the limit of the tilers that publish one (rusty-tiles 8,192; Nexus 32,768). The default is under review:
+32,768 is the candidate.
 
 ### What it does not do
 
@@ -322,8 +369,9 @@ the two pictures look the same. **Not opened in CesiumJS, nor in our own viewer.
 - **Cutting the holes automatically**: [ideas](#when-the-holes-were-not-cut-ideas).
 - Grouping along the grid's own axes when it is turned from north. Groups then overlap a little, which costs a few
   requests and changes nothing on screen.
-- For `--coarse`: a new texture for a mesh whose islands stop the simplifier (it gets colours by vertex today), and
-  building again only the groups whose chunks changed.
+- For `--coarse`: a new texture for a mesh whose islands stop the simplifier (it gets colours by vertex today). On real
+  RealityScan tiles this is what keeps a group from being lighter than its chunks' roots, so it comes first.
+- For `--coarse`: building again only the groups whose chunks changed.
 
 ## Cut a finished tileset: `3dtiled cut`
 

@@ -5,7 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed — 2026-12-20 (merge review)
+- **`3dtiled merge --coarse`: a group's error counts each texture's loss against its own tileset's error.** A detailed
+  model beside a flyover no longer raises the flyover's error (8.1 m → 5.9 m on a real set). KTX2 input now has a test.
+
 ### Docs — 2026-12-20
+- **docs: `--coarse` run on real RealityScan root tiles**, budgets compared on 64 chunks; RealityScan tiles measured
+  per level (triangles, textures, errors, texture islands). `--max-children` is the size above which a group is cut,
+  not a maximum.
 - **docs: what a RealityScan / RealityCapture tileset's tree looks like** (tiling references, meshes): boxes all on the
   root's axes and tight to 0.01 mm, so siblings overlap (3.6 cm median); 2 to 7 children on no grid, closer to a
   k-d tree than an octree.

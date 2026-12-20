@@ -66,7 +66,7 @@ export async function coarseLevel(file, m = IDENT, seen = new Set()) {
  * @param {string} o.uri                     that folder as the tileset names it
  * @param {number} o.triangles, o.texture    the budgets of one mesh
  * @param {(held, mesh) => number} o.errorOf  the error of a mesh made from content of error `held` (merge.js)
- * @returns {{ coarse: Map, built: object[], notes: string[] }}  `coarse`: tile → { uri, simplify, shrink, texel } for a
+ * @returns {{ coarse: Map, built: object[], notes: string[] }}  `coarse`: tile → { uri, simplify, shrink, scaled, texel } for a
  *   group, { level } for a tileset (the error of the level read from it)
  */
 export async function buildCoarse({ root, info, frame, dir, uri, triangles, texture, errorOf, log = () => {} }) {
@@ -106,12 +106,13 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
     const count = prims.reduce((s, p) => s + p.idx.length / 3, 0);
     if (!count) { none.push(c.name); return null; }
     let error = Math.min(level.error, i.radius * 16), texel = 0;
+    for (const p of prims) p.held = error;                   // each texture answers for the error of its own tileset
     if (count > triangles) {                                 // too heavy to wait in memory beside its neighbours
       const m = await coarseMesh(prims, { triangles, texture, lock: lockFor(new Set([i]), i.extent, origin) });
-      error = errorOf(error, { simplify: m.error, shrink: m.shrink, texel: m.texel }); texel = m.texel; prims = [meshAsPart(m)];
+      error = errorOf(error, { simplify: m.error, shrink: m.shrink, scaled: m.scaled, texel: m.texel }); texel = m.texel; prims = [meshAsPart(m, undefined, error)];
     }
     coarse.set(t, { level: error });
-    return { prims, texel, draco, meshopt, chunks: [i], triangles: count };
+    return { prims, texel, draco, meshopt, chunks: [i], triangles: count, held: error };
   };
 
   const visit = async (t, id) => {
@@ -121,16 +122,16 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
       return null;
     }
     const origin = i.extent.min.map((v, a) => (v + i.extent.max[a]) / 2), prims = [], chunks = [];
-    let texel = 0, draco = false, meshopt = false, source = 0, missing = 0;
+    let texel = 0, draco = false, meshopt = false, source = 0, missing = 0, held = 0;
     for (const [n, k] of t.children.entries()) {
       let p;
       if (info.get(k).chunk) p = await chunkPart(k, origin);
       else {
         const g = await visit(k, `${id}-${n}`);
-        p = g && { ...g, prims: [meshAsPart(g.mesh, g.origin.map((v, a) => v - origin[a]))] };
+        p = g && { ...g, prims: [meshAsPart(g.mesh, g.origin.map((v, a) => v - origin[a]), g.held)] };
       }
       if (!p) { missing++; continue; }
-      prims.push(...p.prims); chunks.push(...p.chunks); texel = Math.max(texel, p.texel); draco ||= p.draco; meshopt ||= p.meshopt; source += p.triangles;
+      prims.push(...p.prims); chunks.push(...p.chunks); texel = Math.max(texel, p.texel); held = Math.max(held, p.held); draco ||= p.draco; meshopt ||= p.meshopt; source += p.triangles;
     }
     if (!prims.length) return null;
     const mesh = await coarseMesh(prims, { triangles, texture, lock: lockFor(new Set(chunks), i.extent, origin) });
@@ -139,11 +140,12 @@ export async function buildCoarse({ root, info, frame, dir, uri, triangles, text
     const file = path.join(dir, `${id}.glb`);
     fs.writeFileSync(file, glb);
     texel = Math.max(texel, mesh.texel);
-    coarse.set(t, { uri: `${uri}/${id}.glb`, simplify: mesh.error, shrink: mesh.shrink, texel });
-    const b = { id, file, bytes: glb.length, triangles: mesh.triangles, vertices: mesh.vertices, from: mesh.source.triangles, tilesets: chunks.length, mode: mesh.mode, texture: mesh.size, error: mesh.error, shrink: mesh.shrink, texel, locked: mesh.locked, compress, missing };
+    const made = { simplify: mesh.error, shrink: mesh.shrink, scaled: mesh.scaled, texel };
+    coarse.set(t, { uri: `${uri}/${id}.glb`, ...made });
+    const b = { id, file, bytes: glb.length, triangles: mesh.triangles, vertices: mesh.vertices, from: mesh.source.triangles, tilesets: chunks.length, mode: mesh.mode, texture: mesh.size, error: mesh.error, shrink: mesh.shrink, scaled: mesh.scaled, texel, locked: mesh.locked, compress, missing };
     built.push(b);
     log(`  group ${id}: ${chunks.length} tilesets, ${mesh.source.triangles.toLocaleString('en')} → ${mesh.triangles.toLocaleString('en')} triangles, ${mesh.mode === 'texture' ? `texture ${mesh.size.join(' × ')}` : 'colours by vertex'}, ${(glb.length / 1048576).toFixed(2)} MB${mesh.error ? `, moved by ${mesh.error.toFixed(2)} m` : ''}`);
-    return { mesh, origin, texel, draco, meshopt, chunks, triangles: source };
+    return { mesh, origin, texel, draco, meshopt, chunks, triangles: source, held: errorOf(held, made) };
   };
 
   fs.mkdirSync(dir, { recursive: true });

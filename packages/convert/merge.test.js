@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { llhToEcef, writeZip, pngOf, buildSubtreeBuffer, compressGlb, mat4Invert, mat4Multiply, meshParts, coarseMesh, coarseGlb, decodeImage } from '3dtiles-convert-core';
-import { mergeTilesets, mergeTilesetsCoarse, mergeCli, volumePoints, METRES_PER_ERROR } from './merge.js';
+import { mergeTilesets, mergeTilesetsCoarse, mergeCli, volumePoints, coarseError, METRES_PER_ERROR } from './merge.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 /** East-north-up at a place in Venice, as a root transform. */
@@ -311,7 +311,9 @@ test('--coarse gives every group of neighbours a mesh of its own, from the coars
     // its error: its children's, and more by what the simplification moved and by how much smaller the picture got
     const below = Math.max(...g.children.map((c) => (c.children ? c.geometricError : KINDS[c.extras.name.slice(5)] === 'children' ? 2 : 4)));
     assert.ok(b.shrink < 1 && b.error > 0);
-    assert.ok(Math.abs(g.geometricError - Math.max(below * 1.001 + b.error, below / b.shrink)) < 1e-9, `${g.geometricError} for ${below} below`);
+    // texture by texture: no more than the largest error over the worst loss, no less than the largest error
+    assert.ok(b.scaled <= below / b.shrink + 1e-9 && b.scaled >= below, `${b.scaled} for ${below} below, shrink ${b.shrink}`);
+    assert.ok(Math.abs(g.geometricError - Math.max(below * 1.001 + b.error, b.scaled)) < 1e-9, `${g.geometricError} for ${below} below`);
     let worst = 0, colour = 0;
     const toWorld = (v) => camAt(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]);
     for (let v = 0; v < m.vertices; v++) {
@@ -389,6 +391,30 @@ test('--coarse leaves alone what a recipe puts together and what waits for the c
   assert.deepEqual(fs.readdirSync(path.join(d, 'b-coarse')), ['0.glb']);
   await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'b.json') }), /--overwrite/);
   await assert.rejects(mergeTilesetsCoarse({ inputs: [path.join(d, 'parts')], out: path.join(d, 'x.json'), coarseTexture: 8 }), /coarse-texture/);
+});
+
+test('a coarse mesh: a fine texture made smaller does not raise the error of the coarse one beside it, and KTX2 is read', async () => {
+  // a detailed room (error 0.3, 512 px over 10 m) beside a flyover (error 6, 64 px over 200 m), drawn into 256 px
+  const flat = (n, c) => { const rgba = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) rgba.set([...c, 255], i * 4); return { bytes: pngOf(n, n, rgba), mime: 'image/png', size: [n, n] }; };
+  const square = (x0, side, tex, held) => ({ pos: Float32Array.from([x0, 0, 0, x0 + side, 0, 0, x0 + side, side, 0, x0, side, 0]), idx: Uint32Array.from([0, 1, 2, 0, 2, 3]), uv: Float32Array.from([0, 0, 1, 0, 1, 1, 0, 1]), tex, col: null, factor: [255, 255, 255], unlit: true, normals: false, doubleSided: false, held });
+  const m = await coarseMesh([square(0, 10, flat(512, [200, 40, 40]), 0.3), square(20, 200, flat(64, [40, 200, 40]), 6)], { texture: 256 });
+  assert.equal(m.mode, 'texture');
+  assert.ok(m.shrink < 0.5, `the room's texture was made smaller: ${m.shrink}`);
+  assert.equal(m.scaled, 6, 'the flyover kept its texture, and its error');
+  assert.ok(coarseError(6, { simplify: 0, shrink: m.shrink, texel: m.texel, scaled: m.scaled }) < 6.01);
+  assert.ok(coarseError(6, { simplify: 0, shrink: m.shrink, texel: m.texel }) > 12, 'without the pairing, the flyover paid for the room');
+  // both made smaller: each by its own factor
+  const two = await coarseMesh([square(0, 10, flat(512, [200, 40, 40]), 0.3), square(20, 200, flat(64, [40, 200, 40]), 6)], { texture: 32 });
+  assert.ok(two.scaled > 6 && two.scaled < 6 / two.shrink, `${two.scaled}`);
+  // a KTX2 texture gives the same colours as the PNG it was made from
+  const n = 64, rgba = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) rgba.set([i < 32 ? 220 : 30, 200, 90, 255], (j * n + i) * 4);
+  const glb = glbOf({ pos: [0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0], uv: [0, 0, 1, 0, 1, 1, 0, 1], idx: [0, 1, 2, 0, 2, 3], png: pngOf(n, n, rgba) });
+  const { prims } = await meshParts((await compressGlb(glb, { ktx: true, uastc: true })).glb);
+  assert.equal(prims[0].tex.mime, 'image/ktx2');
+  const k = await coarseMesh(prims, { texture: 64 }), im = await decodeImage(k.jpeg, 'image/jpeg');
+  const at = (v) => { const x = Math.min(im.width - 1, Math.floor(k.uv[v * 2] * im.width + (prims[0].uv[v * 2] ? -3 : 3))), y = Math.min(im.height - 1, Math.floor(k.uv[v * 2 + 1] * im.height + (prims[0].uv[v * 2 + 1] ? -3 : 3))); return [...im.data.slice((y * im.width + x) * 4, (y * im.width + x) * 4 + 3)]; };
+  for (let v = 0; v < 4; v++) { const c = at(v), want = prims[0].uv[v * 2] ? 30 : 220; assert.ok(Math.abs(c[0] - want) < 24 && Math.abs(c[1] - 200) < 24, `vertex ${v}: ${c}`); }
 });
 
 test('a coarse mesh: the gaps of a texture do not bleed, and a mesh in too many islands is coloured by vertex', async () => {

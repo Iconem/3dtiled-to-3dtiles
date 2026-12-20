@@ -19,6 +19,9 @@
  * picture's detail is left, 1 for all of it: the factor the texture that lost most was made smaller by, or, with colours
  * per vertex, the square root of vertices out over pixels in. `texel` is the size of one pixel of the texture on the
  * mesh (the spacing of the vertices when colours are per vertex), 0 when nothing was made coarser.
+ * A primitive may say the geometric error of what it came from (`held`). `scaled` is then the largest of these, each
+ * divided by how much smaller its own texture was made: a fine texture made smaller beside a coarse one left as it
+ * was does not make the coarse one worse.
  * No sharp: JPEG by jpeg-js, PNG by pngjs, WebP by @jsquash/webp, KTX2 by the Basis transcoder.
  */
 import { createRequire } from 'node:module';
@@ -178,7 +181,8 @@ async function buildAtlas(prims, size) {
     if (!p.tex) { if (!p.col) solids.push({ prims: [p], colour: p.factor, w: 4, h: 4 }); continue; }
     const m = measure(p), du = Math.floor(m.u0 + 1e-4), dv = Math.floor(m.v0 + 1e-4);
     let g = groups.get(p.tex);
-    if (!g) groups.set(p.tex, g = { tex: p.tex, prims: [], repeats: [], area: 0, uvArea: 0, u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity });
+    if (!g) groups.set(p.tex, g = { tex: p.tex, prims: [], repeats: [], area: 0, uvArea: 0, held: 0, u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity });
+    g.held = Math.max(g.held, p.held ?? 0);
     if (!(m.u1 - du <= 1.001 && m.v1 - dv <= 1.001)) { g.repeats.push(p); continue; }          // spans more than one copy of the texture
     if (du || dv) { p.uv = p.uv.slice(); for (let i = 0; i < p.uv.length; i += 2) { p.uv[i] -= du; p.uv[i + 1] -= dv; } }
     g.prims.push(p); g.area += m.area; g.uvArea += m.uvArea;
@@ -293,7 +297,9 @@ async function buildAtlas(prims, size) {
   const made = used.filter((g) => g.s < 0.99 && Number.isFinite(g.density));
   return { rgba, width: AW, height: AH, texel: made.length ? Math.max(...made.map((g) => 1 / (g.density * g.s))) : 0, density, pieces: pieces.length,
     // how much smaller the texture that lost most was made, and how many pixels of the textures the triangles used
-    shrink: Math.min(1, ...used.filter((g) => Number.isFinite(g.density)).map((g) => g.s)), pixels: used.reduce((n, g) => n + g.uvArea * g.tex.size[0] * g.tex.size[1], 0) };
+    shrink: Math.min(1, ...used.filter((g) => Number.isFinite(g.density)).map((g) => g.s)),
+    // the error of what each texture came with, by how much smaller that texture was made
+    scaled: Math.max(0, ...used.map((g) => g.held / (Number.isFinite(g.density) ? g.s : 1))), pixels: used.reduce((n, g) => n + g.uvArea * g.tex.size[0] * g.tex.size[1], 0) };
 }
 
 /** The vertices on an open edge that `lock` asks to keep, as meshoptimizer's lock array; null when there is none. */
@@ -341,7 +347,7 @@ const gather = (src, w, map, count) => { const out = new src.constructor(count *
  * @param {number} [o.triangles=200000]  the most triangles of the result
  * @param {number} [o.texture=2048]      the most pixels a side of its texture
  * @param {(x, y, z) => boolean} [o.lock] true where a vertex on an open edge must stay (another mesh meets it there)
- * @returns the mesh (pos, idx, and uv + jpeg or col), with `error`, `shrink`, `texel`, `mode`, `source` and `locked`; null when
+ * @returns the mesh (pos, idx, and uv + jpeg or col), with `error`, `shrink`, `scaled`, `texel`, `mode`, `source` and `locked`; null when
  *          the primitives hold no triangle
  */
 export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lock = null, quality = 85 } = {}) {
@@ -405,7 +411,7 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
     col = new Uint8Array(lin.length);
     for (let i = 0; i < lin.length; i++) col[i] = Math.round(Math.min(1, Math.max(0, lin[i])) * 255);
   }
-  const count = pos.length / 3;
+  const count = pos.length / 3, held = prims.reduce((m, p) => Math.max(m, p.held ?? 0), 0);
   const mesh = {
     pos, idx, uv, col, jpeg: null, size: null, mode, ...stats,
     triangles: idx.length / 3, vertices: count,
@@ -414,6 +420,7 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
     shrink: mode === 'texture' ? atlas.shrink : Math.min(1, Math.sqrt(count / Math.max(samples, 1))),
     unlit: prims.every((p) => p.unlit), normals: prims.some((p) => p.normals), doubleSided: prims.some((p) => p.doubleSided),
   };
+  mesh.scaled = mode === 'texture' ? atlas.scaled : held / mesh.shrink;
   if (mode === 'texture') {
     mesh.jpeg = jpeg.encode({ data: Buffer.from(atlas.rgba.buffer), width: atlas.width, height: atlas.height }, quality).data;
     mesh.size = [atlas.width, atlas.height];
@@ -421,11 +428,11 @@ export async function coarseMesh(prims, { triangles = 200000, texture = 2048, lo
   return mesh;
 }
 
-/** A coarse mesh as one of the primitives coarseMesh takes, moved by `d`: how a group's mesh enters the group above it. */
-export function meshAsPart(mesh, [dx, dy, dz] = [0, 0, 0]) {
+/** A coarse mesh as one of the primitives coarseMesh takes, moved by `d`: how a group's mesh enters the group above it. `held`: its geometric error. */
+export function meshAsPart(mesh, [dx, dy, dz] = [0, 0, 0], held = 0) {
   const pos = mesh.pos;
   if (dx || dy || dz) for (let i = 0; i < pos.length; i += 3) { pos[i] += dx; pos[i + 1] += dy; pos[i + 2] += dz; }
-  return { pos, idx: mesh.idx, uv: mesh.uv, tex: mesh.jpeg ? { bytes: mesh.jpeg, mime: 'image/jpeg', size: mesh.size } : null, col: mesh.col, factor: [255, 255, 255], unlit: mesh.unlit, normals: mesh.normals, doubleSided: mesh.doubleSided };
+  return { pos, idx: mesh.idx, uv: mesh.uv, tex: mesh.jpeg ? { bytes: mesh.jpeg, mime: 'image/jpeg', size: mesh.size } : null, col: mesh.col, factor: [255, 255, 255], unlit: mesh.unlit, normals: mesh.normals, doubleSided: mesh.doubleSided, held };
 }
 
 /** Smooth normals, the copies of a vertex sharing one. */
