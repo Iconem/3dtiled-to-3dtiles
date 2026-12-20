@@ -5,8 +5,12 @@
  *   ?occlusion=cap            occluded tiles stop refining
  *   &occ=delay,scale=0.25     its options, for trials: delay (wait for a first read before refining), scale, points
  *                             (the target's size with points), stride, k (reads before a tile is occluded), min (pixels),
- *                             boxes (also test the boxes of the children not drawn yet, and count; nothing more is
- *                             capped), quiet (no panel)
+ *                             boxes (the box verdict: with cap, a tile whose bounding box is hidden is held back before
+ *                             it loads; with measure, only counted), quiet (no panel);
+ *                             trials of the box verdict: boxes=mask (a hidden tile is left out under a REPLACE parent
+ *                             too), boxes=points (points hide boxes too, not only meshes);
+ *                             for trials on points: nobox (a tile of points is occluded on its pixels alone), noshrink
+ *                             (the pass draws a refining tile's points at full size)
  *
  * Read once, when the page loads.
  */
@@ -24,7 +28,9 @@ function read(): Flag | null {
     const [key, value] = part.split('='), n = Number(value);
     if (key === 'delay') options.delayRefinement = value !== '0';
     else if (key === 'quiet') quiet = value !== '0';
-    else if (key === 'boxes') options.boxes = value !== '0';
+    else if (key === 'boxes') { options.boxes = value !== '0'; if (value === 'mask') options.boxMask = true; if (value === 'points') options.boxPoints = true; }
+    else if (key === 'nobox') options.pointBox = value === '0';
+    else if (key === 'noshrink') options.shrinkPoints = value === '0';
     else if (!Number.isFinite(n) || n <= 0) continue;
     else if (key === 'scale') options.scale = Math.min(1, n);
     else if (key === 'points') options.pointsScale = Math.min(1, n);
@@ -57,6 +63,7 @@ export function showOcclusionStats(s: OcclusionStats) {
     `want to refine ${f.wantRefine}: hidden ${f.hidden} in ${f.hiddenTops} subtrees${s.mode === 'cap' ? `, capped ${f.capped}` : ''}${f.waiting ? `, waiting ${f.waiting}` : ''}${f.locked ? `, locked ${f.locked}` : ''}`,
     `below hidden: ${r.hiddenLoaded} loaded tiles, ${mb(r.hiddenLoadedBytes)}`,
     `loads ${t.loads} (${mb(t.loadBytes)}), avoidable ${t.avoidableLoads} (${mb(t.avoidableBytes)})`,
+    ...(t.boxQueries ? [`boxes: ${t.boxQueries} tested, ${t.boxHidden} hidden; held back ${f.boxHeld}${s.mode === 'cap' ? ` (${f.boxLeftOut} left out)` : ' (if capped)'}, opened again ${t.boxReopens}`] : []),
     `flips ${t.flips}  closed ${t.collapses}  reopened ${t.reopens}`,
     `pass ${r.passMs.toFixed(1)} ms  read ${r.readMs.toFixed(0)} ms (${r.readFrames} frames)  decode ${r.decodeMs.toFixed(2)} ms`,
   ].join('\n');

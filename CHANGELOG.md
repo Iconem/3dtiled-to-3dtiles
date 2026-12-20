@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-20 (occlusion: box verdict before load)
+- **viewer: occlusion plugin, box verdict before load** (`?occlusion=cap&occ=boxes`, off by default): a tile whose
+  bounding box is hidden behind a mesh is held back before its file is requested, and opens as soon as the box shows.
+  ADD children are left out, REPLACE children stay at their own level, a REPLACE tile whose children are all hidden
+  does not refine. Closed-rooms mesh: 41 % fewer requests without `delay`, 49 % with it, same picture.
+- viewer: points never hide a box before load; trial options `boxes=points`, `boxes=mask`, `nobox`, `noshrink`.
+- scripts: `measure-occlusion.mjs` modes `cap-boxes`, `cap-boxes-delay`, `measure-boxes`, `cap-points`, `cap-mask`
+  (and `fly-` forms); `--levels` shows tiles seen by 8 pixels or fewer.
+- docs: occlusion design page, section 0.9: why capping saves nothing on point clouds (measured), and the box verdict.
+
 ### Added — 2026-12-20 (I3S intensity and classification)
 - **I3S point clouds pass intensity and classification.** `/stream?format=i3s&attributes=Intensity,Classification`
   decodes the layer's `lepcc-intensity` and `CLASS_CODE` into `_INTENSITY` (uint16) and `_CLASSIFICATION` (uint8),

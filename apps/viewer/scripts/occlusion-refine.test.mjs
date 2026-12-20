@@ -294,7 +294,7 @@ test('a tile of points is occluded only when its box is hidden too; a mesh, or a
   assert.equal(p.judge.stateOf(leaf), OCCLUDED);
   // the pass now asks about its box (and about no other)
   const wanted = [];
-  p.boxCandidates([], wanted);
+  p.boxCandidates(wanted);
   assert.deepEqual(wanted, [cloud]);
   // the box shows: visible, and counted
   p.onBox(cloud, passes + 1, true);
@@ -324,7 +324,7 @@ test('a parent of points that its children replace is asked about too', () => {
   for (const t of [parent, child]) tiles.dispatchEvent({ type: 'load-model', tile: t, scene: pointsScene });
   read(p, [child], [0]);
   const wanted = [];
-  p.boxCandidates([], wanted);
+  p.boxCandidates(wanted);
   assert.deepEqual(new Set(wanted), new Set([parent, child]));
   p.dispose();
 });
@@ -345,27 +345,151 @@ test('the pass draws the points of a tile that still refines smaller, also once 
   p.dispose();
 });
 
-test('boxes: a model that arrives with its box hidden is counted, and one that arrives before any answer', () => {
-  const tiles = new FakeTiles(), p = plugin({ mode: 'measure', occludedAfter: 1, boxes: true });
-  tiles.visibleTiles = new Set();
+// ── the box verdict ───────────────────────────────────────────────────────────────────────────────────────────────
+/** A pass that draws nothing: the tests give the answers about the boxes themselves. */
+const stubPass = () => ({ index: 0, dirty: false, members: [], add() {}, remove() {}, tick() {} });
+const loaded = (t) => { t.engineData.scene = {}; return t; };
+const asked = (p) => { const out = []; p.boxCandidates(out); return out; };
+
+test('boxes, measure: the tiles no read has judged are asked about; a model that arrives with its box hidden is counted, nothing is held', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'measure', occludedAfter: 1, boxes: true, pass: stubPass() });
   p.init(tiles);
-  const parent = tile(null, { raw: 64 }), behind = tile(parent), front = tile(parent), early = tile(parent);
-  parent.traversal = { error: 64 };
-  tiles.visibleTiles.add(parent);
-  const wanted = [];
-  p.boxCandidates([{ plugin: p, tile: parent }], wanted);
-  assert.deepEqual(wanted, [behind, front, early]);
-  p.onBox(behind, 1, false);
-  p.onBox(front, 1, true);
-  for (const t of [behind, front, early]) tiles.dispatchEvent({ type: 'load-model', tile: t, scene: meshScene });
+  const parent = loaded(tile(null, { raw: 64 })), behind = tile(parent), front = tile(parent), early = tile(parent);
+  read(p, [parent], [7]);
+  const walk = () => tiles.frame((e) => { for (const t of [parent, behind, front, early]) e(t); });
+  walk();
+  assert.deepEqual(asked(p), [behind, front, early], 'not the parent: its pixels judge it');
+  p.onBox(behind, ++passes, false);
+  p.onBox(front, passes, true);
+  walk();
+  assert.equal(p.stats.frame.boxHeld, 2, 'the hidden one, and the one with no answer yet: what a cap would hold');
+  assert.equal(behind.traversal.inFrustum, true, 'measure changes nothing');
+  for (const t of [behind, front, early]) tiles.dispatchEvent({ type: 'load-model', tile: loaded(t), scene: meshScene });
   const t = p.stats.total;
   assert.deepEqual([t.boxHiddenLoads, t.boxOnlyLoads, t.boxUnreadLoads], [1, 1, 1]);
-  // drawn children are not asked about again
-  tiles.visibleTiles.add(behind);
-  wanted.length = 0;
-  p.boxCandidates([{ plugin: p, tile: parent }], wanted);
-  assert.deepEqual(wanted, [front, early]);
+  // a tile a read has judged is not asked about again
+  read(p, [behind], [3]);
+  walk();
+  assert.deepEqual(asked(p), [front, early]);
   p.dispose();
+});
+
+test('boxes, cap, ADD: a tile whose box is hidden is left out before it loads, opens on one answer that shows, closes after three hidden', () => {
+  const tiles = new FakeTiles(), pass = stubPass(), p = plugin({ mode: 'cap', boxes: true, pass });
+  p.init(tiles);
+  const root = loaded(tile(null, { refine: 'ADD', geometricError: 8 })), room = tile(root, { refine: 'ADD', geometricError: 4 }), leaf = tile(room, { refine: 'ADD', geometricError: 0, raw: 4 });
+  read(p, [root], [9]);
+  // as the renderer does: a tile out of the view is not gone into
+  const walk = () => { leaf.traversal = undefined; tiles.frame((e) => { e(root); e(room); if (room.traversal.inFrustum) e(leaf); }); return [room.traversal.inFrustum, leaf.traversal?.inFrustum]; };
+  assert.deepEqual(walk(), [false, undefined], 'not loaded, no answer yet: it waits for one');
+  assert.deepEqual([p.stats.frame.boxHeld, p.stats.frame.boxLeftOut], [1, 1]);
+  assert.deepEqual(asked(p), [room]);
+  assert.equal(pass.dirty, true, 'and the pass is asked to run');
+  for (let i = 0; i < 3; i++) p.onBox(room, ++passes, false);
+  assert.equal(p.stats.total.boxCloses, 1);
+  for (let i = 0; i < 40; i++) assert.equal(walk()[0], false, 'hidden: left out for as long as it is');
+  assert.equal(root.traversal.inFrustum, true);
+  // one answer that shows: open on the next traversal; then its own child is asked about
+  p.onBox(room, ++passes, true);
+  assert.deepEqual(walk(), [true, false]);
+  assert.equal(p.stats.total.boxReopens, 1);
+  assert.deepEqual(asked(p), [room, leaf]);
+  p.onBox(leaf, ++passes, true);
+  assert.deepEqual(walk(), [true, true], 'a leaf is held back too: most files are leaves');
+  // two hidden answers do not close a box that showed; the third does
+  p.onBox(room, ++passes, false); p.onBox(room, ++passes, false);
+  assert.equal(walk()[0], true);
+  pass.dirty = false;
+  walk();
+  assert.equal(pass.dirty, true, 'a verdict half made keeps the pass going');
+  p.onBox(room, ++passes, false);
+  assert.equal(walk()[0], false);
+  // an answer older than the last one is dropped
+  p.onBox(room, passes - 1, true);
+  assert.equal(walk()[0], false);
+  // its pixels have the last word: read visible (its points show through a gap), it is open whatever its box
+  read(p, [root, room], [9, 1]);
+  assert.equal(walk()[0], true);
+  assert.deepEqual(asked(p), [leaf].filter((t) => p.judge.stateOf(t) === UNKNOWN));
+  p.dispose();
+});
+
+test('boxes, cap: a tile that is not loaded waits a few frames for the first answer, a loaded one does not; what was known lapses when it is not asked for', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', boxes: true, occludedAfter: 1, pass: stubPass() });
+  p.init(tiles);
+  const root = loaded(tile(null, { refine: 'ADD' })), slow = tile(root, { refine: 'ADD' }), here = loaded(tile(root, { refine: 'ADD' }));
+  read(p, [root], [9]);
+  const walk = (list = [root, slow, here]) => tiles.frame((e) => { for (const t of list) e(t); });
+  walk();
+  assert.deepEqual([slow.traversal.inFrustum, here.traversal.inFrustum], [false, true]);
+  let frames = 1;
+  for (; frames < 100 && !slow.traversal.inFrustum; frames++) walk();
+  assert.ok(frames > 10 && frames < 40, `no answer ever came: it loads anyway, after ${frames} frames`);
+  // hidden, then out of the traversal for a while (its parent closed, or it left the view): asked again, it starts afresh
+  p.onBox(here, ++passes, false);
+  walk();
+  assert.equal(here.traversal.inFrustum, false);
+  for (let i = 0; i < 10; i++) walk([root]);
+  walk();
+  assert.equal(here.traversal.inFrustum, true, 'the old answer was for another view');
+  // a tile whose file is on its way is not held back (the download would be dropped, and started again later)
+  slow.internal.loadingState = 2;
+  p.onBox(slow, ++passes, false);
+  walk();
+  assert.equal(slow.traversal.inFrustum, true);
+  slow.internal.loadingState = 0;
+  walk();
+  assert.equal(slow.traversal.inFrustum, false);
+  // the box of a tile of points is tested larger, by twice the spacing of the level above; a mesh's as it is
+  const cloud = tile(null, { geometricError: 0.5 }), fine = tile(cloud, { geometricError: 0 }), solid = tile(null, { geometricError: 0.5 });
+  tiles.dispatchEvent({ type: 'load-model', tile: cloud, scene: pointsScene });
+  tiles.dispatchEvent({ type: 'load-model', tile: solid, scene: meshScene });
+  assert.deepEqual([p.boxMargin(cloud), p.boxMargin(fine), p.boxMargin(solid), p.boxMargin(tile(solid))], [1, 1, 0, 0]);
+  // a tile of points the pass draws, still without a pixel: its pixels and its own box test judge it, not this verdict
+  const drawnCloud = loaded(tile(root, { refine: 'ADD' }));
+  tile(drawnCloud, { refine: 'ADD' });
+  tiles.dispatchEvent({ type: 'load-model', tile: drawnCloud, scene: pointsScene });
+  read(p, [root, drawnCloud], [9, 0]);
+  walk([root, drawnCloud]);
+  assert.equal(asked(p).filter((t) => t === drawnCloud).length, 1, 'asked about once, for its pixels');
+  assert.equal(drawnCloud.traversal.inFrustum, true);
+  // without a pass there is nothing to ask: nothing is held
+  const q = plugin({ mode: 'cap', boxes: true }), other = new FakeTiles(), lone = tile(null, { refine: 'ADD' });
+  q.init(other);
+  other.frame((e) => e(lone));
+  assert.equal(lone.traversal.inFrustum, true);
+  p.dispose(); q.dispose();
+});
+
+test('boxes, cap, REPLACE: a hidden child stays at its own level; a tile whose children are all hidden does not refine; boxMask leaves out', () => {
+  for (const boxMask of [false, true]) {
+    const tiles = new FakeTiles(), p = plugin({ mode: 'cap', boxes: true, boxMask, occludedAfter: 1, pass: stubPass() });
+    p.init(tiles);
+    const top = loaded(tile()), a = tile(top), b = tile(top), group = tile(top, { renderable: false });
+    for (const t of [a, b, group]) tile(t);
+    read(p, [top], [9]);
+    const walk = () => { const out = {}; tiles.frame((e) => { out.top = e(top); if (out.top > 16) for (const [k, t] of [['a', a], ['b', b], ['group', group]]) { out[k] = e(t); if (!t.traversal.inFrustum) out[k] = 'out'; } }); return out; };
+    // no answer about any child yet: it waits (and asks about them itself: they are not visited while it does)
+    assert.deepEqual(walk(), { top: 16 });
+    assert.equal(p.stats.frame.waiting, 1);
+    assert.deepEqual(asked(p), [a, b, group]);
+    // all hidden: it does not refine, and none of them is asked for
+    for (const t of [a, b, group]) p.onBox(t, ++passes, false);
+    assert.deepEqual(walk(), { top: 16 });
+    assert.deepEqual([p.stats.frame.hidden, p.stats.frame.capped, p.stats.frame.waiting], [1, 1, 0]);
+    assert.deepEqual(asked(p), [a, b, group], 'still asked about: one that shows opens it');
+    // one shows: it refines. The hidden child fills its place at its own level; a child with nothing to draw is not capped
+    p.onBox(b, ++passes, true);
+    assert.deepEqual(walk(), boxMask ? { top: 100, a: 'out', b: 16, group: 'out' } : { top: 100, a: 16, b: 16, group: 100 }, 'the one that shows waits for its own children in turn');
+    assert.equal(p.stats.frame.waiting, 1);
+    p.onBox(b.children[0], ++passes, true);
+    assert.deepEqual(walk(), boxMask ? { top: 100, a: 'out', b: 100, group: 'out' } : { top: 100, a: 16, b: 100, group: 100 });
+    // the child is loaded and read: its pixels judge it from here on
+    read(p, [loaded(a), b], [4, 4]);
+    p.onBox(a.children[0], ++passes, true);
+    assert.equal(walk().a, 100);
+    p.dispose();
+  }
 });
 
 test('delay: a tile read visible, then left with nothing drawn (its children are out of the view), does not wait again from the same view', () => {

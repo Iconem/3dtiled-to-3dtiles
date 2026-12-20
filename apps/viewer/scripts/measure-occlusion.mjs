@@ -3,7 +3,7 @@
 //
 //   node apps/viewer/scripts/measure-occlusion.mjs --viewer http://localhost:5199 [--kind mesh|points] [--plan rooms|closed]
 //        [--tileset <url>] [--type mesh|pointcloud|splat] [--path path.json]
-//        [--modes off,measure,cap,cap-delay,fly-off,fly-cap,…] [--fly 150] [--sse 8] [--sub 2] [--shots <dir>] [--out result.json]
+//        [--modes off,measure,cap,cap-delay,cap-boxes,cap-boxes-delay,cap-mask,measure-boxes,fly-off,fly-cap,…] [--fly 150] [--sse 8] [--sub 2] [--shots <dir>] [--out result.json]
 //        [--width 1280] [--height 720] [--occ scale=0.25,k=3] [--level 0.5] [--gpu] [--trace 20] [--levels]
 //        [--query projection=3857] [--clip nx,ny,nz,d] [--fixture <dir>] [--reuse] [--route /world]
 //
@@ -23,7 +23,8 @@
 //   --gpu          let Chrome use the machine's GPU (default: software rendering, the same everywhere); the report
 //                  names the renderer it got
 //   --trace n      the first n reads of the plugin, one line each: frame, pass, each drawn tile as depth:pixels
-//   --levels       a table by depth in the tree: tiles drawn, without a pixel, hidden, capped, and how large they are
+//   --levels       a table by depth in the tree: tiles drawn, without a pixel, seen by a few pixels only, hidden, capped,
+//                  and how large they are
 //   --query a=b&c  more parameters for the viewer's address (the flat map: projection=3857&globe=1)
 //   --clip n,d     a clipping plane on the renderer, in the tileset's frame: nx,ny,nz,d keeps n·x + d > 0 (what a crop
 //                  box that cuts the picture would do); the pass has to cut the same way, or a wall cut away still hides.
@@ -115,7 +116,7 @@ const PAGE = String.raw`(() => {
   // the 3D view: the largest canvas that is shown (the other renderer's canvas, of the same size, stays in the page, hidden)
   let view = null;
   const canvasOf = () => view ??= [...document.querySelectorAll('canvas')].filter((c) => c.clientWidth && getComputedStyle(c).visibility !== 'hidden').sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
-  const TRACE = __TRACE__, CLIP = __CLIP__, CLIP_MAIN = __CLIP_MAIN__, RESHOW = 60, trace = [];
+  const FEW = 8, TRACE = __TRACE__, CLIP = __CLIP__, CLIP_MAIN = __CLIP_MAIN__, RESHOW = 60, trace = [];
   // the renderer of the tileset, and those nested in its tiles (native Potree and COPC leaves)
   function renderers() {
     const t = tiles(), out = [t], n = t.getPluginByName('NATIVE_LEAVES_PLUGIN');
@@ -353,11 +354,12 @@ const PAGE = String.raw`(() => {
           if (s.pass !== m.judge.pass) return;
           let d = 0;
           for (let x = tile.parent; x; x = x.parent) d++;
-          const o = out[(child ? 'c' : '') + d] ??= { judged: 0, drawn: 0, noOwn: 0, noneBelow: 0, occluded: 0, want: 0, hidden: 0, capped: 0, radius: [], px: [], own: [], kb: [] };
+          const o = out[(child ? 'c' : '') + d] ??= { judged: 0, drawn: 0, noOwn: 0, noneBelow: 0, few: 0, occluded: 0, want: 0, hidden: 0, capped: 0, radius: [], px: [], own: [], kb: [] };
           const capped = s.cappedFrame >= t.frameCount - 1, want = !!tile.children?.length && (capped || tile.traversal?.error > t.errorTarget), drawn = s.ownPass === m.judge.pass;
           o.judged++;
           if (drawn) { o.drawn++; if (!s.own) o.noOwn++; }
           if (s.pixels < m.judge.minPixels) o.noneBelow++;
+          else if (s.pixels <= FEW) o.few++;
           if (s.state === 2) o.occluded++;
           if (want) o.want++;
           if (want && s.state === 2) o.hidden++;
@@ -375,7 +377,7 @@ const PAGE = String.raw`(() => {
     totals() {
       const t = tiles(), st = stats(), pl = plugin();
       return { ...counts, trace, gl: (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch { return 'unknown'; } })(), inCache: t.stats.inCache, cachedBytes: t.lruCache.cachedBytes, errorTarget: t.errorTarget, renderers: renderers().length,
-        plugin: pl ? { ...st.total, mode: pl.mode, delay: pl.delayRefinement, scale: pl.scale, pointsScale: pl.pointsScale, members: pl.pass ? pl.pass.members.length : 1 } : null };
+        plugin: pl ? { ...st.total, mode: pl.mode, delay: pl.delayRefinement, boxes: pl.boxes, scale: pl.scale, pointsScale: pl.pointsScale, members: pl.pass ? pl.pass.members.length : 1 } : null };
     },
   };
 })()`;
@@ -424,10 +426,11 @@ async function open(url) {
 function modeQuery(mode) {
   const occ = ['quiet', ...(opt('occ', '') ? opt('occ', '').split(',') : [])];
   if (mode === 'off') return '';
-  if (mode === 'measure') return `&occlusion=measure&occ=${occ.join(',')}`;
-  if (mode === 'cap') return `&occlusion=cap&occ=${occ.join(',')}`;
-  if (mode === 'cap-delay') return `&occlusion=cap&occ=${[...occ, 'delay'].join(',')}`;
-  throw new Error(`unknown mode ${mode}`);
+  // measure or cap, then options: cap-delay, cap-boxes (the box verdict), cap-boxes-delay, cap-mask (boxes=mask),
+  // cap-points (boxes=points), measure-boxes
+  const [base, ...more] = mode.split('-'), known = { delay: 'delay', boxes: 'boxes', mask: 'boxes=mask', points: 'boxes=points' };
+  if ((base !== 'measure' && base !== 'cap') || more.some((m) => !known[m])) throw new Error(`unknown mode ${mode}`);
+  return `&occlusion=${base}&occ=${[...occ, ...more.map((m) => known[m])].join(',')}`;
 }
 
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -593,23 +596,24 @@ for (const r of results) {
   console.log(`  tiles that want to refine: ${favg((s) => s.wantRefine).toFixed(0)}, hidden ${favg((s) => s.hidden).toFixed(0)} in ${favg((s) => s.hiddenTops).toFixed(0)} subtrees${p.mode === 'cap' ? `, capped ${favg((s) => s.capped).toFixed(0)}, waiting ${favg((s) => s.waiting).toFixed(0)}, locked ${favg((s) => s.locked).toFixed(0)}` : ''}`);
   console.log(`  loaded below hidden tiles: ${avg((s) => s.hiddenLoaded).toFixed(0)} tiles, ${mb(avg((s) => s.hiddenLoadedBytes))} MB`);
   console.log(`  over the walk: ${p.loads} models (${mb(p.loadBytes)} MB in memory), avoidable ${p.avoidableLoads} (${mb(p.avoidableBytes)} MB), ${p.avoidableDownloads} of ${p.downloads} downloads`);
+  if (p.boxes) console.log(`  box verdict: ${(p.boxHeldFrames / Math.max(1, p.frames)).toFixed(1)} tiles held back a frame on average${p.mode === 'cap' ? '' : ' (if capped)'}, at a settled step ${favg((s) => s.boxHeld).toFixed(0)}${p.mode === 'cap' ? ` (${favg((s) => s.boxLeftOut).toFixed(0)} left out)` : ''}; boxes closed ${p.boxCloses}, opened again ${p.boxReopens}`);
   if (p.boxQueries) console.log(`  boxes: ${p.boxQueries} tested, ${p.boxHidden} hidden; tiles of points kept visible by their box ${p.boxKept}` + (p.boxHiddenLoads + p.boxUnreadLoads ? `; of ${p.loads} models, ${p.boxHiddenLoads} arrived with their box hidden (${mb(p.boxHiddenBytes)} MB), ${p.boxOnlyLoads} of them not below a hidden tile, and ${p.boxUnreadLoads} before their box was tested` : ''));
   console.log(`  flips ${p.flips}, closed ${p.collapses}, reopened ${p.reopens}`);
   if (r.levels.length) {
     // --levels: the drawn tiles of every settled step, by depth
     const all = {};
     for (const step of r.levels) for (const [k, o] of Object.entries(step)) {
-      const a = all[k] ??= { judged: 0, drawn: 0, noOwn: 0, noneBelow: 0, occluded: 0, want: 0, hidden: 0, capped: 0, radius: [], px: [], own: [], kb: [] };
-      for (const key of ['judged', 'drawn', 'noOwn', 'noneBelow', 'occluded', 'want', 'hidden', 'capped']) a[key] += o[key];
+      const a = all[k] ??= { judged: 0, drawn: 0, noOwn: 0, noneBelow: 0, few: 0, occluded: 0, want: 0, hidden: 0, capped: 0, radius: [], px: [], own: [], kb: [] };
+      for (const key of ['judged', 'drawn', 'noOwn', 'noneBelow', 'few', 'occluded', 'want', 'hidden', 'capped']) a[key] += o[key];
       for (const key of ['radius', 'px', 'own', 'kb']) a[key].push(...o[key]);
     }
     const n = r.levels.length, per = (v) => (v / n).toFixed(1);
-    console.log(`  by depth (c: a nested renderer's own depth), per settled step: judged (drawn, or with tiles drawn below) | drawn | drawn with no pixel of its own | nothing shows of it or below | occluded | want to refine | of these hidden | capped | median radius m | median size on screen px | drawn: median own pixels | median KB`);
+    console.log(`  by depth (c: a nested renderer's own depth), per settled step: judged (drawn, or with tiles drawn below) | drawn | drawn with no pixel of its own | nothing shows of it or below | 1 to 8 pixels show of it and below | occluded | want to refine | of these hidden | capped | median radius m | median size on screen px | drawn: median own pixels | median KB`);
     for (const k of Object.keys(all).sort((a, b) => (a[0] === 'c') - (b[0] === 'c') || parseInt(a.replace('c', ''), 10) - parseInt(b.replace('c', ''), 10))) {
       const a = all[k];
-      console.log(`    ${k.padStart(3)}: ${[per(a.judged), per(a.drawn), per(a.noOwn), per(a.noneBelow), per(a.occluded), per(a.want), per(a.hidden), per(a.capped), median(a.radius).toPrecision(3), median(a.px).toFixed(0), median(a.own).toFixed(0), median(a.kb).toFixed(0)].join(' | ')}`);
+      console.log(`    ${k.padStart(3)}: ${[per(a.judged), per(a.drawn), per(a.noOwn), per(a.noneBelow), per(a.few), per(a.occluded), per(a.want), per(a.hidden), per(a.capped), median(a.radius).toPrecision(3), median(a.px).toFixed(0), median(a.own).toFixed(0), median(a.kb).toFixed(0)].join(' | ')}`);
     }
-    r.levelTable = Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { steps: n, judged: a.judged, drawn: a.drawn, noOwn: a.noOwn, noneBelow: a.noneBelow, occluded: a.occluded, want: a.want, hidden: a.hidden, capped: a.capped, radius: median(a.radius), px: median(a.px), own: median(a.own), kb: median(a.kb) }]));
+    r.levelTable = Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { steps: n, judged: a.judged, drawn: a.drawn, noOwn: a.noOwn, noneBelow: a.noneBelow, few: a.few, occluded: a.occluded, want: a.want, hidden: a.hidden, capped: a.capped, radius: median(a.radius), px: median(a.px), own: median(a.own), kb: median(a.kb) }]));
     delete r.levels;
   }
 }
