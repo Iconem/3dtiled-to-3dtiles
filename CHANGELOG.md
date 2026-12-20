@@ -5,6 +5,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-21 (occlusion on San Pietro's 12 Potree clouds)
+- viewer: occlusion trial `&occ=realsize`: the ID pass draws points sized from the octree (native Potree leaves,
+  adaptive mode) at the viewer's size, not one pixel wide. Off by default.
+- scripts: `measure-occlusion.mjs` gains the modes `cap-real` and `cap-noshrink`, prints flicker for walks, and no
+  longer counts a step as settled while a nested renderer has no root.
+- docs: occlusion design 0.10: San Pietro's 12 Potree clouds as one scene at adaptive point size 1× and 3×. Capping
+  and boxes save 0 to 0.4 % as built, 1 to 2 % with a pass that follows the adaptive size. The summary now says
+  plainly that they are of little use on point clouds, and why.
+- docs: future work: gap filling or a surface depth for points in the occlusion pass (long term, experimental).
+
 ### Added — 2026-12-20 (aggregate sets: US lidar, open buildings)
 - **Aggregate sets: `lidar-usa`** (841 US lidar surveys under 50 km: 552 USGS 3DEP projects, public domain, and 289
   NOAA Digital Coast data sets, as EPT) joins `open`; **`lidar-usa-regional`** (2,236 surveys of 50 km and more) is in

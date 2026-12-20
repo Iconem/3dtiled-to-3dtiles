@@ -78,6 +78,13 @@ export interface OcclusionOptions {
   pointBox?: boolean;
   /** For trials. False: the pass draws the points of a tile that still refines at their full size. */
   shrinkPoints?: boolean;
+  /**
+   * For trials. Points sized per point from the octree (Potree's adaptive size: a native Potree leaf, or the viewer's
+   * 'Adaptive (Potree)' mode) are drawn in the pass at their least size by default, one pixel of the target. True: at
+   * the size the viewer gives each of them, found by the same walk of the active-nodes texture, and never larger than
+   * the size their own tile ends at once it has refined (see `pointShrink`).
+   */
+  realPointSize?: boolean;
   /** After every read. */
   onStats?: (stats: OcclusionStats) => void;
   /** Left out, the plugins of one WebGLRenderer share one pass (a renderer nested in another's tile). */
@@ -283,6 +290,33 @@ const ID_VERTEX = /* glsl */`
   // x: how far back a point stands in the depth pre-pass, in its own sizes (0: where it is); y: the world size of one
   // target pixel at distance 1
   uniform vec2 uBack;
+  #ifdef LOD_SIZING
+    // 3d-tiles-renderer's PointCloudMaterial sizes a point by the deepest active node of the octree around it: the
+    // same walk of its hierarchy texture (adapted there from "getLOD" in potree's pointcloud.vs)
+    uniform highp usampler2D uActiveNodes;
+    uniform mat4 uNodeTransform;
+    // x: the depth of this tile in the octree; y: how much smaller its points are once it has refined
+    uniform vec2 uLevel;
+    uint onesBelow( uint mask, int index ) {
+      uint below = mask & ( ( 1u << uint( index ) ) - 1u ), count = 0u;
+      for ( int i = 0; i < 8; i ++ ) count += ( below >> uint( i ) ) & 1u;
+      return count;
+    }
+    float activeDepth( vec3 p ) {
+      int width = textureSize( uActiveNodes, 0 ).x, node = 0, depth = 0;
+      vec3 offset = vec3( 0.0 );
+      for ( ; depth < 20; depth ++ ) {
+        uvec4 value = texelFetch( uActiveNodes, ivec2( node % width, node / width ), 0 );
+        float size = 1.0 / pow( 2.0, float( depth ) );
+        vec3 index = floor( ( p - offset ) / size + 0.5 );
+        int octant = int( 4.0 * index.x + 2.0 * index.y + index.z );
+        if ( ( value.r & ( 1u << uint( octant ) ) ) == 0u ) break;
+        node += int( value.g * 256u + value.b + onesBelow( value.r, octant ) );
+        offset += size * 0.5 * index;
+      }
+      return float( depth );
+    }
+  #endif
   void main() {
     #include <batching_vertex>
     #include <skinbase_vertex>
@@ -290,6 +324,9 @@ const ID_VERTEX = /* glsl */`
     #include <skinning_vertex>
     #include <project_vertex>
     float s = uPoint.x;
+    #ifdef LOD_SIZING
+      s = min( s / pow( 2.0, activeDepth( ( uNodeTransform * vec4( position, 1.0 ) ).xyz ) ), s / pow( 2.0, uLevel.x ) * uLevel.y );
+    #endif
     if ( uPoint.y > 0.5 ) s /= max( - mvPosition.z, 1e-6 );
     s = max( s, uPoint.z );
     if ( uPoint.w > 0.0 ) s = min( s, uPoint.w );
@@ -333,6 +370,8 @@ export class OcclusionIdPass {
   members: OcclusionRefinePlugin[] = [];
   target: THREE.WebGLRenderTarget;
   material: THREE.ShaderMaterial;
+  /** The same with the octree walk, for points sized per point (`realPointSize`). It shares the uniforms of `material`. */
+  lod: THREE.ShaderMaterial;
   /** Passes drawn, reads still on their way. */
   index = 0;
   reading = false;
@@ -380,6 +419,11 @@ export class OcclusionIdPass {
       uniforms: { uId: { value: new THREE.Vector3() }, uPoint: { value: new THREE.Vector4(1, 0, 1, 0) }, uBack: { value: new THREE.Vector2() }, uRound: { value: 0 } },
       blending: THREE.NoBlending, toneMapped: false, fog: false, lights: false, clipping: true,
     });
+    this.lod = new THREE.ShaderMaterial({
+      name: 'OcclusionIdLod', vertexShader: ID_VERTEX, fragmentShader: ID_FRAGMENT, defines: { LOD_SIZING: '' },
+      uniforms: { ...this.material.uniforms, uActiveNodes: { value: null }, uNodeTransform: { value: new THREE.Matrix4() }, uLevel: { value: new THREE.Vector2(0, 1) } },
+      blending: THREE.NoBlending, toneMapped: false, fog: false, lights: false, clipping: true,
+    });
     this.box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.material);
     this.box.matrixAutoUpdate = false;
     // Drawn inside a render() of our own scene, so that three's state is the one it expects, and from one object's
@@ -406,6 +450,7 @@ export class OcclusionIdPass {
     this.disposed = true;
     this.target.dispose();
     this.material.dispose();
+    this.lod.dispose();
     this.driver.geometry.dispose();
     this.box.geometry.dispose();
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -635,6 +680,9 @@ export class OcclusionIdPass {
     this.boxes.length = 0;
     material.depthWrite = true;
     material.clippingPlanes = null;
+    this.lod.depthWrite = true;
+    this.lod.clippingPlanes = null;
+    this.lod.uniforms.uActiveNodes.value = null;
   }
 
   /**
@@ -720,8 +768,9 @@ export class OcclusionIdPass {
     asked.length = kept;
   }
 
-  private draw(renderer: any, scene: any, camera: any, { object, id, shrink }: { object: any; id: number; shrink: number }, depthWrite: boolean) {
-    const material = this.material, uId = material.uniforms.uId.value, uPoint = material.uniforms.uPoint.value;
+  private draw(renderer: any, scene: any, camera: any, { object, id, level, shrink }: { object: any; id: number; level: number; shrink: number }, depthWrite: boolean) {
+    let material = this.material;
+    const uId = material.uniforms.uId.value, uPoint = material.uniforms.uPoint.value;
     const { height, scale, ratio } = this.pointUnits;
     const own = Array.isArray(object.material) ? object.material[0] : object.material;
     uId.set((id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255);
@@ -734,8 +783,17 @@ export class OcclusionIdPass {
       const sized = u?.uChildCount?.value | 0;
       for (let i = 0; i < sized; i++) size = Math.min(size, u.uChildSize.value[i]);
       // and a tile that still wants to refine draws them at the size they will have once it has (see `pointShrink`)
-      size *= shrink;
-      if (u?.uActiveNodes?.value) uPoint.set(0, 0, Math.max(least, scale), most);          // sized per point from the octree: its least
+      if (!u?.uActiveNodes?.value) size *= shrink;
+      // sized per point from the octree: at that size (`realPointSize`, the walk is in the shader), or at its least
+      const octree = !!u?.uActiveNodes?.value;
+      if (octree && this.members[0]?.realPointSize && own.sizeAttenuation) {
+        material = this.lod;
+        material.colorWrite = this.material.colorWrite;
+        material.uniforms.uActiveNodes.value = u.uActiveNodes.value;
+        material.uniforms.uNodeTransform.value.copy(u.uNodeTransform.value);
+        material.uniforms.uLevel.value.set(level, shrink);
+        uPoint.set(size * height * 0.5 * camera.projectionMatrix.elements[5] * scale, camera.isPerspectiveCamera ? 1 : 0, least, most);
+      } else if (octree) uPoint.set(0, 0, Math.max(least, scale), most);
       else if (own?.sizeAttenuation && camera.isPerspectiveCamera) uPoint.set(size * height * 0.5 * (own.isPointCloudMaterial ? camera.projectionMatrix.elements[5] : 1) * scale, 1, least, most);
       else if (own?.sizeAttenuation && own.isPointCloudMaterial) uPoint.set(size * height * 0.5 * camera.projectionMatrix.elements[5] * scale, 0, least, most);
       else uPoint.set(size * ratio * scale, 0, least, 0);
@@ -798,6 +856,7 @@ export class OcclusionRefinePlugin {
   boxPoints: boolean;
   pointBox: boolean;
   shrinkPoints: boolean;
+  realPointSize: boolean;
   onStats?: (stats: OcclusionStats) => void;
   judge: OcclusionJudge;
   pass: OcclusionIdPass | null;
@@ -826,7 +885,7 @@ export class OcclusionRefinePlugin {
   private links: Link[] = [];
 
   constructor({ renderer, mode = 'measure', scale = 1 / 8, pointsScale = 1 / 2, stride = 2, occludedAfter = 3, minPixels = 1, delayRefinement = false,
-    reopenMove = 0.1, reopenTurnDeg = 5, occluders = DEFAULT_OCCLUDER, boxes = false, boxMask = false, boxPoints = false, pointBox = true, shrinkPoints = true, onStats, pass }: OcclusionOptions) {
+    reopenMove = 0.1, reopenTurnDeg = 5, occluders = DEFAULT_OCCLUDER, boxes = false, boxMask = false, boxPoints = false, pointBox = true, shrinkPoints = true, realPointSize = false, onStats, pass }: OcclusionOptions) {
     this.renderer = renderer ?? null;
     this.mode = mode;
     this.scale = scale;
@@ -841,6 +900,7 @@ export class OcclusionRefinePlugin {
     this.boxPoints = boxPoints;
     this.pointBox = pointBox;
     this.shrinkPoints = shrinkPoints;
+    this.realPointSize = realPointSize;
     this.onStats = onStats;
     this.judge = new OcclusionJudge(occludedAfter, minPixels);
     this.pass = pass ?? null;

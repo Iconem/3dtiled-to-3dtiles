@@ -1,6 +1,6 @@
 ---
 title: Occlusion culling, a design
-description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18; a first version is built behind a URL flag and measured.
+description: How Cesium for Unreal and threedtiles skip what walls hide, and an OcclusionRefinePlugin for our viewer. Design from 2026-12-18; a first version is built behind a URL flag and measured. It pays on meshes; on point clouds it is of little use today.
 ---
 
 <Callout type="info">
@@ -12,16 +12,26 @@ detail behind walls. Options for trials: `&occ=delay,boxes,scale=0.25,k=3`.
   refinement delay, and 0.004 % of pixels changed at worst; the same when flown through without stopping (41 %). San Pietro's
   six meshes loaded as one set: 16 to 22 % fewer, 31 to 37 % with the delay, 0.7 % of pixels at worst (a strip a few pixels
   high). One open hall alone: 0 to 4 %.
-- **Point clouds: safe to cap since 2026-12-19, and it saves nothing.** Two faults fixed (5 % of pixels changed at worst, now
-  0.3 to 0.5 %); the saving falls from 37 % to 0 to 2.5 %, because most of it was wrong. San Pietro's nine clouds and an
-  aerial cloud load the same files with and without the cap.
-- **Why points save nothing (0.9):** a wall of points is not a wall. While it loads it is thin dots, so the rooms behind load
-  first and are hidden too late. Near the camera it stays see-through in the real picture: the viewer draws a point 12 px
-  wide at most. The cap does reach Potree nodes; nothing is hidden there. No looser rule was found that keeps the picture.
+- **Point clouds: capping and boxes are of little use today.** They are safe, and they save 0 to 3 % of the files.
+  San Pietro, all 12 Potree clouds as one scene, 14 stops (0.10): every mode loads the same 712 files to within 0.4 %,
+  at adaptive point size 1× and 3×, and at a fixed size. The closed building as points: 0 to 3 % (0.9).
+- **Why, as measured:**
+  1. The pass does not see the viewer's adaptive point size. It draws such points one pixel wide. San Pietro's walls
+     cover 71 % of the pass, at 1× and at 3× alike. A wall with holes hides nothing.
+  2. A wall of points is closed only once its last level has loaded. What is behind it has loaded by then.
+  3. An octree tile is large. It is hidden only if its whole box is, and a parent that shows anywhere loads all its
+     children.
+  4. With a fixed point size, walls are see-through in the real picture too: what is behind them is really on screen.
+- **Under which sizing they start to help:** adaptive size at 3×, with a pass that draws the points at that size (trial
+  `&occ=realsize`, built 2026-12-20). The pass then sees closed walls: four times more tiles are capped, and 26 a stop
+  are left out by their box. The loads still fall by 0.4 % only at error target 16, and by 1 to 2 % at error target 8.
+  The loosest trial (`realsize,noshrink,boxes=points,delay`) saves 2 % and 8 %. The picture stays close to the noise
+  of two equal runs. At 1×, and at a fixed size, nothing is gained. Next step, long term: fill the gaps, or give points a surface depth, in the pass
+  ([future work](/docs/guide/todo-future-work)).
 - **Box verdict before load, built 2026-12-20 (`&occ=boxes`, with `cap`, off by default):** a tile whose bounding box is
   hidden behind a mesh is held back before its file is asked for, and opens as soon as its box shows. On the 80-room mesh:
   41 % fewer files without any refinement delay, 49 % with `delay`, same picture (0.004 % at worst). Points never hide a
-  box: tried, and finer points of a wall in plain sight went missing (1.1 % of pixels at worst, for 5 % fewer files).
+  box by default, so on clouds alone it does nothing.
 - **Cost:** 0.4 to 1.3 ms of CPU per pass for meshes, 2 to 8 ms with hundreds of point tiles; the read comes back 16 to 62 ms
   later on a laptop GPU. In flight the frame costs no more: fewer tiles are drawn.
 - **Box test or tile ID:** a box test (Cesium) runs without the content, so it can judge a child before loading it, for one
@@ -33,11 +43,14 @@ detail behind walls. Options for trials: `&occ=delay,boxes,scale=0.25,k=3`.
   (nearest), never by filtering, so ids are not mixed.
 - **Two versions:** v1, a separate small pass, works now in WebGL. v2 puts the id in the main pass with MRT, through three's
   TSL `mrt()`, and can wait for Garrett's WebGPU work. Then both are compared on the same camera path.
+- **Tested on 2026-12-20 (0.10):** San Pietro's 12 clouds as one scene, adaptive point size at 1× and 3×, the trial
+  `realsize`, a flight.
 - **Tested on 2026-12-19 (0.8):** closed rooms, a moving camera, a real GPU, real point clouds, Potree leaves, clipping
   planes, the flat map, a splat set, the /world page.
 - **Not tested yet:** a slow network, COPC leaves, a flight through a point cloud, the flat map on a scene that caps,
-  per-material clipping planes, a street-level city photomesh, a person's own browser (0.7). The box verdict ran on the
-  synthetic building only: not on San Pietro, not on Potree leaves, not on a set that mixes meshes and clouds (0.9).
+  per-material clipping planes, a street-level city photomesh, a person's own browser (0.7). The box verdict has run
+  on the synthetic building and on San Pietro's clouds (Potree leaves, 0.10), not on a set that mixes meshes and clouds,
+  which is where it should pay. A slow walk through clouds, where walls stay loaded, was not run either.
 </Callout>
 
 
@@ -91,7 +104,7 @@ Sources were read at these commits:
    - **San Pietro, six meshes as one set (the interior, four rooms in the dome's piers, the piazza):** 16 to 22 % fewer files, 31 to 37 % with `delay`; 0.7 % of the pixels at worst.
    - **San Pietro's interior alone, one open hall:** 0 to 4 % fewer files. The first building of 36 rooms with open doors: 6 %, 14 % with `delay`.
    - **Point clouds (ADD):** the same closed building as points, 0 % and 2.5 %; San Pietro's nine Potree clouds and an aerial cloud, 0 %. The image holds (0.3 to 0.5 % at worst on the building).
-   - **So the cap is safe on meshes and pays where walls hide whole tiles. On point clouds it is now safe and saves nothing.** It stays behind the flag.
+   - **So the cap is safe on meshes and pays where walls hide whole tiles. On point clouds it is safe and of little use: 0 to 3 %.** San Pietro's 12 clouds at adaptive point size 1× and 3× load the same files with and without it (0.10). It stays behind the flag.
 8. **Traps found by measuring, all fixed:**
    - `renderBufferDirect` does not create a geometry's buffers. A pass that runs before the main render must have three list each geometry first, or new tiles read as hidden for ever.
    - Points must be drawn in the pass exactly as small as in the real picture: discs as discs, and a parent's points at the smaller size the viewer gives them where children show. And with ADD a tile's points lie on its parents' surface, so points need a depth step first, then the ids.
@@ -127,6 +140,7 @@ The sections after this one are the design as first written. Where the code diff
 | `&occ=boxes=points` | Trial: points hide boxes too, not only meshes. Not safe (0.9). |
 | `&occ=boxes=mask` | Trial: under a REPLACE parent a hidden tile is left out, and nothing is drawn in its place. Saves less than `boxes` (0.9). |
 | `&occ=nobox`, `&occ=noshrink` | Trials on points: undo one of the two fixes of 0.8, to see what each costs (0.9). |
+| `&occ=realsize` | Trial on points sized from the octree (native Potree leaves, the viewer's adaptive mode): the pass draws them at the viewer's size, not one pixel wide (0.10). |
 
 **To measure:**
 
@@ -145,7 +159,7 @@ OCCLUSION_TILESET=<url> node apps/viewer/scripts/measure-occlusion.mjs --viewer 
 - `--occ scale=0.25,k=3` passes plugin options. `--trace 20` prints the first reads, tile by tile.
 - `--plan closed` picks the 80-room building. `--fixture <dir> --reuse` keeps the written fixture between runs.
 - `--modes fly-off,fly-cap,fly-cap-delay` fly the path without stopping (`--fly 150`: milliseconds a step), and count frames, flicker and the work of a frame.
-- Modes are `measure` or `cap` plus options: `cap-delay`, `cap-boxes`, `cap-boxes-delay`, `measure-boxes`, and the trials `cap-points` and `cap-mask`. Each also flies: `fly-cap-boxes`.
+- Modes are `measure` or `cap` plus options: `cap-delay`, `cap-boxes`, `cap-boxes-delay`, `measure-boxes`, and the trials `cap-points`, `cap-mask`, `cap-real` (`realsize`) and `cap-noshrink`; they combine (`cap-real-points-delay`). Each also flies: `fly-cap-boxes`.
 - `--levels` adds a table by depth in the tree: tiles judged, drawn, hidden, seen by 8 pixels or fewer, capped, and their sizes.
 - A stop of a `--path` file is `{ "p": […], "look": […] }` in the tileset's frame, or `{ "geo": [lon, lat, height, heading, pitch] }` for a georeferenced set.
 - `--query "projection=3857&globe=1"` adds viewer parameters (here the flat map). `--route /world` opens another page of the viewer.
@@ -719,6 +733,137 @@ Both change how clouds are drawn. That decision comes first. Until then `cap` on
 - **A slow network.** A tile waits up to 20 frames for its box before it loads; with slow files that wait is small against the download, not measured.
 - **More than 1024 boxes in view.** The rest count as showing; not provoked.
 - **The flat map, clipping planes** with `boxes`: the same code as the cap's, not run again.
+
+### 0.10 Fourth round, 2026-12-20: San Pietro, all 12 clouds, adaptive point size at 1× and 3×
+
+**The question.** The viewer's adaptive point size fills the holes between points. Does it make walls of points hide what is behind them, so that the cap and the box verdict start to save loads?
+
+**The answer: not yet.** As built, every mode loads the same files to within 0.4 %, at 1×, at 3× and at a fixed size. With a pass that follows the adaptive size (a trial), 3× saves 0.4 % at error target 16 and 1 to 2 % at error target 8. The loosest trial saves 2 % and 8 %.
+
+**The scene.** San Pietro on the Iconem platform, named only. All 12 Potree clouds of its main scene, as one set on a local tile server, each a native Potree leaf (13 renderers, one pass):
+
+- the interior, twice (with and without the baldacchino and the cathedra);
+- the baldacchino and the cathedra, twice (before and after restoration);
+- the exterior, twice (two surveys);
+- the grottoes, the octagonal rooms, the stairs in the piers, the stairs of the dome, the upper passages, the nave roof.
+
+0.8 had nine of these. The platform has no separate cloud of the tombs. Two more clouds sit in two small test scenes of the same project and were left out. No share link had to be created.
+
+**The walk.** 14 stops: the piazza, the steps, the nave (two stops), under the dome (looking at the baldacchino, up into the dome, at the transept, at a pier), the grottoes (two stops), inside a stair, an octagonal room, on the nave roof, outside the south wall. The camera jumps from stop to stop and waits at each until nothing loads.
+
+**Set-up.** Laptop GPU as in 0.8, window 1280×720, error target 16 (the viewer's default for clouds is 2: a stop then queues hundreds of files from the platform and takes minutes), ID target 496×254. `off` asks for **712 files, 156.8 MB**.
+
+**Point size.** A native Potree leaf always sizes each point from the octree (Potree's adaptive size). The viewer's point size scales it: `psize=2` is 1× (the default, 16 px at most), `psize=6` is 3× (48 px at most).
+
+| Mode | 1×: requests | 1×: image, mean, worst | 3×: requests | 3×: image, mean, worst |
+|---|---|---|---|---|
+| `measure` | 712 (0 %) | 0.32 %, 0.92 % | 712 (0 %) | 0.32 %, 1.13 % |
+| `cap` | 712 (0 %) | 0.43 %, 2.79 % | 712 (0 %) | 0.21 %, 0.93 % |
+| `cap` + `delay` | 710 (−0.3 %) | 0.46 %, 2.84 % | 710 (−0.3 %) | 0.19 %, 0.99 % |
+| `cap` + `boxes` | 712 (0 %) | 0.42 %, 2.39 % | 712 (0 %) | 0.16 %, 0.60 % |
+| `cap` + `boxes` + `delay` | 710 (−0.3 %) | 0.51 %, 2.79 % | 710 (−0.3 %) | 0.21 %, 0.96 % |
+| `cap` + `boxes=points` (trial) | 711 (−0.1 %) | 0.44 %, 2.47 % | 711 (−0.1 %) | 0.32 %, 0.99 % |
+| **Trial `realsize`: the pass draws the points at the viewer's size** | | | | |
+| `cap` | 712 (0 %) | 0.60 %, 2.92 % | 712 (0 %) | 0.29 %, 1.08 % |
+| `cap` + `delay` | 710 (−0.3 %) | 0.72 %, 3.17 % | 710 (−0.3 %) | 0.20 %, 0.95 % |
+| `cap` + `boxes=points` | 711 (−0.1 %) | 0.31 %, 1.41 % | 711 (−0.1 %) | 0.26 %, 0.95 % |
+| `cap` + `boxes=points` + `delay` | 709 (−0.4 %) | 0.48 %, 2.26 % | 709 (−0.4 %) | 0.29 %, 1.24 % |
+| **Trial `realsize` + `noshrink`: also at full size while a tile refines** | | | | |
+| `cap` | 712 (0 %) | 0.50 %, 2.52 % | 711 (−0.1 %) | 0.27 %, 1.09 % |
+| `cap` + `boxes=points` + `delay` | 709 (−0.4 %) | 0.54 %, 2.71 % | **696 (−2.2 %, −3.0 % MB)** | 0.27 %, 0.99 % |
+
+**How to read the image column here.** Two runs that load the same files differ by 0.2 to 0.3 % on average, and by up to 3 % at one stop.
+
+- `measure` loads the same 712 files as `off` and differs by 0.32 %.
+- Six clouds lie on top of six others. Where two discs of the same wall meet, the draw order decides which one shows, and the order follows the order of arrival.
+- The 2.4 to 3.2 % of the 1× column are all the last stop. Every mode draws the same 51 tiles there. A second 1× series gave 0.21 %, 0.65 % for `measure` and 0.33 %, 0.98 % for `cap`.
+- So no mode here changes the picture by more than two equal runs do.
+
+**What the pass sees.** At a settled stop, on average:
+
+| | The pass today, 1× or 3× | `realsize`, 1× | `realsize`, 3× | `realsize` + `noshrink`, 3× |
+|---|---|---|---|---|
+| Pixels of the pass covered, at a stop in the nave | 71 % | 100 % | 100 % | 100 % |
+| Tiles drawn with no pixel showing, of 87 to 89 | 28 | 37 | 48 | 53 |
+| Tiles that want to refine and are capped, of 58 | 0.6 | 0.8 | 2.4 | 2.9 |
+| Tiles left out by their box (`boxes=points`) | 0.4 | 7 | 26 | 32 |
+| Tiles closed over the walk | 3 | 4 | 26 | 37 |
+
+**Why nothing is saved, measured.**
+
+1. **The pass does not see the adaptive size.** It draws a point that is sized from the octree at its least size: one pixel of the ID target. So the point scale changes nothing in the pass: the 1× and 3× rows are equal, tile for tile. San Pietro's walls cover 71 % of the pass and hide almost nothing: 0.6 tiles a stop.
+2. **With the real size the walls close, and too late.** `realsize` covers 100 % of the pass. At 3×, four times more tiles are capped and 26 a stop are left out by their box. The files are the same 712: a wall of points is closed only once it has loaded, and what is behind it loaded at the same time (0.9). At 3× with `realsize`, 26 of 593 files were asked for below a tile that was hidden at the time.
+3. **An octree tile is large.** A tile is occluded only if its box is hidden too, and a parent that shows anywhere loads all its children. Of 58 tiles that want to refine, 2 or 3 are hidden. Most tiles with no pixel are at the walk's finest level: nothing is below them to save.
+4. **This walk is the hard case.** The camera jumps 10 to 150 m between stops, so every stop starts with its walls not loaded. A slow walk keeps its walls. Not measured.
+
+**Under which sizing do they start to help?** Three things together, and then only a little:
+
+- adaptive size at 3×, so that walls are closed in the real picture as well;
+- a pass that draws the points at that size (`realsize`), and at full size while a tile still refines (`noshrink`);
+- points that hide boxes (`boxes=points`), and the refinement delay.
+
+That saves 2.2 % of the requests and 3.0 % of the MB at 3×, and 0.4 % at 1×. At error target 8 it saves 7.6 % (table below). The picture stays inside the noise at error target 16. `noshrink` was not safe on the synthetic building (1.7 % of wrong pixels in 0.9): there the points had a fixed size, and walls seen at a grazing angle stayed coarse. That fault was not seen here, on one walk.
+
+**Should the pass follow the real point size? Not by default.**
+
+- `&occ=realsize` is built. The ID material walks the same active-nodes texture as 3d-tiles-renderer's `PointCloudMaterial` and gives each point the viewer's size. A tile that still refines is held to the size its own level ends at (`pointShrink`).
+- At 3× the picture is as close to `off` as with today's pass (0.20 to 0.29 % against 0.16 to 0.32 %).
+- At 1× it is a little further (0.31 to 0.72 % against 0.42 to 0.51 %), inside the noise.
+- It saves nothing by itself. So it stays a trial, off by default.
+
+**Cost.**
+
+- The pass: 0.7 to 1.3 ms of CPU for about 90 tiles in 13 renderers, with or without `realsize`. With `boxes=points`: 70 to 100 box queries a pass, 1.1 to 2.1 ms.
+- The read comes back after 30 to 40 ms at 1×, and after about **300 ms at 3×**: the GPU is busy filling points up to 48 px wide. Verdicts lag by that much at 3×.
+- Flicker over the walk (tiles shown again within 60 frames of being hidden): 15 of 737 in `off` at 1×, 7 to 20 in the cap modes; 29 of 741 in `off` at 3×, 8 to 23 in the cap modes. No tile cycles: 2 re-openings over a walk at most.
+
+**A flight, 3×** (66 steps of 150 ms through the same 14 stops: the whole basilica in 10 s).
+
+| Mode | Requests | Work of a frame: mean, worst | Tiles shown | Shown again within 60 frames |
+|---|---|---|---|---|
+| `fly-off` | 403 | 2.1 ms, 4.6 ms | 443 | 139 |
+| `fly-measure` | 432 | 2.2 ms, 8.1 ms | 478 | 148 |
+| `fly-cap` | 411 | 2.2 ms, 5.6 ms | 494 | 156 |
+| `fly-cap` + `realsize` + `boxes=points` + `delay` | 490 | 2.3 ms, 5.4 ms | 558 | 163 |
+
+- The frame costs the same in every mode. Flicker rises by 6 to 17 %.
+- The loads cannot be compared. This flight is far too fast for files that come from the platform: it asks for 403 of the 1781 files that the same steps need at rest. `fly-measure`, which changes nothing, asks for 7 % more than `fly-off`.
+- The trial asks for 22 % more. Boxes close and open again while walls fill in: 502 closings and 145 re-openings over the settled walk. One more reason to keep it a trial.
+
+**A finer error target: 8, at 3×** (same walk, `off` = 1269 files, 260.1 MB).
+
+| Mode | Requests | MB | Against `off` | Capped a stop, of 82 that want to refine | Image: mean, worst |
+|---|---|---|---|---|---|
+| `measure` | 1269 | 260.1 | 0 % | | 0.25 %, 1.17 % |
+| `cap` + `delay` | 1265 | 259.7 | −0.3 % requests, −0.2 % MB | 0.7 | 0.27 %, 0.60 % |
+| `realsize`: `cap` + `delay` | 1255 | 258.8 | −1.1 % requests, −0.5 % MB | 8.1 | 0.42 %, 1.67 % |
+| `realsize`: `cap` + `boxes=points` + `delay` | 1245 | 256.5 | −1.9 % requests, −1.4 % MB | 7.8, and 33 left out by their box | 0.45 %, 1.92 % |
+| `realsize` + `noshrink`: `cap` + `boxes=points` + `delay` | 1173 | 243.0 | **−7.6 % requests, −6.6 % MB** | 8.4, and 37 left out | 0.68 %, 1.60 % |
+
+- **The saving grows as tiles get smaller against the rooms:** 0.4 % at error target 16, 1 to 2 % at 8. With `noshrink`: 2 % and 8 %.
+- Today's pass stays at 0.3 %.
+- The picture moves a little more than between two equal runs: 0.42 to 0.68 % on average against 0.25 %. In the three worst pictures the changed pixels are thin lines along the edges of discs. No coarse patch was seen by eye. That is not a proof.
+- At 3× the picture itself is coarse: near surfaces are discs up to 48 px wide. It is a size for this test, not one to view a scan at.
+
+**A fixed point size** (`adaptive=0&psize=2`: 2 px a point). A native leaf has no fixed size, so the clouds were streamed by the tile server as 3D Tiles (`native=false`). `off` = 805 requests, 172.5 MB.
+
+| Mode | Requests | Against `off` | Image: mean, worst |
+|---|---|---|---|
+| `measure` | 805 | 0 % | 1.17 %, 4.52 % |
+| `cap` | 805 | 0 % | 1.02 %, 3.19 % |
+| `cap` + `delay` | 804 | −0.1 % | 1.40 %, 5.49 % |
+| `cap` + `boxes=points` (trial) | 795 | −1.2 % requests, −1.7 % MB | 1.89 %, 7.53 % |
+
+- Nothing is saved with a fixed size either.
+- The picture is see-through at 2 px: `measure`, with the same files, already differs from `off` by 1.2 % (4.5 % at one stop). Which of two clouds shows through a gap is a matter of order.
+- One stop of `boxes=points` did not come to rest within 45 s (3 files still loading): its 7.5 % is that stop.
+
+**Not run.**
+
+- **A slow walk** through the clouds, a few metres a step, where walls stay loaded.
+- **Meshes in front of clouds.** The box verdict (`boxes`, meshes only) has still not run on a mixed set. Here there is no mesh, and it does nothing.
+- **The cache limit.** At error target 16 the walk holds 173 MB. Nothing was evicted.
+- **`realsize` on the viewer's own adaptive mode** for streamed 3D Tiles (`psizing=octree`): the same material and the same code path, not run.
 
 ---
 

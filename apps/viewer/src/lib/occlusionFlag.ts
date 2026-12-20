@@ -10,7 +10,9 @@
  *                             trials of the box verdict: boxes=mask (a hidden tile is left out under a REPLACE parent
  *                             too), boxes=points (points hide boxes too, not only meshes);
  *                             for trials on points: nobox (a tile of points is occluded on its pixels alone), noshrink
- *                             (the pass draws a refining tile's points at full size)
+ *                             (the pass draws a refining tile's points at full size), realsize (points sized per
+ *                             point from the octree, as native Potree leaves are, are drawn in the pass at that size and
+ *                             not at their least)
  *
  * Read once, when the page loads.
  */
@@ -31,6 +33,7 @@ function read(): Flag | null {
     else if (key === 'boxes') { options.boxes = value !== '0'; if (value === 'mask') options.boxMask = true; if (value === 'points') options.boxPoints = true; }
     else if (key === 'nobox') options.pointBox = value === '0';
     else if (key === 'noshrink') options.shrinkPoints = value === '0';
+    else if (key === 'realsize') options.realPointSize = value !== '0';
     else if (!Number.isFinite(n) || n <= 0) continue;
     else if (key === 'scale') options.scale = Math.min(1, n);
     else if (key === 'points') options.pointsScale = Math.min(1, n);

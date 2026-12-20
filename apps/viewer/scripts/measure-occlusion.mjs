@@ -32,6 +32,10 @@
 //                  clipping planes would do, to compare
 //   --reuse        with --fixture <dir>: do not write the fixture again if it is there
 //
+// Trials on points are modes too: cap-points (boxes=points), cap-real (realsize: the pass draws points sized from the
+// octree at the viewer's size), cap-noshrink; they combine, as in cap-real-points-delay. The point size itself is a
+// viewer parameter: --query "psize=6" (3×; 2 is 1×), --query "adaptive=0&native=false" (a fixed size, streamed leaves).
+//
 // A moving camera. A mode `fly-<mode>` (fly-off, fly-measure, fly-cap, fly-cap-delay) walks the same steps without
 // stopping: each step is held for --fly milliseconds (150), whatever is loading. With --shots, every step of every mode
 // is pictured (not only the waypoints), and each is compared with the same step of `off`, which waited at every step:
@@ -259,7 +263,8 @@ const PAGE = String.raw`(() => {
   }
   function busy() {
     let loading = 0;
-    for (const r of renderers()) { const s = r.stats; loading += s.downloading + s.parsing + (s.queued || 0); }
+    // (a nested renderer that has no root yet is still fetching it: its own counts are all zero until then)
+    for (const r of renderers()) { const s = r.stats; loading += s.downloading + s.parsing + (s.queued || 0) + (r.root ? 0 : 1); }
     const p = plugin(), pass = p?.pass;
     return { loading, reading: !!pass?.reading, dirty: !!pass?.dirty, pending: pass ? pass.members.reduce((a, m) => a + m.stats.read.pending, 0) : 0 };
   }
@@ -427,8 +432,8 @@ function modeQuery(mode) {
   const occ = ['quiet', ...(opt('occ', '') ? opt('occ', '').split(',') : [])];
   if (mode === 'off') return '';
   // measure or cap, then options: cap-delay, cap-boxes (the box verdict), cap-boxes-delay, cap-mask (boxes=mask),
-  // cap-points (boxes=points), measure-boxes
-  const [base, ...more] = mode.split('-'), known = { delay: 'delay', boxes: 'boxes', mask: 'boxes=mask', points: 'boxes=points' };
+  // cap-points (boxes=points), measure-boxes; trials on points: cap-real (realsize), cap-noshrink
+  const [base, ...more] = mode.split('-'), known = { delay: 'delay', boxes: 'boxes', mask: 'boxes=mask', points: 'boxes=points', real: 'realsize', noshrink: 'noshrink' };
   if ((base !== 'measure' && base !== 'cap') || more.some((m) => !known[m])) throw new Error(`unknown mode ${mode}`);
   return `&occlusion=${base}&occ=${[...occ, ...more.map((m) => known[m])].join(',')}`;
 }
@@ -599,6 +604,7 @@ for (const r of results) {
   if (p.boxes) console.log(`  box verdict: ${(p.boxHeldFrames / Math.max(1, p.frames)).toFixed(1)} tiles held back a frame on average${p.mode === 'cap' ? '' : ' (if capped)'}, at a settled step ${favg((s) => s.boxHeld).toFixed(0)}${p.mode === 'cap' ? ` (${favg((s) => s.boxLeftOut).toFixed(0)} left out)` : ''}; boxes closed ${p.boxCloses}, opened again ${p.boxReopens}`);
   if (p.boxQueries) console.log(`  boxes: ${p.boxQueries} tested, ${p.boxHidden} hidden; tiles of points kept visible by their box ${p.boxKept}` + (p.boxHiddenLoads + p.boxUnreadLoads ? `; of ${p.loads} models, ${p.boxHiddenLoads} arrived with their box hidden (${mb(p.boxHiddenBytes)} MB), ${p.boxOnlyLoads} of them not below a hidden tile, and ${p.boxUnreadLoads} before their box was tested` : ''));
   console.log(`  flips ${p.flips}, closed ${p.collapses}, reopened ${p.reopens}`);
+  if (!r.fly) console.log(`  tiles shown ${r.totals.shown}, shown again within 60 frames of being hidden ${r.totals.reshown}`);
   if (r.levels.length) {
     // --levels: the drawn tiles of every settled step, by depth
     const all = {};

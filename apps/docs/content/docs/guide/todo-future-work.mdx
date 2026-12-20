@@ -325,6 +325,18 @@ flowchart LR
   [demo viewer](https://demo.3dtiled.iconem.com/) link; a small panel shows the counts. Cases still being measured:
   moving camera, real point clouds, Potree/COPC, flat map, crop box, splats, many closed rooms. See
   [Occlusion culling, a design](/docs/guide/planning/occlusion-design).
+- **Gap filling, or a surface depth, for points in the occlusion pass** (long term, experimental; noted 2026-12-20).
+  Today the occlusion cap and the box verdict save nothing on point clouds: the pass draws points as separate discs, so
+  a wall of points has holes and hides nothing behind it. Two things to try:
+  - Fill the gaps in the pass: a hole-filling step on its depth (a few pixels wide, as Potree's high-quality splats or
+    a screen-space fill do), so that a wall whose points nearly touch reads as closed.
+  - Give each point a depth that follows its surface (a normal per point, or oriented discs), so that a coarse disc no
+    longer covers finer points of its own wall. The pass could then draw coarse points at full size.
+
+  A first trial exists behind `&occ=realsize`: the pass draws adaptive (Potree) points at the size the viewer gives
+  them. Measured on San Pietro's 12 clouds in
+  [Occlusion culling, a design](/docs/guide/planning/occlusion-design) (0.10). Keep it only if the picture stays the
+  same as without the cap.
 - **Preload a camera pose or a path**: a plugin that runs the traversal from a virtual camera (the next stop of a tour)
   and downloads without drawing. Seen in another project: the wait at the next stop fell from 0.2–2.2 s to about 0.1 s.
 - **Prefetch a swept frustum**: predict the camera about 100 ms ahead, widen the frustum to cover the move, and load
