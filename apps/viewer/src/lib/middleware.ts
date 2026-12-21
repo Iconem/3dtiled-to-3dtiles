@@ -191,6 +191,8 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
       { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews + regional US lidar', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
+      // Open data plus the US regional lidar (surveys of 50 km and more): a set of its own, `open` unchanged.
+      { id: 'agg-open-regional', label: '🧩 Open data + regional US lidar (USGS 3DEP, NOAA)', type: 'mesh', url: agg('set=open-regional&nest=geodetic') },
       // Eleven scans under open licences, one or more per inhabited continent: what the /world page shows.
       { id: 'agg-world-sampler', label: '🧩 World sampler — a few open scans on every inhabited continent', type: 'pointcloud', url: agg('set=world-sampler&nest=geodetic') },
       // Straight from the producers: every 3D Tiles dataset of `world` a web page can read at its own address (open CORS,

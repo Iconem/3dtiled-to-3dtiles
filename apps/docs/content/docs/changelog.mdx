@@ -8,6 +8,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-21 (tight Potree boxes; open-regional set)
+- viewer: native Potree leaves use the octree cube cut to the points' extent (Potree 2 position min/max, Potree 1.x
+  `tightBoundingBox`) for frustum, error and the occlusion box test; the cube is kept only where the loader needs it.
+  `&ptight=0` brings the cubes back. Mosaic leaves (`&native=1`) carry the tight box as `content.boundingVolume`.
+- /stream: explicit and curved Potree trees cut every node box to the points (implicit trees keep the cube).
+  Measured on San Pietro (design page 0.12): what loads barely changes; whole clouds drop out only where their box
+  is entirely hidden, which a cloud joining several rooms rarely is.
+- Aggregate sets: new `open-regional` (`open` plus the US regional lidar); `open` and `world` unchanged.
+
 ### Added — 2026-12-21 (search 8: big cities, GSD)
 - Aggregate sets: 8 recent public ArcGIS layers (4 site meshes, 1 aerial mesh near Hsinchu, 2 splat tilesets, 1 point
   cloud; one point cloud that now asks for a token removed): open 11,820, world 15,509, world-all 17,858. No new city

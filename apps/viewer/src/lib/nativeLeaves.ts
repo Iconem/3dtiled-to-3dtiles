@@ -41,6 +41,7 @@ import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
 // upstream's PotreePlugin with three local changes
 import { PotreePlugin } from '@/lib/potreePlugin';
+import { tightBoxesOn } from '@/lib/potreeTightBox';
 
 export const NATIVE_EXT = 'ICONEM_content_source';
 const PLACEHOLDER_EXT = 'iconem-native';
@@ -194,6 +195,11 @@ export class NativeLeavesPlugin {
       tile.internal.hasRenderableContent = true;
       tile.internal.depthFromRenderedParent += 1;
     }
+    // The leaf's own volume is a sphere around the dataset (the mosaic groups leaves by spheres); its content box is
+    // the box the points fill. Claimed, the leaf has nothing but its content, so that box bounds all of it: frustum
+    // culling, the error and the occlusion box test then see the cloud, not the sphere around it.
+    const box = tile.content?.boundingVolume?.box;
+    if (tightBoxesOn() && !tile.children?.length && Array.isArray(box) && box.length === 12 && box.every(Number.isFinite)) tile.boundingVolume = { box: [...box] };
   }
 
   preprocessURL(url: string, tile: any) {

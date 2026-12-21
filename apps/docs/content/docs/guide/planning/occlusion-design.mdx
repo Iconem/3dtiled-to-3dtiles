@@ -46,6 +46,10 @@ detail behind walls. Options for trials: `&occ=delay,boxes,scale=0.25,k=3`.
 - **A mesh in front of clouds (0.11, 2026-12-21):** San Pietro's interior mesh with 10 of its clouds. At error target 8 the
   box verdict loads 10 to 13 % fewer cloud files, with the same picture; at 16, 1 %. `cap` alone saves 0.5 %. No whole
   cloud is left out: each cloud's box reaches into the nave.
+- **Tight Potree boxes (0.12, 2026-12-21):** every Potree box is now its octree cube cut to the extent the points fill,
+  and a mosaic leaf carries that extent as its content box. Up to 18 times thinner in z. The files loaded
+  do not change (0 to 4 fewer of 700 to 1 270): the box verdict holds back the same tiles, and whole clouds drop out at
+  one or two stops only. What still keeps a cloud in: one cloud spans four rooms, another opens into the nave.
 - **Tested on 2026-12-20 (0.10):** San Pietro's 12 clouds as one scene, adaptive point size at 1× and 3×, the trial
   `realsize`, a flight.
 - **Tested on 2026-12-19 (0.8):** closed rooms, a moving camera, a real GPU, real point clouds, Potree leaves, clipping
@@ -945,6 +949,94 @@ One set on a local tile server: 11 renderers (the mosaic with the mesh, and one 
 - A flight through the mixed set.
 - Clouds in front of the mesh, from outside: points never hide a box by default (0.9), so nothing would be held back.
 - A walk at error target 2.
+
+### 0.12 Sixth round, 2026-12-21: tight boxes for Potree clouds
+
+**The question.** In 0.11 no whole cloud was ever left out. Each cloud's box reached into the nave, and a box the camera is in counts as showing. A Potree octree's root box is a cube, each side as long as the cloud's longest side, and every node box is an octant of that cube. San Pietro's clouds were cut by level, so they are thin in z: their boxes reach far above and below the points. Cut the boxes to the points. Do whole clouds then drop out behind the mesh, and does the box verdict hold back more?
+
+**The answer: the boxes are now tight, and they change almost nothing here.** The cloud files loaded are the same to within one file on the mixed scene, and 4 fewer of about 710 or 1 270 on the 12 clouds. Whole clouds now drop out behind the mesh at one stop of the jump walk and a few steps of the slow walk, and leave the view more often. The picture does not change.
+
+#### What was built
+
+- **The extent.** Potree 2 gives the box the points fill as the position attribute's `min` and `max` in `metadata.json`. Potree 1.x gives it as `tightBoundingBox` in `cloud.js`. Both are in the same coordinates as the cube. The points of a node lie both in its octant and in that extent, so the octant cut to the extent is a valid box, one axis at a time.
+- **The viewer's native Potree leaves** (`lib/potreePlugin.ts`, `lib/potreeTightBox.ts`). The root's box and every child's box are cut to the extent. Frustum culling, the error and the occlusion box test all use the tight box. The cube stays on the tile, because three things in the renderer's Potree plugin read the box as the octree: decoding a Potree 1.x node (its positions are relative to the cube's corner), the child octants, and the adaptive point size's walk down the octree. Each of the three is given the cube for the length of the call. `ptight=0` in the page's address keeps the cubes, for comparison.
+- **The mosaic leaf.** A cloud's leaf in the mosaic is a sphere: the mosaic groups its leaves by spheres. With `&native=1` the leaf now also carries the extent, as a box in the leaf's frame, in `content.boundingVolume`, which 3D Tiles allows. The viewer's native-leaf plugin claims the leaf, which then holds nothing but its content, so it draws the leaf with that box instead of the sphere. A client that does not know the extension still has a valid content box. A manifest whose bounds are baked has to be baked again to carry it: the bake reads the same probe.
+- **The tile server's /stream trees.** Explicit trees (Potree 1.x and 2) and curved trees now cut each node box to the extent. Curved trees were already cut in z. An implicit tree keeps its cube: its boxes are the cube's subdivision by definition. Tight boxes there would need a box per tile in the subtree metadata (the `TILE_BOUNDING_BOX` semantic). Not done.
+- The occlusion plugin itself did not change: it reads the tile's box, now the tight one. Tests: the extent from either version, the cut, the cube given back, the /stream explicit tree, the leaf box moved into the leaf's frame.
+
+**How much tighter.** Half-sizes of the root box, in metres, x by y by z, against the cube's side:
+
+| Cloud | Tight | Cube |
+|---|---|---|
+| exterior, first survey | 361 × 214 × 75 | 361 |
+| exterior, second survey | 299 × 166 × 74 | 299 |
+| the small grottoes | 93 × 55 × 5 | 93 |
+| stairs in the piers | 90 × 61 × 26 | 90 |
+| the octagonal rooms | 57 × 52 × 9 | 57 |
+| the grottoes | 47 × 52 × 8 | 52 |
+| the nave roof | 44 × 17 × 4 | 44 |
+| baldacchino and cathedra (each) | 35 × 7 × 15 | 35 |
+| stairs of the dome | 29 × 30 × 31 | 31 |
+
+**Set-up.** As in 0.11: laptop GPU, window 1280×720, ID target 496×254, adaptive point size at 1×. The same jump walk (10 stops), slow walk (30 steps along the nave) and 14-stop walk of 0.10. Each scene is served by a local tile server with `&native=1`, the bounds probed rather than baked, so that leaves carry their box. Every series was run twice on the same server, tight and with `ptight=0`. The cube runs give the same counts as 0.11 to within one file.
+
+**The mixed scene** (the nave mesh and 10 clouds). Cloud files, against `off` of the same run:
+
+| Walk, error target | Mode | Cube: all files | Cube: cloud files | Tight: all files | Tight: cloud files | Clouds in use a stop, cube → tight | Image, tight: mean, worst |
+|---|---|---|---|---|---|---|---|
+| jump, 16 | `off` | 559 | 168 | 558 | 167 | 8.9 → 8.2 | |
+| | `cap` + `boxes` | 557 | 166 (−1 %) | 556 | 165 (−1 %) | 8.8 → 8.0 | 0.016 %, 0.09 % |
+| | `cap` + `boxes` + `delay` | 522 | 166 (−1 %) | 521 | 165 (−1 %) | 8.8 → 8.0 | 0.05 %, 0.26 % |
+| jump, 8 | `off` | 1040 | 333 | 1040 | 333 | 8.9 → 8.2 | |
+| | `cap` + `boxes` | 986 | 299 (−10 %) | 986 | 299 (−10 %) | 8.8 → 8.0 | 0.018 %, 0.09 % |
+| | `cap` + `boxes` + `delay` | 943 | 298 (−11 %) | 943 | 298 (−11 %) | 8.8 → 8.0 | 0.05 %, 0.23 % |
+| slow, 8 | `off` | 1248 | 367 | 1247 | 366 | 9.5 → 8.9 | |
+| | `cap` + `boxes` | 1201 | 320 (−13 %) | 1200 | 319 (−13 %) | 9.5 → 8.8 | 0.010 %, 0.03 % |
+| | `cap` + `boxes` + `delay` | 1201 | 320 (−13 %) | 1200 | 319 (−13 %) | 9.5 → 8.8 | 0.013 %, 0.05 % |
+
+- Cloud tiles held back by their box a stop: 1.2 at error target 16, 6.9 to 8.7 at 8, 7.7 on the slow walk, with either box.
+- **Whole clouds left out by their box:** at one stop of the jump walk (looking up at the vault from the nave) two whole clouds, with tight boxes; one, at another stop, with cubes. On the slow walk 0.1 a step tight, none with cubes. Fewer clouds are in use at a stop (8.2 against 8.9): tight leaf boxes leave the view more often. Those clouds had loaded their first files at an earlier stop, so nothing is saved.
+- The cube and the tight `off` take the same pictures: 0.003 to 0.018 % of the pixels differ on average, 0.12 % at worst, the noise of two equal runs.
+
+**The 12 clouds** (no mesh: the box verdict has nothing to hide a box with, as in 0.10; 14-stop walk):
+
+| Error target | Mode | Cube | Tight | Clouds in use, cube → tight |
+|---|---|---|---|---|
+| 16 | `off` | 712 | 708 (−0.6 %) | 11.4 → 11.1 |
+| | `cap` + `boxes` + `delay` | 710 | 706 | |
+| | `cap` + `boxes=points` + `delay` (trial) | 709 | 705 | |
+| 8 | `off` | 1269 | 1265 (−0.3 %) | 11.4 → 11.1 |
+| | `cap` + `boxes` + `delay` | 1265 | 1261 | |
+| | `cap` + `boxes=points` + `delay` (trial) | 1263 | 1259 | |
+
+- Tight boxes save 4 files in every mode: nodes that leave the view. The modes save 2 to 6 files against `off`, with either box.
+- The tight `off` against the cube `off`: 0.35 % of the pixels on average, 1.1 to 1.6 % at worst. Two equal runs of this scene differ by 0.2 to 0.3 %, and by up to 3 % at a stop (0.10): six clouds lie on top of six others and the order of arrival decides which disc shows.
+
+**Why the tight boxes save so little.** At each settled stop of the jump walk at error target 8, the box tests the clouds ask for:
+
+| Cloud | Box tests a stop | Hidden |
+|---|---|---|
+| exterior, first survey | 4.2 | 4.2 |
+| exterior, second survey | 2.6 (3.4 with cubes) | 2.6 |
+| stairs in the piers | 0.7 | 0.7 |
+| the small grottoes | 0.4 | 0.4 |
+| the six others | 0 | 0 |
+
+1. **The tiles held back are fine tiles of the exterior surveys and the stairs**, seen through the walls of the nave. At that level an octant is a few metres wide and lies within the points' heights anyway: cutting it to the extent changes nothing.
+2. **The other clouds ask for no box at a settled stop.** The tiles they want are loaded and judged by their own pixels: they are in view, or a parent that shows refines them all (0.10). The cap judges them, not the box verdict.
+3. **A whole cloud is left out only if its whole box is hidden.** Tight, the boxes still reach where the camera sees:
+   - **the octagonal rooms are one cloud for four rooms**, in the four piers around the crossing. Its box spans the crossing, 113 by 103 m, in plain view from the nave. Four clouds, one a room, would each fit inside its pier and drop out behind its walls. Splitting would help; the data was not split here;
+   - the grottoes' box is in view from much of the nave, though below its floor: they probably show through the open, sunken space before the baldacchino (not checked);
+   - the stairs in the piers span all four piers, and the exterior surveys wrap the building.
+4. **Frustum culling.** Tight leaf boxes leave the view sooner: 0.7 fewer clouds in use a stop. A cloud that was in use earlier keeps its files, so the walks save nothing. A view that starts there would.
+
+**In plain words.** Potree boxes are now as tight as the metadata allows, in the viewer, in the mosaic and in the /stream trees, with no change to the picture. On San Pietro this saves almost no loads. The box verdict already held back the fine tiles it could, and a whole cloud drops out only when all of it is behind a wall. That is a matter of how the clouds are cut: one cloud per room (the octagonal rooms are one cloud for four) would let whole rooms drop out. Tight boxes cost nothing and are right for culling, so they stay on.
+
+**Not run.**
+
+- Potree 2 clouds: none in this scene. The extent comes from `metadata.json` instead, by the same code, covered by a test.
+- The /stream trees (`native=false`) through the walks: their explicit and curved trees are cut the same way, covered by tests.
+- A view that starts at a stop where clouds leave the view, cold.
 
 ---
 

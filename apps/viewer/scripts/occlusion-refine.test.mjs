@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OcclusionIdPass, OcclusionJudge, OcclusionRefinePlugin, UNKNOWN, VISIBLE, OCCLUDED, KEEP, HIDDEN, WAITING, LOCKED } from '../src/lib/occlusionRefine.ts';
 import { MapProjectionPlugin } from '../src/lib/mapProjection.ts';
+import { potreeExtent, clipBox, withCube } from '../src/lib/potreeTightBox.ts';
 
 // ── a renderer and tiles with just what the plugin reads ──────────────────────────────────────────────────────────
 class FakeTiles {
@@ -561,4 +562,28 @@ test('the first member drives the pass; when it stops updating, another takes ov
   // nothing to draw: one empty pass, reported as such
   assert.equal(a.p.stats.read.width, 0);
   a.p.dispose(); b.p.dispose();
+});
+
+// ── tight Potree boxes (lib/potreeTightBox.ts): what the box verdict tests for a native Potree leaf's nodes ────────────
+test('a Potree node box is its octant cut to the extent the points fill; the cube comes back for decoding', () => {
+  // a cloud of a crypt: 100 m wide, 6 m tall, in a cube 100 m tall
+  const v2 = { boundingBox: { min: [0, 0, 0], max: [100, 100, 100] }, attributes: [{ name: 'position', min: [0, 10, 2], max: [100, 90, 8] }] };
+  assert.deepEqual(potreeExtent(v2), { min: [0, 10, 2], max: [100, 90, 8] });
+  // Potree 1.x: the loader keeps the cube only; cloud.js has tightBoundingBox
+  const v1 = { boundingBox: { min: [0, 0, 0], max: [100, 100, 100] }, attributes: [] };
+  assert.deepEqual(potreeExtent(v1, { tightBoundingBox: { lx: 0, ly: 0, lz: 2, ux: 100, uy: 100, uz: 8 } }), { min: [0, 0, 2], max: [100, 100, 8] });
+  assert.equal(potreeExtent(v1), null);
+  assert.equal(potreeExtent(v1, { tightBoundingBox: { lx: 0, ly: 0, lz: 9, ux: 100, uy: 100, uz: 8 } }), null);
+  const extent = potreeExtent(v2);
+  const cube = [50, 50, 50, 50, 0, 0, 0, 50, 0, 0, 0, 50];
+  assert.deepEqual(clipBox(cube, extent), [50, 50, 5, 50, 0, 0, 0, 40, 0, 0, 0, 3]);
+  // the upper half of the cube holds no point: a flat box at the extent's top, not an inverted one
+  const top = [25, 25, 75, 25, 0, 0, 0, 25, 0, 0, 0, 25];
+  assert.deepEqual(clipBox(top, extent), [25, 30, 50, 25, 0, 0, 0, 20, 0, 0, 0, 0]);
+  assert.equal(clipBox(cube, null), cube);
+  const tile = { boundingVolume: { box: clipBox(cube, extent) }, potreeCube: cube };
+  assert.deepEqual(withCube(tile, () => tile.boundingVolume.box), cube);
+  assert.deepEqual(tile.boundingVolume.box, [50, 50, 5, 50, 0, 0, 0, 40, 0, 0, 0, 3]);
+  assert.throws(() => withCube(tile, () => { throw new Error('x'); }));
+  assert.equal(tile.boundingVolume.box[11], 3);
 });

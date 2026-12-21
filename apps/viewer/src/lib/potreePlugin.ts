@@ -11,10 +11,14 @@
  *   `potree-hierarchy-ranges`, not sent yet).
  * - Linear colours as normalized uint16 (6 B/point) rather than float32 (12 B): lossless for 8-bit
  *   sRGB sources, where 8-bit linear would merge the darkest values.
+ * - Tight boxes (lib/potreeTightBox.ts): each node's box is its octant cut to the extent the points fill, so a cloud
+ *   cut by level is no longer a cube as tall as it is wide. The cube stays on the tile (`potreeCube`) for what
+ *   upstream reads from the box: point decoding, child octants, the adaptive size's octree walk.
  */
 import { BufferAttribute } from 'three';
 import { PotreePlugin as BasePotreePlugin } from '3d-tiles-renderer/plugins';
 import { withMapScale } from './pointCloudEffects';
+import { potreeExtent, clipBox, withCube, tightBoxesOn, type Extent } from './potreeTightBox';
 
 /**
  * One chunk of a Potree 2 hierarchy.bin, breadth first: type, childMask, numPoints, byteOffset and byteSize, 22 bytes an
@@ -73,15 +77,40 @@ function readHierarchyInChunks(loader: any) {
   };
 }
 
+/** 3D Tiles box [cx,cy,cz, hx,0,0, 0,hy,0, 0,0,hz] from min / max, as upstream builds it. */
+const boxOf = (min: number[], max: number[]) => {
+  const c = [0, 1, 2].map((k) => (min[k] + max[k]) / 2), h = [0, 1, 2].map((k) => (max[k] - min[k]) / 2);
+  return [c[0], c[1], c[2], h[0], 0, 0, 0, h[1], 0, 0, 0, h[2]];
+};
+
 export class PotreePlugin extends (withMapScale(BasePotreePlugin) as any) {
+  /** The extent the points fill (null: the metadata has none, boxes stay cubes). `tight: false` (or `ptight=0` in the page address) turns it off. */
+  extent: Extent | null = null;
+  tight: boolean;
+
   constructor(options?: any) {
     super(options);
+    this.tight = options?.tight ?? tightBoxesOn();
   }
 
   init(tiles: any) {
     super.init(tiles);
     const loader = this.loader;
     readHierarchyInChunks(loader);
+    // Potree 1.x: the loader keeps only the cube of cloud.js; its tightBoundingBox is read from the same response
+    const load = loader.load.bind(loader);
+    loader.load = async (metaUrl: string) => {
+      const fetchData = loader.fetchData;
+      let raw: any = null;
+      loader.fetchData = async (u: string, o: any) => {
+        const res = await fetchData(u, o);
+        if (u === metaUrl && !raw && !/\/metadata\.json$/.test(metaUrl.split(/[?#]/)[0])) { try { raw = res.clone(); } catch { /* no clone: no tight box */ } }
+        return res;
+      };
+      try { await load(metaUrl); } finally { loader.fetchData = fetchData; }
+      const cloudJs = raw ? await raw.json().catch(() => null) : null;
+      this.extent = this.tight ? potreeExtent(loader.metadata, cloudJs) : null;
+    };
     const loadNodeData = loader.loadNodeData.bind(loader);
     loader.loadNodeData = async (key: string, options: any) => {
       const chunks: Set<string> | null = loader._loadedChunks;
@@ -106,7 +135,40 @@ export class PotreePlugin extends (withMapScale(BasePotreePlugin) as any) {
     };
   }
 
+  // upstream's, with the root box cut to the extent
+  async loadRootTileset() {
+    const { tiles, url, loader } = this;
+    let metaUrl = new URL(url ?? tiles.rootURL, location.href).href;
+    tiles.invokeAllPlugins((plugin: any) => { metaUrl = plugin.preprocessURL ? plugin.preprocessURL(metaUrl, null) : metaUrl; });
+    await loader.load(metaUrl);
+    const { spacing, boundingBox } = loader.metadata;
+    const cube = boxOf(boundingBox.min, boundingBox.max);
+    const root: any = { refine: 'ADD', geometricError: spacing, boundingVolume: { box: clipBox(cube, this.extent) }, content: { uri: 'r.potree' }, children: [] };
+    if (this.extent) root.potreeCube = cube;
+    const tileset = { asset: { version: '1.1' }, geometricError: Infinity, root };
+    await tiles.preprocessTileset(tileset, metaUrl.slice(0, metaUrl.lastIndexOf('/') + 1));
+    return tileset;
+  }
+
+  // upstream decodes the points relative to the node's box (Potree 1.x) and halves it for the children: the cube
+  parseToMesh(buffer: ArrayBuffer, tile: any, extension: string, uri: string) {
+    return withCube(tile, () => super.parseToMesh(buffer, tile, extension, uri));
+  }
+
+  // the octree walk of the adaptive size maps the root box to a unit cube: the cube
+  _initAdaptiveMaterials(scene: any, root: any, octant: any) {
+    return withCube(root, () => super._initAdaptiveMaterials(scene, root, octant));
+  }
+
   _expandChildren(tile: any, key: string) {
-    if (this.loader.hierarchy.has(key)) super._expandChildren(tile, key);
+    if (!this.loader.hierarchy.has(key)) return;
+    const from = tile.children.length;
+    withCube(tile, () => super._expandChildren(tile, key));
+    if (!this.extent) return;
+    for (let i = from; i < tile.children.length; i++) {
+      const child = tile.children[i], cube = child.boundingVolume.box;
+      child.potreeCube = cube;
+      child.boundingVolume = { box: clipBox(cube, this.extent) };
+    }
   }
 }

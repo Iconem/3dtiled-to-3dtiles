@@ -169,6 +169,13 @@ function sphereOfVolume(bv) {
 
 // Transform a child-frame sphere by the child's root transform (column-major 4×4) → parent frame.
 // Region volumes are ALREADY in ECEF per spec — the root transform does not apply to them.
+/** A 3D Tiles box under `transform`, in the parent frame: the centre moved, the half-axes turned (exact for any affine map). */
+export function boxToParent(box, transform) {
+  if (!transform) return box.slice();
+  const t = transform, p = (x, y, z, w) => [0, 1, 2].map((k) => t[k] * x + t[4 + k] * y + t[8 + k] * z + w * t[12 + k]);
+  return [...p(box[0], box[1], box[2], 1), ...p(box[3], box[4], box[5], 0), ...p(box[6], box[7], box[8], 0), ...p(box[9], box[10], box[11], 0)];
+}
+
 function sphereToParent(sphere, transform, isRegion) {
   if (!transform || isRegion) return sphere;
   const t = transform, [x, y, z, r] = sphere;
@@ -334,7 +341,9 @@ const childInfo = ttlCache(async (url) => {
   const geometricError = Math.max(sphere[3] || 0, ...declared, declared.length ? 0 : 1e6);
   const ground = groundOfVolume(placedVolume, root.transform);
   const codes = (list) => [...new Set(list.map((i) => i.code))];
-  return { sphere, geometricError, native: nativeSource(url, root), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
+  // the tight box in the leaf's frame: a native leaf's content box (NativeLeavesPlugin draws it with it, not the sphere)
+  const contentBox = tight ? boxToParent(tight.box, root.transform).map((v) => +v.toFixed(4)) : null;
+  return { sphere, geometricError, native: nativeSource(url, root), ...(contentBox ? { contentBox } : {}), ...(ground ? { footprint: ground.footprint, heights: ground.heights } : {}),
     ...(repairs.some(servedRepaired) ? { repair: codes(repairs.filter(servedRepaired)) } : {}), ...(unrepaired.length ? { defects: codes(unrepaired) } : {}) };
 }, { persist: 'child-roots.json', normalize: infoKey });
 
@@ -962,7 +971,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   const children = [], failed = [], unplaced = [], repaired = [];
   results.forEach((res, i) => {
     if (res.status === 'rejected') { failed.push({ url: urls[i], error: String(res.reason?.message || res.reason) }); return; }
-    const { sphere, geometricError, native: nativeSrc, footprint, footprints, heights, repair, defects } = res.value;
+    const { sphere, geometricError, native: nativeSrc, contentBox, footprint, footprints, heights, repair, defects } = res.value;
     // A sphere with NaN in it (a broken probe or bake) places nothing: every test below would pass or fail by accident.
     if (!Array.isArray(sphere) || sphere.length < 4 || !sphere.slice(0, 4).every(Number.isFinite) || sphere[3] < 0) {
       unplaced.push({ url: urls[i], reason: 'bounds not finite' });
@@ -1009,7 +1018,11 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
       boundingVolume: { sphere },
       geometricError: leafGe,
       refine: 'ADD',
-      content: { uri: urls[i], ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
+      // &native=1: the box the points fill (a Potree or COPC root's `extras.tight`), as the content's own volume: the
+      // leaf's sphere encloses the octree's cube, as tall as the cloud is wide. A renderer that reads the source draws
+      // the leaf with it (frustum, error, occlusion); spec-wise it bounds the content, which the leaf's volume encloses.
+      content: { uri: urls[i], ...(native && nativeSrc && Array.isArray(contentBox) && contentBox.length === 12 ? { boundingVolume: { box: contentBox } } : {}),
+        ...(native && nativeSrc ? { extensions: { [NATIVE_EXT]: nativeSrc } } : {}) },
       ...(Object.keys(props).length ? { metadata: { class: 'dataset', properties: props } } : {}),
       // the dataset's ground outline (its root volume: a region's rectangle, a box's 4 ground corners; none for a
       // sphere) as a GeoJSON geometry, and its height range: what a client draws next to its marker
@@ -1267,6 +1280,9 @@ try {
  *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
+ *
+ * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out. A set
+ * of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  */
 const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa'];
 // open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
@@ -1296,6 +1312,13 @@ export const DEMO_SETS = {
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
+  },
+  /** `open` plus the 2,236 US regional lidar surveys (50 km and more): open data with the US blankets, flai left out. */
+  'open-regional': {
+    label: 'Open data + regional US lidar — Open data and the USGS 3DEP / NOAA surveys of 50 km and more (public domain)',
+    urls: OPEN_DATA.map((d) => d.url),
+    entries: OPEN_DATA,
+    include: [...OPEN_SETS, 'lidar-usa-regional'],
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {

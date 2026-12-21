@@ -48,7 +48,8 @@
 // A set with native leaves (an /aggregate mosaic: a mesh beside Potree clouds) is also counted side by side: the
 // mosaic's own renderer (its meshes) and the clouds' nested renderers. Per mode: the files of the clouds (Potree 1.8:
 // cloud.js, .hrc, .bin) apart from the rest, the clouds in use at a stop, and the tiles of each side that the box
-// verdict holds back, of which how many were not loaded yet (in the --out file, `split` of each step).
+// verdict holds back, of which how many were not loaded yet, and the whole clouds (leaves of the mosaic) whose box is
+// hidden (in the --out file, `split` of each step).
 //
 // For a tileset given by its address every request that does not go to the viewer's own host is counted (its tiles may
 // be served from another host than its tileset.json), or only those to the hosts named in OCCLUSION_HOSTS (a,b), and
@@ -300,16 +301,28 @@ const PAGE = String.raw`(() => {
   // this stop, and the box verdict's counts of each side; of the tiles whose box is hidden, those not loaded yet
   function split() {
     const t = tiles(), n = t.getPluginByName('NATIVE_LEAVES_PLUGIN'), pl = plugin();
-    let mounted = 0, inUse = 0;
+    let mounted = 0, inUse = 0, leavesHidden = 0;
     if (n) n.mounted.forEach((m, tile) => { mounted++; if (t.visibleTiles.has(tile)) inUse++; });
     const blank = () => ({ boxHeld: 0, boxLeftOut: 0, capped: 0, wantRefine: 0, hidden: 0, hiddenLoaded: 0, hiddenNotLoaded: 0 });
     const side = { main: blank(), cloud: blank() };
     if (pl?.pass) for (const m of pl.pass.members) {
       const o = side[m.tiles === t ? 'main' : 'cloud'];
       for (const k of ['boxHeld', 'boxLeftOut', 'capped', 'wantRefine', 'hidden']) o[k] += m.stats.frame[k] || 0;
-      for (const tile of m.wanted || []) if (m.boxOf?.get(tile)?.state === 2) { if (tile.engineData?.scene) o.hiddenLoaded++; else o.hiddenNotLoaded++; }
+      for (const tile of m.wanted || []) if (m.boxOf?.get(tile)?.state === 2) {
+        if (tile.engineData?.scene) o.hiddenLoaded++; else o.hiddenNotLoaded++;
+        if (tile.internal?.nativeLeaf) leavesHidden++;      // a whole cloud: its leaf in the mosaic
+      }
     }
-    return { mounted, inUse, ...side };
+    // each cloud, named by the half sizes of its root box (no address): box tests it asks for and the hidden ones
+    const clouds = [];
+    if (n && pl?.pass) n.mounted.forEach((mm, leaf) => {
+      const c = mm.native?.child, b = c?.root?.boundingVolume?.box, mem = pl.pass.members.find((x) => x.tiles === c);
+      if (!b || !mem) return;
+      let wanted = 0, hidden = 0;
+      for (const tile of mem.wanted || []) { wanted++; if (mem.boxOf?.get(tile)?.state === 2) hidden++; }
+      clouds.push({ id: [3, 7, 11].map((i) => Math.round(b[i])).join('x'), inUse: t.visibleTiles.has(leaf), wanted, hidden, visible: c.visibleTiles.size });
+    });
+    return { mounted, inUse, leavesHidden, clouds, ...side };
   }
   function memberTotals() {
     const t = tiles(), pl = plugin(), keys = ['loads', 'loadBytes', 'boxHeldFrames', 'boxCloses', 'boxReopens', 'boxQueries', 'boxHidden', 'cappedFrames'];
@@ -613,11 +626,11 @@ for (const r of results) {
 if (base.steps.some((s) => s.split?.mounted)) {
   // a set with native leaves: the clouds apart from the meshes
   const cb = base.net.cloudBytes, cr = base.net.cloudRequests;
-  console.log('\nclouds (nested renderers) apart from meshes: cloud files, MB, vs off | other files, MB | clouds in use a stop, of mounted | cloud tiles held back by their box a stop, of which not loaded | mesh tiles held back a stop');
+  console.log('\nclouds (nested renderers) apart from meshes: cloud files, MB, vs off | other files, MB | clouds in use a stop, of mounted | cloud tiles held back by their box a stop, of which not loaded | mosaic tiles held back a stop (meshes and whole clouds) | whole clouds whose box is hidden a stop');
   for (const r of results) {
     const s = r.steps.filter((x) => x.split), a = (f) => (s.reduce((v, x) => v + f(x.split), 0) / Math.max(1, s.length)).toFixed(1), n = r.net;
     console.log([r.mode, `${n.cloudRequests}, ${mb(n.cloudBytes)}${r === base ? '' : `, ${pct(n.cloudRequests, cr)} files, ${pct(n.cloudBytes, cb)} MB`}`, `${n.requests - n.cloudRequests}, ${mb(n.bytes - n.cloudBytes)}`,
-      `${a((x) => x.inUse)} of ${a((x) => x.mounted)}`, `${a((x) => x.cloud.boxHeld)}, ${a((x) => x.cloud.hiddenNotLoaded)}`, a((x) => x.main.boxHeld)].join(' | '));
+      `${a((x) => x.inUse)} of ${a((x) => x.mounted)}`, `${a((x) => x.cloud.boxHeld)}, ${a((x) => x.cloud.hiddenNotLoaded)}`, a((x) => x.main.boxHeld), a((x) => x.leavesHidden ?? 0)].join(' | '));
   }
 }
 for (const r of results) {

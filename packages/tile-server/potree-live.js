@@ -340,6 +340,17 @@ const getCtx = memoizeAsync(async (url) => {
   return ctx;
 }, { failureTtlMs: 60_000 });   // a transient network failure must not pin the source as broken (see cache.js)
 
+// A node box cut to the box the points fill (potreeTightBox): its points lie in both, and the octree's cube is as tall as
+// the cloud is wide, so a cloud cut by level (a crypt, a roof) had boxes reaching far above and below its points. Explicit
+// and curved trees carry it; an implicit tree's boxes are its cube's subdivision, by definition.
+function tightNode(ctx, b) {
+  if (ctx.tightBox === undefined) ctx.tightBox = ctx.rootBox ? potreeTightBox(ctx) : null;
+  const t = ctx.tightBox;
+  if (!t) return b;
+  const min = [0, 1, 2].map((k) => Math.max(b.min[k], t.min[k]));
+  return { min, max: [0, 1, 2].map((k) => Math.max(min[k], Math.min(b.max[k], t.max[k]))) };
+}
+
 // Explicit 3D Tiles tree from the Potree octree. Box = node AABB relative to the dataset origin
 // (≈ ENU near the origin); geometric error = point spacing at that depth; ADD refine (children densify).
 function buildTilesetExplicit(ctx, urlParam) {
@@ -347,7 +358,7 @@ function buildTilesetExplicit(ctx, urlParam) {
   const enc = encodeURIComponent(urlParam);
   const tileFor = (name) => {
     const node = nodes.get(name);
-    const b = node.box;
+    const b = tightNode(ctx, node.box);
     const c = [0,1,2].map(k => (b.min[k] + b.max[k]) / 2 - origin[k]);
     const h = [0,1,2].map(k => Math.max((b.max[k] - b.min[k]) / 2, 0.01));
     const tile = {
@@ -385,8 +396,9 @@ function buildTilesetImplicit(ctx, urlParam) {
 // error of its parent, so a client refines into it whenever it would have shown the node. Tile transforms chain
 // through external tilesets, so a fragment has no transform of its own: its boxes are in the root frame too.
 
-/** A node box clipped to the heights the points span, as a sub-cube [x0,y0,z0, x1,y1,z1]. */
-function placedCube(ctx, b) {
+/** A node box cut to the box the points fill and the heights they span, as a sub-cube [x0,y0,z0, x1,y1,z1]. */
+function placedCube(ctx, b0) {
+  const b = tightNode(ctx, b0);
   let lo = b.min[2], hi = b.max[2];
   if (ctx.zRange) { lo = Math.max(lo, ctx.zRange[0]); hi = Math.min(hi, ctx.zRange[1]); if (hi < lo) hi = lo; }
   return [b.min[0], b.min[1], lo, b.max[0], b.max[1], hi];
@@ -487,7 +499,7 @@ async function buildTilesetExplicit1x(ctx, urlParam) {
   const tileFor = (name) => {
     const node = src.nodes.get(name);
     if (!node) return null;
-    const tile = { boundingVolume: { box: boxOfTile(node.box) }, geometricError: geAt(node.depth), refine: 'ADD' };
+    const tile = { boundingVolume: { box: boxOfTile(tightNode(ctx, node.box)) }, geometricError: geAt(node.depth), refine: 'ADD' };
     if (node.numPoints > 0) tile.content = { uri: `/stream/tile/${name}.glb?url=${enc}&format=potree` };
     const kids = [];
     for (let c = 0; c < 8; c++) {
