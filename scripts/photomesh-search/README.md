@@ -12,5 +12,6 @@ The scripts behind the worldwide search for public, streamable photomeshes, spla
 - `esri-catalogue/`: the whole ArcGIS Online integrated-mesh catalogue (crawl, dedupe, probe, classify, bake, place; 2026-12-08)
 - `search6/`: ArcGIS Online colour point clouds, every 3D Tiles splat service, PLATEAU's textured city models (2026-12-19)
 - `search7/`: the US lidar surveys of USGS 3DEP and NOAA as EPT, the ArcGIS 3D-object layers that name an open licence (2026-12-20)
+- `search8/`: the cities of the coverage page without a scan (ArcGIS items since the last crawl, city ArcGIS servers, Entwine samples), and the GSD or point density the sources state (2026-12-21)
 
 They read public endpoints only, and save no token, cookie or signed URL. Run Python with `-I`.

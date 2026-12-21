@@ -1,28 +1,28 @@
 {
- "generatedAt": "2026-12-21T09:18:04.279Z",
+ "generatedAt": "2026-12-21T13:38:13.550Z",
  "splitKm": 50,
  "totals": {
-  "world-all": 17851,
-  "world": 15502,
-  "world-small": 15315,
+  "world-all": 17858,
+  "world": 15509,
+  "world-small": 15322,
   "world-large": 187,
   "flai": 113,
   "lidar-usa-regional": 2236,
-  "open": 11813,
+  "open": 11820,
   "non-open": 3689
  },
  "nodes": [
   {
    "id": "world-all",
    "column": 0,
-   "value": 17851,
+   "value": 17858,
    "group": "world",
    "set": true
   },
   {
    "id": "world-small",
    "column": 1,
-   "value": 15315,
+   "value": 15322,
    "group": "world",
    "set": true,
    "sub": "< 50 km",
@@ -30,7 +30,7 @@
    "breakdown": [
     [
      "esri-sites",
-     4302
+     4306
     ],
     [
      "esri-pointclouds",
@@ -42,7 +42,7 @@
     ],
     [
      "photomeshes-world",
-     1425
+     1426
     ],
     [
      "vendor-scans",
@@ -66,7 +66,7 @@
     ],
     [
      "splats-world",
-     334
+     336
     ],
     [
      "plateau",
@@ -190,7 +190,7 @@
   {
    "id": "open",
    "column": 2,
-   "value": 11813,
+   "value": 11820,
    "group": "open",
    "set": true
   },
@@ -204,21 +204,21 @@
   {
    "id": "section:cities",
    "column": 3,
-   "value": 5823,
+   "value": 5828,
    "group": "open",
    "label": "Cities"
   },
   {
    "id": "esri",
    "column": 4,
-   "value": 4312,
+   "value": 4316,
    "group": "open",
    "label": "Esri",
    "sub": "esri-sites + esri-3d",
    "breakdown": [
     [
      "esri-sites",
-     4302
+     4306
     ],
     [
      "esri-3d",
@@ -229,7 +229,7 @@
   {
    "id": "photomeshes-world",
    "column": 4,
-   "value": 1443,
+   "value": 1444,
    "group": "open",
    "set": true
   },
@@ -335,14 +335,14 @@
   {
    "id": "section:splats",
    "column": 3,
-   "value": 334,
+   "value": 336,
    "group": "open",
    "label": "Splats"
   },
   {
    "id": "splats-world",
    "column": 4,
-   "value": 334,
+   "value": 336,
    "group": "open",
    "set": true
   },
@@ -464,7 +464,7 @@
   {
    "source": "world-all",
    "target": "world-small",
-   "value": 15315,
+   "value": 15322,
    "group": "world"
   },
   {
@@ -488,7 +488,7 @@
   {
    "source": "world-small",
    "target": "open",
-   "value": 11691,
+   "value": 11698,
    "group": "open"
   },
   {
@@ -512,19 +512,19 @@
   {
    "source": "open",
    "target": "section:cities",
-   "value": 5823,
+   "value": 5828,
    "group": "open"
   },
   {
    "source": "section:cities",
    "target": "esri",
-   "value": 4312,
+   "value": 4316,
    "group": "open"
   },
   {
    "source": "section:cities",
    "target": "photomeshes-world",
-   "value": 1443,
+   "value": 1444,
    "group": "open"
   },
   {
@@ -614,13 +614,13 @@
   {
    "source": "open",
    "target": "section:splats",
-   "value": 334,
+   "value": 336,
    "group": "open"
   },
   {
    "source": "section:splats",
    "target": "splats-world",
-   "value": 334,
+   "value": 336,
    "group": "open"
   },
   {

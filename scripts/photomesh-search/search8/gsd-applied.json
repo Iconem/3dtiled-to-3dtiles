@@ -1,0 +1,650 @@
+[
+ {
+  "set": "cities",
+  "name": "Melbourne CBD photomesh 2020 (I3S)",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/CBD_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "e13909979484474285deebb0203dc2b5"
+ },
+ {
+  "set": "esri-3d",
+  "name": "Frankfurt buildings 2021 (I3S)",
+  "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Buildings_Frankfurt_2021/SceneServer",
+  "field": "gsdCm",
+  "value": 11,
+  "stated": "11cm GSD",
+  "item": "79c3563e42ee40ddb1b8c688eaf0dd2a"
+ },
+ {
+  "set": "esri-pointclouds-intensity",
+  "name": "Netanya — SharonSeaCliff, point cloud",
+  "url": "https://tiles.arcgis.com/tiles/cuQhNeNcUrgLmYGD/arcgis/rest/services/SharonSeaCliff/SceneServer/layers/0",
+  "field": "density",
+  "value": 0.25,
+  "stated": "0.25 pts per square meter",
+  "item": "35a56dc7fe8d4a25a9e8d4dd34f12448"
+ },
+ {
+  "set": "esri-pointclouds-intensity",
+  "name": "Helena — Part 1 Zoning Audit - Lidar Point Cloud (USGS 2022)",
+  "url": "https://tiles.arcgis.com/tiles/wYBZOirwtHa54pP0/arcgis/rest/services/Part_1_Zoning_Audit_Lidar_Point_Cloud_USGS_2022_package_/SceneServer/layers/0",
+  "field": "density",
+  "value": 3.6,
+  "stated": "3.6 points per square metre",
+  "item": "8d923bc06038476e9a15c2870e99f1ab"
+ },
+ {
+  "set": "esri-pointclouds-intensity",
+  "name": "Milwaukee — LD20 2500 30ppsm 25175 3725 las",
+  "url": "https://tiles.arcgis.com/tiles/8df8p0NlLFEShl0r/arcgis/rest/services/LD20_2500_30ppsm_25175_3725_las/SceneServer/layers/0",
+  "field": "density",
+  "value": 30,
+  "stated": "30ppsm",
+  "item": "79899807a1de4d10ad22478607ef85ae"
+ },
+ {
+  "set": "esri-pointclouds",
+  "name": "San Lorenzo de El Escorial — Herreria Arbolado LiDAR",
+  "url": "https://tiles.arcgis.com/tiles/qlRrmWdVXv8ZzdbW/arcgis/rest/services/Herreria_Arbolado_LiDAR/SceneServer/layers/0",
+  "field": "density",
+  "value": 14,
+  "stated": "14 pt/m²",
+  "item": "438039af93fb4394a194ee9d645100cf"
+ },
+ {
+  "set": "esri-sites",
+  "name": "Perth — Fremantle Mesh 2024 Apr 1cm WGS84",
+  "url": "https://tiles.arcgis.com/tiles/KVhNM25btx4LfBJH/arcgis/rest/services/Fremantle_Mesh_2024_Apr_1cm_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 1,
+  "stated": "1cm resolution",
+  "item": "46e91218cfdd409a9ce5a89a6019ba33"
+ },
+ {
+  "set": "esri-sites",
+  "name": "Perth — Karrakatta Mesh 2023 Nov 1cm WGS84",
+  "url": "https://tiles.arcgis.com/tiles/KVhNM25btx4LfBJH/arcgis/rest/services/Karrakatta_WGS/SceneServer",
+  "field": "gsdCm",
+  "value": 1,
+  "stated": "1cm resolution",
+  "item": "aac07ec53660494f87fb15ba8d6ea232"
+ },
+ {
+  "set": "esri-sites",
+  "name": "Perth — Midland Mesh 2024 Apr 1cm WGS84",
+  "url": "https://tiles.arcgis.com/tiles/KVhNM25btx4LfBJH/arcgis/rest/services/Midland_Mesh_2024_Apr_1cm_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 1,
+  "stated": "1cm resolution",
+  "item": "14722144f0354408ae7ae8a6b3c97405"
+ },
+ {
+  "set": "esri-sites",
+  "name": "Perth — Pinnaroo Mesh 2024 Apr 1cm WGS84",
+  "url": "https://tiles.arcgis.com/tiles/KVhNM25btx4LfBJH/arcgis/rest/services/Pinnaroo_Mesh_2024_Apr_1cm_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 1,
+  "stated": "1cm resolution",
+  "item": "b308eb87116d4dea9add9ec502e6e4dd"
+ },
+ {
+  "set": "esri-sites",
+  "name": "El Charco — Sede Poblado Gorgona 3D Mesh",
+  "url": "https://tiles.arcgis.com/tiles/flBhk9lC6HvZV0Sw/arcgis/rest/services/Sede_Poblado_Gorgona_3D_Mesh/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "GSD de 2 cm",
+  "item": "89fb11c19dc24d9c92c436199d6ec62f"
+ },
+ {
+  "set": "esri-sites",
+  "name": "Auckland — AucklandCoastal3D WSL15",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL15/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "27f5088445e744cebed24eb35abc41ec"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "KelownaNearmap3DMesh 2022",
+  "url": "https://tiles.arcgis.com/tiles/FLJGTfiaM25hLKwC/arcgis/rest/services/KelwonaNearmap3DMesh/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm imagery",
+  "item": "9b03378b9a3a469d878e727f490e7f46"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh CoM May 2018 4326",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/city_of_melbourne_may_2018_mga2020-55_4326/SceneServer",
+  "field": "gsdCm",
+  "value": 7.5,
+  "stated": "7.5cm GSD",
+  "item": "b0db8b61e9084e1dadf971b4c747ea4f"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Bolte 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Bolte_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "ef328f45b26a48de83121d99f3036fb5"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Ljubljana 3DMesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Ljubljana_3DMesh/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "GSD of 5cm",
+  "item": "ff50c3d61fa34bc3a8afe301d77a1210"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Flemington 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Flemington_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "e7a643f36a2b4c4889308b82b8469840"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Hoddle 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Hoddle_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "9df1a75199d942b8b34dec77f83b196e"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "München — Mesh Munich V2026 GlobalCS",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Munich_Mesh_RSV2026_1_GlobalCS/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm GSD",
+  "item": "7c760406dce349d881c4b4dfde76d5b3"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Westgate 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Westgate_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "7623c92f2ef948a38bfe0d56e065beef"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Southbank 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Southbank_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "fe1700b8ea1642b68163b1998463d4ea"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Melbourne — Photomesh Melb Uni 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Melb_Uni_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "500c00936cf3437e8b8b1a2d86ff2878"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "5-0-0 Seattle Prelim 3DMesh PhaseOne",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Prelim_Mesh_PhaseOne/SceneServer",
+  "field": "gsdCm",
+  "value": 2.5,
+  "stated": "2.5cm GSD",
+  "item": "b93e7cc24ac7491d8d5284b6f78c63b5"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Photomesh_Royal_Park_2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Royal_Park_WGS84/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "96089a7e0e054108bd8471ecc68902a0"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Bankstown",
+  "url": "https://tiles.arcgis.com/tiles/Ax17MufLaTdpFneh/arcgis/rest/services/Bankstown/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm resolution",
+  "item": "cd7e551687a94c0a9fafac91503f87a7"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Utrecht - Integrated Mesh 3D Tiles (WGS84) (3D Tiles mesh)",
+  "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Utrecht__Integrated_Mesh_3D_Tiles_WGS84/3DTilesServer/tileset.json",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "3cm GSD",
+  "item": "5d6a90388ed64b9495bdeb9e9feb6569"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Prague - 3DMesh (geogrEGM96), 2022, from Nadir",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Prague_3DMesh_geogrEGM96/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm GSD",
+  "item": "248df3b6d172460792cfc63003c2dfb3"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Pollok — AucklandCoastal3D WSL1",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL1/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "6b971dea11714ba6ae1d660a85f5d3f1"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL10",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL10/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "4cab215f608f48318d480a9fb692f4b4"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL11",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL11/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "2ef1988ac74b4f9693b04bd1e7b62dda"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL16",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL16/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "eed2eba6f9484b2a882521f5409e3a36"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL17",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL17/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "52e9e06070114ed0b70027e4b2abd39a"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Waiheke Island — AucklandCoastal3D WSL19",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL19/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "cb69607d34fd49ea8821056ea45b530a"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL20",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL20/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "c039311ac7c74476b586a16e2fa1c9c4"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL22",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL22/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "b2790e68c4d1411c9d76048e379b2200"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL3",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL3/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "bcecac38e5fb414487fd18b66535de94"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL4",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL4/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "59a12b1df36745f9ba94b2e1ba697a8c"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Great Barrier Island — AucklandCoastal3D WSL5",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL5/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "905df6636fd7424bb3b1a877eaee6420"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Great Barrier Island — AucklandCoastal3D WSL6",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL6/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "26fc9af1826d487c82563194816c8827"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL7",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL7/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "03b69cf058e8480b842f07d7848f6a3a"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL8",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL8/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "3a470dab571644bfba2219340b716ca6"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Auckland — AucklandCoastal3D WSL9",
+  "url": "https://tiles.arcgis.com/tiles/n4yPwebTjJCmXB6W/arcgis/rest/services/AucklandCoastal3D_WSL9/SceneServer",
+  "field": "gsdCm",
+  "value": 2.8,
+  "stated": "2.8 cm GSD",
+  "item": "13af6915109a4d65a036b3dd17b0ecd2"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Gorebridge — Garvald 8m model",
+  "url": "https://tiles.arcgis.com/tiles/qaENXS4gxrGy9lHq/arcgis/rest/services/Garvald_8m_model/SceneServer",
+  "field": "gsdCm",
+  "value": 3.4,
+  "stated": "3.4cm GSD",
+  "item": "a88e72e86c3e4e179c16de4b2c1b0641"
+ },
+ {
+  "set": "photomeshes-world",
+  "name": "Chestertown — Chester River Association 3D Mesh",
+  "url": "https://tiles.arcgis.com/tiles/uujCiiEZAflDbdxE/arcgis/rest/services/CRA_Textured_Mesh/SceneServer",
+  "field": "gsdCm",
+  "value": 5.17,
+  "stated": "Ground Sampling Distance (GSD) 5.17 cm",
+  "item": "70e7ea72c11b490eb6a687ff0a0284d5"
+ },
+ {
+  "set": "pointclouds-world",
+  "name": "LASDataset_Viladecans_lasd (colour point cloud)",
+  "url": "https://tiles.arcgis.com/tiles/ZP1Iw2MU5AMTAddh/arcgis/rest/services/LASDataset_Viladecans_lasd/SceneServer/layers/0",
+  "field": "density",
+  "value": 0.5,
+  "stated": "0,5 puntos/m2",
+  "item": "d505cc7be18b40a58e471fd9220396a6"
+ },
+ {
+  "set": "pointclouds-world",
+  "name": "Helsinki point cloud (colour point cloud)",
+  "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/PCL__3857__F_Helsinki__CityCenter_PointCloud_RGB/SceneServer/layers/0",
+  "field": "density",
+  "value": 20,
+  "stated": "20pts/m2",
+  "item": "8f16c8d676534daca7553ecabc16405a"
+ },
+ {
+  "set": "pointclouds-world",
+  "name": "Galloway colour LiDAR 2022 (Forestry and Land Scotland)",
+  "url": "https://tiles.arcgis.com/tiles/JF5BD4Y14a3LnPcJ/arcgis/rest/services/Lidar_2022_Galloway/SceneServer/layers/0",
+  "field": "density",
+  "value": 12,
+  "stated": "12 points per square metre",
+  "item": "8e5df1c357334166b96321f08a67a320"
+ },
+ {
+  "set": "restricted-meshes",
+  "name": "Trakų rajono savivaldybė — Trakai Island Castle, Gaussian splats",
+  "url": "https://tiles.arcgis.com/tiles/ue9rwulIoeLEI9bj/arcgis/rest/services/trakai_castle/3DTilesServer/tileset.json",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "ground sampling distance (GSD) of 2 cm",
+  "item": "d9a6f11df9dc4be1b0261cbbda2933f9"
+ },
+ {
+  "set": "restricted-meshes",
+  "name": "Grassy Creek — LiDAR Buildings",
+  "url": "https://tiles.arcgis.com/tiles/NuWFvHYDMVmmxMeM/arcgis/rest/services/LiDAR_Buildings_/SceneServer/layers/0",
+  "field": "density",
+  "value": 8,
+  "stated": "8 ppsm",
+  "item": "c837be9ba0524467b35dc24366490c20"
+ },
+ {
+  "set": "restricted-meshes",
+  "name": "Lansing — LiDAR Bridges",
+  "url": "https://tiles.arcgis.com/tiles/NuWFvHYDMVmmxMeM/arcgis/rest/services/Bridge_PntCld_Scene_Layer/SceneServer/layers/0",
+  "field": "density",
+  "value": 8,
+  "stated": "8 ppsm",
+  "item": "3a93bc86d9424496b1c1c5943839e565"
+ },
+ {
+  "set": "restricted-meshes",
+  "name": "Lansing — LiDAR Medium Vegetation",
+  "url": "https://tiles.arcgis.com/tiles/NuWFvHYDMVmmxMeM/arcgis/rest/services/Med_Veg_PntCld_Scene_LayerA/SceneServer/layers/0",
+  "field": "density",
+  "value": 8,
+  "stated": "8 ppsm",
+  "item": "257158ce59bf45afa0a24608fd66386e"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Zürich — Zuerich mesh final WSL1",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Zuerich_mesh_final_WSL1/SceneServer",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "ground sampling distance (GSD) of 3 cm",
+  "item": "607c1d7f313a4f54a6fb0a2fc85ecd6e"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Acapulco Satellite Reality mesh",
+  "url": "https://tiles.arcgis.com/tiles/uujCiiEZAflDbdxE/arcgis/rest/services/Acapulco_Satellite_Reality_mesh/SceneServer",
+  "field": "gsdCm",
+  "value": 15,
+  "stated": "15 cm resolution",
+  "item": "43a749806013421d8d57b191713487a3"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Praha — Prague - 3D mesh (2023), from Leica CM2",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Prague_CM2_Mesh/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm GSD",
+  "item": "cb70a22364264f4d978ef29633b64874"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "City of Regensburg 3D Mesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/City_of_Regensburg_3D_Mesh/SceneServer",
+  "field": "gsdCm",
+  "value": 4.8,
+  "stated": "GSD 4.8cm",
+  "item": "ebacffcf23d047c4a2d96de2c5ccf760"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Innere Stadt — 5-0-0_Vienna_3DMesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/AVT_Vienna_3D_Mesh_OspreyM3Premium_SURE_5_0_0_WSL1/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 10,
+  "stated": "10cm GSD",
+  "item": "a018ed17bf644c49802e13a0c6c61dbf"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Innere Stadt — 4-2-0_Vienna_3DMesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Vienna_80_60_10cm_Osprey_M_3_Premium_AVT_WSL1/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 10,
+  "stated": "10cm GSD",
+  "item": "4a0d3d85999b40f4859ca2fa993c58dd"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Linz — Linz_DSM_Mesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Linz_DSM_Mesh/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 18,
+  "stated": "18cm GSD",
+  "item": "0680a40730514d0bb4ea02ca8c9889d4"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Warsaw — DSM_Mesh_Warsaw_SURE5_0_1_33m",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/DSM_Mesh_Warsaw_SURE5_0_1_33m/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 8,
+  "stated": "8cm GSD",
+  "item": "0d79fce75b8e44e1936bbbe2cc440333"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Munich — Munich Buildings 2021",
+  "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Munich_Buildings_2021/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm GSD",
+  "item": "8b3aaeed16cd46fc826859d0c5ea677f"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Frankfurt am Main — Frankfurt_3DMesh_SURE441_ed",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Frankfurt_3DMesh_SURE441_ed/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 11,
+  "stated": "11cm GSD",
+  "item": "6eb8b811bc534e2f96b0993881e2bf52"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Frankfurt am Main — 5-0-0_Frankfurt_3DMesh",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Frankfurt_3DMesh_SURE5-0/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 11,
+  "stated": "11cm GSD",
+  "item": "81d1063b82ca469eb1e4c6c1923f5180"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "San Diego — SanDiego_Aerometrex_SURE_for_ArcGIS",
+  "url": "https://tiles.arcgis.com/tiles/uujCiiEZAflDbdxE/arcgis/rest/services/SanDiego_Aerometrex_SURE_for_ArcGIS/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "GSD: ~2cm",
+  "item": "271e0de051ce45b2ab115a6f7e67a77e"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Utrecht — 4-5-0_Utrecht_3DMesh_modified_WSL1",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Utrecht_3D_Mesh_PentaDC_3cm_4_5_modified_WSL1/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "3cm GSD",
+  "item": "87f410fe3cf84494a9c3b9f25149715c"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Utrecht — Utrecht_3D_Mesh_PentaDC_3cm_4_5_color_adj_WSL1",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Utrecht_3D_Mesh_PentaDC_3cm_4_5_color_adj_WSL1/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "3cm GSD",
+  "item": "76cc6ab71a1f4ba28ee8bcc6635e453f"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Utrecht — 5-0-0_Utrecht_3DMesh_larger_z_range",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Utrecht_3D_Mesh_PentaDC_3cm_5_0_larger_z_range/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "3cm GSD",
+  "item": "70007fc0bd574e7aaf034a1366402b3d"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Utrecht — Utrecht Buildings 2021",
+  "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Utrecht_Buildings_2021/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 3,
+  "stated": "3cm GSD",
+  "item": "bb9beeaec3fd4e7e93e17d67499bb4b0"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Oslo — Mesh_Oslo_P1_wLUT",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Mesh_Oslo_P1_wLUT/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 8,
+  "stated": "8cm GSD",
+  "item": "b482ed1141fe4b1a93075672802859bf"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Oslo — Mesh_Oslo_P2_wLUT",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Mesh_Oslo_P2_wLUT/SceneServer/layers/0",
+  "field": "gsdCm",
+  "value": 8,
+  "stated": "8cm GSD",
+  "item": "fba45c70bc3942a89e0e2c7be610fe30"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Graz — Graz Mesh ImgLiDAR GlobalCS",
+  "url": "https://tiles-eu1.arcgis.com/7cCya5lpv5CmFJHv/arcgis/rest/services/Graz_Mesh_ImgLiDAR_GlobalCS/SceneServer",
+  "field": "gsdCm",
+  "value": 5,
+  "stated": "5cm GSD",
+  "item": "3594b5a35fc1451897977f6f3b2913ff"
+ },
+ {
+  "set": "vendor-meshes",
+  "name": "Denbighshire — APEM A55 3D Model",
+  "url": "https://tiles.arcgis.com/tiles/E7yqpAwuhULiVxvV/arcgis/rest/services/APEM_A55_3D_Model/SceneServer",
+  "field": "gsdCm",
+  "value": 2.5,
+  "stated": "2.5cm GSD",
+  "item": "f200637a74cb43f98337967292046fc5"
+ },
+ {
+  "set": "world-sampler",
+  "name": "Melbourne, city centre 2020",
+  "url": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/CBD_WGS84/SceneServer",
+  "field": "gsdCm",
+  "value": 2,
+  "stated": "2cm GSD",
+  "item": "e13909979484474285deebb0203dc2b5"
+ }
+]

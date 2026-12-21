@@ -8,6 +8,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-21 (search 8: big cities, GSD)
+- Aggregate sets: 8 recent public ArcGIS layers (4 site meshes, 1 aerial mesh near Hsinchu, 2 splat tilesets, 1 point
+  cloud; one point cloud that now asks for a token removed): open 11,820, world 15,509, world-all 17,858. No new city
+  reaches 50 %; what blocks it is recorded in `scripts/photomesh-search/search8/drops.jsonl`.
+- `gsdCm` on 62 meshes and splat tilesets and `density` on 10 more point clouds, only where the source states it; the
+  city coverage page shows them.
+
 ### Changed — 2026-12-21 (city coverage page, round 2)
 - docs city coverage: a second mode, the top 20 cities of every country (GeoNames cities15000, CC BY 4.0); a metro
   and a city-centre footprint, either driving the filters; a city counts as covered only from 25 / 50 (default) / 90 %,

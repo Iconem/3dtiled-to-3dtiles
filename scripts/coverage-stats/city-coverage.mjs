@@ -42,8 +42,8 @@
  * Blankets (hidden by default on the page): low-density national or regional lidar. A point cloud is a blanket when its
  * set is one of BLANKET_SETS (flai's national programmes, the US regional surveys), when its footprint is 2,500 km² or
  * more (50 × 50 km), or when its name names a national programme (BLANKET_NAMES: IGN LiDAR HD, AHN, PNOA LiDAR, …).
- * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry, a mesh's GSD when its name
- * gives one ("5 cm"), carried into the dataset list.
+ * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry; a mesh's or a splat tileset's
+ * `gsdCm` (the GSD its source states, in cm), else the GSD its name gives ("5 cm"). Carried into the dataset list.
  *
  * Open: the sets of OPEN_SETS and BLANKET_SETS in packages/tile-server/aggregate-live.js; NON_OPEN_SETS are not open.
  *
@@ -308,13 +308,14 @@ function kindOf(set, e, row) {
   return NOT_SCAN_MESH.test(e.name ?? '') ? null : 'mesh';
 }
 
-/** What the set entry says of its resolution: a point density, a USGS quality level, a GSD in the name. */
+/** What the set entry says of its resolution: a point density, a USGS quality level, a stated GSD, a GSD in the name. */
 function densityOf(e, kind) {
   if (Number.isFinite(e.density)) return `${Math.round(e.density * 10) / 10} pts/m²`;
   if (typeof e.quality === 'string' && QL_DENSITY[e.quality]) return `${e.quality.replace(' ', '')} (${QL_DENSITY[e.quality]})`;
   const n = e.name ?? '';
   const pts = n.match(/(\d+(?:[.,]\d+)?)\s?(?:pts|points|punten|pkt)\s?\/\s?m(?:2|²)/i);
   if (pts) return `${pts[1].replace(',', '.')} pts/m²`;
+  if (kind !== 'pointcloud' && Number.isFinite(e.gsdCm)) return `GSD ${Math.round(e.gsdCm * 100) / 100} cm`;
   if (kind !== 'pointcloud') {
     const cm = n.match(/(?:^|[\s_(-])(\d+(?:[.,]\d+)?)\s?cm\b/i);
     if (cm && Number(cm[1].replace(',', '.')) <= 50) return `GSD ${cm[1].replace(',', '.')} cm`;

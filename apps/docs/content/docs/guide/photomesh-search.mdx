@@ -8,12 +8,13 @@ instances and vendor demo servers found well over a thousand large, textured, al
 without a login. Each one was opened through this server before it went into a set. Later passes added every public
 integrated mesh of ArcGIS Online (2026-12-08) and its colour point clouds and splat tilesets, with PLATEAU's textured
 city models (2026-12-19), then the US lidar surveys of USGS 3DEP and NOAA and the ArcGIS building layers with an
-open licence (2026-12-20). They are in fourteen committed sets:
+open licence (2026-12-20). A pass over the cities that still had no scan (2026-12-21) found next to nothing more,
+and wrote the resolution the sources state on the entries. They are in fourteen committed sets:
 
 | Set | Entries | What |
 |---|---|---|
-| `photomeshes-world` | 1,443 | City and regional photomeshes by public bodies and cities, from 69 countries: 1,201 I3S, 235 3D Tiles, 7 colour point clouds. |
-| `esri-sites` | 4,302 | ArcGIS integrated meshes of single sites (footprint under 5 km²) from 95 countries, from the crawl of the whole ArcGIS Online `IntegratedMesh` catalogue on 2026-12-08 (`scripts/photomesh-search/esri-catalogue/`), and the 25 published since. |
+| `photomeshes-world` | 1,444 | City and regional photomeshes by public bodies and cities, from 69 countries: 1,201 I3S, 236 3D Tiles, 7 colour point clouds. |
+| `esri-sites` | 4,306 | ArcGIS integrated meshes of single sites (footprint under 5 km²) from 95 countries, from the crawl of the whole ArcGIS Online `IntegratedMesh` catalogue on 2026-12-08 (`scripts/photomesh-search/esri-catalogue/`), and the 29 published since. |
 | `esri-pointclouds` | 2,633 | ArcGIS colour point clouds of single surveys from 71 countries (I3S point-cloud scene layers): drone, terrestrial and airborne surveys by 962 public and personal accounts, from the crawl of the whole ArcGIS Online `PointCloud` catalogue on 2026-12-18 (`scripts/photomesh-search/search6/`). |
 | `esri-pointclouds-intensity` | 785 | ArcGIS lidar point clouds without colour, from 40 countries: public layers that carry an intensity (684), a classification (516) or a grey RGB (46) and no real colour, brought back on 2026-12-20 from what the crawl had dropped. Their tiles carry the intensity and the class; the viewer shades them by intensity, else by class. |
 | `plateau` | 315 | PLATEAU's textured 3D city models of Japanese cities and wards, CC BY 4.0: 265 building sets (LOD2 to LOD4), 33 of bridges, 17 of roads (3D Tiles). |
@@ -22,14 +23,14 @@ open licence (2026-12-20). They are in fourteen committed sets:
 | `vendor-scans` | 1,174 | Colour point clouds (761), lidar clouds without colour (271) and splat tilesets (142) that survey, drone and engineering firms and Esri staff stream publicly on ArcGIS Online, from 49 countries. Not declared open data. |
 | `lidar-usa` | 841 | US airborne lidar surveys under 50 km as Entwine Point Tiles: 552 USGS 3DEP projects (public domain) and 289 NOAA Digital Coast data sets (NOAA open data). Shaded by intensity or class. |
 | `lidar-usa-regional` | 2,236 | The same two sources, surveys of 50 km and more (1,724 USGS, 512 NOAA). Open data, but in `world-all` only, like `flai`: they blanket the country. |
-| `splats-world` | 334 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ) from 48 countries: the 115 of 1 GB or more on ArcGIS Online, city splats from Skyline, Construkted and PropVR, and since 2026-12-19 the 190 smaller or newer ones of public and personal ArcGIS accounts. |
+| `splats-world` | 336 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ) from 48 countries: the 115 of 1 GB or more on ArcGIS Online, city splats from Skyline, Construkted and PropVR, and since 2026-12-19 the 190 smaller or newer ones of public and personal ArcGIS accounts. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
 | `restricted-meshes` | 195 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like; 19 meshes and 2 splat tilesets moved out of the open sets on 2026-12-20, once their licences were read; 32 lidar clouds without colour). |
 
 `open` holds the open sets (`photomeshes-world`, `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`,
-`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,813 datasets since
-2026-12-21. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,502.
+`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,820 datasets since
+2026-12-21. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,509.
 "Open" here means *not a vendor's and not under restricting terms*: each entry carries the licence its item states, and
 most ArcGIS Online items state none (see the licence column of the sources table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
@@ -378,13 +379,41 @@ when asked), so such a layer is shaded in any viewer that opens its stream, not 
 `open` went from 10,944 to 11,812 datasets (+841 `lidar-usa`, +29 `buildings-3d`, −2 `funes`), `world` from 14,328 to
 15,501, `world-all` from 14,441 to 17,850; San Francisco's buildings made them 11,813, 15,502 and 17,851 on 2026-12-21.
 
+### 9. The cities without a scan, and stated resolutions (2026-12-21, `scripts/photomesh-search/search8/`)
+
+The [city coverage page](/docs/guide/city-coverage) lists 505 cities of a million and more and the 20 largest of
+every country. Before this pass 431 of the 505 and 2,934 of the 3,204 had no mesh, point cloud or splat tileset over
+half of their centre (lidar blankets hidden). The pass looked for a public, streamed dataset for the largest of them,
+and the two figures did not move.
+
+| Source | Found | Kept |
+| --- | --- | --- |
+| ArcGIS Online items modified since 2026-12-17 (meshes, point clouds, 3D Tiles services) | 89 items | 8: 4 `esri-sites`, 1 `photomeshes-world` (an aerial mesh of 6.5 km² east of Hsinchu), 2 `splats-world`, 1 `esri-pointclouds` |
+| Entwine's public EPT samples | 6 | 0: Dublin and New York are twins of entries the sets hold, 4 are software samples |
+| Public ArcGIS Server directories of 50 cities without a scan | 20 answer, 1 lists scene services (Jakarta, 29) | 0: building and BIM layers of single districts, no licence stated |
+| National and city portals by web search (Poland, Czechia, Belgium, Sweden, Finland, Norway, Austria, Switzerland, France, Canada, Italy) | meshes as OBJ or 3ds downloads (Poland's GUGiK, Prague, Melbourne, Trondheim), and streamed ones the sets hold | 0 |
+| Natural Resources Canada's CanElevation point clouds (COPC) | a grid of tiles per acquisition project | 0 |
+
+The cities that stay without a scan are those where the earlier passes found nothing either: 109 of the 505 are in
+China, 45 in India, 27 in the United States (their 3DEP surveys are county-wide and count as blankets), 20 in Brazil.
+One entry left the sets: a point cloud of Buitrago del Lozoya, added on 2026-12-20, asks for a token again.
+
+**Resolution.** `gsd.mjs` lists the 25,515 public items of the three ArcGIS Online catalogues (314 search requests)
+and keeps the 92 whose title, snippet, description or tags state a ground sample distance or a point density. Matched
+to the set entries by service, 62 meshes and splat tilesets gained `gsdCm` (centimetres, from 1 cm for four site
+meshes in Perth to 18 cm for Linz) and 10 point clouds `density` (points per m²). Only a figure the source states
+is kept: a pulse density is not a point density, and an item that states two figures is left alone. The coverage
+page shows both in its dataset lists.
+
+`open` went from 11,813 to 11,820 datasets, `world` from 15,502 to 15,509, `world-all` from 17,851 to 17,858.
+
 **Left out on purpose.** IGN LiDAR HD and other
 national LiDAR as COPC tiles (a tile of a grid is not a dataset; the Slovenian and Japanese sets hold one entry per
-survey); Cesium ion (a token); SuperSplat and other splat galleries (no georeference);
+survey); Cesium ion (an asset is opened by exchanging a token per asset, which this server does not do); SuperSplat and other splat galleries (no georeference);
 PLATEAU's street furniture, vegetation and LOD1 or untextured layers.
 
 Every drop is in `scripts/photomesh-search/search6/drops.jsonl` with its reason, and those of pass 8 in
-`search7/ept-drops.jsonl` and `search7/buildings-drops.jsonl`.
+`search7/ept-drops.jsonl` and `search7/buildings-drops.jsonl`, those of pass 9 in `search8/drops.jsonl`.
 
 ## Running it again
 
