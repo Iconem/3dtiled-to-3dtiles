@@ -43,14 +43,16 @@ detail behind walls. Options for trials: `&occ=delay,boxes,scale=0.25,k=3`.
   (nearest), never by filtering, so ids are not mixed.
 - **Two versions:** v1, a separate small pass, works now in WebGL. v2 puts the id in the main pass with MRT, through three's
   TSL `mrt()`, and can wait for Garrett's WebGPU work. Then both are compared on the same camera path.
+- **A mesh in front of clouds (0.11, 2026-12-21):** San Pietro's interior mesh with 10 of its clouds. At error target 8 the
+  box verdict loads 10 to 13 % fewer cloud files, with the same picture; at 16, 1 %. `cap` alone saves 0.5 %. No whole
+  cloud is left out: each cloud's box reaches into the nave.
 - **Tested on 2026-12-20 (0.10):** San Pietro's 12 clouds as one scene, adaptive point size at 1× and 3×, the trial
   `realsize`, a flight.
 - **Tested on 2026-12-19 (0.8):** closed rooms, a moving camera, a real GPU, real point clouds, Potree leaves, clipping
   planes, the flat map, a splat set, the /world page.
 - **Not tested yet:** a slow network, COPC leaves, a flight through a point cloud, the flat map on a scene that caps,
   per-material clipping planes, a street-level city photomesh, a person's own browser (0.7). The box verdict has run
-  on the synthetic building and on San Pietro's clouds (Potree leaves, 0.10), not on a set that mixes meshes and clouds,
-  which is where it should pay. A slow walk through clouds, where walls stay loaded, was not run either.
+  on the synthetic building, on San Pietro's clouds (0.10) and on San Pietro's interior mesh with its clouds (0.11).
 </Callout>
 
 
@@ -864,6 +866,85 @@ That saves 2.2 % of the requests and 3.0 % of the MB at 3×, and 0.4 % at 1×. A
 - **Meshes in front of clouds.** The box verdict (`boxes`, meshes only) has still not run on a mixed set. Here there is no mesh, and it does nothing.
 - **The cache limit.** At error target 16 the walk holds 173 MB. Nothing was evicted.
 - **`realsize` on the viewer's own adaptive mode** for streamed 3D Tiles (`psizing=octree`): the same material and the same code path, not run.
+
+### 0.11 Fifth round, 2026-12-21: San Pietro, a mesh in front of clouds
+
+**The question.** In 0.10 capping saved nothing on San Pietro's clouds. Put a mesh in front of the clouds: walls that close in the pass from their first level. Do `cap` and the box verdict (`boxes`) then hold back the clouds behind those walls?
+
+**The answer: yes, a little, and only at a fine error target.** At error target 8 the box verdict loads 10 to 13 % fewer cloud files (10 to 16 % fewer cloud MB). The picture does not change by more than two equal runs differ. At error target 16 it saves 1 %. No whole cloud is ever left out. The mesh is 70 % of the bytes, so the whole scene saves 4 to 5 %, and 9 % with `delay` when the camera jumps.
+
+**The scene.** San Pietro on the Iconem platform, as in 0.10, with the interior swapped:
+
+- out: the two clouds of the interior (with and without the baldacchino and the cathedra). Both cover the nave, so both had to go;
+- in: the tiled mesh of the interior, the finest of the platform's three interior meshes;
+- kept: the other 10 clouds, each a native Potree leaf: the baldacchino and the cathedra (twice), the exterior (twice), the grottoes, the octagonal rooms, the stairs in the piers, the stairs of the dome, the upper passages, the nave roof.
+
+One set on a local tile server: 11 renderers (the mosaic with the mesh, and one per cloud), one pass. No share link was created.
+
+**Set-up.** Laptop GPU, window 1280×720, ID target 496×254, adaptive point size at 1× (`psize=2`).
+
+- **The jump walk:** 10 stops. Inside the entrance; the middle of the nave (down the nave, at the north arcade, up at the vault); before the baldacchino; under the dome looking up; into the south transept; the apse; back to the façade from the crossing; outside in the piazza. The camera jumps up to 200 m between stops (three of them only turn) and waits at each until nothing loads.
+- **The slow walk:** 30 steps of 3.3 m along the nave, from the entrance to the crossing, at eye height, looking at the apse. Each step waits until nothing loads.
+
+**Files, as counted.** Cloud files are those of the Potree clouds (`cloud.js`, `.hrc`, `.bin`); the rest is the mesh and the mosaic. "Held back" is the box verdict's count at a settled stop: cloud tiles in view whose box the mesh hides, left out of the traversal. The script now prints both (`measure-occlusion.mjs`, a set with native leaves).
+
+**Jump walk, error target 16** (`off` = 559 files, 135.1 MB; clouds 168 files, 37.1 MB):
+
+| Mode | Files | MB | Against `off` | Cloud files, cloud MB | Cloud tiles held back a stop | Image: mean, worst |
+|---|---|---|---|---|---|---|
+| `measure` | 559 | 135.1 | 0 % | 0 % | | 0.015 %, 0.06 % |
+| `cap` | 558 | 134.8 | −0.2 %, −0.3 % MB | −0.6 %, −0.9 % | | 0.02 %, 0.09 % |
+| `cap` + `delay` | 523 | 125.8 | −6.4 %, −6.9 % MB | −0.6 %, −0.9 % | | 0.02 %, 0.05 % |
+| `cap` + `boxes` | 557 | 134.5 | −0.4 %, −0.4 % MB | −1.2 %, −1.6 % | 1.2 | 0.02 %, 0.10 % |
+| `cap` + `boxes` + `delay` | 522 | 125.6 | −6.6 %, −7.1 % MB | −1.2 %, −1.6 % | 0.4 | 0.04 %, 0.17 % |
+| the same + `realsize` | 522 | 125.6 | −6.6 %, −7.1 % MB | −1.2 %, −1.6 % | 1.2 | 0.03 %, 0.13 % |
+
+**Jump walk, error target 8** (`off` = 1040 files, 238.0 MB; clouds 333 files, 72.5 MB):
+
+| Mode | Files | MB | Against `off` | Cloud files, cloud MB | Cloud tiles held back a stop | Image: mean, worst |
+|---|---|---|---|---|---|---|
+| `measure` | 1040 | 238.0 | 0 % | 0 % | | 0.04 %, 0.35 % |
+| `cap` | 1018 | 234.5 | −2.1 %, −1.5 % MB | −0.6 %, −0.5 % | | 0.02 %, 0.07 % |
+| `cap` + `delay` | 974 | 223.4 | −6.3 %, −6.1 % MB | −1.2 %, −0.6 % | | 0.03 %, 0.08 % |
+| `cap` + `boxes` | 986 | 227.5 | −5.2 %, −4.4 % MB | **−10.2 %, −10.2 %** | 8.7 | 0.03 %, 0.22 % |
+| `cap` + `boxes` + `delay` | 943 | 215.8 | **−9.3 %, −9.3 % MB** | **−10.5 %, −11.2 %** | 8.7 | 0.06 %, 0.32 % |
+| the same + `realsize` | 943 | 215.8 | −9.3 %, −9.3 % MB | −10.5 %, −11.2 % | 8.5 | 0.06 %, 0.33 % |
+
+**Slow walk, error target 8** (`off` = 1248 files, 245.8 MB; clouds 367 files, 71.9 MB; the mesh 881 files in every mode):
+
+| Mode | Files | MB | Against `off` | Cloud files, cloud MB | Cloud tiles held back a step | Image: mean, worst |
+|---|---|---|---|---|---|---|
+| `measure` | 1248 | 245.8 | 0 % | 0 % | | 0.00 %, 0.00 % |
+| `cap` | 1246 | 245.6 | −0.2 %, −0.1 % MB | −0.5 %, −0.2 % | | 0.006 %, 0.03 % |
+| `cap` + `boxes` | 1202 | 234.5 | −3.7 %, −4.6 % MB | **−12.5 %, −15.6 %** | 7.7 | 0.01 %, 0.04 % |
+| `cap` + `boxes` + `delay` | 1203 | 234.5 | −3.6 %, −4.6 % MB | −12.3 %, −15.6 % | 7.7 | 0.01 %, 0.06 % |
+| the same + `realsize` | 1200 | 234.4 | −3.8 %, −4.6 % MB | −13.1 %, −15.8 % | 7.6 | 0.01 %, 0.05 % |
+
+`cap` + `delay` alone was not run on the slow walk.
+
+**What the numbers say.**
+
+1. **The mesh does hold clouds back, through the box verdict only.** `cap` alone saves 0.5 % of the cloud files: the ID pass judges a cloud tile by its own pixels, so the tile has loaded first. The box verdict judges it before: at error target 8, 8 or 9 cloud tiles a stop are left out on the jump walk and 7.7 a step on the slow walk, most of them not loaded yet (6.7 of the 7.7). Over the slow walk that is 46 cloud files and 11 MB fewer.
+2. **No whole cloud is left out.** The same clouds are in use at every stop in every mode: 8.9 of 10 on the jump walk, 9.5 on the slow walk. A cloud's box is a cube around the whole cloud. Every one of these reaches into the nave: the exterior surveys wrap the building, the grottoes and the stairs in the piers run under and beside the floor, the octagonal rooms and the upper passages hang over the aisles. A box the camera is in counts as showing. Only the smaller tiles, inside a wall or above the vault, fit wholly behind the mesh.
+3. **At error target 16 there is almost nothing to hold back.** The clouds stop at coarse tiles, whose boxes span both a wall and the nave. Their finer tiles are not loaded anyway: 1.2 a stop are held back.
+4. **The picture does not move.** `measure` loads the same files as `off` and differs by up to 0.35 % at one stop: the piazza, where the two surveys of the exterior overlap and the draw order decides which shows (as in 0.10). No mode differs by more. In the slow walk the worst picture is 0.06 % off. Mesh walls hide exactly: a tile with a hidden box shows nothing.
+5. **`delay` saves mesh files when the camera jumps, not cloud files.** The jump walk at 8: 6 % fewer files with `delay`, all of them the mesh's (645 against 707). On the slow walk the walls near the camera are loaded already, and `delay` adds nothing.
+6. **`realsize` changes nothing here.** It changes how points are drawn in the pass, and here only the mesh hides boxes.
+
+**Default error target 2.** Not run as a walk. The first two stops of the jump walk alone take 2076 files and 442 MB (416 files at error target 8), 77 s and 43 s to settle, and 1.2 GB of models in memory. They do settle within the 90 s limit, slowly; a walk of ten stops was not run.
+
+**A counting bug, fixed.** The renderer leaves out a child of an ADD tile when the parent already meets the error target in the child's region (`markUsedTiles`, a rule from Cesium). It decides this just after it asks for the child's error, and that is where the plugin looks. The plugin asked about such children's boxes and counted them as held back, though they would never have loaded. It counted 14 cloud tiles a stop at error target 16 instead of 1.2, and 24 instead of 9 at error target 8. The plugin now skips them as the renderer does. The files loaded are the same to within one. There are 22 to 36 % fewer box queries, and half as many boxes open again (14 against 32 on the slow walk). A test covers it. The counts of cloud tiles held back or left out by their box in 0.9 and 0.10 may be too high by the same rule (not measured again); their file counts are not affected.
+
+**Cost.** The pass takes 0.6 to 1.2 ms of CPU for the 11 renderers, and the read comes back after 31 to 41 ms. The box verdict tests 70 to 95 boxes a pass. Flicker on the slow walk (tiles shown again within 60 frames of being hidden): 0 for `measure`, 5 for `cap`, 9 or 10 with `boxes`.
+
+**In plain words.** A mesh in front of point clouds lets the box verdict keep part of the clouds behind it unloaded. On San Pietro that is about one cloud file in eight at error target 8, with no change to the picture. It does not make capping pay on the clouds themselves, and no whole cloud is skipped: each of San Pietro's clouds wraps around the nave. Clouds cut into smaller pieces (a room, a stair, a stretch of façade each) would let whole pieces drop out behind the walls. `boxes` is safe on a mixed set and is the only option that saves cloud files there. That is a reason to turn it on with `cap` for sets that mix meshes and clouds. It stays off by default until it has run on a second set.
+
+**Not run.**
+
+- `cap` + `delay` on the slow walk.
+- A flight through the mixed set.
+- Clouds in front of the mesh, from outside: points never hide a box by default (0.9), so nothing would be held back.
+- A walk at error target 2.
 
 ---
 

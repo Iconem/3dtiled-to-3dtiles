@@ -414,6 +414,19 @@ test('boxes, cap, ADD: a tile whose box is hidden is left out before it loads, o
   p.dispose();
 });
 
+test('boxes, cap, ADD: a child the renderer skips anyway (its parent meets the target there) is not asked about or counted', () => {
+  const tiles = new FakeTiles(), p = plugin({ mode: 'cap', boxes: true, pass: stubPass() });
+  p.init(tiles);
+  // error 4 at geometric error 4 under a parent of 8: 4 × 8 / 4 = 8 ≤ 16, markUsedTiles leaves it out after this
+  const root = loaded(tile(null, { refine: 'ADD', geometricError: 8 })), skipped = tile(root, { refine: 'ADD', geometricError: 4, raw: 4 }), wanted = tile(root, { refine: 'ADD', geometricError: 4, raw: 40 });
+  read(p, [root], [9]);
+  tiles.frame((e) => { e(root); e(skipped); e(wanted); });
+  assert.deepEqual(asked(p), [wanted]);
+  assert.deepEqual([p.stats.frame.boxHeld, p.stats.frame.boxLeftOut], [1, 1]);
+  assert.equal(skipped.traversal.inFrustum, true, 'the renderer drops it itself');
+  p.dispose();
+});
+
 test('boxes, cap: a tile that is not loaded waits a few frames for the first answer, a loaded one does not; what was known lapses when it is not asked for', () => {
   const tiles = new FakeTiles(), p = plugin({ mode: 'cap', boxes: true, occludedAfter: 1, pass: stubPass() });
   p.init(tiles);

@@ -45,6 +45,11 @@
 // A stop of a path is { p, look } in the tileset's frame, or { geo: [lon, lat, height, heading, pitch] } (degrees,
 // metres above the ellipsoid) for a georeferenced tileset: the viewer places the camera, on the globe or the flat map.
 //
+// A set with native leaves (an /aggregate mosaic: a mesh beside Potree clouds) is also counted side by side: the
+// mosaic's own renderer (its meshes) and the clouds' nested renderers. Per mode: the files of the clouds (Potree 1.8:
+// cloud.js, .hrc, .bin) apart from the rest, the clouds in use at a stop, and the tiles of each side that the box
+// verdict holds back, of which how many were not loaded yet (in the --out file, `split` of each step).
+//
 // For a tileset given by its address every request that does not go to the viewer's own host is counted (its tiles may
 // be served from another host than its tileset.json), or only those to the hosts named in OCCLUSION_HOSTS (a,b), and
 // addresses are cut out of page errors.
@@ -291,6 +296,27 @@ const PAGE = String.raw`(() => {
     }
     return -1;
   }
+  // the mosaic's renderer (its meshes) apart from the nested ones (the clouds of native leaves): the clouds in use at
+  // this stop, and the box verdict's counts of each side; of the tiles whose box is hidden, those not loaded yet
+  function split() {
+    const t = tiles(), n = t.getPluginByName('NATIVE_LEAVES_PLUGIN'), pl = plugin();
+    let mounted = 0, inUse = 0;
+    if (n) n.mounted.forEach((m, tile) => { mounted++; if (t.visibleTiles.has(tile)) inUse++; });
+    const blank = () => ({ boxHeld: 0, boxLeftOut: 0, capped: 0, wantRefine: 0, hidden: 0, hiddenLoaded: 0, hiddenNotLoaded: 0 });
+    const side = { main: blank(), cloud: blank() };
+    if (pl?.pass) for (const m of pl.pass.members) {
+      const o = side[m.tiles === t ? 'main' : 'cloud'];
+      for (const k of ['boxHeld', 'boxLeftOut', 'capped', 'wantRefine', 'hidden']) o[k] += m.stats.frame[k] || 0;
+      for (const tile of m.wanted || []) if (m.boxOf?.get(tile)?.state === 2) { if (tile.engineData?.scene) o.hiddenLoaded++; else o.hiddenNotLoaded++; }
+    }
+    return { mounted, inUse, ...side };
+  }
+  function memberTotals() {
+    const t = tiles(), pl = plugin(), keys = ['loads', 'loadBytes', 'boxHeldFrames', 'boxCloses', 'boxReopens', 'boxQueries', 'boxHidden', 'cappedFrames'];
+    const out = { main: {}, cloud: {} };
+    if (pl?.pass) for (const m of pl.pass.members) { const o = out[m.tiles === t ? 'main' : 'cloud']; for (const k of keys) o[k] = (o[k] || 0) + (m.stats.total[k] || 0); }
+    return out;
+  }
   function snapshot(ms) {
     const t = tiles(), st = stats(), camera = t.cameras[0];
     let visible = 0;
@@ -298,7 +324,7 @@ const PAGE = String.raw`(() => {
     const out = { ms, off: 0, turn: 0, roll: 0, visible, used: t.stats.used, inCache: t.stats.inCache, cachedBytes: t.lruCache.cachedBytes, near: camera.near, far: camera.far,
       frame: st ? st.frame : null, read: st ? st.read : null,
       flips: st ? st.total.flips : 0, collapses: st ? st.total.collapses : 0, reopens: st ? st.total.reopens : 0, passes: st ? st.total.passes : 0,
-      shown: counts.shown, reshown: counts.reshown, why: ms === -1 ? why : null };
+      shown: counts.shown, reshown: counts.reshown, why: ms === -1 ? why : null, split: split() };
     if (pose?.geo) { inPlace(); out.off = geoOff; }
     if (pose && !pose.geo) {
       // where the camera really is, back in the tileset's frame: the viewer's controls may have had their say
@@ -381,7 +407,7 @@ const PAGE = String.raw`(() => {
     },
     totals() {
       const t = tiles(), st = stats(), pl = plugin();
-      return { ...counts, trace, gl: (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch { return 'unknown'; } })(), inCache: t.stats.inCache, cachedBytes: t.lruCache.cachedBytes, errorTarget: t.errorTarget, renderers: renderers().length,
+      return { ...counts, trace, members: memberTotals(), gl: (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch { return 'unknown'; } })(), inCache: t.stats.inCache, cachedBytes: t.lruCache.cachedBytes, errorTarget: t.errorTarget, renderers: renderers().length,
         plugin: pl ? { ...st.total, mode: pl.mode, delay: pl.delayRefinement, boxes: pl.boxes, scale: pl.scale, pointsScale: pl.pointsScale, members: pl.pass ? pl.pass.members.length : 1 } : null };
     },
   };
@@ -403,14 +429,14 @@ async function open(url) {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let seq = 0;
-  const pending = new Map(), net = { requests: 0, bytes: 0, failed: 0 }, ours = new Set(), errors = [];
+  const pending = new Map(), net = { requests: 0, bytes: 0, failed: 0, cloudRequests: 0, cloudBytes: 0 }, ours = new Set(), cloudIds = new Set(), errors = [];
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
     const p = m.params;
-    if (m.method === 'Network.requestWillBeSent') { try { if (counted(p.request.url)) ours.add(p.requestId); } catch { /* data: */ } }
-    else if (m.method === 'Network.loadingFinished' && ours.delete(p.requestId)) { net.requests++; net.bytes += p.encodedDataLength; }
-    else if (m.method === 'Network.loadingFailed' && ours.delete(p.requestId)) net.failed++;
+    if (m.method === 'Network.requestWillBeSent') { try { if (counted(p.request.url)) { ours.add(p.requestId); if (/(\.hrc|\.bin|\/cloud\.js)$/.test(new URL(p.request.url).pathname)) cloudIds.add(p.requestId); } } catch { /* data: */ } }
+    else if (m.method === 'Network.loadingFinished' && ours.delete(p.requestId)) { net.requests++; net.bytes += p.encodedDataLength; if (cloudIds.delete(p.requestId)) { net.cloudRequests++; net.cloudBytes += p.encodedDataLength; } }
+    else if (m.method === 'Network.loadingFailed' && ours.delete(p.requestId)) { net.failed++; cloudIds.delete(p.requestId); }
     else if (m.method === 'Runtime.exceptionThrown') errors.push(String(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text).split('\n')[0].replace(/https?:\/\/\S+/g, '<address>'));
   };
   const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
@@ -583,6 +609,16 @@ for (const r of results) {
   const t = r.totals, b = r.fly ? results.find((x) => x.mode === 'fly-off') ?? base : base;
   console.log([r.mode, r.net.requests, mb(r.net.bytes), r === b ? '' : `${pct(r.net.requests, b.net.requests)} requests, ${pct(r.net.bytes, b.net.bytes)} MB${b === base ? '' : ' (vs fly-off)'}`, t.inCache, mb(t.cachedBytes),
     `${(t.visibleSum / Math.max(1, t.frames)).toFixed(0)}/${t.visibleMax}`, t.frames, r.seconds.toFixed(0), r.timeouts].join(' | '));
+}
+if (base.steps.some((s) => s.split?.mounted)) {
+  // a set with native leaves: the clouds apart from the meshes
+  const cb = base.net.cloudBytes, cr = base.net.cloudRequests;
+  console.log('\nclouds (nested renderers) apart from meshes: cloud files, MB, vs off | other files, MB | clouds in use a stop, of mounted | cloud tiles held back by their box a stop, of which not loaded | mesh tiles held back a stop');
+  for (const r of results) {
+    const s = r.steps.filter((x) => x.split), a = (f) => (s.reduce((v, x) => v + f(x.split), 0) / Math.max(1, s.length)).toFixed(1), n = r.net;
+    console.log([r.mode, `${n.cloudRequests}, ${mb(n.cloudBytes)}${r === base ? '' : `, ${pct(n.cloudRequests, cr)} files, ${pct(n.cloudBytes, cb)} MB`}`, `${n.requests - n.cloudRequests}, ${mb(n.bytes - n.cloudBytes)}`,
+      `${a((x) => x.inUse)} of ${a((x) => x.mounted)}`, `${a((x) => x.cloud.boxHeld)}, ${a((x) => x.cloud.hiddenNotLoaded)}`, a((x) => x.main.boxHeld)].join(' | '));
+  }
 }
 for (const r of results) {
   if (!r.fly) continue;

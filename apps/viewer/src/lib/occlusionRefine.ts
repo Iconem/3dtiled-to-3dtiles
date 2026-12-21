@@ -1231,6 +1231,12 @@ export class OcclusionRefinePlugin {
     const tiles = this.tiles;
     if (!target.inView || !this.active) return;
     const f = this.stats.frame, frame = tiles.frameCount, cap = this.mode === 'cap';
+    // A child of an ADD parent that already meets the error target in its region: the renderer's traversal skips it
+    // right after this (markUsedTiles, the rule cesium has too). It is not loaded whatever its box says, so it is not
+    // asked about and not counted as held back (measured on San Pietro: half the cloud nodes "held back" were these).
+    const parent = tile.parent;
+    if (parent && parent.refine === 'ADD' && !parent.internal?.hasUnrenderableContent && tile.geometricError > 0
+      && target.error * (parent.geometricError / tile.geometricError) <= tiles.errorTarget) return;
     // The box verdict, for a tile no read has judged: its pixels, once it is drawn, have the last word. Not for a tile
     // of points the pass is drawing: its pixels and its box are already being put together (see `boxCandidates`).
     let boxed = false;
