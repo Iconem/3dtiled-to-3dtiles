@@ -1,43 +1,76 @@
 ---
-title: "City coverage: how much of the world's big cities is covered"
-description: "The 505 cities of a million people or more, and the share of each one's urban footprint that the aggregate sets cover with scan meshes, point clouds, LoD1 or LoD2+ buildings and splats, open data or not."
+title: "City coverage: how much of the world's cities is covered"
+description: "The cities of a million people or more, or the 20 largest places of every country, and the share of each one's metro footprint and centre that the aggregate sets cover with scan meshes, point clouds, LoD1 or LoD2+ buildings and splats, open data or not."
 full: true
 ---
 
 import { CityCoverage } from '@/components/city-coverage';
 
-Every city of a million people or more, and how much of it the [aggregate sets](/docs/guide/aggregate-sources) cover,
-by kind of 3D data. In December 2026, at 50% of the footprint, 114 of the 505 cities are covered by at least one kind (106 with open data
-alone): 79 by point clouds, 35 by scan meshes, 18 by LoD1 buildings, 12 by LoD2+ buildings, none by splats. North
-America (54 of 75) and Europe (34 of 64) lead; no African city reaches 50%.
+How much of the world's cities the [aggregate sets](/docs/guide/aggregate-sources) cover, by kind of 3D data: the 505
+cities of a million people or more, or the 20 largest places of every country. The sentence under the filters gives
+the numbers for the filters you set, from the data of the date it states; the defaults count a city as covered when
+50% of its metro footprint is, national and regional lidar blankets left out.
 
 <CityCoverage />
 
 <details>
 <summary>How it is computed</summary>
 
-**Cities.** [Natural Earth](https://www.naturalearthdata.com/) (public domain): the 1:10m populated places with a
-metropolitan population (`pop_max`) of 1,000,000 or more, 505 places. Continents from the 1:50m countries.
+**Cities.** *Cities of 1M+*: [Natural Earth](https://www.naturalearthdata.com/) (public domain), the 1:10m populated
+places with a metropolitan population (`pop_max`) of 1,000,000 or more, 505 places; continents from the 1:50m
+countries. *Top 20 a country*: [GeoNames](https://www.geonames.org/) `cities15000` (CC BY 4.0, © GeoNames), the 20
+most populous places of every country (sections of a city, historical and abandoned places left out), with the
+country names and continents of GeoNames' `countryInfo`; 3,204 places in 243 countries and territories, fewer
+than 20 where the country has fewer places of 15,000 people. Natural Earth has fewer than ten places in 100 of its
+countries, hence GeoNames here. Populations differ: Natural Earth gives the metropolitan area, GeoNames the place.
 
-**Footprint.** The Natural Earth 1:50m urban-area polygon that holds the city (or lies within 5 km of it), cut to a
-circle of radius 10 km × √(population in millions), between 10 and 40 km, so that one conurbation polygon (the Ruhr,
-the Pearl River Delta) is not one city. 57 cities have no urban polygon: the circle alone (○ in the table).
+**Footprints.** Two a city, and the *Metro / Centre* switch says which one drives the filters, tiles and charts (the
+table shows both).
 
-**Coverage.** About 2,000 points sampled on a grid over the footprint. A kind covers the share of the points that lie
-in the footprint of at least one of its datasets. A dataset's footprint is the outline of its root volume baked into
-the set file, not the data itself: a national lidar outline covers the whole country, holes included. **Touched**: at
-least one dataset of the kind reaches into the footprint, however small.
+- *Metro*: the Natural Earth 1:50m urban-area polygon that holds the city (or lies within 5 km of it), cut to a
+  circle of radius 10 km × √(population in millions), between 2 and 40 km, so that one conurbation polygon (the Ruhr,
+  the Pearl River Delta) is not one city. Without an urban polygon, the circle alone (○ in the table).
+- *Centre*: a circle of 5 km around the city point (78.5 km²); for places under a million people, half the metro
+  radius, so a town of 100,000 gets a circle of 1.6 km.
+
+**Coverage.** Points sampled on a grid over each footprint (about 2,000 for the metro, 600 for the centre). A kind
+covers the share of the points that lie in the footprint of at least one of its datasets. **Covered** means that
+share reaches the threshold (25%, 50% by default, or 90%). **Touched**: at least one dataset reaches into the
+footprint, however little; shown grey, never counted as covered, so a dataset over less than 1% of a city counts
+for nothing.
+
+**Dataset footprints.** The outline each set file holds for the dataset: read from its own tiles a few levels down
+when the set was baked (`scripts/aggregate-bake-bounds.mjs`: the union of up to 512 tiles' ground outlines, in
+patches), else its root volume, else its bounding sphere as a circle. Some of those outlines are coarse, one blob
+around scattered towns. So for the open datasets in plain 3D Tiles that reach into a listed city and cover 20 km² or
+more, the generator also reads the tileset down to the top-most tiles that hold content (external tilesets followed,
+at most 25 requests and 4,000 tiles a dataset, throttled) and keeps the union of those tiles' outlines where it is
+smaller. Those are cached in `scripts/coverage-stats/content-footprints.json`; the footer of the table says how many
+datasets each way, and the dataset list marks them (▦ content tiles, ◯ sphere). URLs with a key, a token or a
+signature are never read.
 
 **Kinds.** The type (mesh, point cloud, splat) the [sources table](/docs/guide/aggregate-sources) read from each
 dataset, else the format. Buildings are the `buildings-3d` and `plateau` sets, bridges, roads, tunnels and
 infrastructure left out. **LoD2+** when the name says LoD2, LoD3, LoD4, textured or 3D BAG, and for swissBUILDINGS3D
 and the 3D Basisvoorziening (both LoD2.2 with roofs); **LoD1** otherwise, also when the source does not state its LoD.
-Every other mesh is a **scan mesh**.
+Every other mesh is a **scan mesh**, except subsurface models (the BRO GTM of Zuid-Holland) and scans of scale models
+(the plan-relief of Strasbourg).
+
+**Lidar blankets.** *Hide lidar blankets* (on by default) leaves out the low-density national and regional lidar,
+which would cover whole countries: the point clouds of the `flai` (national LiDAR programmes) and `lidar-usa-regional`
+(US surveys of 50 km and more) sets, any point cloud whose footprint is 2,500 km² or more (50 × 50 km), and any whose
+name names a national programme (IGN LiDAR HD, AHN, PNOA LiDAR, CLSS, swissSURFACE3D, …). Where a set entry gives a
+density (`flai`: points per m²; US surveys: the USGS quality level) or a mesh's name gives a ground sampling
+distance, the dataset list shows it.
 
 **Open.** The sets of `OPEN_SETS`, with `flai` and `lidar-usa-regional`, in `packages/tile-server/aggregate-live.js`;
-the vendor and restricted sets (`NON_OPEN_SETS`) are not open.
+the vendor and restricted sets (`NON_OPEN_SETS`) are not open. Dataset names open the dataset in the
+[3dtiled viewer](https://demo.3dtiled.iconem.com/), through this project's tile server.
 
-To refresh: `node scripts/coverage-stats/city-coverage.mjs` (rebuilds `public/data/city-coverage.json` from the sets;
-`--fetch` downloads Natural Earth again and rebuilds `scripts/coverage-stats/cities-1m.json`).
+To refresh: `node scripts/coverage-stats/city-coverage.mjs` (offline: rebuilds `public/data/city-coverage-1m.json`,
+`city-coverage-top20.json` and `city-coverage-datasets.json` from the sets and the cached footprints).
+`--fetch` downloads Natural Earth and GeoNames again and rebuilds the two city lists in `scripts/coverage-stats/`;
+`--fetch-footprints` reads the content tiles of the datasets not in the cache yet (`=retry` also those that failed,
+`=list` only lists them).
 
 </details>

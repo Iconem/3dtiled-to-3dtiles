@@ -8,6 +8,15 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-21 (city coverage page, round 2)
+- docs city coverage: a second mode, the top 20 cities of every country (GeoNames cities15000, CC BY 4.0); a metro
+  and a city-centre footprint, either driving the filters; a city counts as covered only from 25 / 50 (default) / 90 %,
+  "Covered only" on by default; national and regional lidar blankets hidden by default; point density, USGS quality
+  level or GSD shown when known; footprints from each dataset's first content tiles where fetched (cached); subsurface
+  models and scale-model scans no longer count as scan meshes; dataset names open in the demo viewer; a Sankey (world →
+  continent → covered cities → kinds → licence); the splat chip filters like the others. The page moves next to
+  "Finding public photomeshes".
+
 ### Fixed — 2026-12-21 (occlusion with a mesh in front of clouds)
 - viewer: the occlusion box verdict no longer asks about (or counts as held back) the children of an ADD tile that
   already meets the error target, which the renderer skips anyway; box queries drop 22–36 %. Design page 0.11: San
