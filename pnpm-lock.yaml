@@ -349,6 +349,9 @@ importers:
       '@loaders.gl/tiles':
         specifier: ^4.4.3
         version: 4.4.3(@loaders.gl/core@4.4.3)
+      draco3dgltf:
+        specifier: ^1.5.7
+        version: 1.5.7
 
   packages/implicit-to-explicit:
     dependencies:

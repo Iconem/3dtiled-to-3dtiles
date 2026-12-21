@@ -8,6 +8,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-21 (city coverage page; Draco-only I3S layers)
+- docs: new page "City coverage" (guide): the 505 cities of a million people or more (Natural Earth, public domain)
+  and how much of each urban footprint the aggregate sets cover with scan meshes, point clouds, LoD1 or LoD2+ buildings
+  and splats, open data or not. Sticky filter bar (city search, continent, country, kinds, open only, threshold), KPI
+  tiles, ranked charts and a sortable table. Rebuilt offline by `scripts/coverage-stats/city-coverage.mjs`.
+- I3S stream: layers whose uncompressed geometry buffer answers a JSON error now fall back to the Draco buffer
+  (new `dracoDecode.js`, with the `i3s-scale_x/y` scaling); Draco-only layers are no longer refused. Fixes the HTTP
+  500 on San Francisco's buildings, now back in `buildings-3d` (76 layers; open 11,813, world 15,502, world-all 17,851).
+- docs sources table: lidar rows without statistics say "no stats" (the statistics crawl is dropped).
+
 ### Added — 2026-12-21 (occlusion on San Pietro's 12 Potree clouds)
 - viewer: occlusion trial `&occ=realsize`: the ID pass draws points sized from the octree (native Potree leaves,
   adaptive mode) at the viewer's size, not one pixel wide. Off by default.

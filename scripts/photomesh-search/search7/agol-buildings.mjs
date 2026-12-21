@@ -20,7 +20,9 @@
  *   - planning models of single development proposals (Ku-ring-gai Council's 41), synthetic and tutorial data;
  *   - copies of a model a set holds from its own source (Hamburg and NRW LoD2, Hong Kong, Dresden LOD2, the 3D BAG,
  *     PLATEAU's Sapporo), older versions and student copies of the District of Columbia's buildings.
- *   - two Catastro 3D layers behind a token (Fuengirola, Osuna), and one whose tiles /stream cannot build (San Francisco).
+ *   - two Catastro 3D layers behind a token (Fuengirola, Osuna).
+ * San Francisco's (acrawford_community) was left out on 2026-12-20, its tiles an HTTP 500, and kept on 2026-12-21: the
+ * layer declares an uncompressed geometry buffer but serves only the Draco one, which /stream now reads.
  * Public endpoints only, no key.
  */
 import fs from 'node:fs';
@@ -65,9 +67,9 @@ const KEEP = {
   '420b9e1b': ['Wien building block model, processed (I3S)', 'AUT', 'Wien', 'CC BY 4.0 (data.gv.at)', 'ArcGIS Online: SynerGISWien (from the City of Vienna’s open data)', '© Stadt Wien – data.wien.gv.at'],
   '4db4954b': ['Skalica — Námestie slobody buildings (I3S)', 'SVK', 'Skalica', 'CC BY 4.0', 'Trnavský samosprávny kraj', '© Trnavský samosprávny kraj'],
   '4ade2aef': ['Waimakariri district buildings LOD1.2 (I3S)', 'NZL', 'Rangiora', 'CC BY 4.0', 'Waimakariri District Council', '© Waimakariri District Council'],
+  'd65b7418': ['San Francisco buildings with roof colours 2023 (I3S)', 'USA', 'San Francisco', 'PDDL 1.0 (DataSF building footprints) and US public domain (USGS 2023 lidar), as the item states', 'ArcGIS Online: acrawford_community (LOD2 from DataSF footprints and USGS 2023 lidar)', '© City and County of San Francisco (DataSF), USGS'],
 };
 const WHY_NOT = [
-  [/^acrawford_community$/, 'San Francisco buildings with roof colours (PDDL footprints, USGS lidar): /stream answers 500 on its tiles (2026-12-20), left out until it reads them'],
   [/^WellingtonCityCouncil$/, 'one of 91 layers of Wellington’s 3D buildings, published a suburb or a ward each: parts of one dataset'],
   [/krg\.nsw\.gov\.au/, 'a planning model of one development proposal, not a city model'],
   [/^mluubert_edu$/, 'a borough of Montréal’s or a part of Toronto’s building model, published a part each'],

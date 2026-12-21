@@ -63,6 +63,7 @@ import { createHash } from 'node:crypto';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
 import { geodeticToEcef, childIndices, obbToBox, obbToFrameBox, i3sBoxError, i3sNodeLod } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { i3sNodeGlb } from './mesh-tile.js';
+import { decodeI3sDraco, isDraco } from '../i3s-to-3dtiles/src/dracoDecode.js';
 import { tilePoolFor, runTileTaskOr, ownBytes, enuFrame, memoizeAsync, requestSource, fetchSource as fetchBuf, fetchSourceRange, densityError, i3sLodError, DENSITY_K, georefFromCrs, curvedLocalizer, wantedAttributeNames } from '../core/index.js';
 import { proj4ForCode } from '../core/epsg.js';
 import { i3sVerticalUnit } from '../core/vertical.js';
@@ -212,8 +213,7 @@ const getCtx = memoizeAsync(async (url) => {
     }
     if (uncompressedBufferIndex >= 0) break;
   }
-  if (uncompressedBufferIndex < 0 && hasDraco)
-    throw new Error('I3S layer is Draco-only — not supported (no Draco decoder in this adapter).');
+  // A Draco-only mesh layer is read through its Draco buffer (dracoDecode.js, see serveTileGlb).
 
   // Texture lookup: materialDefinitions[].pbrMetallicRoughness.baseColorTexture.textureSetDefinitionId
   // → textureSetDefinitions[].formats[] (each a {name, format} — the SAME logical texture encoded
@@ -250,7 +250,9 @@ const getCtx = memoizeAsync(async (url) => {
         ordering: GEOMETRY_ORDER.filter((k) => b[k]).map((k) => (k === 'uvRegion' ? 'region' : k)),
         vertexAttributes: Object.fromEntries(GEOMETRY_ORDER.filter((k) => b[k]).map((k) => [k === 'uvRegion' ? 'region' : k, { valueType: b[k].type, valuesPerElement: b[k].component }])),
       } : null;
-      geometries.set(d, { schema: own ?? schema, bufIdx: i >= 0 ? i : uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0 });
+      // the Draco buffer, when there is one: read when the uncompressed one is not served (serveTileGlb)
+      const draco = bufs.findIndex((x) => x.compressedAttributes?.encoding === 'draco');
+      geometries.set(d, { schema: own ?? schema, bufIdx: i >= 0 ? i : uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0, draco });
     }
     return geometries.get(d);
   };
@@ -373,7 +375,7 @@ const getCtx = memoizeAsync(async (url) => {
     lodMetric: sl.nodePages?.lodSelectionMetricType ?? sl.store?.index?.lodSelectionMetricType ?? null,
     bufIdx: uncompressedBufferIndex >= 0 ? uncompressedBufferIndex : 0,
     originEcef, EAST, NORTH, UP, toEnu,
-    names: { textureExt: false, flatGeometry: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
+    names: { textureExt: false, flatGeometry: false, draco: false },   // how this layer spells its resources, learnt from the last answers (serveTileGlb)
   };
 });
 
@@ -624,6 +626,9 @@ const EMPTY_GLB = (() => {
   return out;
 })();
 
+// An ArcGIS answer of HTTP 200 whose body is a JSON error ({"error":{"code":404,…}}), not the resource asked for.
+export const isJsonError = (b) => !!b && b.length < 4096 && b[0] === 0x7b && b.toString('latin1', 0, Math.min(b.length, 64)).includes('"error"');
+
 const MESH_TASKS = new URL('./tile-tasks-mesh.js', import.meta.url).href;   // what a tile worker runs (TILED_WORKERS)
 
 async function serveTileGlb(ctx, key, opts = {}) {
@@ -688,12 +693,36 @@ async function serveTileGlb(ctx, key, opts = {}) {
   let buf;
   // The empty tile is for a node whose geometry is not there. One that could not be read is an error, so it gets asked again.
   // A layer keeps its geometry under one of two paths: the one that answered last is asked first (ctx.names).
-  const paths = [`nodes/${res}/geometries/${layout.bufIdx}.bin`, `geometries/${res}.bin`];
-  try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 1 : 0]); }
-  catch (e) {
-    if (e.transient) throw e;
-    try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 0 : 1]); ctx.names.flatGeometry = !ctx.names.flatGeometry; }
-    catch (e2) { if (e2.transient) throw e2; return EMPTY_GLB; }
+  // A mesh layer may declare an uncompressed buffer and serve only its Draco one (ArcGIS answers HTTP 200 with a JSON
+  // error body for the other): once that is seen, its Draco buffer is asked first (ctx.names.draco).
+  const dracoPath = !ctx.isPoint && layout.draco >= 0 ? `nodes/${res}/geometries/${layout.draco}` : null;
+  if (dracoPath && ctx.names.draco) {
+    try { buf = await ctx.getFile(dracoPath); } catch (e) { if (e.transient) throw e; }
+    if (!isDraco(buf)) buf = undefined;
+  }
+  if (!buf) {
+    const paths = [`nodes/${res}/geometries/${layout.bufIdx}.bin`, `geometries/${res}.bin`];
+    try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 1 : 0]); if (isJsonError(buf)) throw new Error('JSON error body'); }
+    catch (e) {
+      if (e.transient) throw e;
+      try { buf = await ctx.getFile(paths[ctx.names.flatGeometry ? 0 : 1]); if (isJsonError(buf)) throw new Error('JSON error body'); ctx.names.flatGeometry = !ctx.names.flatGeometry; }
+      catch (e2) {
+        if (e2.transient) throw e2;
+        buf = undefined;
+        if (dracoPath && !ctx.names.draco) {
+          try { buf = await ctx.getFile(dracoPath); } catch (e3) { if (e3.transient) throw e3; }
+          if (isDraco(buf)) ctx.names.draco = true; else buf = undefined;
+        }
+        if (!buf) return EMPTY_GLB;
+      }
+    }
+  }
+  if (isDraco(buf)) {
+    // Draco → the uncompressed layout, read as such from here on (on this thread: a worker gets plain geometry)
+    const d = await decodeI3sDraco(buf);
+    if (!d) return EMPTY_GLB;
+    buf = d.buf;
+    spec.schema = { ...layout.schema, ...d.schema, encoding: undefined };
   }
 
   const here = async () => { const glb = await i3sNodeGlb(buf, spec, () => texP, () => rgbP ?? getRgb(), () => attrP); return glb ? Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength) : EMPTY_GLB; };

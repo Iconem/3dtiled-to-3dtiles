@@ -1,0 +1,43 @@
+---
+title: "City coverage: how much of the world's big cities is covered"
+description: "The 505 cities of a million people or more, and the share of each one's urban footprint that the aggregate sets cover with scan meshes, point clouds, LoD1 or LoD2+ buildings and splats, open data or not."
+full: true
+---
+
+import { CityCoverage } from '@/components/city-coverage';
+
+Every city of a million people or more, and how much of it the [aggregate sets](/docs/guide/aggregate-sources) cover,
+by kind of 3D data. In December 2026, at 50% of the footprint, 114 of the 505 cities are covered by at least one kind (106 with open data
+alone): 79 by point clouds, 35 by scan meshes, 18 by LoD1 buildings, 12 by LoD2+ buildings, none by splats. North
+America (54 of 75) and Europe (34 of 64) lead; no African city reaches 50%.
+
+<CityCoverage />
+
+<details>
+<summary>How it is computed</summary>
+
+**Cities.** [Natural Earth](https://www.naturalearthdata.com/) (public domain): the 1:10m populated places with a
+metropolitan population (`pop_max`) of 1,000,000 or more, 505 places. Continents from the 1:50m countries.
+
+**Footprint.** The Natural Earth 1:50m urban-area polygon that holds the city (or lies within 5 km of it), cut to a
+circle of radius 10 km × √(population in millions), between 10 and 40 km, so that one conurbation polygon (the Ruhr,
+the Pearl River Delta) is not one city. 57 cities have no urban polygon: the circle alone (○ in the table).
+
+**Coverage.** About 2,000 points sampled on a grid over the footprint. A kind covers the share of the points that lie
+in the footprint of at least one of its datasets. A dataset's footprint is the outline of its root volume baked into
+the set file, not the data itself: a national lidar outline covers the whole country, holes included. **Touched**: at
+least one dataset of the kind reaches into the footprint, however small.
+
+**Kinds.** The type (mesh, point cloud, splat) the [sources table](/docs/guide/aggregate-sources) read from each
+dataset, else the format. Buildings are the `buildings-3d` and `plateau` sets, bridges, roads, tunnels and
+infrastructure left out. **LoD2+** when the name says LoD2, LoD3, LoD4, textured or 3D BAG, and for swissBUILDINGS3D
+and the 3D Basisvoorziening (both LoD2.2 with roofs); **LoD1** otherwise, also when the source does not state its LoD.
+Every other mesh is a **scan mesh**.
+
+**Open.** The sets of `OPEN_SETS`, with `flai` and `lidar-usa-regional`, in `packages/tile-server/aggregate-live.js`;
+the vendor and restricted sets (`NON_OPEN_SETS`) are not open.
+
+To refresh: `node scripts/coverage-stats/city-coverage.mjs` (rebuilds `public/data/city-coverage.json` from the sets;
+`--fetch` downloads Natural Earth again and rebuilds `scripts/coverage-stats/cities-1m.json`).
+
+</details>

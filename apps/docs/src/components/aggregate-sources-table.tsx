@@ -72,7 +72,7 @@ const FACETS: { key: FacetKey; title: string; value: (r: Row) => string[] }[] = 
   { key: 'country', title: 'Country', value: (r) => [r.country ?? '—'] },
   { key: 'provider', title: 'Provider', value: (r) => [r.provider ?? '—'] },
   { key: 'compression', title: 'Compression', value: (r) => (r.s?.content?.compression?.length ? r.s.content.compression : ['none read']) },
-  { key: 'stats', title: 'Stats', value: (r) => [!r.s ? 'not crawled' : r.s.ok ? 'read' : r.s.skipped ? 'skipped' : 'failed'] },
+  { key: 'stats', title: 'Stats', value: (r) => [!r.s ? 'no stats' : r.s.ok ? 'read' : r.s.skipped ? 'skipped' : 'failed'] },
 ];
 
 type SortKey = 'name' | 'set' | 'format' | 'country' | 'points' | 'triangles' | 'nodes' | 'depth' | 'rootGE' | 'area' | 'size' | 'texture' | 'date';
@@ -408,7 +408,7 @@ function cell(r: Row, key: string): ReactNode {
     case 'set': return <code className="text-xs">{r.set}</code>;
     case 'provider': return <span className="block max-w-[12rem] text-xs">{r.provider ?? '—'}</span>;
     case 'date': return <span className="text-xs tabular-nums">{r.date ?? '—'}</span>;
-    case 'status': return !s ? <span className={`text-xs ${MUTED}`}>not crawled</span>
+    case 'status': return !s ? <span className={`text-xs ${MUTED}`}>no stats</span>
       : s.ok ? <span className="text-xs">read{s.via ? ` (${s.via})` : ''}</span>
         : <span className={`block max-w-[12rem] text-xs ${MUTED}`}>{s.skipped ? `skipped: ${s.skipped}` : `failed: ${s.error}`}</span>;
   }

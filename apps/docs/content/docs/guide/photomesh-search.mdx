@@ -28,8 +28,8 @@ open licence (2026-12-20). They are in fourteen committed sets:
 | `restricted-meshes` | 195 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like; 19 meshes and 2 splat tilesets moved out of the open sets on 2026-12-20, once their licences were read; 32 lidar clouds without colour). |
 
 `open` holds the open sets (`photomeshes-world`, `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`,
-`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,812 datasets since
-2026-12-20. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,501.
+`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,813 datasets since
+2026-12-21. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,502.
 "Open" here means *not a vendor's and not under restricting terms*: each entry carries the licence its item states, and
 most ArcGIS Online items state none (see the licence column of the sources table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
@@ -367,7 +367,8 @@ when asked), so such a layer is shaded in any viewer that opens its stream, not 
   tutorials, trials and single buildings, 41 planning models of one development proposal, 42 copies, older versions
   and other LODs of a model a set holds, 7 borough layers of Montréal and Toronto, 23 whose licence text restricts
   use after all (ODbL estimates sold as research-only, CC BY-NC, Esri's master agreement), 2 Catastro layers that
-  ask for a token, and San Francisco's, whose tiles the stream could not decode. The layers that state no licence
+  ask for a token. San Francisco's, left out at first because its tiles answered HTTP 500, was added on 2026-12-21: it
+  declares an uncompressed geometry buffer but serves only the Draco one, which `/stream` now reads. The layers that state no licence
   (131,804) were not read: among buildings a missing licence is the rule, and nothing tells a city's model from a
   consultant's.
 - *Looked at and not added.* PLATEAU's untextured LOD2 buildings (twins of the textured ones `plateau` holds) and
@@ -375,7 +376,7 @@ when asked), so such a layer is shaded in any viewer that opens its stream, not 
   swisstopo's vegetation, PDOK's terrain layers and basemap.de's vector buildings (not scans, not building models).
 
 `open` went from 10,944 to 11,812 datasets (+841 `lidar-usa`, +29 `buildings-3d`, −2 `funes`), `world` from 14,328 to
-15,501, `world-all` from 14,441 to 17,850.
+15,501, `world-all` from 14,441 to 17,850; San Francisco's buildings made them 11,813, 15,502 and 17,851 on 2026-12-21.
 
 **Left out on purpose.** IGN LiDAR HD and other
 national LiDAR as COPC tiles (a tile of a grid is not a dataset; the Slovenian and Japanese sets hold one entry per
