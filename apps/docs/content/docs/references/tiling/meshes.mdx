@@ -302,6 +302,34 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
   | 6 | 3 708 | 0.085 m | 7.2 m | 9 442 | 512 × 256 px |
   | 7 | 14 755 | 0.047 m | 3.8 m | 7 561 | 512 × 128 px |
   | 8 | 58 998 | 0 | 2.0 m | 8 531 | 512 × 256 px |
+
+  **Cutting the overlap away** (measured 2026-12-20 on the same building interior by the Blender add-on: tiles
+  cut in a viewer and drawn with additive transparency, so every surface drawn twice shows as a lighter stripe; 5 to
+  7 % of the pixels as exported):
+  - **One split plane for all levels.** The middle of the overlap band of two leaves gives it. Across 230 splits,
+    the leaf pairs of one split agree to 1.7 mm in the median (16 mm at the 90th percentile).
+  - **The band widens with the level**: 3 cm at the leaves, 1.1 m at the root's children. So the middle of a coarse
+    pair's own band is not the plane: 0.5 cm off one level above the leaves, 40 cm off at the root's children.
+  - **Three ways of placing the cut between two tiles:**
+
+    | Plane | Needs | Result |
+    |---|---|---|
+    | Middle of the overlap of the two boxes on screen, whatever their levels, only where the neighbour's box faces the tile across the two other axes | the boxes drawn | stripes gone; 0 to 10 black pixels of 1.6 million a view |
+    | The leaves' plane, for the tile and for all its ancestors' splits | the whole tree | stripes gone; thin dark lines along some joints (1 to 113 black pixels) |
+    | Middle of the sibling boxes' overlap at each level, with the ancestors' splits | the tile's ancestors | a joint opens into a crack |
+
+  - **Cut only where the neighbour is.** Cutting a tile by a whole plane for every box that overlaps its own opens
+    black lines (about 1 000 pixels a view), since boxes also overlap by a corner.
+  - **Leave deep overlaps alone.** 11 of 1 168 sibling pairs overlap by more than 30 % of the smaller box (slivers, or
+    one tile inside another): not a band along a split.
+  - **Double precision for the side test.** The boxes are in Earth-centred coordinates; in single precision the test
+    was half a metre off and tore holes.
+  - **Better done in a tiler.** A tiler has every level at hand: it can use the leaves' plane everywhere, cut before it
+    simplifies each tile, and keep the cut's vertices so both sides share them. A viewer only has the first row of the
+    table, and must cut a tile again whenever a neighbour changes level.
+
+  Source: the Blender add-on's write-up,
+  [how RealityCapture lays out its tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#how-realitycapture-lays-out-its-tiles-a-k-d-tree-whose-tiles-overlap).
 - **Bentley iTwin Capture Modeler** (ContextCapture): exports 3D Tiles, 3MX and OSGB from the same reconstruction;
   the OSGB and 3MX trees are what [OSGB](../mesh-generic/osgb) reads. Its fourth output, **3SM** (Scalable Mesh,
   one file with the whole hierarchy and the CRS inside), is Bentley's own: no published layout, no reader outside

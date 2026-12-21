@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-21 (docs: cutting RealityScan's tile overlap)
+- docs, mesh tilers: how to cut away the overlap between RealityScan tiles, measured by the Blender add-on (one split
+  plane for all levels, three ways of placing the cut, limits, why a tiler is the better place for it).
+
 ### Changed — 2026-12-21 (tight Potree boxes; open-regional set)
 - viewer: native Potree leaves use the octree cube cut to the points' extent (Potree 2 position min/max, Potree 1.x
   `tightBoundingBox`) for frustum, error and the occlusion box test; the cube is kept only where the loader needs it.
