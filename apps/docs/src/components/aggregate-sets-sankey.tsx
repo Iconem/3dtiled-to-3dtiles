@@ -1,7 +1,7 @@
 'use client';
 /**
  * Sankey diagram of the aggregate sets, from the biggest set down to the leaves: world-all splits into world-small,
- * world-large and the two sets kept out of world (flai, lidar-usa-regional); each half sends its open and non-open shares on; those split into thematic groups (the
+ * world-large and the two sets kept out of world (flai, lidar-usa-regional); each half sends its open, licence-unknown and non-open shares on; those split into thematic groups (the
  * sections of the Sources page), then into leaf sets (vendor demos: by vendor). Link width = datasets.
  * Data: public/data/aggregate-sets-flow.json, written by scripts/aggregate-sets-flow.mjs from the committed sets.
  * A small layout of its own (columns, node heights proportional to counts, cubic bands): no d3-sankey dependency.
@@ -26,7 +26,7 @@ const GAP = 20;                   // between nodes of the other columns
 const LEFT = 84, RIGHT = 176, TOP = 8;
 
 // colours as CSS variables, darker in light mode and lighter in dark mode (global.css, .sankey)
-const COLOR: Record<string, string> = { open: 'var(--sk-open)', 'non-open': 'var(--sk-nonopen)', extra: 'var(--sk-extra)', world: 'var(--sk-world)' };
+const COLOR: Record<string, string> = { open: 'var(--sk-open)', unknown: 'var(--sk-unknown)', 'non-open': 'var(--sk-nonopen)', extra: 'var(--sk-extra)', world: 'var(--sk-world)' };
 const fmt = (n: number) => n.toLocaleString('en-US');
 const nameOf = (n: FlowNode) => n.label ?? n.id;
 
@@ -135,7 +135,7 @@ export function AggregateSetsSankey() {
     <figure className="sankey not-prose my-6">
       <div ref={box} className="overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-2">
         <svg viewBox={`0 0 ${W} ${height}`} width={W} height={height} style={{ display: 'block' }} role="group"
-          aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}) flai (${fmt(t.flai)}) and lidar-usa-regional (${fmt(t['lidar-usa-regional'] ?? 0)}). The two halves send ${fmt(t.open)} datasets to open and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
+          aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}) flai (${fmt(t.flai)}) and lidar-usa-regional (${fmt(t['lidar-usa-regional'] ?? 0)}). The two halves send ${fmt(t.open)} datasets to open, ${fmt(t['licence-unknown'] ?? 0)} to licence-unknown and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
           <g>
             {bands.map((b) => (
               <path key={`${b.source}>${b.target}`} d={b.d} fill={COLOR[b.group] ?? COLOR.world}
@@ -186,6 +186,7 @@ export function AggregateSetsSankey() {
       <figcaption className="mt-2 text-sm text-fd-muted-foreground">
         Band width = number of datasets. Hover a set or a band for its count, click a set or a group to jump to it.{' '}
         <span style={{ color: COLOR.open }}>■</span> open{' '}
+        <span style={{ color: COLOR.unknown }}>■</span> licence unknown{' '}
         <span style={{ color: COLOR['non-open'] }}>■</span> non-open{' '}
         <span style={{ color: COLOR.extra }}>■</span> world-all only{' '}
         <span className="sm:hidden">· Scroll sideways for the leaves.</span>

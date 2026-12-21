@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-21 (three licence classes)
+- Aggregate sets: datasets are open, not open, or of unknown licence (`aggregate-licence.js` reads each entry's
+  `licence`). `open` keeps only entries with a stated open licence: 2,317 (was 11,820); `open-regional` 4,553; a new
+  set `licence-unknown` holds the 9,503 others; `world` and `world-all` unchanged. The viewer and desktop list it.
+- docs: the sources table, both Sankeys and the city coverage page show the three classes; "open only" on the city
+  page now means a stated open licence. NRW licence entries checked against open.nrw (both Zero 2.0; sources added).
+
 ### Added — 2026-12-21 (docs: cutting RealityScan's tile overlap)
 - docs, mesh tilers: how to cut away the overlap between RealityScan tiles, measured by the Blender add-on (one split
   plane for all levels, three ways of placing the cut, limits, why a tiler is the better place for it).

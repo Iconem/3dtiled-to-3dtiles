@@ -10,7 +10,9 @@
  *   node scripts/aggregate-sets-flow.mjs --out=x.json
  *
  * The flow conserves datasets from left to right:
- *   world-all → world-small | world-large | flai → open | non-open → thematic group → leaf
+ *   world-all → world-small | world-large | flai → open | licence-unknown | non-open → thematic group → leaf
+ * licence-unknown is the third licence class: the open sets' entries whose licence states nothing (aggregate-licence.js).
+ * A thematic group of open sets takes from open and licence-unknown; a leaf takes the colour of the class most of it is in.
  * A thematic group is the section of the Sources page (cities, buildings, heritage…). The leaves are the source sets,
  * with esri-sites and esri-3d drawn as one "Esri" leaf, and the vendor demos (vendor-meshes with vendor-scans and aerometrex) split by
  * vendor: the top five, then "others". Every column is checked to add up to world-all.
@@ -52,10 +54,13 @@ function vendorOf(provider = '') {
   return null;                                       // web searches, unknown hosts and one-offs: "others"
 }
 
-const [open, world, worldAll, small, large] = await Promise.all(['open', 'world', 'world-small', 'world-large', 'world-all']
-  .map((n) => resolveCommittedSet(n))).then(([o, w, s, l, a]) => [o, w, a, s, l]);
-const openSets = new Set(open.entries.map((e) => (e.set === 'open' ? 'opendata' : e.set)));
+const [open, unknown, world, worldAll, small, large] = await Promise.all(['open', 'licence-unknown', 'world', 'world-small', 'world-large', 'world-all']
+  .map((n) => resolveCommittedSet(n))).then(([o, u, w, s, l, a]) => [o, u, w, a, s, l]);
+// the open sets: those `open` or `licence-unknown` take entries from (esri-3d gives all its entries to the latter)
+const openSets = new Set([...open.entries, ...unknown.entries].map((e) => (e.set === 'open' ? 'opendata' : e.set)));
+const unknownKeys = new Set(unknown.entries.map((e) => `${e.set}|${e.url}`));
 const setOf = (e, composite) => (e.set === composite ? 'opendata' : e.set);
+const kindOf = (set, e) => (unknownKeys.has(`${set}|${e.url}`) ? 'unknown' : openSets.has(set) ? 'open' : 'non-open');
 
 // top five vendors over every vendor demo of world
 const vendorCount = {};
@@ -70,15 +75,16 @@ const leafOf = (set, e) => {
 // every dataset of world, by size half: size → open|non-open → section → leaf
 const counts = new Map();                            // "a>b" → datasets
 const add = (a, b) => counts.set(`${a}>${b}`, (counts.get(`${a}>${b}`) ?? 0) + 1);
-const leafValue = {}, leafSets = {}, sectionValue = {};
+const leafValue = {}, leafSets = {}, sectionValue = {}, leafKinds = {};
 for (const [half, s] of [['world-small', small], ['world-large', large]]) {
   for (const e of s.entries) {
     const set = setOf(e, half);
     const section = SECTION[set];
     if (!section) throw new Error(`set ${set} has no section: add it to SECTION`);
-    const kind = openSets.has(set) ? 'open' : 'non-open';
+    const kind = kindOf(set, e);
     const leaf = leafOf(set, e);
     add(half, kind); add(kind, `section:${section}`); add(`section:${section}`, leaf);
+    (leafKinds[leaf] ??= {})[kind] = (leafKinds[leaf][kind] ?? 0) + 1;
     leafValue[leaf] = (leafValue[leaf] ?? 0) + 1;
     (leafSets[leaf] ??= {})[set] = (leafSets[leaf][set] ?? 0) + 1;
     sectionValue[section] = (sectionValue[section] ?? 0) + 1;
@@ -93,15 +99,16 @@ const flaiCount = blanketCount.flai, blanketTotal = Object.values(blanketCount).
 
 // the checks: the diagram cannot lie
 const sum = (a) => a.reduce((s, x) => s + x, 0);
-const nonOpenTotal = world.entries.filter((e) => !openSets.has(setOf(e, 'world'))).length;
+const nonOpenTotal = world.entries.filter((e) => kindOf(setOf(e, 'world'), e) === 'non-open').length;
 const inWorld = new Set(world.entries.map((e) => `${e.set === 'world' ? 'world-all' : e.set}|${e.url}`));
 const extra = worldAll.entries.filter((e) => !inWorld.has(`${e.set}|${e.url}`));
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
-check(open.entries.length + nonOpenTotal === world.entries.length, `open ${open.entries.length} + non-open ${nonOpenTotal} ≠ world ${world.entries.length}`);
+check(open.entries.length + unknown.entries.length + nonOpenTotal === world.entries.length, `open ${open.entries.length} + licence-unknown ${unknown.entries.length} + non-open ${nonOpenTotal} ≠ world ${world.entries.length}`);
 check(small.entries.length + large.entries.length === world.entries.length, `world-small ${small.entries.length} + world-large ${large.entries.length} ≠ world ${world.entries.length}`);
 check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa-regional`);
 check(world.entries.length + blanketTotal === worldAll.entries.length, `world ${world.entries.length} + blankets ${blanketTotal} ≠ world-all ${worldAll.entries.length}`);
 check((counts.get('world-small>open') ?? 0) + (counts.get('world-large>open') ?? 0) === open.entries.length, 'the open shares of the two halves ≠ open');
+check((counts.get('world-small>unknown') ?? 0) + (counts.get('world-large>unknown') ?? 0) === unknown.entries.length, 'the licence-unknown shares of the two halves ≠ licence-unknown');
 check(sum(Object.values(sectionValue)) === world.entries.length, 'the sections ≠ world');
 check(sum(Object.values(leafValue)) === world.entries.length, 'the leaves ≠ world');
 
@@ -125,19 +132,24 @@ for (const [id, sub, note] of BLANKETS) {
   links.push({ source: 'world-all', target: id, value: blanketCount[id], group: 'extra' });
 }
 
+// the three licence classes; licence-unknown's node id is its set name, its links' group 'unknown'
+const KIND_NODE = { open: 'open', unknown: 'licence-unknown', 'non-open': 'non-open' };
 node('open', 2, open.entries.length, 'open', { set: true });
-node('non-open', 2, nonOpenTotal, 'non-open', { note: 'not a set: the part of world outside open' });
-for (const half of ['world-small', 'world-large']) for (const kind of ['open', 'non-open']) {
+node('licence-unknown', 2, unknown.entries.length, 'unknown', { set: true, note: 'entries of the open sets whose source states no licence and no term: neither open nor restricted' });
+node('non-open', 2, nonOpenTotal, 'non-open', { note: 'not a set: the part of world outside open and licence-unknown' });
+for (const half of ['world-small', 'world-large']) for (const kind of ['open', 'unknown', 'non-open']) {
   const v = counts.get(`${half}>${kind}`);
-  if (v) links.push({ source: half, target: kind, value: v, group: kind });
+  if (v) links.push({ source: half, target: KIND_NODE[kind], value: v, group: kind });
 }
 
 for (const [section, label] of SECTIONS) {
   if (!sectionValue[section]) continue;
   const kind = section === 'vendor' || section === 'restricted' ? 'non-open' : 'open';
   node(`section:${section}`, 3, sectionValue[section], kind, section === 'vendor' ? { label: 'vendor-meshes', set: true, sub: '+ vendor-scans, aerometrex', note: 'Vendor demos: vendor-scans (point clouds and splats) and aerometrex drawn inside vendor-meshes' } : { label });
-  links.push({ source: kind, target: `section:${section}`, value: counts.get(`${kind}>section:${section}`), group: kind });
-  check(counts.get(`${kind}>section:${section}`) === sectionValue[section], `section ${section} is not all ${kind}`);
+  // an open section takes from open and licence-unknown; a non-open one from non-open alone
+  const from = kind === 'open' ? ['open', 'unknown'] : ['non-open'];
+  for (const k of from) { const v = counts.get(`${k}>section:${section}`); if (v) links.push({ source: KIND_NODE[k], target: `section:${section}`, value: v, group: k }); }
+  check(sum(from.map((k) => counts.get(`${k}>section:${section}`) ?? 0)) === sectionValue[section], `section ${section} is not all ${from.join(' + ')}`);
   const leaves = Object.keys(leafValue).filter((l) => counts.has(`section:${section}>${l}`))
     .sort((a, b) => (a === 'vendor:others') - (b === 'vendor:others') || leafValue[b] - leafValue[a]);
   for (const l of leaves) {
@@ -145,8 +157,11 @@ for (const [section, label] of SECTIONS) {
     const extra = l === 'esri' ? { label: 'Esri', sub: 'esri-sites + esri-3d' }
       : l.startsWith('vendor:') ? { label: l.slice(7) }
       : l === 'opendata' ? { set: true, note: 'the RESOURCES.md cities, no set file' } : { set: true };
-    node(l, 4, leafValue[l], kind, { ...extra, ...(sets.length > 1 || l.startsWith('vendor:') ? { breakdown: sets } : {}) });
-    links.push({ source: `section:${section}`, target: l, value: counts.get(`section:${section}>${l}`), group: kind });
+    // a leaf of an open section in the colour of the class most of its datasets are in
+    const lk = kind === 'open' && (leafKinds[l].unknown ?? 0) > (leafKinds[l].open ?? 0) ? 'unknown' : kind;
+    node(l, 4, leafValue[l], lk, { ...extra, ...(sets.length > 1 || l.startsWith('vendor:') ? { breakdown: sets } : {}),
+      ...(leafKinds[l].unknown ? { note: `${(leafKinds[l].open ?? 0).toLocaleString('en-US')} open, ${leafKinds[l].unknown.toLocaleString('en-US')} licence unknown` } : {}) });
+    links.push({ source: `section:${section}`, target: l, value: counts.get(`section:${section}>${l}`), group: lk });
   }
 }
 
@@ -162,7 +177,7 @@ for (const c of [1, 2, 3, 4]) {
   check(v === worldAll.entries.length, `column ${c}: ${v} ≠ world-all ${worldAll.entries.length}`);
 }
 
-const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, 'lidar-usa-regional': blanketCount['lidar-usa-regional'], open: open.entries.length, 'non-open': nonOpenTotal };
+const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, 'lidar-usa-regional': blanketCount['lidar-usa-regional'], open: open.entries.length, 'licence-unknown': unknown.entries.length, 'non-open': nonOpenTotal };
 const out = { generatedAt: new Date().toISOString(), splitKm: SPLIT_KM, totals, nodes, links };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');

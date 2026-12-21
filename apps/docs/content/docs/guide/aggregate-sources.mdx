@@ -1,6 +1,6 @@
 ---
 title: "Aggregate sources: every dataset in the sets"
-description: "All 14,441 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
+description: "All 17,858 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
 full: true
 ---
 
@@ -15,16 +15,27 @@ dataset alone in the [demo viewer](/docs/guide/demo-viewer).
 
 How these datasets were found: [Finding public photomeshes](/docs/guide/photomesh-search).
 
-## World = open + non-open
+## World = open + licence unknown + non-open
 
 `world-all` holds all 17,858 of them, and `world` (15,509) all but `flai` and `lidar-usa-regional`, the two sets of
-country-wide and regional lidar that would lie over everything else. `open` (11,820) holds the open sets but
-those two: open licences, and public data whose source states no restriction. It also holds the ten `opendata` datasets,
-which have no set file and are not listed here. The others are vendor demos and restricted meshes, in `world` only.
+country-wide and regional lidar that would lie over everything else. The datasets of `world` are in three licence
+classes:
+
+- **Open** (`open`, 2,317): the open sets but those two, less the third class: open licences (CC0, CC BY, ODbL,
+  DL-DE, Etalab, OGL, public domain…) and public data whose source states its terms. It also holds the ten `opendata`
+  datasets, which have no set file and are not listed here.
+- **Licence unknown** (`licence-unknown`, 9,503): the datasets of the open sets whose source states no licence and no
+  term: an empty ArcGIS Online licence field, a disclaimer ("for informational purposes only"), a credit line, "not
+  stated". Mostly public ArcGIS Online items: 4,261 of `esri-sites`, 2,626 of `esri-pointclouds`, 1,126 of
+  `photomeshes-world`, 780 of `esri-pointclouds-intensity`. Nothing grants their use, nothing forbids it. They stay in
+  their sets and in `world`, out of `open` since 2026-12-21. The rule reads each entry's licence text
+  (`packages/tile-server/aggregate-licence.js`); the *Open or not* filter and the *In* column below show the class.
+- **Non-open**: vendor demos and restricted meshes, in `world` only.
 
 The diagram reads from the biggest set down. `world-all` splits into `world-small` and `world-large` (footprint under
-50 km on its longer side, or 50 km and more), `flai` and `lidar-usa-regional`. Each half sends its open and non-open shares on. Those split
-into the groups of the tables below, then into the sets. Two leaves are drawn as one: `esri-sites` and `esri-3d` make
+50 km on its longer side, or 50 km and more), `flai` and `lidar-usa-regional`. Each half sends its open, licence-unknown and non-open shares on. Those split
+into the groups of the tables below (an open group takes from open and licence unknown), then into the sets, each in
+the colour of the class most of its datasets are in. Two leaves are drawn as one: `esri-sites` and `esri-3d` make
 **Esri**. The vendor demos (`vendor-meshes`, with `vendor-scans` and `aerometrex` folded in) split by vendor: the top five, then the
 others. The numbers come from the set files (`scripts/aggregate-sets-flow.mjs`), which checks that every column adds
 up to `world-all`.
@@ -62,6 +73,9 @@ cache: only missing datasets, those older than 30 days or new ones are read agai
 </details>
 
 ## Open
+
+The open sets. Their datasets of unknown licence are listed here too, marked *Licence unknown* in the *Open or not*
+filter and *Not stated* in the *Licence* one.
 
 ### Cities and urban photomeshes
 

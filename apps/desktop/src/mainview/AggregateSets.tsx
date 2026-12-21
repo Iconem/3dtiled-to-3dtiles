@@ -34,7 +34,7 @@ export async function importManifest(src: string, say: AppModel['say']): Promise
 }
 
 /** The server's built-in sets the picker and the card list, in this order; the others still answer when their name is typed. */
-const BUILTIN_SHOWN = ['open', 'open-regional', 'world-sampler', 'openheritage3d', 'world', 'world-small', 'world-large', 'world-all', 'cities', 'photomeshes-world', 'esri-sites', 'vendor-meshes', 'buildings-3d', 'plateau', 'heritage-meshes', 'restricted-meshes', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'vendor-scans', 'flai', 'lidar-usa-regional'];
+const BUILTIN_SHOWN = ['open', 'open-regional', 'licence-unknown', 'world-sampler', 'openheritage3d', 'world', 'world-small', 'world-large', 'world-all', 'cities', 'photomeshes-world', 'esri-sites', 'vendor-meshes', 'buildings-3d', 'plateau', 'heritage-meshes', 'restricted-meshes', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'vendor-scans', 'flai', 'lidar-usa-regional'];
 type SetRow = { name: string; label: string; count: number | null; where: 'built-in' | 'local' | 'shared' };
 
 /**

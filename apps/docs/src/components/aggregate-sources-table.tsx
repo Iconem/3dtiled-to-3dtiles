@@ -27,13 +27,13 @@ type Stats = {
   content?: Content;
 };
 type Row = {
-  id: string; set: string; open: boolean; section: string; type: 'mesh' | 'pointcloud' | 'splat';
+  id: string; set: string; open: boolean; access?: 'open' | 'unknown' | 'not-open'; section: string; type: 'mesh' | 'pointcloud' | 'splat';
   name: string; format: string; url: string; country: string | null; provider: string | null; project: string | null;
   scene: string | null; date: string | null; licence: string | null; licenceClass: string; attribution: string | null;
   doi: string | null; lon: number | null; lat: number | null; radiusM: number | null; boundsGE: number | null;
   areaKm2: number | null; viewer: string | null; s: Stats | null;
 };
-type Data = { generatedAt: string; sets: { key: string; label: string; open: boolean; section: string; count: number }[]; rows: Row[] };
+type Data = { generatedAt: string; sets: { key: string; label: string; open: boolean; section: string; count: number; unknown?: number }[]; rows: Row[] };
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
@@ -64,7 +64,8 @@ const TYPE_LABEL: Record<string, string> = { mesh: 'Mesh', pointcloud: 'Point cl
 
 type FacetKey = 'format' | 'type' | 'licence' | 'set' | 'country' | 'provider' | 'access' | 'compression' | 'stats';
 const FACETS: { key: FacetKey; title: string; value: (r: Row) => string[] }[] = [
-  { key: 'access', title: 'Open or not', value: (r) => [r.open ? 'Open' : 'Vendor or restricted'] },
+  // three licence classes: open, licence unknown (an open set's entry whose source states no licence: out of `open`), not open
+  { key: 'access', title: 'Open or not', value: (r) => [r.access === 'unknown' ? 'Licence unknown' : r.open ? 'Open' : 'Vendor or restricted'] },
   { key: 'type', title: 'Asset type', value: (r) => [TYPE_LABEL[r.type] ?? r.type] },
   { key: 'format', title: 'Format', value: (r) => [FORMAT_LABEL[r.format] ?? r.format] },
   { key: 'licence', title: 'Licence', value: (r) => [r.licenceClass] },
@@ -504,14 +505,17 @@ export function SourcesSummary() {
           {sets.map((x) => (
             <tr key={x.key} id={`set-${x.key}`} className="border-t border-fd-border">
               <td className="px-2 py-1"><code className="text-xs">{x.key}</code></td>
-              <td className="px-2 py-1 text-xs">{x.open ? 'open' : 'world only'}</td>
+              <td className="px-2 py-1 text-xs">{!x.open ? 'world only' : x.unknown ? `open; ${x.unknown.toLocaleString('en-US')} licence unknown` : 'open'}</td>
               <td className="px-2 py-1 text-xs">{SECTIONS[x.section] ?? x.section}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{x.count.toLocaleString('en-US')}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{read(x.key).toLocaleString('en-US')}</td>
             </tr>
           ))}
-          {/* `world` leaves flai and lidar-usa-regional out (meta-tilesets: world-all = world + those two) */}
-          {([['world', data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional'), 'all but flai and lidar-usa-regional'], ['world-all', data.rows, '']] as [string, Row[], string][]).map(([label, rows, note]) => (
+          {/* the three licence classes of `world` (open, licence-unknown, not open), then world itself, which leaves flai and
+              lidar-usa-regional out (meta-tilesets: world-all = world + those two) */}
+          {([['open', data.rows.filter((r) => r.open && r.set !== 'flai' && r.set !== 'lidar-usa-regional'), 'open sets, licence-unknown entries left out'],
+            ['licence-unknown', data.rows.filter((r) => r.access === 'unknown'), 'entries of the open sets whose source states no licence'],
+            ['world', data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional'), 'all but flai and lidar-usa-regional'], ['world-all', data.rows, '']] as [string, Row[], string][]).map(([label, rows, note]) => (
             <tr key={label} id={`set-${label}`} className="border-t border-fd-border font-medium">
               <td className="px-2 py-1 text-xs" colSpan={3}><code>{label}</code>{note ? <span className={`ml-2 font-normal ${MUTED}`}>{note}</span> : null}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.length.toLocaleString('en-US')}</td>

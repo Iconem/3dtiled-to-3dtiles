@@ -101,7 +101,7 @@ function request(env, url) {
   });
 }
 
-test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set', async () => {
+test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set, open + licence-unknown + not open = world', async () => {
   const BLANKETS = ['flai', 'lidar-usa-regional'];
   for (const name of ['open', 'world']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
   assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, ...BLANKETS]);
@@ -126,6 +126,15 @@ test('set membership: flai and the regional US lidar out of world and open, worl
     assert.equal(n('photomeshes-world-small') + n('photomeshes-world-large'), n('photomeshes-world'));
     assert.ok(n('world-large') > 0 && n('world-small') > n('world-large'));
     assert.ok(n('open') < n('world'));
+    // three licence classes: open (its rule leaves out the entries of unknown licence), licence-unknown, the sets not open;
+    // world holds all three, each entry once
+    assert.equal(DEMO_SETS.open.licence, 'known');
+    assert.equal(DEMO_SETS['open-regional'].licence, 'known');
+    assert.deepEqual(DEMO_SETS['licence-unknown'].include, DEMO_SETS.open.include);
+    assert.equal(demo['licence-unknown'].licence, 'unknown');
+    assert.ok(n('licence-unknown') > 1000, 'the public ArcGIS items of unstated licence are a class of their own');
+    const notOpen = DEMO_SETS.world.include.filter((k) => !DEMO_SETS.open.include.includes(k));
+    assert.equal(n('open') + n('licence-unknown') + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
     assert.deepEqual(demo['world-large'].size, { minKm: SPLIT_KM });
   } finally {
     await rm(dir, { recursive: true, force: true });

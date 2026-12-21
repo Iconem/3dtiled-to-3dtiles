@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T13:38:13.550Z",
+ "generatedAt": "2026-12-21T20:22:06.745Z",
  "splitKm": 50,
  "totals": {
   "world-all": 17858,
@@ -8,7 +8,8 @@
   "world-large": 187,
   "flai": 113,
   "lidar-usa-regional": 2236,
-  "open": 11820,
+  "open": 2317,
+  "licence-unknown": 9503,
   "non-open": 3689
  },
  "nodes": [
@@ -190,16 +191,24 @@
   {
    "id": "open",
    "column": 2,
-   "value": 11820,
+   "value": 2317,
    "group": "open",
    "set": true
+  },
+  {
+   "id": "licence-unknown",
+   "column": 2,
+   "value": 9503,
+   "group": "unknown",
+   "set": true,
+   "note": "entries of the open sets whose source states no licence and no term: neither open nor restricted"
   },
   {
    "id": "non-open",
    "column": 2,
    "value": 3689,
    "group": "non-open",
-   "note": "not a set: the part of world outside open"
+   "note": "not a set: the part of world outside open and licence-unknown"
   },
   {
    "id": "section:cities",
@@ -212,7 +221,7 @@
    "id": "esri",
    "column": 4,
    "value": 4316,
-   "group": "open",
+   "group": "unknown",
    "label": "Esri",
    "sub": "esri-sites + esri-3d",
    "breakdown": [
@@ -224,21 +233,24 @@
      "esri-3d",
      10
     ]
-   ]
+   ],
+   "note": "45 open, 4,271 licence unknown"
   },
   {
    "id": "photomeshes-world",
    "column": 4,
    "value": 1444,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "318 open, 1,126 licence unknown"
   },
   {
    "id": "cities",
    "column": 4,
    "value": 58,
    "group": "open",
-   "set": true
+   "set": true,
+   "note": "29 open, 29 licence unknown"
   },
   {
    "id": "opendata",
@@ -267,7 +279,8 @@
    "column": 4,
    "value": 76,
    "group": "open",
-   "set": true
+   "set": true,
+   "note": "44 open, 32 licence unknown"
   },
   {
    "id": "section:heritage",
@@ -287,8 +300,9 @@
    "id": "heritage-meshes",
    "column": 4,
    "value": 35,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "4 open, 31 licence unknown"
   },
   {
    "id": "section:pointclouds",
@@ -301,8 +315,9 @@
    "id": "esri-pointclouds",
    "column": 4,
    "value": 2633,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "7 open, 2,626 licence unknown"
   },
   {
    "id": "lidar-usa",
@@ -315,15 +330,17 @@
    "id": "esri-pointclouds-intensity",
    "column": 4,
    "value": 785,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "5 open, 780 licence unknown"
   },
   {
    "id": "pointclouds-world",
    "column": 4,
    "value": 421,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "78 open, 343 licence unknown"
   },
   {
    "id": "japan-pointclouds",
@@ -343,8 +360,9 @@
    "id": "splats-world",
    "column": 4,
    "value": 336,
-   "group": "open",
-   "set": true
+   "group": "unknown",
+   "set": true,
+   "note": "71 open, 265 licence unknown"
   },
   {
    "id": "section:vendor",
@@ -488,8 +506,14 @@
   {
    "source": "world-small",
    "target": "open",
-   "value": 11698,
+   "value": 2268,
    "group": "open"
+  },
+  {
+   "source": "world-small",
+   "target": "licence-unknown",
+   "value": 9430,
+   "group": "unknown"
   },
   {
    "source": "world-small",
@@ -500,8 +524,14 @@
   {
    "source": "world-large",
    "target": "open",
-   "value": 122,
+   "value": 49,
    "group": "open"
+  },
+  {
+   "source": "world-large",
+   "target": "licence-unknown",
+   "value": 73,
+   "group": "unknown"
   },
   {
    "source": "world-large",
@@ -512,20 +542,26 @@
   {
    "source": "open",
    "target": "section:cities",
-   "value": 5828,
+   "value": 402,
    "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:cities",
+   "value": 5426,
+   "group": "unknown"
   },
   {
    "source": "section:cities",
    "target": "esri",
    "value": 4316,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "section:cities",
    "target": "photomeshes-world",
    "value": 1444,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "section:cities",
@@ -542,8 +578,14 @@
   {
    "source": "open",
    "target": "section:buildings",
-   "value": 391,
+   "value": 359,
    "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:buildings",
+   "value": 32,
+   "group": "unknown"
   },
   {
    "source": "section:buildings",
@@ -560,8 +602,14 @@
   {
    "source": "open",
    "target": "section:heritage",
-   "value": 476,
+   "value": 445,
    "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:heritage",
+   "value": 31,
+   "group": "unknown"
   },
   {
    "source": "section:heritage",
@@ -573,19 +621,25 @@
    "source": "section:heritage",
    "target": "heritage-meshes",
    "value": 35,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "open",
    "target": "section:pointclouds",
-   "value": 4789,
+   "value": 1040,
    "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:pointclouds",
+   "value": 3749,
+   "group": "unknown"
   },
   {
    "source": "section:pointclouds",
    "target": "esri-pointclouds",
    "value": 2633,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "section:pointclouds",
@@ -597,13 +651,13 @@
    "source": "section:pointclouds",
    "target": "esri-pointclouds-intensity",
    "value": 785,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "section:pointclouds",
    "target": "pointclouds-world",
    "value": 421,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "section:pointclouds",
@@ -614,14 +668,20 @@
   {
    "source": "open",
    "target": "section:splats",
-   "value": 336,
+   "value": 71,
    "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:splats",
+   "value": 265,
+   "group": "unknown"
   },
   {
    "source": "section:splats",
    "target": "splats-world",
    "value": 336,
-   "group": "open"
+   "group": "unknown"
   },
   {
    "source": "non-open",

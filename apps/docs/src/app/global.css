@@ -20,6 +20,7 @@ summary {
 .sankey {
   --sk-open: #0d9488;
   --sk-nonopen: #d97706;
+  --sk-unknown: #2563eb;
   --sk-extra: #7c3aed;
   --sk-world: #475569;
   --sk-band: 0.38;
@@ -44,6 +45,7 @@ html:has(.sources-controls) tr[id^='set-']:target { background: color-mix(in okl
 .dark .sankey {
   --sk-open: #2dd4bf;
   --sk-nonopen: #fbbf24;
+  --sk-unknown: #60a5fa;
   --sk-extra: #a78bfa;
   --sk-world: #94a3b8;
   --sk-band: 0.3;

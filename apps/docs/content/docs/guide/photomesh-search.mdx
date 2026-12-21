@@ -28,11 +28,14 @@ and wrote the resolution the sources state on the entries. They are in fourteen 
 | `heritage-meshes` | 35 | Heritage sites as I3S, and Palmyra 3D (Agisoft Cloud). |
 | `restricted-meshes` | 195 | Public to stream, but their terms restrict use (Digital Twin Victoria's 30 meshes, Queensland SISP, Mesa, Nottingham, Fullerton; 47 point clouds, 14 splat tilesets and a mesh whose item says non-commercial, demonstration only or the like; 19 meshes and 2 splat tilesets moved out of the open sets on 2026-12-20, once their licences were read; 32 lidar clouds without colour). |
 
-`open` holds the open sets (`photomeshes-world`, `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`,
-`plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`, `lidar-usa` and the older ones): 11,820 datasets since
-2026-12-21. `world` is `open` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes, Aerometrex and Vexcel: 15,509.
-"Open" here means *not a vendor's and not under restricting terms*: each entry carries the licence its item states, and
-most ArcGIS Online items state none (see the licence column of the sources table before any reuse).
+The datasets are in three licence classes. `open` holds the open sets (`photomeshes-world`, `esri-sites`,
+`esri-pointclouds`, `esri-pointclouds-intensity`, `plateau`, `splats-world`, `japan-pointclouds`, `heritage-meshes`,
+`lidar-usa` and the older ones) less their entries whose source states no licence and no term: 2,317 datasets.
+Those entries, 9,503 (most ArcGIS Online items state none, or only a disclaimer), are `licence-unknown`: neither open
+nor restricted, they stay in their sets and in `world`, out of `open` since 2026-12-21 (the passes below put them in
+`open`). `world` is `open` plus `licence-unknown` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, funes,
+Aerometrex and Vexcel: 15,509. Each entry carries the licence its item states (see the licence column of the sources
+table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
 Every dataset found is in the [Aggregate sources](/docs/guide/aggregate-sources) table, with filters by format,
 licence, set, country and provider, tree and content figures, and a link to open it in the viewer.
@@ -406,6 +409,13 @@ is kept: a pulse density is not a point density, and an item that states two fig
 page shows both in its dataset lists.
 
 `open` went from 11,813 to 11,820 datasets, `world` from 15,502 to 15,509, `world-all` from 17,851 to 17,858.
+
+**Licence unknown (2026-12-21, after this pass).** The passes above put in the open sets every public item that was
+not a vendor's and stated no restricting term, most of them with no licence at all. By the owner's decision those are
+now a third class: `licence-unknown`, 9,503 entries whose licence text names no licence, grant or term (empty, "not
+stated", "not checked", a disclaimer, a credit line, a link to terms not read), by the rule of
+`packages/tile-server/aggregate-licence.js`. They stay in their sets and in `world`; `open` went from 11,820 to 2,317
+and `open-regional` from 14,056 to 4,553.
 
 **Left out on purpose.** IGN LiDAR HD and other
 national LiDAR as COPC tiles (a tile of a grid is not a dataset; the Slovenian and Japanese sets hold one entry per

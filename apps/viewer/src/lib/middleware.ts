@@ -185,7 +185,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
       // shown only where the server has it and the full manifest is absent.
       { id: 'agg-iconem-public', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-public&nest=geodetic'), requiresSet: 'iconem-public' },
-      { id: 'agg-world', label: '🧩 World — every committed dataset (open + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
+      { id: 'agg-world', label: '🧩 World — every committed dataset (open + licence unknown + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
@@ -193,6 +193,9 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
       // Open data plus the US regional lidar (surveys of 50 km and more): a set of its own, `open` unchanged.
       { id: 'agg-open-regional', label: '🧩 Open data + regional US lidar (USGS 3DEP, NOAA)', type: 'mesh', url: agg('set=open-regional&nest=geodetic') },
+      // The third licence class: the open sets' datasets whose source states no licence and no term (mostly public ArcGIS
+      // items): out of Open data, in World.
+      { id: 'agg-licence-unknown', label: '🧩 Licence unknown — public datasets whose source states no licence', type: 'mesh', url: agg('set=licence-unknown&nest=geodetic') },
       // Eleven scans under open licences, one or more per inhabited continent: what the /world page shows.
       { id: 'agg-world-sampler', label: '🧩 World sampler — a few open scans on every inhabited continent', type: 'pointcloud', url: agg('set=world-sampler&nest=geodetic') },
       // Straight from the producers: every 3D Tiles dataset of `world` a web page can read at its own address (open CORS,

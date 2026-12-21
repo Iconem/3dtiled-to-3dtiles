@@ -42,6 +42,7 @@ import { placementOf, placementTransform } from './aggregate-placement.js';
 import { NAME_PARAM, nameParam, readableNameFromUrl, sourceName, stampName, withNameParam } from './tileset-name.js';
 import { outputQuery } from './tile-output.js';
 import { extentKm, sizeTest, sizeRuleOfQuery, SPLIT_KM } from './aggregate-size.js';
+import { licenceTest } from './aggregate-licence.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
@@ -200,11 +201,20 @@ function infoKey(url) {
 }
 
 /**
- * Every entry a set holds: its own, then those of the sets it includes, kept by the set's size rule (`size`, the
- * size-split sets: see aggregate-size.js). An entry without baked bounds has an unknown size.
+ * The entries a set takes from one set it includes: all of them, or those its licence rule keeps (`licence`: `open`
+ * leaves out the open sets' entries of unknown licence, `licence-unknown` keeps only them; see aggregate-licence.js).
+ */
+const includedEntries = (v, sets, name) => {
+  const entries = sets[name]?.entries ?? [];
+  return v.licence ? entries.filter(licenceTest(v.licence)) : entries;
+};
+
+/**
+ * Every entry a set holds: its own, then those of the sets it includes (by its licence rule), kept by the set's size
+ * rule (`size`, the size-split sets: see aggregate-size.js). An entry without baked bounds has an unknown size.
  */
 function setMembers(v, sets, { noUpgrade = false, direct = false } = {}) {
-  let all = [...v.entries, ...(v.include || []).flatMap((i) => sets[i]?.entries ?? [])];
+  let all = [...v.entries, ...(v.include || []).flatMap((i) => includedEntries(v, sets, i))];
   if (noUpgrade) all = all.filter((e) => !e.upgrade);
   if (direct) all = all.filter((e) => readableDirect(e, direct));
   if (!v.size) return all;
@@ -1255,10 +1265,13 @@ try {
 // or a shared folder), and appears only where that file exists. Everything committed below is open or evaluation data from outside Iconem.
 
 /**
- * The committed sets, in two groups. `open` holds every open dataset: open licences, and public data whose source states
- * no restriction (photomeshes-world, splats-world and the rest say per entry what their source says, vendor demos
- * included). `world` is `open` plus the sets that are not open data: vendor demos, data whose terms restrict use, and
- * sales previews. So `world` always extends `open`, and a set is listed once.
+ * The committed sets, in three licence classes. `open` holds every open dataset: open licences, and public data whose
+ * source states its terms (photomeshes-world, splats-world and the rest say per entry what their source says, vendor
+ * demos included). The entries of those sets whose source states no licence and no term at all (an empty ArcGIS
+ * licence field, a disclaimer, "not stated": aggregate-licence.js) are the third class, "licence unknown": out of
+ * `open` (its `licence: 'known'` rule), served alone by `licence-unknown` (since 2026-12-21). `world` is `open` plus that
+ * class plus the sets that are not open data: vendor demos, data whose terms restrict use, and sales previews. So
+ * `world` always extends `open`, and a set is listed once.
  *
  * `esri-sites` (ArcGIS integrated meshes under 5 km², single sites) is open on the same terms as photomeshes-world: it
  * holds only public bodies and personal accounts; the small vendor demos and restricted meshes of the same crawl went to
@@ -1281,13 +1294,16 @@ try {
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  *
- * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out. A set
- * of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
+ * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out, by
+ * the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  */
 const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa'];
 // open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
 const BLANKET_SETS = ['flai', 'lidar-usa-regional'];
 const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'funes', 'aerometrex', 'vexcel'];
+// the third class: the entries of OPEN_SETS whose licence states nothing (aggregate-licence.js). Not a file: a rule on
+// OPEN_SETS, so each entry keeps its set (its provider, its attributes). `open` leaves them out, `licence-unknown` serves them.
+const UNKNOWN_SETS = ['licence-unknown'];
 const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 
 /**
@@ -1308,21 +1324,31 @@ export const DEMO_SETS = {
   },
   /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D; datasets whose licence states nothing left out (licence-unknown)',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
+    licence: 'known',
   },
-  /** `open` plus the 2,236 US regional lidar surveys (50 km and more): open data with the US blankets, flai left out. */
+  /** The open sets' datasets whose licence states nothing (no licence, a disclaimer, "not stated"): neither open nor restricted. */
+  'licence-unknown': {
+    label: 'Licence unknown — public datasets of the open sets whose source states no licence and no term (mostly ArcGIS Online items): neither open nor restricted',
+    urls: [],
+    entries: [],
+    include: OPEN_SETS,
+    licence: 'unknown',
+  },
+  /** `open` plus the 2,236 US regional lidar surveys (50 km and more): open data with the US blankets, flai left out, by the same licence rule. */
   'open-regional': {
     label: 'Open data + regional US lidar — Open data and the USGS 3DEP / NOAA surveys of 50 km and more (public domain)',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...OPEN_SETS, 'lidar-usa-regional'],
+    licence: 'known',
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'World — every committed dataset: Open data + vendor demo meshes + vendor point clouds and splats + restricted meshes + funes.world (CC BY-NC) + Aerometrex + Vexcel',
+    label: 'World — every committed dataset: Open data + licence unknown + vendor demo meshes + vendor point clouds and splats + restricted meshes + funes.world (CC BY-NC) + Aerometrex + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
@@ -1448,10 +1474,10 @@ export async function resolveCommittedSet(name) {
   const v = sets[name];
   if (!v) throw new Error(`unknown set "${name}" — committed sets: ${Object.keys(sets).join(', ')}`);
   const stamp = (e, from, m) => ({ ...e, provider: e.provider ?? m.provider ?? undefined, attribution: e.attribution ?? m.attribution ?? undefined, set: from });
-  const all = [...v.entries.map((e) => stamp(e, name, v)), ...(v.include || []).flatMap((i) => (sets[i]?.entries ?? []).map((e) => stamp(e, i, sets[i])))];
+  const all = [...v.entries.map((e) => stamp(e, name, v)), ...(v.include || []).flatMap((i) => includedEntries(v, sets, i).map((e) => stamp(e, i, sets[i])))];
   const keep = v.size ? sizeTest(v.size) : null;
   const entries = keep ? all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null)) : all;
-  return { label: v.label, ...(v.size ? { size: v.size } : {}), ...(v.include ? { include: v.include } : {}), entries };
+  return { label: v.label, ...(v.size ? { size: v.size } : {}), ...(v.include ? { include: v.include } : {}), ...(v.licence ? { licence: v.licence } : {}), entries };
 }
 
 /** Read on every request: a regenerated manifest is picked up without a restart. Local names win. */
@@ -1891,7 +1917,7 @@ export async function handleAggregate(req, res, u) {
       return [k, v.local
         ? { label: v.label, count: v.entries.length, ...counts, local: true, names: v.entries.map((e) => e.name ?? null), ...(v.unlisted ? { unlisted: true } : {}) }
         : { label: v.label, count: counts.externalTilesets.datasets, ...counts, entries: own(v).map(withoutFootprint), ...(v.include ? { include: v.include } : {}),
-          ...(v.size ? { size: v.size } : {}) }];
+          ...(v.size ? { size: v.size } : {}), ...(v.licence ? { licence: v.licence } : {}) }];
     }))));
     return true;
   }
@@ -2290,7 +2316,7 @@ function selectChildren(req, u, sets) {
           provider: e.provider ?? null, attribution: e.attribution ?? null, set: setName, country: countryOf(e),
           text: [e.url, e.label, e.provider].filter(Boolean).join(' ') })),
         // code sets may pull in public manifests (the world set includes Aerometrex, through /proxy)
-        ...(set.include || []).flatMap((name) => (sets[name]?.manifest ? fromManifest(sets[name].entries, { ...sets[name], name }) : [])),
+        ...(set.include || []).flatMap((name) => (sets[name]?.manifest ? fromManifest(includedEntries(set, sets, name), { ...sets[name], name }) : [])),
       ];
   // A `&name=` on a child URL of this server is its label, not part of what it is: taken off the URL (the identity
   // every cache is keyed by) and put back when the mosaic is written (childNamer).

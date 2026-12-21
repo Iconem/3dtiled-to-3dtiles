@@ -17,22 +17,22 @@ import { CityCoverageSankey, type SankeyLink, type SankeyNode } from './city-cov
 type KindKey = 'mesh' | 'pointcloud' | 'lod1' | 'lod2' | 'splat';
 type Mode = '1m' | 'top20';
 type Footprint = 'metro' | 'centre';
-/** [fraction all, fraction open, datasets all, datasets open] */
-type Cov = [number, number, number, number];
+/** [fraction all, fraction open, datasets all, datasets open, fraction open or licence unknown] */
+type Cov = [number, number, number, number, number?];
 /** [metro, centre] or [metro, centre, metro without blankets, centre without blankets] */
 type KindCov = Cov[];
 type RawCity = [number, string, number, number, 0 | 1, number, number, number, number, number, 'u' | 'c', Partial<Record<KindKey, KindCov>>, Partial<Record<KindKey, [number, number, number][]>>];
 type Data = {
   generatedAt: string; mode: Mode; citySource: string; minPop?: number; topPerCountry?: number;
   rules: { metro: string; centre: string; blanket: string };
-  datasets: { total: number; byKind: Record<KindKey, number>; blankets: number; metric: { content: number; baked: number; sphere: number }; openSets: string[]; nonOpenSets: string[] };
+  datasets: { total: number; byKind: Record<KindKey, number>; blankets: number; metric: { content: number; baked: number; sphere: number }; openSets: string[]; nonOpenSets: string[]; licenceUnknown?: number };
   countries: [string, string, string][]; cities: RawCity[];
 };
 type City = {
   id: number; name: string; country: string; iso3: string; continent: string; pop: number; capital: boolean; lon: number; lat: number;
   radiusKm: number; centreKm: number; areaKm2: number; src: 'u' | 'c'; k: Partial<Record<KindKey, KindCov>>; ds: Partial<Record<KindKey, [number, number, number][]>>;
 };
-/** [name, set, kind index, flags (1 open, 2 blanket), metric (c content tiles, b baked outline, s sphere), density, viewer load URL] */
+/** [name, set, kind index, flags (1 open, 2 blanket, 4 licence unknown), metric (c content tiles, b baked outline, s sphere), density, viewer load URL] */
 type DatasetRow = [string, string, number, number, 'c' | 'b' | 's', string | null, string | null];
 type Datasets = { viewerPrefix: string; server: string; list: DatasetRow[] };
 
@@ -106,6 +106,12 @@ function cov(c: City, kind: KindKey, fl: Pick<Filters, 'open' | 'hideBlankets'>,
 /** Covered: the threshold reached (25 % at the least, so a touch under 1 % never counts). */
 const covers = (c: City, kind: KindKey, fl: Filters, open = fl.open) => cov(c, kind, { ...fl, open }, fl.footprint).f >= fl.threshold;
 const anyKind = (c: City, fl: Filters, open = fl.open) => fl.kinds.some((k) => covers(c, k, fl, open));
+/** Covered by open data and the datasets of unknown licence together (vendor and restricted sets left out). */
+const knownCovers = (c: City, fl: Filters) => fl.kinds.some((kind) => {
+  const k = c.k[kind];
+  if (!k) return false;
+  return (k[(fl.footprint === 'centre' ? 1 : 0) + (fl.hideBlankets && k.length > 2 ? 2 : 0)][4] ?? 0) >= fl.threshold;
+});
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // ---- sort -------------------------------------------------------------------------------------------------------------
@@ -289,7 +295,7 @@ export function CityCoverage() {
             </button>
           ))}
           <span className="mx-1 hidden h-4 w-px bg-fd-border sm:inline-block" />
-          <button type="button" aria-pressed={fl.open} onClick={() => { setFl((f) => ({ ...f, open: !f.open })); setLimit(50); }} className={chip(fl.open)} title="Count only datasets of the open sets">Open data only</button>
+          <button type="button" aria-pressed={fl.open} onClick={() => { setFl((f) => ({ ...f, open: !f.open })); setLimit(50); }} className={chip(fl.open)} title="Count only open datasets: those of the open sets whose licence is stated (no licence unknown, no vendor or restricted set)">Open data only</button>
           <button type="button" aria-pressed={fl.hideBlankets} onClick={() => { setFl((f) => ({ ...f, hideBlankets: !f.hideBlankets })); setLimit(50); }} className={chip(fl.hideBlankets)}
             title={`Leave out the low-density national and regional lidar: ${data.rules.blanket}`}>Hide lidar blankets</button>
           <label className={`inline-flex items-center gap-1.5 text-xs ${MUTED}`}>
@@ -340,7 +346,8 @@ export function CityCoverage() {
 
       <CityCoverageSankey nodes={sankey.nodes} links={sankey.links} caption={<>
         Band width = cities. A covered city goes to the kind that covers most of its {fpLabel} (among the selected kinds),
-        then to <span style={{ color: 'var(--sk-open)' }}>■</span> open when open data alone covers it {thr}, else to <span style={{ color: 'var(--sk-nonopen)' }}>■</span> not open.
+        then to <span style={{ color: 'var(--sk-open)' }}>■</span> open when open data alone covers it {thr}, else to <span style={{ color: 'var(--sk-unknown)' }}>■</span> licence unknown
+        when it takes the datasets whose source states no licence, else to <span style={{ color: 'var(--sk-nonopen)' }}>■</span> not open.
       </>} />
 
       {/* table */}
@@ -432,7 +439,8 @@ function flowOf(cities: City[], fl: Filters): { nodes: SankeyNode[]; links: Sank
     bump('covered'); add(cont, 'covered');
     const kind = `kind:${best.k}`;
     bump(kind); add('covered', kind);
-    const lic = anyKind(c, fl, true) ? 'open' : 'nonopen';
+    // three licence classes: open alone covers it; else open with the datasets of unknown licence; else not open
+    const lic = anyKind(c, fl, true) ? 'open' : knownCovers(c, fl) ? 'unknown' : 'nonopen';
     bump(lic); add(kind, lic);
   }
   const conts = [...count].filter(([id]) => id.startsWith('cont:')).sort((a, b) => b[1] - a[1]);
@@ -441,6 +449,7 @@ function flowOf(cities: City[], fl: Filters): { nodes: SankeyNode[]; links: Sank
   nodes.push({ id: 'none', column: 2, label: 'Not covered', value: count.get('none') ?? 0, color: 'var(--cc-none)' });
   for (const k of KINDS) nodes.push({ id: `kind:${k.key}`, column: 3, label: k.label, value: count.get(`kind:${k.key}`) ?? 0, color: `var(--cc-${k.key})` });
   nodes.push({ id: 'open', column: 4, label: 'Open data', value: count.get('open') ?? 0, color: 'var(--sk-open)' });
+  nodes.push({ id: 'unknown', column: 4, label: 'Licence unknown', value: count.get('unknown') ?? 0, color: 'var(--sk-unknown)', note: 'Covered only with datasets whose source states no licence, with or without open data' });
   nodes.push({ id: 'nonopen', column: 4, label: 'Not open', value: count.get('nonopen') ?? 0, color: 'var(--sk-nonopen)', note: 'Covered only with vendor or restricted data' });
   return { nodes, links };
 }
@@ -479,7 +488,8 @@ function Details({ c, fl }: { c: City; fl: Filters }) {
                           {url ? <a href={url} target="_blank" rel="noreferrer" className="truncate text-fd-foreground underline decoration-fd-border underline-offset-2 hover:decoration-fd-primary" title={`${name}: open it in the viewer`}>{name}</a>
                             : <span className="truncate" title={name}>{name}</span>}
                           <code className={`shrink-0 text-[11px] ${MUTED}`}>{setName}</code>
-                          {flags & 1 ? null : <span className={`shrink-0 text-[10px] ${MUTED}`} title="Not open data (vendor or restricted set)">not open</span>}
+                          {flags & 4 ? <span className={`shrink-0 text-[10px] ${MUTED}`} title="Licence unknown: its source states no licence and no term">licence unknown</span>
+                            : flags & 1 ? null : <span className={`shrink-0 text-[10px] ${MUTED}`} title="Not open data (vendor or restricted set)">not open</span>}
                           {flags & 2 ? <span className={`shrink-0 text-[10px] ${MUTED}`} title="National or regional lidar blanket">blanket</span> : null}
                           {density ? <span className="shrink-0 rounded border border-fd-border px-1 text-[10px] tabular-nums" title="Density or ground sampling distance, from the set entry">{density}</span> : null}
                           <span className={`shrink-0 text-[10px] ${MUTED}`} title={metric === 'c' ? 'Footprint: the top-most tiles that hold content' : metric === 's' ? 'Footprint: the bounding sphere (no outline baked)' : 'Footprint: the outline baked into the set file'}>

@@ -45,7 +45,9 @@
  * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry; a mesh's or a splat tileset's
  * `gsdCm` (the GSD its source states, in cm), else the GSD its name gives ("5 cm"). Carried into the dataset list.
  *
- * Open: the sets of OPEN_SETS and BLANKET_SETS in packages/tile-server/aggregate-live.js; NON_OPEN_SETS are not open.
+ * Licence, three classes as the tile server draws them: open, the sets of OPEN_SETS and BLANKET_SETS in
+ * packages/tile-server/aggregate-live.js, less their entries whose licence states nothing; licence unknown, those entries
+ * (aggregate-licence.js, the `licence-unknown` set); not open, NON_OPEN_SETS.
  *
  * Usage: node scripts/coverage-stats/city-coverage.mjs [--fetch | --ne-dir=<dir> --gn-dir=<dir>] [--fetch-footprints[=retry|list]]
  *   --fetch-footprints reads the datasets not in content-footprints.json yet; =retry also those that failed; =list only lists them.
@@ -57,6 +59,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { groundPoints, convexHull, ringsAreaKm2 } from '../../packages/tile-server/aggregate-footprint.js';
+import { licenceUnknown } from '../../packages/tile-server/aggregate-licence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HERE = path.join(ROOT, 'scripts/coverage-stats');
@@ -346,7 +349,9 @@ function loadDatasets() {
       const isBlanket = kind === 'pointcloud' && (blanket.includes(set) || areaKm2 >= BLANKET_KM2 || BLANKET_NAMES.test(`${e.name ?? ''} ${e.project ?? ''} ${e.provider ?? ''}`));
       const viewer = row?.viewer && !SECRET_URL.test(row.viewer) ? row.viewer : null;
       out.push({
-        key: `${set}|${e.url}`, set, url: e.url, format: e.format || '3dtiles', share: !!e.share, open: openSets.includes(set), kind,
+        // licence unknown: an open set's entry whose licence states nothing; neither open nor not open
+        key: `${set}|${e.url}`, set, url: e.url, format: e.format || '3dtiles', share: !!e.share, kind,
+        open: openSets.includes(set) && !licenceUnknown(e), unknown: openSets.includes(set) && licenceUnknown(e),
         name: e.name ?? e.scene ?? '?', rings, bbox: bboxOf(rings), areaKm2, metric, blanket: isBlanket, density: densityOf(e, kind), viewer,
       });
     }
@@ -514,17 +519,21 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 
 /**
  * Per kind: [metro, centre] or [metro, centre, metroNoBlankets, centreNoBlankets] (the last two only when a blanket
- * touches), each [fraction all, fraction open, datasets all, datasets open]. Datasets: [index, fraction metro, fraction centre].
+ * touches), each [fraction all, fraction open, datasets all, datasets open, fraction open or licence unknown].
+ * Datasets: [index, fraction metro, fraction centre].
  */
 function cover(c, datasets) {
   const fp = footprints(c);
-  const variants = (n) => Array.from({ length: 4 }, () => new Uint8Array(n)); // all, open, all no blankets, open no blankets
+  // all, open, all no blankets, open no blankets, open or licence unknown, the same no blankets
+  const variants = (n) => Array.from({ length: 6 }, () => new Uint8Array(n));
   const H = { metro: {}, centre: {} };
   for (const kind of KINDS) { H.metro[kind] = variants(fp.metro.pts.length); H.centre[kind] = variants(fp.centre.pts.length); }
   const list = Object.fromEntries(KINDS.map((k) => [k, []]));
   for (const d of datasets) {
     if (!overlap(d.bbox, fp.box)) continue;
-    const pick = (arr) => arr.filter((_, i) => i === 0 || (i === 1 && d.open) || (i === 2 && !d.blanket) || (i === 3 && d.open && !d.blanket));
+    const known = d.open || d.unknown;
+    const pick = (arr) => arr.filter((_, i) => i === 0 || (i === 1 && d.open) || (i === 2 && !d.blanket) || (i === 3 && d.open && !d.blanket)
+      || (i === 4 && known) || (i === 5 && known && !d.blanket));
     const fM = hits(d, fp.metro.pts, pick(H.metro[d.kind]));
     const fC = hits(d, fp.centre.pts, pick(H.centre[d.kind]));
     const tM = touches(d, fM * fp.metro.pts.length, fp.insideMetro), tC = touches(d, fC * fp.centre.pts.length, fp.insideCentre);
@@ -538,7 +547,7 @@ function cover(c, datasets) {
     if (!l.length) continue;
     const nb = l.filter((x) => !x.d.blanket);
     const counts = (fpName, sub) => [sub.filter((x) => x[fpName === 'metro' ? 'tM' : 'tC']).length, sub.filter((x) => x.d.open && x[fpName === 'metro' ? 'tM' : 'tC']).length];
-    const row = (fpName, i0, sub) => [r3(frac(H[fpName][kind][i0])), r3(frac(H[fpName][kind][i0 + 1])), ...counts(fpName, sub)];
+    const row = (fpName, i0, sub) => [r3(frac(H[fpName][kind][i0])), r3(frac(H[fpName][kind][i0 + 1])), ...counts(fpName, sub), r3(frac(H[fpName][kind][4 + i0 / 2]))];
     k[kind] = [row('metro', 0, l), row('centre', 0, l)];
     if (l.some((x) => x.d.blanket)) k[kind].push(row('metro', 2, nb), row('centre', 2, nb));
     // the largest datasets, blankets after the others so that hiding them leaves a list
@@ -574,7 +583,7 @@ if (args['fetch-footprints']) {
     const box = [c.lon - R / kx, c.lat - R / 111.32, c.lon + R / kx, c.lat + R / 111.32];
     for (const d of datasets) if (overlap(d.bbox, box)) cand.add(d);
   }
-  const fetchable = [...cand].filter((d) => d.open && d.format === '3dtiles' && !d.share && !SECRET_URL.test(d.url) && /^https:\/\//.test(d.url) && d.areaKm2 >= FETCH.minKm2);
+  const fetchable = [...cand].filter((d) => (d.open || d.unknown) && d.format === '3dtiles' && !d.share && !SECRET_URL.test(d.url) && /^https:\/\//.test(d.url) && d.areaKm2 >= FETCH.minKm2);
   if (args['fetch-footprints'] === 'list') {
     for (const d of fetchable.sort((a, b) => b.areaKm2 - a.areaKm2)) console.log(`${String(Math.round(d.areaKm2)).padStart(7)} km²  ${d.set}  ${d.name}`);
     console.log(`${fetchable.length} datasets would be read`);
@@ -608,8 +617,8 @@ const link = (v) => {
 const dsDoc = {
   generatedAt: new Date().toISOString(),
   viewerPrefix: VIEWER_PREFIX, server: SERVER,
-  // [name, set, kind index, flags (1 open, 2 blanket), footprint metric (c content tiles, b baked outline, s sphere), density or GSD, viewer load URL (~ = server)]
-  list: used.map((d) => [d.name, d.set, KINDS.indexOf(d.kind), (d.open ? 1 : 0) | (d.blanket ? 2 : 0), d.metric[0], d.density, link(d.viewer)]),
+  // [name, set, kind index, flags (1 open, 2 blanket, 4 licence unknown), footprint metric (c content tiles, b baked outline, s sphere), density or GSD, viewer load URL (~ = server)]
+  list: used.map((d) => [d.name, d.set, KINDS.indexOf(d.kind), (d.open ? 1 : 0) | (d.blanket ? 2 : 0) | (d.unknown ? 4 : 0), d.metric[0], d.density, link(d.viewer)]),
 };
 const dsOut = path.join(ROOT, 'apps/docs/public/data/city-coverage-datasets.json');
 fs.writeFileSync(dsOut, JSON.stringify(dsDoc).replace(/\],\["/g, '],\n["') + '\n');
@@ -636,12 +645,12 @@ for (const [mode, { source }] of Object.entries(lists)) {
       byKind: Object.fromEntries(KINDS.map((k) => [k, datasets.filter((d) => d.kind === k).length])),
       blankets: datasets.filter((d) => d.blanket).length,
       metric: { content: metricCount('content'), baked: metricCount('baked'), sphere: metricCount('sphere') },
-      openSets: open, nonOpenSets: nonOpen,
+      openSets: open, nonOpenSets: nonOpen, licenceUnknown: datasets.filter((d) => d.unknown).length,
     },
     // [name, ISO3, continent]
     countries,
     // [id, name, country index, population, capital (1/0), lon, lat, metro radius km, centre radius km, metro area km², metro footprint (u urban area, c circle), k, ds]
-    // k: per kind, [metro, centre] (+ [metro, centre] without blankets when a blanket touches), each [fraction all, fraction open, datasets all, datasets open]
+    // k: per kind, [metro, centre] (+ [metro, centre] without blankets when a blanket touches), each [fraction all, fraction open, datasets all, datasets open, fraction open or licence unknown]
     // ds: per kind, [dataset index, fraction of the metro, fraction of the centre]
     cities: rows.map(({ c, r }) => {
       const ds = Object.fromEntries(Object.entries(r.ds).map(([kind, l]) => [kind, l.map(([d, fM, fC]) => [index.get(d), fM, fC])]));

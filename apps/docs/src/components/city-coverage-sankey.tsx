@@ -1,7 +1,8 @@
 'use client';
 /**
  * A small Sankey for the city coverage page (guide/city-coverage.mdx): cities flow from the world to their continent,
- * then to covered or not covered, the covered ones to the kind that covers most of them, then to open or not open.
+ * then to covered or not covered, the covered ones to the kind that covers most of them, then to the licence class that
+ * covers them: open, licence unknown (the open sets' datasets whose source states no licence) or not open.
  * Same look as aggregate-sets-sankey.tsx (columns, node heights proportional to counts, cubic bands, 12 px labels at
  * the real pixel width of the box), but fed by the page's filters, so it is computed in the browser.
  */

@@ -9,7 +9,9 @@ import { CityCoverage } from '@/components/city-coverage';
 How much of the world's cities the [aggregate sets](/docs/guide/aggregate-sources) cover, by kind of 3D data: the 505
 cities of a million people or more, or the 20 largest places of every country. The sentence under the filters gives
 the numbers for the filters you set, from the data of the date it states; the defaults count a city as covered when
-50% of its metro footprint is, national and regional lidar blankets left out.
+50% of its metro footprint is, national and regional lidar blankets left out. Since 2026-12-21, *Open data only* leaves out the datasets whose source states no licence
+(mostly public ArcGIS Online items): of the 505 cities of a million and more, open data alone covers 43 (60 before),
+and 143 of the 3,204 largest places of every country (280 before), metro footprints at 50%, blankets left out.
 
 <CityCoverage />
 
@@ -63,8 +65,13 @@ name names a national programme (IGN LiDAR HD, AHN, PNOA LiDAR, CLSS, swissSURFA
 density (`flai`: points per m²; US surveys: the USGS quality level) or a mesh's name gives a ground sampling
 distance, the dataset list shows it.
 
-**Open.** The sets of `OPEN_SETS`, with `flai` and `lidar-usa-regional`, in `packages/tile-server/aggregate-live.js`;
-the vendor and restricted sets (`NON_OPEN_SETS`) are not open. Dataset names open the dataset in the
+**Licence.** Three classes, as the tile server draws them. *Open*: the sets of `OPEN_SETS`, with `flai` and
+`lidar-usa-regional`, in `packages/tile-server/aggregate-live.js`, less the entries of the third class. *Licence
+unknown*: the entries of those sets whose source states no licence and no term (an empty ArcGIS licence field, a
+disclaimer, "not stated"; the rule is `packages/tile-server/aggregate-licence.js`, the set `licence-unknown`).
+*Not open*: the vendor and restricted sets (`NON_OPEN_SETS`). *Open data only* counts the first class alone; the
+Sankey sends a covered city to *open* when open data alone covers it, to *licence unknown* when it takes the datasets
+of unknown licence, else to *not open*. Dataset names open the dataset in the
 [3dtiled viewer](https://demo.3dtiled.iconem.com/), through this project's tile server.
 
 To refresh: `node scripts/coverage-stats/city-coverage.mjs` (offline: rebuilds `public/data/city-coverage-1m.json`,
