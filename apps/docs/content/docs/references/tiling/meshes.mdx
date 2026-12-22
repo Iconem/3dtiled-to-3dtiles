@@ -149,6 +149,12 @@ starts with empty levels; issue [#344](https://github.com/BenDyson-Arch/rusty-ti
 0.4.3) reports 2 381 omitted cells and no root on an 828 M-triangle rock hill, and a missing root on a 27 M-triangle
 steep crop. Python (`rusty_tiles.mesh_to_tileset`) and Rust APIs call the same core.
 
+Seen from a reader (the Blender add-on, measured 2026-12): neighbouring tiles share the same vertices along their
+border, so nothing is drawn twice, unlike [RealityScan](#commercial-tilers). Normals are written since 0.4.1 when the
+source has them; full-detail tiles are triangle soups (three vertices a triangle), so a reader that welds them joins
+76 % of the vertices on a close-up test set and 46 to 56 % on the coarser tiles. Source:
+[normals across tile borders](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#normals-across-tile-borders).
+
 ## Nexus nxsbuild
 
 [cnr-isti-vclab/nexus](https://github.com/cnr-isti-vclab/nexus) is the cultural-heritage world's multiresolution
@@ -258,6 +264,9 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
 - **Agisoft Metashape**: Workflow > Build Tiled Model, then File > Export > Export Tiled Model, format Cesium 3D
   Tiles; `.zip` before 2.1, `.3tz` as 3D Tiles 1.1 from 2.1; JPEG or KTX 2.0 textures; coordinate system per
   export, with an optional shift (that shift is not saved anywhere, which is why rusty-tiles takes an offset file).
+  Overlap: 4 of 17 public Metashape tilesets measured have tiles that run into their neighbours, a strip of 4.7
+  triangle edges in the median (1.0 to 12.8), with triangles of their own on each side as RealityScan does (the same
+  triangle sits in both tiles 45 % of the time); the other exports do not overlap (see the table below).
 - **RealityScan** (Epic Games; RealityCapture until the 2.0 rename in 2025): Export > Level of Detail > Cesium 3D
   Tiles, b3dm. If large triangles come out untextured in the tiles, raise "Large Triangle Removal Threshold" or
   lower "Maximum node triangle count" from its default 10 000 to about 1 000.
@@ -269,7 +278,10 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
   - **Irregular splits.** A node has 2 to 7 children, and the split positions sit on no grid. It is closer to a k-d
     tree than to an octree.
   - **Thin overlaps.** Sibling boxes overlap by 3.6 cm in the median along their thinnest axis (10th to 90th
-    percentile: 1.8 to 11.9 cm).
+    percentile: 1.8 to 11.9 cm). Each tile is simplified with a margin of two or three of its own triangles beyond
+    the split, triangulated its own way, so the two sides of a border share no vertex: on a scan with 1 cm border
+    edges (560 leaves in view), 92 % of a leaf's border vertices lie on the neighbour's surface, 2.4 cm inside the
+    neighbour's own border in the median.
 
   So a reader cannot assume an octree (no implicit tiling, no cell grid to snap to), and a box test between
   siblings is never exact: two siblings both "contain" a point in the overlap strip. Culling and occlusion are
@@ -324,22 +336,50 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
     one tile inside another): not a band along a split.
   - **Double precision for the side test.** The boxes are in Earth-centred coordinates; in single precision the test
     was half a metre off and tore holes.
+  - **Cheap enough to do on load.** 5.2 ms a tile of 8 000 triangles in the median (3.6 to 7.7 ms, 259 tiles), against
+    21 ms (13 to 36) with one bisect per plane. A clean cut is needed: a 3 mm margin left 0.8 to 1.5 % of the pixels
+    lighter. The cut keeps the whole tile's normals, so shading does not change along it (under a low sun, 0.03 to
+    0.05 % of the pixels differ with the cut on or off), and adds 0.7 to 0.9 MB of memory a tile.
   - **Better done in a tiler.** A tiler has every level at hand: it can use the leaves' plane everywhere, cut before it
     simplifies each tile, and keep the cut's vertices so both sides share them. A viewer only has the first row of the
     table, and must cut a tile again whenever a neighbour changes level.
 
   Source: the Blender add-on's write-up,
-  [how RealityCapture lays out its tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#how-realitycapture-lays-out-its-tiles-a-k-d-tree-whose-tiles-overlap).
+  [how RealityCapture lays out its tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#how-realitycapture-lays-out-its-tiles-a-k-d-tree-whose-tiles-overlap),
+  and its [cut overlapping tiles](https://blender-3dtiles.iconem.com/features/meshes/#cut-overlapping-tiles) option.
 - **Bentley iTwin Capture Modeler** (ContextCapture): exports 3D Tiles, 3MX and OSGB from the same reconstruction;
   the OSGB and 3MX trees are what [OSGB](../mesh-generic/osgb) reads. Its fourth output, **3SM** (Scalable Mesh,
   one file with the whole hierarchy and the CRS inside), is Bentley's own: no published layout, no reader outside
   Bentley's products (iTwin, MicroStation, Bentley View), and no public dataset ships as 3SM, the open ones are 3MX,
-  OSGB or 3D Tiles. Not worth a parser until one does.
+  OSGB or 3D Tiles. Not worth a parser until one does. Its 3D Tiles do not overlap (3 public tilesets measured, see
+  the table below).
 - **Cesium ion**: upload a mesh (OBJ, FBX, glTF…), the 3D Photogrammetry Model Tiler returns a tileset that can be
   downloaded as an archive, so ion can be used for conversion alone; storage and streaming are the priced part.
   **Cesium ion Self-Hosted** ships the same tilers on Kubernetes or as plain container images for air-gapped sites,
   paid, pricing on request.
 - **Safe FME**: a `cesium3dtiles` writer in FME Desktop; the licence is priced for the enterprise.
+
+**Which tilers overlap their tiles.** The Blender add-on measured the public tilesets that 3dtiled lists
+(2026-12-21): a few sibling tiles of one deep level put in one frame, and the triangles of a tile that lie within 5 %
+of the median edge of a neighbour's surface counted; a tileset overlaps when half its neighbouring pairs have 20 such
+triangles or more. 76 of the 173 tilesets could be measured (the others had no triangle mesh at the level reached,
+were points, glTF 1 or meshopt), so the counts are lower bounds. Grouped by the glTF `generator`:
+
+| Written by | Measured | Overlap | Strip, in triangle edges (median, range) | Same triangle in both tiles |
+|---|---|---|---|---|
+| No generator, files named `…_lv0_group_…`, unlit material (Freiburg, Koblenz, Salzburg, Nürnberg, Bremen, Lübeck, Stuttgart, Zürich, Spain PNOA) | 33 | 18 | 3.0 (1.2 to 32.6) | 99 % |
+| Agisoft Metashape | 17 | 4 | 4.7 (1.0 to 12.8) | 45 % |
+| Skyline TerraExplorer | 8 | 0 | | |
+| cesiumlab | 4 | 1 | 1.2 | 0 % |
+| ContextCapture, iTwin Capture Modeler | 3 | 0 | | |
+| DJI Terra | 2 | 0 | | |
+| Others (FME, GeoFox, GISBox, DasLOD, Vricon, X3DM, glTF-Transform) | 9 | 2 | | |
+
+The RealityScan scan above gives 3 to 4 edges by the same measure. The unnamed family copies the very same triangles
+into both tiles, about three edges deep (1 to 4 m on city meshes with 0.4 to 1.2 m edges), so a reader could drop the
+triangles its neighbour already holds instead of cutting; its boxes are oriented tile by tile, so the add-on's
+plane cut leaves those tilesets alone for now. Source:
+[other tilers that overlap their tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#other-tilers-that-overlap-their-tiles).
 
 ## Open massive mesh tilesets
 

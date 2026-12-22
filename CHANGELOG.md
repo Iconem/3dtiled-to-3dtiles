@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-22 (city page Sankey and mobile bar; tilers' overlap)
+- docs city coverage: the Sankey follows every filter, with no "not covered" branch while "Covered only" is on (now
+  in the filter bar); the filter bar stays under the top bar on phones too, secondary filters behind a "Filters" button.
+- docs, mesh tilers: from the Blender add-on's measurements, how RealityScan simplifies past its splits, what a clean
+  cut costs, and a table of which tilers overlap their tiles (76 public tilesets); rusty-tiles' shared borders.
+
 ### Changed — 2026-12-21 (three licence classes)
 - Aggregate sets: datasets are open, not open, or of unknown licence (`aggregate-licence.js` reads each entry's
   `licence`). `open` keeps only entries with a stated open licence: 2,317 (was 11,820); `open-regional` 4,553; a new

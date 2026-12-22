@@ -39,7 +39,8 @@ table shows both).
 covers the share of the points that lie in the footprint of at least one of its datasets. **Covered** means that
 share reaches the threshold (25%, 50% by default, or 90%). **Touched**: at least one dataset reaches into the
 footprint, however little; shown grey, never counted as covered, so a dataset over less than 1% of a city counts
-for nothing.
+for nothing. *Covered only* (on by default) keeps the covered cities alone in the Sankey and the table; turn it off
+to see the *not covered* branch and every city in view. The tiles and bars give shares of every city in view either way.
 
 **Dataset footprints.** The outline each set file holds for the dataset: read from its own tiles a few levels down
 when the set was baked (`scripts/aggregate-bake-bounds.mjs`: the union of up to 512 tiles' ground outlines, in

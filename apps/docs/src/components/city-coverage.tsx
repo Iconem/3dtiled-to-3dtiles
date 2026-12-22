@@ -215,7 +215,8 @@ export function CityCoverage() {
     return [...m].sort((a, b) => a[0].localeCompare(b[0]));
   }, [cities, fl.continent]);
 
-  // the cities in view (search, continent, country); "covered only" applies to the table alone
+  // the cities in view (search, continent, country); "covered only" applies to the table and the Sankey (the KPI tiles
+  // and bars give shares of every city in view, so they keep the uncovered ones as their denominator)
   const inView = useMemo(() => {
     const q = norm(fl.q.trim());
     return cities.filter((c) => (!fl.continent || c.continent === fl.continent) && (!fl.country || c.country === fl.country)
@@ -239,13 +240,17 @@ export function CityCoverage() {
     }
     return [...m].map(([key, e]) => ({ key, ...e })).sort((a, b) => b.covered / b.total - a.covered / a.total || b.total - a.total);
   }, [inView, fl]);
-  const sankey = useMemo(() => flowOf(inView, fl), [inView, fl]);
+  const sankey = useMemo(() => flowOf(fl.coveredOnly ? inView.filter((c) => anyKind(c, fl)) : inView, fl), [inView, fl]);
+  const [more, setMore] = useState(false);
 
   if (!data) return <p className={`text-sm ${MUTED}`}>{error ? `Could not load the coverage data (${error}).` : 'Loading the city coverage…'}</p>;
 
   const thr = THRESHOLDS.find((t) => t.v === fl.threshold)!.label;
   const fpLabel = fl.footprint === 'metro' ? 'metro footprint' : 'centre';
   const kindsOn = KINDS.filter((k) => fl.kinds.includes(k.key));
+  // the filters folded behind the "Filters" button on narrow screens, counted on it when not at their default
+  const folded = [mode !== '1m', fl.footprint !== INITIAL.footprint, !!fl.continent, !!fl.country, fl.kinds.length !== ALL_KINDS.length,
+    fl.open, !fl.hideBlankets, fl.threshold !== INITIAL.threshold, !fl.coveredOnly].filter(Boolean).length;
   const filtered = fl.q || fl.continent || fl.country || fl.open || !fl.coveredOnly || !fl.hideBlankets || fl.footprint !== INITIAL.footprint
     || fl.kinds.length !== ALL_KINDS.length || fl.threshold !== INITIAL.threshold;
   // from the latest state, so quick clicks add up
@@ -267,28 +272,37 @@ export function CityCoverage() {
     <div className={`cc not-prose my-4 flex flex-col gap-4 text-sm ${state ? '' : 'opacity-60'}`}>
       <style>{CSS}</style>
 
-      {/* filter bar */}
-      <div className="z-20 flex flex-col gap-2 rounded-lg border border-fd-border bg-fd-card/95 p-3 shadow-sm backdrop-blur sm:sticky sm:top-[var(--fd-nav-height,3.5rem)]">
+      {/* filter bar: sticky under the docs header (the mobile top bar, and the table-of-contents strip when there is one);
+          on narrow screens only the search and a "Filters" button show, the rest folds into a panel */}
+      <div className="cc-bar sticky top-[var(--fd-docs-row-3,0px)] z-20 flex flex-col gap-2 rounded-lg border border-fd-border bg-fd-card/95 p-2 shadow-sm backdrop-blur sm:p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Cities" className="inline-flex rounded-md border border-fd-border">
-            {MODES.map((m) => <button key={m.key} type="button" aria-pressed={mode === m.key} title={m.tip} onClick={() => switchMode(m.key)} className={seg(mode === m.key)}>{m.label}</button>)}
-          </div>
-          <div role="group" aria-label="Footprint" className="inline-flex rounded-md border border-fd-border">
-            {FOOTPRINTS.map((f) => <button key={f.key} type="button" aria-pressed={fl.footprint === f.key} title={f.tip} onClick={() => set({ footprint: f.key })} className={seg(fl.footprint === f.key)}>{f.label}</button>)}
+          <div className={`${more ? 'flex' : 'hidden'} w-full flex-wrap gap-2 max-sm:order-last sm:contents`}>
+            <div role="group" aria-label="Cities" className="inline-flex rounded-md border border-fd-border">
+              {MODES.map((m) => <button key={m.key} type="button" aria-pressed={mode === m.key} title={m.tip} onClick={() => switchMode(m.key)} className={seg(mode === m.key)}>{m.label}</button>)}
+            </div>
+            <div role="group" aria-label="Footprint" className="inline-flex rounded-md border border-fd-border">
+              {FOOTPRINTS.map((f) => <button key={f.key} type="button" aria-pressed={fl.footprint === f.key} title={f.tip} onClick={() => set({ footprint: f.key })} className={seg(fl.footprint === f.key)}>{f.label}</button>)}
+            </div>
           </div>
           <input type="search" value={fl.q} onChange={(e) => set({ q: e.target.value })} placeholder="Search a city or country…" aria-label="Search a city or country"
             className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-fd-border bg-fd-background px-2 text-sm outline-none focus:border-fd-primary" />
-          <select aria-label="Continent" className={select} value={fl.continent} onChange={(e) => set({ continent: e.target.value, country: '' })}>
-            <option value="">All continents</option>
-            {continents.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select aria-label="Country" className={`${select} max-w-[11rem]`} value={fl.country} onChange={(e) => set({ country: e.target.value })}>
-            <option value="">All countries</option>
-            {countries.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
-          </select>
-          <button type="button" disabled={!filtered} onClick={() => set(INITIAL)} className={`${chip(false)} disabled:opacity-40`}>Reset</button>
+          <button type="button" aria-expanded={more} aria-controls="cc-more" onClick={() => setMore((m) => !m)} className={`${chip(more || folded > 0)} h-8 sm:hidden`}>
+            Filters{folded ? <span className="rounded-full bg-fd-primary px-1.5 text-[10px] font-medium leading-4 text-fd-primary-foreground tabular-nums">{folded}</span> : null}
+            <span aria-hidden className={`text-[10px] transition-transform ${more ? 'rotate-180' : ''}`}>▾</span>
+          </button>
+          <div className={`${more ? 'flex' : 'hidden'} w-full flex-wrap gap-2 max-sm:order-last sm:contents`}>
+            <select aria-label="Continent" className={select} value={fl.continent} onChange={(e) => set({ continent: e.target.value, country: '' })}>
+              <option value="">All continents</option>
+              {continents.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select aria-label="Country" className={`${select} max-w-[11rem]`} value={fl.country} onChange={(e) => set({ country: e.target.value })}>
+              <option value="">All countries</option>
+              {countries.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
+            </select>
+            <button type="button" disabled={!filtered} onClick={() => set(INITIAL)} className={`${chip(false)} disabled:opacity-40`}>Reset</button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div id="cc-more" className={`${more ? 'flex' : 'hidden'} max-h-[55vh] flex-wrap items-center gap-1.5 overflow-y-auto sm:flex sm:max-h-none sm:overflow-visible`}>
           {KINDS.map((k) => (
             <button key={k.key} type="button" aria-pressed={fl.kinds.includes(k.key)} onClick={() => toggleKind(k.key)} className={chip(fl.kinds.includes(k.key))} title={k.tip}>
               <Swatch kind={k.key} />{k.label}
@@ -298,6 +312,8 @@ export function CityCoverage() {
           <button type="button" aria-pressed={fl.open} onClick={() => { setFl((f) => ({ ...f, open: !f.open })); setLimit(50); }} className={chip(fl.open)} title="Count only open datasets: those of the open sets whose licence is stated (no licence unknown, no vendor or restricted set)">Open data only</button>
           <button type="button" aria-pressed={fl.hideBlankets} onClick={() => { setFl((f) => ({ ...f, hideBlankets: !f.hideBlankets })); setLimit(50); }} className={chip(fl.hideBlankets)}
             title={`Leave out the low-density national and regional lidar: ${data.rules.blanket}`}>Hide lidar blankets</button>
+          <button type="button" aria-pressed={fl.coveredOnly} onClick={() => { setFl((f) => ({ ...f, coveredOnly: !f.coveredOnly })); setLimit(50); }} className={chip(fl.coveredOnly)}
+            title="The Sankey and the table keep only the cities that a selected kind covers at the threshold (the tiles and bars always give shares of every city in view)">Covered only</button>
           <label className={`inline-flex items-center gap-1.5 text-xs ${MUTED}`}>
             Covered
             <select aria-label="Coverage threshold" className={select} value={fl.threshold} onChange={(e) => set({ threshold: Number(e.target.value) })}>
@@ -344,18 +360,19 @@ export function CityCoverage() {
           }))} />
       </div>
 
-      <CityCoverageSankey nodes={sankey.nodes} links={sankey.links} caption={<>
-        Band width = cities. A covered city goes to the kind that covers most of its {fpLabel} (among the selected kinds),
+      {sankey.nodes[0].value === 0 ? (
+        <p className={`rounded-lg border border-dashed border-fd-border p-4 text-center text-xs ${MUTED}`}>No city covered under these filters, so no Sankey.</p>
+      ) : <CityCoverageSankey nodes={sankey.nodes} links={sankey.links} caption={<>
+        Band width = cities{fl.coveredOnly ? <>, the covered ones only (turn <em>Covered only</em> off to see the cities not covered too)</> : null}. A covered city goes to the kind that covers most of its {fpLabel} (among the selected kinds),
         then to <span style={{ color: 'var(--sk-open)' }}>■</span> open when open data alone covers it {thr}, else to <span style={{ color: 'var(--sk-unknown)' }}>■</span> licence unknown
         when it takes the datasets whose source states no licence, else to <span style={{ color: 'var(--sk-nonopen)' }}>■</span> not open.
-      </>} />
+      </>} />}
 
       {/* table */}
       <div>
         <div className={`mb-1.5 flex flex-wrap items-center gap-2 text-xs ${MUTED}`}>
           <span className="tabular-nums">{fmt(rows.length)} cities</span>
-          <button type="button" aria-pressed={fl.coveredOnly} onClick={() => { setFl((f) => ({ ...f, coveredOnly: !f.coveredOnly })); setLimit(50); }} className={chip(fl.coveredOnly)}
-            title="Only the cities that a selected kind covers at the threshold">Covered only</button>
+          {fl.coveredOnly ? <span>covered only</span> : null}
           <span className="ml-auto">Badge: the {fpLabel}; below it, the {fl.footprint === 'metro' ? 'centre' : 'metro'}. Click a row for its datasets.</span>
         </div>
         <div className="overflow-x-auto rounded-lg border border-fd-border">
@@ -420,9 +437,14 @@ export function CityCoverage() {
   );
 }
 
-/** World → continent → covered or not → main kind → open or not, for the cities in view under the filters. */
+/**
+ * World → continent → [covered or not] → main kind → licence class, for the cities given (the ones in view, or with
+ * "Covered only" just the covered ones: then no "not covered" branch and no covered column, continents go straight to
+ * the kinds). Every other filter (kinds, threshold, footprint, open only, blankets) acts through cov() and anyKind().
+ */
 function flowOf(cities: City[], fl: Filters): { nodes: SankeyNode[]; links: SankeyLink[] } {
-  const nodes: SankeyNode[] = [{ id: 'world', column: 0, label: 'Cities', value: cities.length, color: 'var(--cc-world)' }];
+  const split = !fl.coveredOnly;
+  const nodes: SankeyNode[] = [{ id: 'world', column: 0, label: split ? 'Cities' : 'Covered cities', value: cities.length, color: 'var(--cc-world)' }];
   const links: SankeyLink[] = [];
   const add = (source: string, target: string) => {
     const l = links.find((x) => x.source === source && x.target === target);
@@ -435,22 +457,25 @@ function flowOf(cities: City[], fl: Filters): { nodes: SankeyNode[]; links: Sank
     bump(cont); add('world', cont);
     const best = fl.kinds.map((k) => ({ k, f: cov(c, k, fl, fl.footprint).f })).filter((x) => x.f >= fl.threshold)
       .sort((a, b) => b.f - a.f || ALL_KINDS.indexOf(a.k) - ALL_KINDS.indexOf(b.k))[0];
-    if (!best) { bump('none'); add(cont, 'none'); continue; }
-    bump('covered'); add(cont, 'covered');
+    if (!best) { if (split) { bump('none'); add(cont, 'none'); } continue; }
     const kind = `kind:${best.k}`;
-    bump(kind); add('covered', kind);
+    if (split) { bump('covered'); add(cont, 'covered'); add('covered', kind); } else add(cont, kind);
+    bump(kind);
     // three licence classes: open alone covers it; else open with the datasets of unknown licence; else not open
     const lic = anyKind(c, fl, true) ? 'open' : knownCovers(c, fl) ? 'unknown' : 'nonopen';
     bump(lic); add(kind, lic);
   }
   const conts = [...count].filter(([id]) => id.startsWith('cont:')).sort((a, b) => b[1] - a[1]);
   for (const [id, v] of conts) nodes.push({ id, column: 1, label: id.slice(5), value: v, color: 'var(--cc-accent)' });
-  nodes.push({ id: 'covered', column: 2, label: 'Covered', value: count.get('covered') ?? 0, color: 'var(--cc-accent)' });
-  nodes.push({ id: 'none', column: 2, label: 'Not covered', value: count.get('none') ?? 0, color: 'var(--cc-none)' });
-  for (const k of KINDS) nodes.push({ id: `kind:${k.key}`, column: 3, label: k.label, value: count.get(`kind:${k.key}`) ?? 0, color: `var(--cc-${k.key})` });
-  nodes.push({ id: 'open', column: 4, label: 'Open data', value: count.get('open') ?? 0, color: 'var(--sk-open)' });
-  nodes.push({ id: 'unknown', column: 4, label: 'Licence unknown', value: count.get('unknown') ?? 0, color: 'var(--sk-unknown)', note: 'Covered only with datasets whose source states no licence, with or without open data' });
-  nodes.push({ id: 'nonopen', column: 4, label: 'Not open', value: count.get('nonopen') ?? 0, color: 'var(--sk-nonopen)', note: 'Covered only with vendor or restricted data' });
+  const k0 = split ? 3 : 2;
+  if (split) {
+    nodes.push({ id: 'covered', column: 2, label: 'Covered', value: count.get('covered') ?? 0, color: 'var(--cc-accent)' });
+    nodes.push({ id: 'none', column: 2, label: 'Not covered', value: count.get('none') ?? 0, color: 'var(--cc-none)' });
+  }
+  for (const k of KINDS) nodes.push({ id: `kind:${k.key}`, column: k0, label: k.label, value: count.get(`kind:${k.key}`) ?? 0, color: `var(--cc-${k.key})` });
+  nodes.push({ id: 'open', column: k0 + 1, label: 'Open data', value: count.get('open') ?? 0, color: 'var(--sk-open)' });
+  nodes.push({ id: 'unknown', column: k0 + 1, label: 'Licence unknown', value: count.get('unknown') ?? 0, color: 'var(--sk-unknown)', note: 'Covered only with datasets whose source states no licence, with or without open data' });
+  nodes.push({ id: 'nonopen', column: k0 + 1, label: 'Not open', value: count.get('nonopen') ?? 0, color: 'var(--sk-nonopen)', note: 'Covered only with vendor or restricted data' });
   return { nodes, links };
 }
 
