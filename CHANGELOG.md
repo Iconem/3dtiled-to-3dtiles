@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-22 (aggregate sets curated: licence and relevance)
+- Aggregate sets: every ArcGIS entry's licence re-read from its portal item and its organisation's terms; 677 entries
+  of unknown licence turned out to state terms (594 open, 83 restricting); restricting entries left the open sets
+  (217 moves). 3,575 entries removed as not worth showing: works and engineering surveys (2,198), class extracts of
+  national lidar (549), twins (276), unidentified (205), tests, tiny scans, dead links, office interiors, BIM/CAD,
+  objects, private homes. Every drop is listed with its reason in `scripts/photomesh-search/curation/drops.jsonl` and
+  can be restored. New counts: open 2,714, open-regional 4,950, licence-unknown 7,016, world 11,934, world-all 14,283.
+
 ### Changed — 2026-12-22 (city page Sankey and mobile bar; tilers' overlap)
 - docs city coverage: the Sankey follows every filter, with no "not covered" branch while "Covered only" is on (now
   in the filter bar); the filter bar stays under the top bar on phones too, secondary filters behind a "Filters" button.

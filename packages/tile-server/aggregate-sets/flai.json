@@ -6,6 +6,7 @@
   "generatedAt": "2026-09-17T06:58:20.314Z",
   "boundsBakedAt": "2026-12-09T20:20:00.957Z",
   "footprintsBakedAt": "2026-12-07T23:05:03.967Z",
+  "note": "Review of 2026-12-22 (scripts/photomesh-search/curation): 14 licence texts written again from the items’ terms, credits and organisations.",
   "entries": [
     {
       "format": "copc",
@@ -138,7 +139,8 @@
       "scene": "Denmark",
       "date": "2018-01-01/2022-12-31",
       "density": 18.57,
-      "licence": "Danish Agency for Data Supply and Infrastructure, Denmark's height model - Point cloud, March 2024 [License](https://dataforsyningen.dk/asset/PDF/rettigheder_vilkaar/Vilk%C3%A5r%20for%20brug%20af%20frie%20geografiske%20data.pdf)",
+      "licence": "Danish Agency for Data Supply and Infrastructure, Denmark's height model - Point cloud, March 2024 [License](https://dataforsyningen.dk/asset/PDF/rettigheder_vilkaar/Vilk%C3%A5r%20for%20brug%20af%20frie%20geografiske%20data.pdf) — free geographic data of Denmark, free use with attribution",
+      "licenceSource": "licence page linked by the source",
       "provider": "SDFI",
       "attribution": "Danish Agency for Data Supply and Infrastructure — via flai open LiDAR",
       "bounds": {
@@ -1746,7 +1748,8 @@
       "scene": "France",
       "date": "2021-01-01/2025-01-01",
       "density": 29.9,
-      "licence": "IGN, [License](https://geoservices.ign.fr/cgu-licences)",
+      "licence": "IGN, [License](https://geoservices.ign.fr/cgu-licences) — Licence Ouverte 2.0 (Etalab)",
+      "licenceSource": "licence page linked by the source",
       "provider": "IGN",
       "attribution": "IGN — via flai open LiDAR",
       "bounds": {
@@ -1789,7 +1792,8 @@
       "scene": "Latvia",
       "date": "2013-01-11/2019-12-31",
       "density": 8.24,
-      "licence": "The Latvian Geospatial Information Agency [License](https://www.lgia.gov.lv/sites/lgia/files/document/Atverto%20datu%20licence%20CC%20BY_0.pdf)",
+      "licence": "The Latvian Geospatial Information Agency [License](https://www.lgia.gov.lv/sites/lgia/files/document/Atverto%20datu%20licence%20CC%20BY_0.pdf) — CC BY 4.0",
+      "licenceSource": "licence page linked by the source",
       "provider": "LGIA",
       "attribution": "The Latvian Geospatial Information Agency — via flai open LiDAR",
       "bounds": {
@@ -1846,7 +1850,8 @@
       "scene": "Poland",
       "date": "2023-01-01/2023-12-31",
       "density": 21.3,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -1872,7 +1877,8 @@
       "scene": "Poland",
       "date": "2022-01-01/2022-12-31",
       "density": 18.51,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -1897,7 +1903,8 @@
       "scene": "Poland",
       "date": "2021-01-01/2021-12-31",
       "density": 19.77,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -1922,7 +1929,8 @@
       "scene": "Poland",
       "date": "2020-01-01/2020-12-31",
       "density": 37.97,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -1963,7 +1971,8 @@
       "scene": "Poland",
       "date": "2019-01-01/2019-12-31",
       "density": 17.45,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -1989,7 +1998,8 @@
       "scene": "Poland",
       "date": "2018-01-01/2018-12-31",
       "density": 36.54,
-      "licence": "The user can download any required data, without any limitations.",
+      "licence": "Free to use: \"The user can download any required data, without any limitations\" (GUGiK, Poland)",
+      "licenceSource": "source statement",
       "provider": "GUGiK",
       "attribution": "The user can download any required data — via flai open LiDAR",
       "bounds": {
@@ -2287,7 +2297,8 @@
       "scene": "Switzerland",
       "date": "2023-01-01/2023-12-31",
       "density": 14.98,
-      "licence": "Federal Office of Topography swisstopo [License](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)",
+      "licence": "Federal Office of Topography swisstopo [License](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — open government data, free use with attribution",
+      "licenceSource": "licence page linked by the source",
       "provider": "Swiss_federal_authorities",
       "attribution": "Federal Office of Topography swisstopo — via flai open LiDAR",
       "bounds": {
@@ -2306,7 +2317,8 @@
       "scene": "Switzerland",
       "date": "2017-01-01/2022-12-31",
       "density": 19.56,
-      "licence": "Federal Office of Topography swisstopo [License](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)",
+      "licence": "Federal Office of Topography swisstopo [License](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — open government data, free use with attribution",
+      "licenceSource": "licence page linked by the source",
       "provider": "Swiss_federal_authorities",
       "attribution": "Federal Office of Topography swisstopo — via flai open LiDAR",
       "bounds": {
@@ -2856,7 +2868,8 @@
       "scene": "USA Topobathy",
       "date": "2021-02-24/2021-06-01",
       "density": 16.9,
-      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html)",
+      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html) — NOAA data: US public domain (CC0)",
+      "licenceSource": "licence page linked by the source",
       "provider": "NOAA",
       "attribution": "NOAA — via flai open LiDAR",
       "bounds": {
@@ -2875,7 +2888,8 @@
       "scene": "USA Topobathy",
       "date": "2021-01-26/2021-02-27",
       "density": 16.14,
-      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html)",
+      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html) — NOAA data: US public domain (CC0)",
+      "licenceSource": "licence page linked by the source",
       "provider": "NOAA",
       "attribution": "NOAA — via flai open LiDAR",
       "bounds": {
@@ -2894,7 +2908,8 @@
       "scene": "USA Topobathy",
       "date": "2019-01-01/2020-12-31",
       "density": 42.83,
-      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html)",
+      "licence": "NOAA, [License](https://nauticalcharts.noaa.gov/data/data-licensing.html) — NOAA data: US public domain (CC0)",
+      "licenceSource": "licence page linked by the source",
       "provider": "NOAA",
       "attribution": "NOAA — via flai open LiDAR",
       "bounds": {

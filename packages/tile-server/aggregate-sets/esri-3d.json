@@ -3,112 +3,18 @@
   "provider": "Esri",
   "attribution": "© Esri and the item's data owner",
   "source": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services?f=json — ArcGIS Online search typeKeywords:\"IntegratedMesh\" lists ~10 900 public services",
-  "note": "Public-access ArcGIS Online items served as 3D Tiles (gzipped tileset.json, CORS). They are Esri showcase items, not declared open data: the owner's licence is on each item (Wingtra, AVT, Hexagon …). Demo-only items (New York, Marseille) are left out. I3S SceneServer entries go through /stream?format=i3s. Girona (ICGC) is a legacy I3S layer without node pages, which the I3S reader does not support.",
+  "note": "Public-access ArcGIS Online items served as 3D Tiles (gzipped tileset.json, CORS). They are Esri showcase items, not declared open data: the owner's licence is on each item (Wingtra, AVT, Hexagon …). Demo-only items (New York, Marseille) are left out. I3S SceneServer entries go through /stream?format=i3s. Girona (ICGC) is a legacy I3S layer without node pages, which the I3S reader does not support. Review of 2026-12-22 (scripts/photomesh-search/curation): 5 entries removed (works and engineering surveys, tests, objects, twins, scans under 20 m…: each one with its reason in scripts/photomesh-search/curation/drops.jsonl); 3 with restricting terms moved to the non-open sets; 5 licence texts written again from the items’ terms, credits and organisations.",
   "boundsBakedAt": "2026-12-07T14:36:43.328Z",
   "footprintsBakedAt": "2026-12-07T23:11:08.102Z",
   "entries": [
-    {
-      "format": "3dtiles",
-      "name": "Utrecht integrated mesh",
-      "country": "NLD",
-      "project": "Esri Living Atlas",
-      "scene": "Utrecht",
-      "attribution": "© Kavel10 / Esri Nederland",
-      "url": "https://tiles.arcgis.com/tiles/V6ZHFr6zdgNZuVG0/arcgis/rest/services/Utrecht_3D_Tiles_Integrated_Mesh/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [3911518.458, 350321.828, 5008993.318, 1334.865],
-        "geometricError": 11599.873,
-        "heights": [23.7, 160.9],
-        "footprint": [[5.104571, 52.080632], [5.131227, 52.080693], [5.131127, 52.098141], [5.104461, 52.09808], [5.104571, 52.080632]]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Zürich integrated mesh",
-      "country": "CHE",
-      "project": "Esri Living Atlas",
-      "scene": "Zürich",
-      "attribution": "© Wingtra / Esri",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Zurich_Integrated_Mesh_3D_Tiles/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [4279737.391, 642693.176, 4670179.389, 2455.643],
-        "geometricError": 3352.167,
-        "heights": [375.3, 586.9],
-        "footprint": [[8.526071, 47.355382], [8.538999, 47.356112], [8.540076, 47.364137], [8.543308, 47.365353], [8.545462, 47.361948], [8.545462, 47.356598], [8.559826, 47.357085], [8.563058, 47.363651], [8.563058, 47.369001], [8.561981, 47.370947], [8.560544, 47.370947], [8.560185, 47.375324], [8.556235, 47.375811], [8.556235, 47.377999], [8.554799, 47.377999], [8.549772, 47.386754], [8.533253, 47.386511], [8.533253, 47.384323], [8.528944, 47.384079], [8.528944, 47.382377], [8.526789, 47.382134], [8.526071, 47.377756], [8.524635, 47.375811], [8.522839, 47.375811], [8.52248, 47.373135], [8.517453, 47.368758], [8.519608, 47.35903], [8.526071, 47.355382]]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Vienna integrated mesh",
-      "country": "AUT",
-      "project": "Esri Living Atlas",
-      "scene": "Vienna",
-      "attribution": "© AVT-ZT GmbH / Esri",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Vienna__Integrated_Mesh_3D_Tiles_WGS84/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [4085136.203, 1200941.463, 4733475.485, 22039.344],
-        "geometricError": 786432,
-        "heights": [-22, 371],
-        "footprint": [[16.176975, 48.261829], [16.177039, 48.169638], [16.177187, 48.120879], [16.178023, 48.117769], [16.179721, 48.117326], [16.181966, 48.117033], [16.192467, 48.11689], [16.494318, 48.116808], [16.570388, 48.116813], [16.589818, 48.116918], [16.600101, 48.118709], [16.600688, 48.121844], [16.601148, 48.124571], [16.60123, 48.126269], [16.601385, 48.133545], [16.601398, 48.148965], [16.601359, 48.169752], [16.601269, 48.172133], [16.600621, 48.178641], [16.555085, 48.290376], [16.553764, 48.292051], [16.549248, 48.296729], [16.429057, 48.323692], [16.426378, 48.324052], [16.414859, 48.324327], [16.388766, 48.324399], [16.378949, 48.324421], [16.356161, 48.3244], [16.354884, 48.32439], [16.352505, 48.324277], [16.351529, 48.324189], [16.34915, 48.323879], [16.178292, 48.270604], [16.177317, 48.270121], [16.177001, 48.267999], [16.176975, 48.261829]],
-        "repair": [
-          "ge-cap"
-        ]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Munich integrated mesh",
-      "country": "DEU",
-      "project": "Esri Living Atlas",
-      "scene": "Munich",
-      "attribution": "© Hexagon / Esri",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Munich__Integrated_Mesh_3D_Tiles_WGS84/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [4178045.915, 857120.956, 4727180.513, 2508.643],
-        "geometricError": 24576,
-        "heights": [182.1, 903.4],
-        "footprint": [[11.611412, 48.120109], [11.618486, 48.120109], [11.619734, 48.144546], [11.606835, 48.144823], [11.606835, 48.145379], [11.596434, 48.145101], [11.580207, 48.146212], [11.577294, 48.146212], [11.577294, 48.145656], [11.566892, 48.146212], [11.565644, 48.13566], [11.565644, 48.121497], [11.581039, 48.120942], [11.588944, 48.120942], [11.588944, 48.121497], [11.591025, 48.121497], [11.611412, 48.120109]]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Stuttgart integrated mesh",
-      "country": "DEU",
-      "project": "Esri Living Atlas",
-      "scene": "Stuttgart",
-      "attribution": "© Esri and the data owner",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Stuttgart__Integrated_Mesh_3D_Tiles_WGS84/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [4150518.335, 671683.28, 4780487.033, 6291.441],
-        "geometricError": 408944.625,
-        "heights": [-725.7, 1420.1],
-        "footprint": [[9.210262, 48.821738], [9.2461, 48.822917], [9.247892, 48.825275], [9.249684, 48.840601], [9.249684, 48.848853], [9.247892, 48.848853], [9.247892, 48.865358], [9.249684, 48.865358], [9.247892, 48.898367], [9.134105, 48.898367], [9.133209, 48.860053], [9.135001, 48.851211], [9.135001, 48.824096], [9.163672, 48.823507], [9.163672, 48.822328], [9.210262, 48.823507], [9.210262, 48.821738]],
-        "repair": [
-          "ge-cap"
-        ]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Boston integrated mesh",
-      "country": "USA",
-      "project": "Esri Living Atlas",
-      "scene": "Boston",
-      "attribution": "© Esri and the data owner",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Boston__Integrated_Mesh_3D_Tiles_WGS84/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [1530767.929, -4464993.736, 4275162.387, 7063.901],
-        "geometricError": 67633.164,
-        "heights": [-1782.5, 1629.4],
-        "footprint": [[-71.063303, 42.329402], [-71.055872, 42.329402], [-71.054157, 42.339118], [-71.052442, 42.342074], [-71.049012, 42.342074], [-71.049584, 42.345454], [-71.046725, 42.345454], [-71.046725, 42.350945], [-71.043296, 42.350945], [-71.043296, 42.356859], [-71.037008, 42.356859], [-71.037579, 42.371643], [-71.047869, 42.372911], [-71.05187, 42.375023], [-71.05187, 42.37798], [-71.059301, 42.377557], [-71.05873, 42.379669], [-71.066733, 42.383471], [-71.085596, 42.384316], [-71.085025, 42.37798], [-71.089026, 42.37798], [-71.090741, 42.368264], [-71.093028, 42.366152], [-71.098744, 42.366152], [-71.098744, 42.358549], [-71.101602, 42.358549], [-71.101602, 42.353902], [-71.106175, 42.35348], [-71.106747, 42.34123], [-71.091884, 42.338273], [-71.093028, 42.335316], [-71.087311, 42.334049], [-71.079308, 42.335316], [-71.078737, 42.330669], [-71.063303, 42.329402]]
-      }
-    },
     {
       "format": "3dtiles",
       "name": "Jena integrated mesh",
       "country": "DEU",
       "project": "Esri Living Atlas",
       "scene": "Jena",
+      "licence": "not stated: the item keeps ArcGIS Online’s placeholder (\"No special restrictions or limitations … have been provided\"), © THÜRINGER LANDESAMT FÜR BODENMANAGEMENT UND GEOINFORMATION",
+      "licenceSource": "item terms of use",
       "attribution": "© Esri and the data owner",
       "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Jena__Integrated_Mesh_3DTiles_WGS84/3DTilesServer/tileset.json",
       "bounds": {
@@ -124,6 +30,8 @@
       "country": "AUT",
       "project": "Esri Living Atlas",
       "scene": "Linz",
+      "licence": "not stated: the item keeps ArcGIS Online’s placeholder (\"No special restrictions or limitations … have been provided\"), © Amt der Oberoesterreichischen Landesregierung / Esri",
+      "licenceSource": "item terms of use",
       "attribution": "© Esri and the data owner",
       "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Linz__Integrated_Mesh_3DTiles_WGS84/3DTilesServer/tileset.json",
       "bounds": {
@@ -131,36 +39,6 @@
         "geometricError": 70778.891,
         "heights": [-1173, 1849],
         "footprint": [[14.28073, 48.259979], [14.339082, 48.260567], [14.339082, 48.264684], [14.35146, 48.26939], [14.353228, 48.30762], [14.348807, 48.313502], [14.349692, 48.321148], [14.345271, 48.321736], [14.339082, 48.330559], [14.329357, 48.330559], [14.329357, 48.335264], [14.274541, 48.33644], [14.273657, 48.328206], [14.2657, 48.326441], [14.268352, 48.313502], [14.261279, 48.313502], [14.261279, 48.308208], [14.257743, 48.30762], [14.259511, 48.282917], [14.266584, 48.282329], [14.267468, 48.269978], [14.273657, 48.267625], [14.273657, 48.261155], [14.28073, 48.259979]]
-      }
-    },
-    {
-      "format": "3dtiles",
-      "name": "Cambridge MA integrated mesh",
-      "country": "USA",
-      "project": "Esri Living Atlas",
-      "scene": "Cambridge, MA",
-      "attribution": "© Esri and the data owner",
-      "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Cambridge_Massachusetts__Integrated_Mesh_3DTiles_WGS84/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [1528063.257, -4464722.883, 4276546.312, 6897.12],
-        "geometricError": 66846.727,
-        "heights": [-1780.7, 1819.3],
-        "footprint": [[-71.083369, 42.34146], [-71.063894, 42.34146], [-71.063894, 42.346256], [-71.053693, 42.346256], [-71.053693, 42.385307], [-71.049984, 42.385992], [-71.052766, 42.407915], [-71.169615, 42.4086], [-71.170543, 42.345571], [-71.130665, 42.346941], [-71.086151, 42.346256], [-71.083369, 42.345571], [-71.083369, 42.34146]]
-      }
-    },
-    {
-      "format": "i3s",
-      "name": "Frankfurt buildings 2021 (I3S)",
-      "country": "DEU",
-      "project": "Esri Living Atlas",
-      "scene": "Frankfurt",
-      "attribution": "© Aerowest GmbH / Esri",
-      "gsdCm": 11, "url": "https://tiles.arcgis.com/tiles/cFEFS0EWrhfDeVw9/arcgis/rest/services/Buildings_Frankfurt_2021/SceneServer",
-      "bounds": {
-        "sphere": [4051717.021, 618363.578, 4870746.783, 2818.444],
-        "geometricError": 2818.444,
-        "footprint": [[8.652792, 50.093092], [8.707086, 50.093092], [8.707086, 50.125846], [8.648191, 50.125551], [8.647731, 50.107551], [8.648651, 50.107551], [8.648651, 50.093387], [8.652792, 50.093092]],
-        "heights": [-165.4, 512.8]
       }
     }
   ]

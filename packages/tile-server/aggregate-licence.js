@@ -12,16 +12,22 @@
  *   specific licence (CC0, CC BY…, ODbL, Etalab…) the source gives;
  * - otherwise known: an open licence or grant (CC0, CC BY*, ODbL, PDDL, DL-DE, Etalab / Licence Ouverte, OGL, public
  *   domain, "free to use", "cite the source"…) or a restricting term (non-commercial, internal use, demo only,
- *   "without permission", all rights reserved…), whichever: a restricting term in an open set was placed there by
- *   decision (openheritage3d) and is not this class.
+ *   "without permission", all rights reserved, a vendor's copyright on "commercial imagery … not open data"…).
+ *
+ * The 2026-12-22 review (scripts/photomesh-search/curation) read every public ArcGIS item again and wrote what it
+ * found into `licence`: the item's terms, a licence named in its credits or description, the terms an organisation
+ * gives for all its data (a US federal agency, GEO RĪGA, the Estonian Land Board…), else "not stated on the item
+ * (checked 2026-12-22)". An entry of an open set whose text is a restricting term moved to
+ * vendor-meshes, vendor-scans or restricted-meshes; openheritage3d alone keeps its CC BY-NC scans, by the owner's
+ * decision of 2026-12-20 (`licenceTest('open')` would leave them out of `open` too: not the rule in use).
  */
 
 // a licence named by its name: enough even after a hedge
 const SPECIFIC = String.raw`\bCC[- ]?0\b|\bCC[- ]?BY\b|creative\s*commons?|\bODbL\b|\bPDDL\b|\bdl-de\b|datenlizenz deutschland|\betalab\b|licence ouverte|open government licen[cs]e|\bOGL\b|\bpublic domain\b|政府標準利用規約|クリエイティブ・コモンズ`;
 // a grant without a licence name: open only when nothing hedges it
-const GRANT = String.raw`\bopen\b|open ?data|opencontent|\bOGD\b|free (of charge|for public use|use|to use)|free use|kostenlos|uso gratuito|gratuit|no usage restrictions|no restriction|pas de restriction|can be used as desired|may be used for personal and business|disponible para su uso para todo el público|for public use|\b(cite|credit|kindly credit|cite the source)\b|作成者名を表示|出典として明記|own terms of use|standard terms of use|terms: free use|licen[cs]ed under`;
+const GRANT = String.raw`\bopen\b|open ?data|opencontent|\bOGD\b|free (of charge|for public use|use|to use)|free use|kostenlos|uso gratuito|gratuit|no usage restrictions|no restriction|pas de restriction|can be used as desired|may be used for personal and business|disponible para su uso para todo el público|for public use|\b(cite|credit|kindly credit|cite the source)\b|作成者名を表示|出典として明記|own terms of use|standard terms of use|terms: free use|licen[cs]ed under|use limitations: none`;
 // a term that restricts use (the search passes' RESTRICTED_LICENCE, plus what the open sets' texts say)
-const RESTRICT = String.raw`internal (\w+ )?use|for internal|usage interne|not for (public )?(distribution|redistribution|release)|confidential|official use only|\bFOUO\b|do not (share|distribute|copy)|all rights reserved|alle rechten voorbehouden|restricted|proprietary|non[- ]?commercial|commercial redistribution|no comercial|fines comerciales|komercyjn|nicht[- ]kommerziell|\bby[- ]nc\b|no derivative|\bdemo\b|demonstrat|(display|discussion|education(al)?|training|academic|teaching|research|evaluation)( and \w+| or \w+|, \w+)* (purposes?|use) only|only for research|testing only|express written permission|without (the )?(\w+ ){0,2}(permission|consent|authori[sz]ation)|(is|are|remain) the (sole )?property of|exploration licen[cs]e|internal evaluation|intended for use by|test host|bekijken binnen|上での表示|一切の権利|הדגמה`;
+const RESTRICT = String.raw`internal (\w+ )?use|for internal|usage interne|not for (public )?(distribution|redistribution|release)|confidential|official use only|\bFOUO\b|do not (share|distribute|copy)|all rights reserved|alle rechten voorbehouden|restricted|proprietary|non[- ]?commercial|commercial redistribution|no comercial|fines comerciales|komercyjn|nicht[- ]kommerziell|\bby[- ]nc\b|no derivative|\bdemo\b|demonstrat|(display|discussion|education(al)?|training|academic|teaching|research|evaluation)( and \w+| or \w+|, \w+)* (purposes?|use) only|only for research|testing only|express written permission|without (the )?(\w+ ){0,2}(permission|consent|authori[sz]ation|agreement)|(is|are|remain) the (sole )?property of|exploration licen[cs]e|internal evaluation|intended for use by|test host|bekijken binnen|上での表示|一切の権利|הדגמה|not open data|sales preview|not to the public|master licen[cs]e agreement|(no|geen) download|may not be sold|\bfair use\b|protected by licen[cs]e agreements|not for reuse|niet[- ]commercieel|marketing ?materiaal|not to be distributed`;
 const HEDGE = String.raw`\bnot (stated|checked|specified|declared|confirmed)\b|\bnone stated\b|\bno licen[cs]e\b|\blikely\b|\bgenerally\b|\bunknown\b|\bsee (the )?item\b|\bcheck (the )?item\b|terms not checked`;
 
 const specificRx = new RegExp(SPECIFIC, 'i'), grantRx = new RegExp(GRANT, 'i'), restrictRx = new RegExp(RESTRICT, 'i');
@@ -40,10 +46,12 @@ export function licenceClass(licence) {
 export const licenceUnknown = (e) => licenceClass(e?.licence) === 'unknown';
 
 /**
- * The licence rule of a set (`licence: 'known' | 'unknown'`), as a test on an entry: `known` keeps every entry whose
- * licence names a licence or a term, `unknown` the others. No rule keeps everything.
+ * The licence rule of a set (`licence: 'open' | 'known' | 'unknown'`), as a test on an entry: `open` keeps the
+ * entries whose licence is an open licence or grant, `known` every entry whose licence names a licence or a term
+ * (open or restricting), `unknown` the others. No rule keeps everything.
  */
 export function licenceTest(rule) {
+  if (rule === 'open') return (e) => licenceClass(e?.licence) === 'open';
   if (rule === 'known') return (e) => !licenceUnknown(e);
   if (rule === 'unknown') return licenceUnknown;
   return () => true;
