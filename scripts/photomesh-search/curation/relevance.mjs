@@ -9,11 +9,12 @@
  * landscape or natural site, a campus or a public space, at least ~20 m wide. Not worth showing: works and engineering
  * surveys (construction progress, stockpiles, quarries, plants, inspections of a road, a bridge, a roof, a mast),
  * objects and vehicles, BIM/CAD exports, interiors, tests, samples and software demos, twins and repeats of one
- * capture, class extracts cut from a national lidar, private houses, scans no title or description identifies.
+ * capture, class extracts of a point cloud (ground only, buildings only, vegetation…: always, in any set), private houses, scans no title or description identifies.
  *
  * The decision reads the title, summary, description, tags, owner and organisation, and the baked footprint. Words that
- * name heritage keep an entry whatever else its title says; an owner decided as a whole is in OWNERS below.
+ * name heritage keep an entry whatever else its title says; an owner decided as a whole is in OWNERS below (as a hash of its username).
  */
+import crypto from 'node:crypto';
 import { features } from './features.mjs';
 import { args } from './lib.mjs';
 
@@ -75,19 +76,47 @@ const GENERIC_TOKEN = /^(3d|dsm|dtm|las|lasd|slpk|wsl\d*|mesh\w*|textured|integr
 const GENERIC = { test: (t) => { const toks = t.split(/[\s_\-.,()]+/).filter(Boolean); return toks.length > 0 && toks.every((x) => GENERIC_TOKEN.test(x)); } };
 const CODE = /^(?=.*\d)[A-Za-z]{0,4}\d[\w\-. ]*$/;
 
-/** Owners decided as a whole, read on their items: [regex on owner or organisation, decision, category, reason, exceptions (a regex on the text that keeps the usual rules)]. */
+/**
+ * Owners decided as a whole, read on their items: [owners, decision, category, reason]. The repository is public, so an
+ * owner is written as the first 12 hex digits of the SHA-256 of its lowercased ArcGIS username, never as the username.
+ */
+const ownerHash = (o) => crypto.createHash('sha256').update(String(o ?? '').toLowerCase()).digest('hex').slice(0, 12);
 const OWNERS = [
   // firms' works and client surveys: what is not a city, a campus or heritage goes
-  [/^(Portcoast1?|jingsiang\.huang|franzefoss_drone|vitaliy\.warthan@asm-mining\.com|tshegofatso_bgqs|CampbellHardwick|WatershedCompany|GISTeam2_MKO|uasteam|Infocemosa|ckrebs|djhunter|sedwards@gfnet\.com|ERDGIS01|GIS_KBW|geohost|admin_928HK|creator_1_928HK|yat121|Pro_AirWorks_Ops|joel_AirWorks_Inc|Phyllis_AirWorks_inc|mikeedwards1|charleswolford5|jason\.smith_ldeq|gisdata_tasports|k\.okabe\.aintec|DRClab8|pstlin|ArchAerial|GIS1digitalE|karoline\.alves_smart_sky|sanderllan_tpfe|GIS5003\.tpfe|TPF_GEO01|lanamme|ceciadmin|ge_[ab]\d+|Brianbabu|mack\.johnson|claytonb_CNS|dburchett@schemmer\.com|KCI_GS|.*@kci\.com_kci_am|PD_Admin|mking_pe|vraj_deldev|Victoria\.Elliott@ardot\.gov_ardot|Kevin\.Weston@ardot\.gov_ardot|muhammad\.radifanur|fendy\.kurniadi@pelindo\.co\.id|tore\.hustoft_stavangerhavn5|eric\.sheehan)$/i, 'firm'],
+  [new Set(['0414ded23e8e', '0463100c67d7', '0b742c35ff2e', '114e21627d29', '127f1fdb6d7e', '13db3a75b522', '1a142d8fbea6', '1cb80b88c91a', '207ca59dfbce', '246e2a590e9d', '28253cb20b40', '28358204229d', '293e038af91c', '2fc415b5bbf0', '30d32a6ae7e0', '30ecc230ff5c', '3294cf13cab4', '38efa5f6fb24', '3f0ef66080bc', '4312b547197e', '49a5ce4d44de', '4a1bee8c07a4', '4b7823ec1ffe', '640fc135fe1d', '67b37db7a6f0', '6f1b44edaaf7', '73363f685461', '7a34e1ebc821', '7c04f6c61465', '7f5e7a759f19', '829a2f38b3d0', '83c2db3c236b', '85a3ade2f6eb', '86c65adbcb45', '8740e031d4b3', '9e7c24a40a4f', 'a4917c5c488a', 'ac6fe0246570', 'af929e304d36', 'b03089b817bd', 'b3ea2c84e91e', 'b406d4edd851', 'bd4b8aa11241', 'bedb5b003a22', 'cfc223083d3d', 'e35d8f6805ac', 'e6bdd4711043', 'ebeb89c2cc85', 'ec9aaa5aeb3f', 'ed2db307b249', 'eda19f13a7af', 'ee2923d31194', 'eef336fc7ac7', 'f291ddd000da', 'f4809eb49db6', 'f4b236f81594', 'f4bf2a6d06bb', 'faf7efe538cc']), 'firm'],
   // student and course accounts: coursework unless it names a place worth showing
-  [/^(Rhodesian|ottwalker5)$/i, 'drop', 'interior', 'school rooms scanned for a course (cut point clouds)'],
-  [/^jassibey$/i, 'drop', 'bim-cad', 'a desk model built from OpenStreetMap footprints and estimated heights, not a capture (the item says so)'],
+  [new Set(['089d80d4d4aa','a214ecd99f97']), 'drop', 'interior', 'school rooms scanned for a course (cut point clouds)'],
+  [new Set(['3a6e28285210']), 'drop', 'bim-cad', 'a desk model built from OpenStreetMap footprints and estimated heights, not a capture (the item says so)'],
 ];
 const FIRM_ORG = /\b(consult\w*|engineer\w*|ingenier\w*|engenharia|ingénierie|ingenieur\w*|surveying|surveyors?|geomatics?|mining|construction|contractors?|builders?|drone ?(services|solutions|tech\w*)|aerial|solutions|technolog\w*|inc|llc|ltd|limited|gmbh|pty|corp|s\.?a\.?s?|s\.?r\.?o|a\.?s|ab|oy|bv|b\.v|plc|co\.?,? ?ltd|有限公司|株式会社|industrial|terminal|pelindo|energy|power|utilities|telecom|properties|realty|development)\b/iu;
 const PUBLIC_ORG = /\b(city|county|town|township|village|borough|municipal\w*|council|government|gov|state of|province|department|ministry|agency|authority|commission|district|university|college|school|institute|museum|national|federal|survey|parks?|kommune|kommun|fylkeskommune|stadt|landkreis|kreis|gemeinde|kanton|land|amt|ville|m[ée]tropole|agglom[ée]ration|communaut[ée]|d[ée]partement|r[ée]gion|ayuntamiento|municipalidad|gobierno|junta|xunta|diputaci[oó]n|prefeitura|governo|comune|provincia|gemeente|provincie|rijkswaterstaat|urz[aą]d|miasto|powiat|universi\w+|hochschule|[ée]cole|県|市|町|村|大学|省|庁|政府)\b|\.gov|\.edu|_edu\b/iu;
 
 const norm = (s) => String(s ?? '').replace(/[_\-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim();
 const TOOL_TEXT = /^(this (is an? )?(integrated mesh|point ?cloud|mesh|layer)[^.]*(site scan|drone2map|reality|dji terra|metashape|pix4d)[^.]*\.?|generated with [\w ]+|textured mesh created by [\w ]+|transferred from pix4dcloud|3d (mesh|point cloud|網格|メッシュ)|dsm mesh|(3d )?mesh( clip)?|point cloud|gaussian splats?|lod version[\d.]+|pix4dcloud dataset \d+|scene layer package|[\w.]+\.(las|lasd|laz|slpk))$/i;
+
+/**
+ * A per-class extract of a point cloud: one class (ground, buildings, vegetation, wires, bridges…) cut from a lidar
+ * survey, never the scan itself. Always dropped, in any set (owner's rule of 2026-12-23). A strong class word in the
+ * title is enough ("Ground Point Cloud", "Vegetasjon", "Bldgs", "class 6"); a plural one ("buildings", "trees") from
+ * 500 m wide; an ambiguous one ("building", "tree", "bridge", "water") only on a survey of 2 km and more whose title
+ * also says lidar or point cloud. A heritage word, a park or a named landmark keeps the usual rules.
+ * Returns the reason, or null.
+ */
+const P = String.raw`(?<![\p{L}\p{N}])`, S = String.raw`(?![\p{L}\p{N}])`;
+const CLASS_STRONG = new RegExp(`${P}(ground|bare ?earth|non ?ground|off ?ground|(high|medium|low|hi|med) ?veg\\w*|vegetation|vegetasjon|végétation|vegetaci[oó]n|veg|vegbuff|kasvillisuus|puusto|maanpinta|canopy|bldgs?|bygning\\w*|bakke|skog|rakennukset|edificios|roofs|wires?|conductors?|power ?lines?|ledning\\w*|bruer|class ?\\d+|classes? \\d+|(cut|leave) trees|sursol)${S}`, 'iu');
+const CLASS_PLURAL = new RegExp(`${P}(buildings|towers|bridges|trees)${S}`, 'iu');
+const CLASS_WEAK = new RegExp(`${P}(building|tree|tower|bridge|bru|water|roof)${S}`, 'iu');
+const CLASS_CTX = new RegExp(`${P}(lidar|las|lasd|laz|als|laser\\w*|point ?clouds?|punktsky|punktmoln|nuage|nube|classif\\w*|klass\\w*)${S}`, 'iu');
+const CLASS_NOT = /state park|national park|making space for water|water (facility|tower|works)|golden gate|firth of forth|tokyo tower|ground ?(zero|level|floor)|(camp|fair|play|battle|show|parade|burial|sports?) ?grounds?|tower (bridge|of)|canopy walk|tree ?(house|top)|high ground|common ground|(med|with|and|incl\w*) vegetation/i;
+const CLASS_SETS = new Set(['lidar-usa', 'lidar-usa-regional', 'flai', 'japan-pointclouds', 'openheritage3d', 'world-sampler']);
+export function classExtract(f) {
+  if (f.kind !== 'pointcloud' || CLASS_SETS.has(f.set)) return null;
+  const t = norm(f.it?.title ?? f.e.name), L = f.size?.long ?? 0;
+  if (CLASS_NOT.test(t) || HERITAGE.test(t)) return null;
+  const m = t.match(CLASS_STRONG) ?? (L >= 500 ? t.match(CLASS_PLURAL) : null) ?? (L >= 2000 && CLASS_CTX.test(t) ? t.match(CLASS_WEAK) : null)
+    ?? (/laserdatamosaikk|, mosaikk \(|generert fra følgende laserprosjekt/i.test(`${t} ${f.it?.snippet ?? ''} ${f.it?.description ?? ''}`) ? ['a class of the national lidar mosaic'] : null);
+  return m ? `one class cut from a point cloud ("${m[0].trim()}"), not the scan itself` : null;
+}
 
 export function decide(f, ctx) {
   const { set, e, it, rec, size, kind } = f;
@@ -108,6 +137,9 @@ export function decide(f, ctx) {
   if (tw) return drop('twin', `same footprint as "${tw.e.name}" (${tw.set}): ${tw.why}`);
   if (set === 'buildings-3d' || set === 'plateau') return TEST.test(title) && !/demo3\./.test(e.url) ? unsure('a title that reads as a test') : keep('buildings set');
   const heritage = HERITAGE.test(text);
+  // 2b. a class extract of a point cloud (ground only, buildings only, vegetation…): always dropped, in any set
+  const cls = classExtract(f);
+  if (cls) return drop('lidar-extract', cls);
   // 3. size
   if (L != null && L < MIN_M && set === 'openheritage3d') return keep('heritage scan of a curated source (a small footprint is its nature)');
   if (L != null && L < MIN_M) return CURATED.has(set) || heritage ? unsure(`footprint ${L.toFixed(0)} m wide, under ${MIN_M} m: kept as heritage or a curated source`) : drop('tiny', `footprint ${L.toFixed(0)} m wide, under ${MIN_M} m`);
@@ -116,7 +148,7 @@ export function decide(f, ctx) {
   const saysTest = /^\W*(tests?|testing|tmp|temp|prueba|poc|テスト|測試|test data|just a test|this is a test)\W*$/i.test(it?.snippet ?? '') || (it?.tags ?? []).some((t) => /^(tests?|testing|tmp|prueba)$/i.test(t.trim()));
   const testTitle = it ? TEST.test(title) : /(^|[^a-z])(tests?|testing|untitled|dummy|tmp|temp)([^a-z]|$)/i.test(title);
   if ((testTitle || saysTest) && !heritage && !(L > 3000 && kind === 'mesh')) return drop('test', `a test, a sample or a software demo by its ${testTitle ? `title ("${(title.match(TEST) ?? ['test'])[0].trim()}")` : 'summary or tags ("test")'}`);
-  const own = OWNERS.find(([r]) => r.test(owner));
+  const own = OWNERS.find(([set]) => set.has(ownerHash(owner)));
   if (own && own[1] === 'drop') return drop(own[2], own[3]);
   if (heritage) return keep('heritage words');
   // Esri's own staff and distributor accounts publish demo captures of cities as well as works surveys: no default for them
@@ -138,8 +170,6 @@ export function decide(f, ctx) {
   if (soft && (INDUSTRY.test(title) || INSPECTION.test(title))) return unsure('a public body’s capture of a named place, with a works word in its title');
   if (INDUSTRY.test(title) || INDUSTRY.test(tags)) return drop('works-survey', `an industrial site survey ("${(title.match(INDUSTRY) ?? tags.match(INDUSTRY))[0]}")`);
   if (INSPECTION.test(title) || INSPECTION.test(tags)) return drop('works-survey', `an inspection or engineering survey ("${(title.match(INSPECTION) ?? tags.match(INSPECTION))[0]}")`);
-  // 5. class extracts of a national lidar (Geodata's "Laserdatamosaikk": buildings, vegetation, bridges or lines cut for a plan)
-  if (/laserdatamosaikk|, mosaikk \(|generert fra følgende laserprosjekt/i.test(text)) return drop('lidar-extract', 'one class (buildings, vegetation, bridges, lines) cut from Norway’s national lidar for a planning project');
   const big = L != null && L >= 2000;
   if (firm) {
     if (big && kind === 'mesh' || nature && L >= 300 || named) return unsure('a firm’s capture that names a place');

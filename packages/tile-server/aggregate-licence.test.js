@@ -1,7 +1,9 @@
 // The "licence unknown" class (aggregate-licence.js): what the free text of an entry's `licence` says. No network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { licenceClass, licenceTest } from './aggregate-licence.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { licenceClass, licenceTest, licenceNonCommercial } from './aggregate-licence.js';
+import { DEMO_SETS } from './aggregate-live.js';
 
 test('a licence that states nothing is unknown: empty, "not stated", a disclaimer, a credit line, a link title', () => {
   for (const t of [null, undefined, '', 'None', 'not stated', 'not checked', 'not stated on viewer', 'Government open data (terms not checked)',
@@ -14,7 +16,7 @@ test('a licence that states nothing is unknown: empty, "not stated", a disclaime
 });
 
 test('an open licence or grant is open, even after a hedge when it names the licence', () => {
-  for (const t of ['CC BY 4.0', 'CC0', 'dl-de/by-2-0', 'Datenlizenz Deutschland – Zero 2.0', 'Licence Ouverte 2.0 (Etalab)', 'ODbL',
+  for (const t of ['CC BY 4.0', 'CC0', 'dl-de/by-2-0', 'Datenlizenz Deutschland – Zero 2.0', 'Licence Ouverte 2.0 (Etalab)', 'CC BY 4.0 / ODbL',
     'Open Government licence v 3.0', 'US Government public domain (USGS 3DEP; AWS Open Data registry: usgs-lidar)', 'open',
     'Lands Department terms: free use with credit', 'Creative Common By Atttribution version 4.0 (Australian Capital Territory)',
     'not stated per layer; GEO RĪGA portal footer links CC BY 4.0', 'cite Maa- ja Ruumiamet when using the data']) {
@@ -68,4 +70,63 @@ test('the texts of the 2026-12-22 review: organisation terms are open, vendor co
 test('the open rule keeps the open class alone', () => {
   const entries = [{ licence: 'CC BY 4.0' }, { licence: 'CC BY-NC' }, { licence: 'not stated' }, {}];
   assert.deepEqual(entries.filter(licenceTest('open')), [{ licence: 'CC BY 4.0' }]);
+});
+
+test('ODbL alone is not open; named beside CC BY it stays open (2026-12-23)', () => {
+  assert.equal(licenceClass('ODbL'), 'restricted');
+  assert.equal(licenceClass('Open Database License (ODbL) 1.0'), 'restricted');
+  assert.equal(licenceClass('CC BY 4.0 / ODbL'), 'open');
+  assert.equal(licenceNonCommercial('ODbL'), false);
+});
+
+test('a Creative Commons NC or ND licence is flagged non-commercial, within the restricted class', () => {
+  for (const t of ['CC BY-NC', 'CC BY-NC-SA — https://creativecommons.org/licenses/by-nc-sa/4.0', 'CC BY-ND 4.0', 'CC BY-NC-ND 4.0',
+    'CC BY-NC-SA (the project page’s label; its link says CC BY, its DOI record says CC BY: the stricter reading is kept) — https://creativecommons.org/licenses/by/4.0',
+    'This work is licensed under a Creative Commons Attribution-NonCommercial 4.0 International License',
+    'CC BY-NC 3.0 NZ (https://creativecommons.org/licenses/by-nc/3.0/nz/): not for commercial purposes']) {
+    assert.equal(licenceClass(t), 'restricted', t);
+    assert.equal(licenceNonCommercial(t), true, t);
+  }
+  // open licences, other restricting terms and unknown texts are not flagged
+  for (const t of ['CC BY 4.0', 'CC BY-SA 4.0', 'CC0', 'No download, non-commercial use only ("geen download … niet-commercieel": 3DNL terms of use)',
+    'vendor demo, not declared open data', 'All rights reserved', 'not stated', '', null]) assert.equal(licenceNonCommercial(t), false, String(t));
+});
+
+test('the nc rule keeps the Creative Commons NC/ND entries alone; open, nc and unknown never share an entry', () => {
+  const entries = [{ licence: 'CC BY 4.0' }, { licence: 'CC BY-NC' }, { licence: 'CC BY-ND 4.0' }, { licence: 'not stated' }, {}];
+  assert.deepEqual(entries.filter(licenceTest('nc')), [{ licence: 'CC BY-NC' }, { licence: 'CC BY-ND 4.0' }]);
+  assert.equal(entries.filter(licenceTest('open')).length + entries.filter(licenceTest('nc')).length + entries.filter(licenceTest('unknown')).length, entries.length);
+});
+
+test('the texts of the 2026-12-23 round: an organisation’s own terms are open, a portal that reserves all rights restricted', () => {
+  for (const t of ['CC BY 4.0: City of Aspen’s terms for all its open data (https://mapaspen-cityofaspen.opendata.arcgis.com); the item itself states none',
+    'CC BY: the licence City of Moreton Bay states on its other public items (CC BY on 31 of the 32 items with terms among its 100 most viewed public items); the item itself states none',
+    'Open Government Licence – Maple Ridge: City of Maple Ridge’s terms for all its open data (https://gis-mapleridge.opendata.arcgis.com); the item itself states none',
+    'Open data: no legal encumbrances on use or reuse (City of Oklahoma City Open Data Policy): City of Oklahoma City’s terms for all its open data (https://open-okc.hub.arcgis.com/pages/disclaimer); the item itself states none',
+    'Public domain in the United States (US federal government work, 17 U.S.C. § 105): National Geospatial-Intelligence Agency; the item itself states none']) {
+    assert.equal(licenceClass(t), 'open', t);
+  }
+  assert.equal(licenceClass('All rights reserved: Stellenbosch University (SUFM)’s portal says "Copyright All rights reserved"; the item itself states none'), 'restricted');
+});
+
+test('the committed sets: every entry of the open sets is open, CC NC/ND or unknown; no e-mail address anywhere', () => {
+  const dir = new URL('./aggregate-sets/', import.meta.url);
+  const read = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, dir), 'utf8'));
+  // an entry with other restricting terms belongs to vendor-meshes, vendor-scans or restricted-meshes
+  for (const name of DEMO_SETS.open.include) for (const e of read(name).entries) {
+    const c = licenceClass(e.licence);
+    assert.ok(c !== 'restricted' || licenceNonCommercial(e.licence), `${name}: "${e.name}" has restricting terms that are not a CC NC/ND licence: ${e.licence}`);
+  }
+  // those three sets hold no open licence and no CC NC/ND licence of a public body (a vendor's demo may quote one)
+  for (const name of ['vendor-meshes', 'vendor-scans', 'restricted-meshes']) for (const e of read(name).entries) assert.notEqual(licenceClass(e.licence), 'open', `${name}: "${e.name}" is open: ${e.licence}`);
+  const email = /[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) assert.ok(!email.test(readFileSync(new URL(f, dir), 'utf8')), `${f} holds an e-mail address`);
+  // small-scans is a set of its own, in no composite
+  assert.ok(read('small-scans').entries.length > 200);
+  for (const k of ['open', 'open-nc', 'licence-unknown', 'world', 'world-all']) assert.ok(!DEMO_SETS[k].include.includes('small-scans'), `${k} has no small-scans`);
+});
+
+test('"no open licence" is a restricting term, not a grant', () => {
+  assert.equal(licenceClass('© Nearmap; published by the City of Mesa, no open licence.'), 'restricted');
+  assert.equal(licenceClass('Open data: no legal encumbrances on use or reuse'), 'open');
 });

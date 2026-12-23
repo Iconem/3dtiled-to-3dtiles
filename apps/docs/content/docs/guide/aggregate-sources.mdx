@@ -1,6 +1,6 @@
 ---
 title: "Aggregate sources: every dataset in the sets"
-description: "All 14,283 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
+description: "All 11,727 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
 full: true
 ---
 
@@ -17,30 +17,37 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 
 ## World = open + licence unknown + non-open
 
-`world-all` holds all 14,283 of them, and `world` (11,934) all but `flai` and `lidar-usa-regional`, the two sets of
-country-wide and regional lidar that would lie over everything else. The datasets of `world` are in three licence
-classes:
+`world-all` holds 11,462 of them, and `world` (9,113) all but `flai` and `lidar-usa-regional`, the two sets of
+country-wide and regional lidar that would lie over everything else. The last 265 are `small-scans`, a set of its
+own (below). These tables count Vexcel's 10, which need a key, and not the nine `opendata` datasets: the server's
+`world` and `world-all` hold 9,112 and 11,461. The datasets of `world` are in three licence classes:
 
-- **Open** (`open`, 2,714): the open sets but those two, less the third class: a stated open licence or grant (CC0,
-  CC BY, ODbL, DL-DE, Etalab, OGL, public domain, a US federal work, "free to use"…), read on the item or in the
-  terms its organisation gives for all its data. Open Heritage 3D keeps its 427 CC BY-NC scans here, by decision. It also holds the ten `opendata`
-  datasets, which have no set file and are not listed here.
-- **Licence unknown** (`licence-unknown`, 7,016): the datasets of the open sets whose source states no licence and no
+- **Open** (`open`, 2,462): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
+  DL-DE, Etalab, OGL, PDDL, public domain, a US federal work, "free to use"…), read on the item or in the terms its
+  organisation gives for all its data. ODbL alone does not count as open. It also holds the nine `opendata` datasets,
+  which have no set file and are not listed here.
+- **Licence unknown** (`licence-unknown`, 4,828): the datasets of the open sets whose source states no licence and no
   term: an empty ArcGIS Online licence field, a disclaimer ("for informational purposes only"), a credit line, "not
-  stated". Mostly public ArcGIS Online items: 3,291 of `esri-sites`, 1,687 of `esri-pointclouds`, 941 of
-  `photomeshes-world`, 584 of `esri-pointclouds-intensity`. Every one was read again on 2026-12-22: its item states nothing. Nothing grants their use, nothing forbids it. They stay in
-  their sets and in `world`, out of `open` since 2026-12-21. The rule reads each entry's licence text
+  stated". Mostly public ArcGIS Online items: 2,236 of `esri-sites`, 976 of `esri-pointclouds`, 835 of
+  `photomeshes-world`, 390 of `esri-pointclouds-intensity`. Every item was read again on 2026-12-22, and the terms of
+  every organisation on 2026-12-23: nothing grants their use, nothing forbids it. They stay in their sets and in
+  `world`, out of `open` since 2026-12-21. The rule reads each entry's licence text
   (`packages/tile-server/aggregate-licence.js`); the *Open or not* filter and the *In* column below show the class.
-- **Non-open**: vendor demos and data whose terms restrict use (non-commercial, no download, internal use, a
-  vendor's copyright on the imagery…), in `world` only. Since 2026-12-22 no entry with such a term is left in an open
-  set but Open Heritage 3D's.
+- **Non-open** (1,823): vendor demos and data whose terms restrict use (no download, internal use, a vendor's
+  copyright on the imagery…), in `world` only. Since 2026-12-23 it also counts the 442 datasets of the open sets under
+  a Creative Commons licence with a non-commercial or no-derivatives clause. They have their own set, `open-nc`:
+  427 of Open Heritage 3D's 441 scans (CC BY-NC, BY-NC-SA, BY-NC-ND; its 14 others are CC BY or CC BY-SA and stay
+  open), the two `funes` splats and 13 ArcGIS items.
 
-The review of 2026-12-22 also removed 3,575 entries not worth showing (works surveys, tests, twins, scans under
-20 m…): the rules are on [Finding public photomeshes](/docs/guide/photomesh-search#review-of-2026-12-22-licence-and-relevance).
+The review of 2026-12-22 removed 3,575 entries not worth showing (works surveys, tests, twins, scans under 20 m…),
+and the one of 2026-12-23 settled the 3,681 it had kept in doubt: 2,766 more removed, mostly unnamed drone surveys
+and extracts of one lidar class. The rules are on
+[Finding public photomeshes](/docs/guide/photomesh-search#review-of-2026-12-22-licence-and-relevance).
 
 The diagram reads from the biggest set down. `world-all` splits into `world-small` and `world-large` (footprint under
 50 km on its longer side, or 50 km and more), `flai` and `lidar-usa-regional`. Each half sends its open, licence-unknown and non-open shares on. Those split
-into the groups of the tables below (an open group takes from open and licence unknown), then into the sets, each in
+into the groups of the tables below (an open group takes from open and licence unknown, and from non-open for its
+`open-nc` datasets), then into the sets, each in
 the colour of the class most of its datasets are in. Two leaves are drawn as one: `esri-sites` and `esri-3d` make
 **Esri**. The vendor demos (`vendor-meshes`, with `vendor-scans` and `aerometrex` folded in) split by vendor: the top five, then the
 others. The numbers come from the set files (`scripts/aggregate-sets-flow.mjs`), which checks that every column adds
@@ -114,3 +121,11 @@ filter and *Not stated* in the *Licence* one.
 Public to stream, but their terms restrict use. Each entry quotes them.
 
 <SourcesSection section="restricted" />
+
+## Small scans
+
+`small-scans` (265): interiors, building models, single objects, private homes and scans under 20 m across. The
+review first removed them, then they came back as a set of their own. It is in no other set, neither `open` nor
+`world`: ask for it by name. Each entry keeps its licence class: 18 open, 93 under restricting terms, 154 unknown.
+
+<SourcesSection section="small" />

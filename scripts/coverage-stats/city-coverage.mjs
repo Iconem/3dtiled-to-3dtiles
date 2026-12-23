@@ -45,9 +45,10 @@
  * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry; a mesh's or a splat tileset's
  * `gsdCm` (the GSD its source states, in cm), else the GSD its name gives ("5 cm"). Carried into the dataset list.
  *
- * Licence, three classes as the tile server draws them: open, the sets of OPEN_SETS and BLANKET_SETS in
- * packages/tile-server/aggregate-live.js, less their entries whose licence states nothing; licence unknown, those entries
- * (aggregate-licence.js, the `licence-unknown` set); not open, NON_OPEN_SETS.
+ * Licence, three classes as the tile server draws them: open, the entries of OPEN_SETS and BLANKET_SETS in
+ * packages/tile-server/aggregate-live.js whose licence is an open licence or grant; licence unknown, their entries whose
+ * licence states nothing (aggregate-licence.js, the `licence-unknown` set); not open, NON_OPEN_SETS and the entries of
+ * the open sets under a Creative Commons NC/ND licence (the `open-nc` set: Open Heritage 3D's scans, mostly).
  *
  * Usage: node scripts/coverage-stats/city-coverage.mjs [--fetch | --ne-dir=<dir> --gn-dir=<dir>] [--fetch-footprints[=retry|list]]
  *   --fetch-footprints reads the datasets not in content-footprints.json yet; =retry also those that failed; =list only lists them.
@@ -59,7 +60,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { groundPoints, convexHull, ringsAreaKm2 } from '../../packages/tile-server/aggregate-footprint.js';
-import { licenceUnknown } from '../../packages/tile-server/aggregate-licence.js';
+import { licenceUnknown, licenceClass } from '../../packages/tile-server/aggregate-licence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HERE = path.join(ROOT, 'scripts/coverage-stats');
@@ -351,7 +352,7 @@ function loadDatasets() {
       out.push({
         // licence unknown: an open set's entry whose licence states nothing; neither open nor not open
         key: `${set}|${e.url}`, set, url: e.url, format: e.format || '3dtiles', share: !!e.share, kind,
-        open: openSets.includes(set) && !licenceUnknown(e), unknown: openSets.includes(set) && licenceUnknown(e),
+        open: openSets.includes(set) && licenceClass(e.licence) === 'open', unknown: openSets.includes(set) && licenceUnknown(e),
         name: e.name ?? e.scene ?? '?', rings, bbox: bboxOf(rings), areaKm2, metric, blanket: isBlanket, density: densityOf(e, kind), viewer,
       });
     }

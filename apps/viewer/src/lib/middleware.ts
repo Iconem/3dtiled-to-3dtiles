@@ -185,7 +185,7 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // Iconem's public projects (those app.iconem.com shows without a login) are also a machine-local manifest:
       // shown only where the server has it and the full manifest is absent.
       { id: 'agg-iconem-public', label: '🧩 Iconem — public projects', type: 'mesh', url: agg('set=iconem-public&nest=geodetic'), requiresSet: 'iconem-public' },
-      { id: 'agg-world', label: '🧩 World — every committed dataset (open + licence unknown + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
+      { id: 'agg-world', label: '🧩 World — every committed dataset (open + non-commercial + licence unknown + vendor demos + restricted)', type: 'mesh', url: agg('set=world&nest=geodetic') },
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
@@ -196,6 +196,11 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // The third licence class: the open sets' datasets whose source states no licence and no term (mostly public ArcGIS
       // items): out of Open data, in World.
       { id: 'agg-licence-unknown', label: '🧩 Licence unknown — public datasets whose source states no licence', type: 'mesh', url: agg('set=licence-unknown&nest=geodetic') },
+      // Open with a non-commercial or no-derivatives clause (CC BY-NC, BY-NC-SA, BY-ND…): Open Heritage 3D's scans,
+      // funes.world's splats and a few others. Out of Open data since 2026-12-23, in World.
+      { id: 'agg-open-nc', label: '🧩 Open, non-commercial — Creative Commons NC / ND scans (Open Heritage 3D, funes.world…)', type: 'mesh', url: agg('set=open-nc&nest=geodetic') },
+      // Interiors, building models, objects, homes and scans under 20 m: kept apart from the sites and cities, in no other set.
+      { id: 'agg-small-scans', label: '🧩 Small scans — interiors, building models, objects, homes, scans under 20 m', type: 'mesh', url: agg('set=small-scans&nest=geodetic') },
       // Eleven scans under open licences, one or more per inhabited continent: what the /world page shows.
       { id: 'agg-world-sampler', label: '🧩 World sampler — a few open scans on every inhabited continent', type: 'pointcloud', url: agg('set=world-sampler&nest=geodetic') },
       // Straight from the producers: every 3D Tiles dataset of `world` a web page can read at its own address (open CORS,

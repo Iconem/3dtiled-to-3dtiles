@@ -2,8 +2,9 @@
  * features.mjs — what the review reads of each entry: its set, kind, footprint size, and the title, owner, organisation,
  * summary, description and tags of its portal item (items.jsonl, orgs.jsonl) when it is hosted on ArcGIS.
  */
+import fs from 'node:fs';
 import path from 'node:path';
-import { here, allEntries, urlKey, serviceRoot, readJsonl } from './lib.mjs';
+import { here, work, allEntries, urlKey, serviceRoot, innerUrl, readJsonl } from './lib.mjs';
 import { orgIdOf } from './agol-orgs.mjs';
 
 const M = 111320;
@@ -22,14 +23,27 @@ export function sizeOf(bounds) {
 }
 const KIND = { 'buildings-3d': 'buildings', plateau: 'buildings', 'splats-world': 'splat', funes: 'splat', 'esri-pointclouds': 'pointcloud', 'esri-pointclouds-intensity': 'pointcloud',
   'pointclouds-world': 'pointcloud', 'japan-pointclouds': 'pointcloud', 'lidar-usa': 'pointcloud', 'lidar-usa-regional': 'pointcloud', flai: 'pointcloud' };
-export function features() {
+
+let tables = null;
+/** The portal items and the organisations' names (items.jsonl, orgs.jsonl, and round 2's work/portal answers), read once. */
+function load() {
+  if (tables) return tables;
   const items = new Map(readJsonl(path.join(here, 'items.jsonl')).map((r) => [r.key, r]));
   const orgs = new Map(readJsonl(path.join(here, 'orgs.jsonl')).map((r) => [r.orgId, r]));
-  return allEntries().map(({ set, e }) => {
-    const key = urlKey(e.url), rec = serviceRoot(e.url) ? items.get(key) : null, it = rec?.item ?? null;
-    const orgId = orgIdOf(e.url), org = orgs.get(orgId);
-    const kind = KIND[set] ?? (/splat/i.test(`${e.name} ${it?.typeKeywords ?? ''}`) ? 'splat' : /PointCloud/.test(`${it?.typeKeywords ?? ''}`) || e.pointAttributes || ['ept', 'copc', 'potree'].includes(e.format) ? 'pointcloud' : 'mesh');
-    return { set, e, key, arcgis: !!serviceRoot(e.url), rec, it, orgId, org: org?.name ?? null, kind, size: sizeOf(e.bounds),
-      host: (() => { try { return new URL(e.url.replace(/^.*[?&]url=/, (m) => (m.includes('url=') ? '' : m))).host; } catch { return ''; } })() };
-  });
+  const dir = path.join(work, 'portal');
+  if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), orgId = f.replace(/\.json$/, '');
+    if (j.name && !orgs.get(orgId)?.name) orgs.set(orgId, { orgId, ...j });
+  }
+  return (tables = { items, orgs });
 }
+/** One entry of one set, with what the review reads of it. */
+export function featureOf(set, e) {
+  const { items, orgs } = load();
+  const key = urlKey(e.url), rec = serviceRoot(e.url) ? items.get(key) : null, it = rec?.item ?? null;
+  const orgId = orgIdOf(e.url), org = orgs.get(orgId);
+  const kind = KIND[set] ?? (/splat/i.test(`${e.name} ${it?.typeKeywords ?? ''}`) ? 'splat' : /PointCloud/.test(`${it?.typeKeywords ?? ''}`) || e.pointAttributes || ['ept', 'copc', 'potree'].includes(e.format) ? 'pointcloud' : 'mesh');
+  let host = ''; try { host = new URL(innerUrl(e.url)).host; } catch { /* a relative address */ }
+  return { set, e, key, arcgis: !!serviceRoot(e.url), rec, it, orgId, org: org?.name?.trim() || null, kind, size: sizeOf(e.bounds), host };
+}
+export const features = () => allEntries().map(({ set, e }) => featureOf(set, e));

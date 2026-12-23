@@ -57,17 +57,6 @@
       }
     },
     {
-      "id": "utrecht",
-      "label": "Utrecht integrated mesh (NL)",
-      "url": "https://tiles.arcgis.com/tiles/V6ZHFr6zdgNZuVG0/arcgis/rest/services/Utrecht_3D_Tiles_Integrated_Mesh/3DTilesServer/tileset.json",
-      "bounds": {
-        "sphere": [3911518.458, 350321.828, 5008993.318, 1334.865],
-        "geometricError": 11599.873,
-        "heights": [23.7, 160.9],
-        "footprint": [[5.104571, 52.080632], [5.131227, 52.080693], [5.131127, 52.098141], [5.104461, 52.09808], [5.104571, 52.080632]]
-      }
-    },
-    {
       "id": "soest",
       "label": "Soest 3D mesh (DE)",
       "url": "https://soest.virtualcitymap.de/datasource-data/HOSTING-Soest/3D-Mesh_2023/tileset.json",

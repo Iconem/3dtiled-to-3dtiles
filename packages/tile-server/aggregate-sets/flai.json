@@ -6,7 +6,7 @@
   "generatedAt": "2026-09-17T06:58:20.314Z",
   "boundsBakedAt": "2026-12-09T20:20:00.957Z",
   "footprintsBakedAt": "2026-12-07T23:05:03.967Z",
-  "note": "Review of 2026-12-22 (scripts/photomesh-search/curation): 14 licence texts written again from the items’ terms, credits and organisations.",
+  "note": "Review of 2026-12-22 (scripts/photomesh-search/curation): 14 licence texts written again from the items’ terms, credits and organisations. Round 2 of 2026-12-23: 26 providers named by their organisation instead of an account.",
   "entries": [
     {
       "format": "copc",
@@ -165,7 +165,7 @@
       "density": 208.7,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NYU_EDU",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [3793098.162, -416108.869, 5093632.189, 2279.369],
         "geometricError": 5626.823,
@@ -1234,7 +1234,7 @@
       "density": 0.78,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2445111.497, 1182023.119, 5735734.575, 554793.888],
         "geometricError": 1683553.385,
@@ -1271,7 +1271,7 @@
       "density": 0.72,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2470367.987, 1142907.593, 5728249.796, 624874.6],
         "geometricError": 1834241.338,
@@ -1308,7 +1308,7 @@
       "density": 0.7,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2458189.896, 1214686.012, 5721700.22, 586291.355],
         "geometricError": 1808260.956,
@@ -1345,7 +1345,7 @@
       "density": 0.8,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2435184.263, 1183563.422, 5739523.569, 585004.38],
         "geometricError": 1901791.631,
@@ -1376,7 +1376,7 @@
       "density": 1.18,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2467073.082, 1129159.545, 5736409.932, 592860.28],
         "geometricError": 1927100.219,
@@ -1409,7 +1409,7 @@
       "density": 1.42,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2518126.361, 1219166.042, 5698786.368, 511208.6],
         "geometricError": 1496491.898,
@@ -1439,7 +1439,7 @@
       "density": 2.2,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2572982.102, 1157962.945, 5687376.511, 522797.922],
         "geometricError": 1558845.692,
@@ -1470,7 +1470,7 @@
       "density": 1.83,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2473523.056, 1145953.521, 5729920.932, 583881.952],
         "geometricError": 1813155.94,
@@ -1501,7 +1501,7 @@
       "density": 1.54,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2433283.386, 1184960.689, 5737260.51, 617230.592],
         "geometricError": 1901792.583,
@@ -1534,7 +1534,7 @@
       "density": 1.48,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2407013.635, 1160829.09, 5755662.353, 569841.672],
         "geometricError": 1766691.806,
@@ -1563,7 +1563,7 @@
       "density": 1.04,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2511607.808, 1127369.564, 5717517.666, 565802.87],
         "geometricError": 1693945.672,
@@ -1597,7 +1597,7 @@
       "density": 1.24,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2462669.493, 1174052.26, 5732505.089, 510242.391],
         "geometricError": 1558917.051,
@@ -1631,7 +1631,7 @@
       "density": 1.12,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2585483.156, 1212699.332, 5672298.938, 469255.33],
         "geometricError": 1402961.137,
@@ -1663,7 +1663,7 @@
       "density": 1.17,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2626263.025, 1223726.263, 5654452.384, 379883.232],
         "geometricError": 1122368.906,
@@ -1694,7 +1694,7 @@
       "density": 1.07,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2579631.889, 1199930.287, 5679486.378, 458418.941],
         "geometricError": 1440800.915,
@@ -1726,7 +1726,7 @@
       "density": 0.92,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "NLS",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [2861408.924, 1234053.645, 5546382.314, 149662.44],
         "geometricError": 374122.974,
@@ -1814,7 +1814,7 @@
       "density": 29.98,
       "licence": "[License](https://creativecommons.org/publicdomain/zero/1.0/)",
       "provider": "Gouvernement_LUX",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4099808.671, 440524.377, 4849224.537, 50017.155],
         "geometricError": 141796.747,
@@ -2123,7 +2123,7 @@
       "density": 1.61,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4770136.896, 178863.545, 4216779.639, 1575.646],
         "geometricError": 3464.084,
@@ -2142,7 +2142,7 @@
       "density": 2.8,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4961166.668, -653280.34, 4164248.109, 507780.57],
         "geometricError": 1477412.437,
@@ -2164,7 +2164,7 @@
       "density": 0.99,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4884016.191, -298049.22, 4058134.016, 557120.508],
         "geometricError": 1477051.498,
@@ -2183,7 +2183,7 @@
       "density": 0.9,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4823990.999, -636796.055, 4092249.4, 421992.991],
         "geometricError": 1361212.529,
@@ -2202,7 +2202,7 @@
       "density": 1.14,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [4837525.216, 171848.574, 4137020.958, 337770.282],
         "geometricError": 337770.282,
@@ -2226,7 +2226,7 @@
       "density": 8.6,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [5394231.619, -1526618.742, 3029259.876, 252211.24],
         "geometricError": 805403.617,
@@ -2253,7 +2253,7 @@
       "density": 1.74,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [5436653.445, -1515786.301, 2962399.141, 1476.654],
         "geometricError": 3464.084,
@@ -2272,7 +2272,7 @@
       "density": 1.5,
       "licence": "[License](https://creativecommons.org/licenses/by/4.0/)",
       "provider": "CNIG",
-      "attribution": " — via flai open LiDAR",
+      "attribution": "— via flai open LiDAR",
       "bounds": {
         "sphere": [5395095.135, -1523224.516, 3029081.041, 256704.825],
         "geometricError": 820991.91,

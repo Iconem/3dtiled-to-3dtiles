@@ -12,7 +12,8 @@
  * The flow conserves datasets from left to right:
  *   world-all → world-small | world-large | flai → open | licence-unknown | non-open → thematic group → leaf
  * licence-unknown is the third licence class: the open sets' entries whose licence states nothing (aggregate-licence.js).
- * A thematic group of open sets takes from open and licence-unknown; a leaf takes the colour of the class most of it is in.
+ * A thematic group of open sets takes from open and licence-unknown, and from non-open for its entries under a Creative
+ * Commons NC/ND licence (the open-nc set); a leaf takes the colour of the class most of it is in.
  * A thematic group is the section of the Sources page (cities, buildings, heritage…). The leaves are the source sets,
  * with esri-sites and esri-3d drawn as one "Esri" leaf, and the vendor demos (vendor-meshes with vendor-scans and aerometrex) split by
  * vendor: the top five, then "others". Every column is checked to add up to world-all.
@@ -35,7 +36,7 @@ const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
   'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
   'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'lidar-usa': 'pointclouds', 'splats-world': 'splats',
-  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'restricted',
+  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'splats',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],
   ['splats', 'Splats'], ['vendor', 'Vendor demos'], ['restricted', 'Restricted']];
@@ -59,8 +60,11 @@ const [open, unknown, world, worldAll, small, large] = await Promise.all(['open'
 // the open sets: those `open` or `licence-unknown` take entries from (esri-3d gives all its entries to the latter)
 const openSets = new Set([...open.entries, ...unknown.entries].map((e) => (e.set === 'open' ? 'opendata' : e.set)));
 const unknownKeys = new Set(unknown.entries.map((e) => `${e.set}|${e.url}`));
+// an entry of an open set that neither `open` nor `licence-unknown` takes is under a Creative Commons NC/ND licence
+// (`open-nc`): not open, so it flows through "non-open" to its own section
+const openKeys = new Set(open.entries.map((e) => `${e.set === 'open' ? 'opendata' : e.set}|${e.url}`));
 const setOf = (e, composite) => (e.set === composite ? 'opendata' : e.set);
-const kindOf = (set, e) => (unknownKeys.has(`${set}|${e.url}`) ? 'unknown' : openSets.has(set) ? 'open' : 'non-open');
+const kindOf = (set, e) => (unknownKeys.has(`${set}|${e.url}`) ? 'unknown' : openKeys.has(`${set}|${e.url}`) ? 'open' : 'non-open');
 
 // top five vendors over every vendor demo of world
 const vendorCount = {};
@@ -99,11 +103,14 @@ const flaiCount = blanketCount.flai, blanketTotal = Object.values(blanketCount).
 
 // the checks: the diagram cannot lie
 const sum = (a) => a.reduce((s, x) => s + x, 0);
+const nc = await resolveCommittedSet('open-nc');
+const ncTotal = nc.entries.length;
 const nonOpenTotal = world.entries.filter((e) => kindOf(setOf(e, 'world'), e) === 'non-open').length;
 const inWorld = new Set(world.entries.map((e) => `${e.set === 'world' ? 'world-all' : e.set}|${e.url}`));
 const extra = worldAll.entries.filter((e) => !inWorld.has(`${e.set}|${e.url}`));
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
 check(open.entries.length + unknown.entries.length + nonOpenTotal === world.entries.length, `open ${open.entries.length} + licence-unknown ${unknown.entries.length} + non-open ${nonOpenTotal} ≠ world ${world.entries.length}`);
+check(world.entries.filter((e) => { const set = setOf(e, 'world'); return SECTION[set] !== 'vendor' && SECTION[set] !== 'restricted' && kindOf(set, e) === 'non-open'; }).length === ncTotal, `the non-open entries of the open sets ≠ open-nc ${ncTotal}`);
 check(small.entries.length + large.entries.length === world.entries.length, `world-small ${small.entries.length} + world-large ${large.entries.length} ≠ world ${world.entries.length}`);
 check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa-regional`);
 check(world.entries.length + blanketTotal === worldAll.entries.length, `world ${world.entries.length} + blankets ${blanketTotal} ≠ world-all ${worldAll.entries.length}`);
@@ -136,7 +143,7 @@ for (const [id, sub, note] of BLANKETS) {
 const KIND_NODE = { open: 'open', unknown: 'licence-unknown', 'non-open': 'non-open' };
 node('open', 2, open.entries.length, 'open', { set: true });
 node('licence-unknown', 2, unknown.entries.length, 'unknown', { set: true, note: 'entries of the open sets whose source states no licence and no term: neither open nor restricted' });
-node('non-open', 2, nonOpenTotal, 'non-open', { note: 'not a set: the part of world outside open and licence-unknown' });
+node('non-open', 2, nonOpenTotal, 'non-open', { note: `not a set: the part of world outside open and licence-unknown; ${ncTotal.toLocaleString('en-US')} of them under a Creative Commons NC/ND licence are the open-nc set` });
 for (const half of ['world-small', 'world-large']) for (const kind of ['open', 'unknown', 'non-open']) {
   const v = counts.get(`${half}>${kind}`);
   if (v) links.push({ source: half, target: KIND_NODE[kind], value: v, group: kind });
@@ -146,8 +153,9 @@ for (const [section, label] of SECTIONS) {
   if (!sectionValue[section]) continue;
   const kind = section === 'vendor' || section === 'restricted' ? 'non-open' : 'open';
   node(`section:${section}`, 3, sectionValue[section], kind, section === 'vendor' ? { label: 'vendor-meshes', set: true, sub: '+ vendor-scans, aerometrex', note: 'Vendor demos: vendor-scans (point clouds and splats) and aerometrex drawn inside vendor-meshes' } : { label });
-  // an open section takes from open and licence-unknown; a non-open one from non-open alone
-  const from = kind === 'open' ? ['open', 'unknown'] : ['non-open'];
+  // an open section takes from open and licence-unknown, and from non-open for its Creative Commons NC/ND entries
+  // (the `open-nc` set); a non-open one from non-open alone
+  const from = kind === 'open' ? ['open', 'unknown', 'non-open'] : ['non-open'];
   for (const k of from) { const v = counts.get(`${k}>section:${section}`); if (v) links.push({ source: KIND_NODE[k], target: `section:${section}`, value: v, group: k }); }
   check(sum(from.map((k) => counts.get(`${k}>section:${section}`) ?? 0)) === sectionValue[section], `section ${section} is not all ${from.join(' + ')}`);
   const leaves = Object.keys(leafValue).filter((l) => counts.has(`section:${section}>${l}`))
@@ -158,9 +166,12 @@ for (const [section, label] of SECTIONS) {
       : l.startsWith('vendor:') ? { label: l.slice(7) }
       : l === 'opendata' ? { set: true, note: 'the RESOURCES.md cities, no set file' } : { set: true };
     // a leaf of an open section in the colour of the class most of its datasets are in
-    const lk = kind === 'open' && (leafKinds[l].unknown ?? 0) > (leafKinds[l].open ?? 0) ? 'unknown' : kind;
+    const lmax = Math.max(leafKinds[l].open ?? 0, leafKinds[l].unknown ?? 0, leafKinds[l]['non-open'] ?? 0);
+    const lk = kind !== 'open' ? kind : (leafKinds[l].open ?? 0) === lmax ? 'open' : (leafKinds[l].unknown ?? 0) === lmax ? 'unknown' : 'non-open';
     node(l, 4, leafValue[l], lk, { ...extra, ...(sets.length > 1 || l.startsWith('vendor:') ? { breakdown: sets } : {}),
-      ...(leafKinds[l].unknown ? { note: `${(leafKinds[l].open ?? 0).toLocaleString('en-US')} open, ${leafKinds[l].unknown.toLocaleString('en-US')} licence unknown` } : {}) });
+      ...(leafKinds[l].unknown || (kind === 'open' && leafKinds[l]['non-open']) ? { note: [`${(leafKinds[l].open ?? 0).toLocaleString('en-US')} open`,
+        leafKinds[l].unknown ? `${leafKinds[l].unknown.toLocaleString('en-US')} licence unknown` : null,
+        kind === 'open' && leafKinds[l]['non-open'] ? `${leafKinds[l]['non-open'].toLocaleString('en-US')} non-commercial or no-derivatives` : null].filter(Boolean).join(', ') } : {}) });
     links.push({ source: `section:${section}`, target: l, value: counts.get(`section:${section}>${l}`), group: lk });
   }
 }

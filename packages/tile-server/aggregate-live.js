@@ -1238,14 +1238,17 @@ export function countryOf(e) {
 }
 const countryFields = (iso) => (iso ? { country: iso, countryName: COUNTRY_NAMES[iso] ?? null } : {});
 
-/** Open data from the 3D Tiles spec's own RESOURCES.md — nine cities on four continents. */
+/**
+ * Open data from the 3D Tiles spec's own RESOURCES.md: nine datasets on four continents. The list's tenth, the Utrecht
+ * integrated mesh hosted by Esri, left on 2026-12-23: its item says "Copyright © 2021 Kavel10/ ESRI. All rights
+ * reserved." The same mesh is in `restricted-meshes` (its WGS84 service), so it stays in `world`, not in `open`.
+ */
 const OPEN_DATA = [
   { id: 'strasbourg', provider: "Eurométropole de Strasbourg", country: 'FRA', attribution: "© Eurométropole de Strasbourg, Od@CiT", label: 'Strasbourg Od@CiT (FR)', url: 'https://s3.eu-west-2.wasabisys.com/ems-sgct-photomaillage/ODACIT/EMS_PM2022/tileset.json' },
   { id: 'clermont', provider: "CRAIG", country: 'FRA', attribution: "© CRAIG / Clermont Auvergne Métropole", label: 'Clermont-Ferrand (FR)', url: 'https://3d.craig.fr/datasets/Clermont/3dtiles/tileset.json' },
   { id: 'st-etienne', provider: "CRAIG", country: 'FRA', attribution: "© CRAIG / Saint-Étienne Métropole", label: 'Saint-Étienne (FR)', url: 'https://3d.craig.fr/datasets/St-Etienne/3dtiles/tileset.json' },
   { id: 'lille', provider: "Métropole Européenne de Lille", country: 'FRA', attribution: "© Métropole Européenne de Lille", label: 'Métropole de Lille (FR)', url: 'https://webimaging.lillemetropole.fr/externe/maillage/2016_mel_10cm/3dtiles/tileset.json', upgrade: true },
   { id: 'angkor-planet', provider: "Planet", country: 'KHM', attribution: "© Planet Labs PBC, SkySat; 3D by geofox.ai", label: 'Angkor Wat — Planet SkySat (KH)', url: 'https://storage.googleapis.com/open-cogs/planet-stac/angkor-wat/3d-geofox.ai/3DTiles/tileset.json' },
-  { id: 'utrecht', provider: "Gemeente Utrecht", country: 'NLD', attribution: "© Gemeente Utrecht, hosted by Esri", label: 'Utrecht integrated mesh (NL)', url: 'https://tiles.arcgis.com/tiles/V6ZHFr6zdgNZuVG0/arcgis/rest/services/Utrecht_3D_Tiles_Integrated_Mesh/3DTilesServer/tileset.json' },
   { id: 'soest', provider: "Stadt Soest", country: 'DEU', attribution: "© Stadt Soest, virtualcitySYSTEMS", label: 'Soest 3D mesh (DE)', url: 'https://soest.virtualcitymap.de/datasource-data/HOSTING-Soest/3D-Mesh_2023/tileset.json' },
   { id: 'aarhus', provider: "SDFI", country: 'DNK', attribution: "© Klimadatastyrelsen (SDFI) / Aarhus Kommune", label: 'Aarhus mesh (DK)', url: 'https://sdfe-hosting.virtualcitymap.de/Aarhus/datasource-data/Aarhus_Mesh/tileset.json' },
   { id: 'agi-hq', provider: "Cesium", country: 'USA', attribution: "© Cesium (AGI)", label: 'AGI Headquarters (US)', url: 'https://pelican-public.s3.amazonaws.com/3dtiles/agi-hq/tileset.json' },
@@ -1265,13 +1268,20 @@ try {
 // or a shared folder), and appears only where that file exists. Everything committed below is open or evaluation data from outside Iconem.
 
 /**
- * The committed sets, in three licence classes. `open` holds every open dataset: open licences, and public data whose
- * source states its terms (photomeshes-world, splats-world and the rest say per entry what their source says, vendor
- * demos included). The entries of those sets whose source states no licence and no term at all (an empty ArcGIS
- * licence field, a disclaimer, "not stated": aggregate-licence.js) are the third class, "licence unknown": out of
- * `open` (its `licence: 'known'` rule), served alone by `licence-unknown` (since 2026-12-21). `world` is `open` plus that
- * class plus the sets that are not open data: vendor demos, data whose terms restrict use, and sales previews. So
+ * The committed sets, in three licence classes. `open` holds every open dataset: the entries of the open sets whose
+ * source states an open licence or grant (its `licence: 'open'` rule; each entry says what its source says). Vendor
+ * demos and data under restricting terms are not in those sets: the reviews of 2026-12-22 and 23 moved them to
+ * vendor-meshes, vendor-scans and restricted-meshes. The entries of the open sets whose source states no licence and no
+ * term at all (an empty ArcGIS licence field, a disclaimer, "not stated": aggregate-licence.js) are the third class,
+ * "licence unknown": out of `open`, served alone by `licence-unknown` (since 2026-12-21). `world` is `open` plus that
+ * class plus what is not open data: `open-nc`, vendor demos, data whose terms restrict use, and sales previews. So
  * `world` always extends `open`, and a set is listed once.
+ *
+ * `open-nc` (since 2026-12-23) holds the entries of the open sets under a Creative Commons licence with a
+ * non-commercial or no-derivatives clause (CC BY-NC, BY-NC-SA, BY-ND, BY-NC-ND): Open Heritage 3D's 427 scans, the two
+ * funes.world splats, a few city meshes and point clouds. A rule on OPEN_SETS like `licence-unknown` (`licence: 'nc'`),
+ * not a file: they are in the restricted class (a term restricts use), so never in `open`. Every entry of the open
+ * sets is in exactly one of `open`, `open-nc` and `licence-unknown`.
  *
  * `esri-sites` (ArcGIS integrated meshes under 5 km², single sites) is open on the same terms as photomeshes-world: it
  * holds only public bodies and personal accounts; the small vendor demos and restricted meshes of the same crawl went to
@@ -1284,8 +1294,12 @@ try {
  * classification (each entry says which in `pointAttributes`); open on the same terms. Their streams are asked for those
  * attributes (`&attributes=`, see childStreamAttributes), so a viewer can shade them.
  *
- * `funes` (two funes.world splat scenes, CC BY-NC 4.0) is in `world` only since 2026-12-20: a non-commercial licence is
- * a term that restricts use. `openheritage3d` stays open by the owner's decision (its label states each licence).
+ * `funes` (two funes.world splat scenes, CC BY-NC 4.0) and `openheritage3d` (CC BY-NC-SA, BY-NC, BY-NC-ND and BY-ND on
+ * 427 of its 441 scans) are listed with the open sets, so their entries are read one by one: `open-nc` serves the
+ * non-commercial ones, `open` the 14 Open Heritage 3D scans under CC BY or CC BY-SA.
+ *
+ * `small-scans` (since 2026-12-23) holds interiors, building models, objects, homes and scans under 20 m, which the
+ * review took out of the other sets: in neither `open` nor `world` nor `world-all`, served alone by `set=small-scans`.
  *
  * `lidar-usa` (USGS 3DEP projects and NOAA Digital Coast data sets under 50 km, public domain and NOAA open data, one
  * EPT each) is open. `lidar-usa-regional` holds the same two archives' surveys of 50 km and more: like `flai` it is in
@@ -1297,13 +1311,15 @@ try {
  * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out, by
  * the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'funes'];
 // open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
 const BLANKET_SETS = ['flai', 'lidar-usa-regional'];
-const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'funes', 'aerometrex', 'vexcel'];
+const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'aerometrex', 'vexcel'];
 // the third class: the entries of OPEN_SETS whose licence states nothing (aggregate-licence.js). Not a file: a rule on
 // OPEN_SETS, so each entry keeps its set (its provider, its attributes). `open` leaves them out, `licence-unknown` serves them.
+// `open-nc` is the same kind of rule: the open sets' entries under a Creative Commons NC/ND licence.
 const UNKNOWN_SETS = ['licence-unknown'];
+const NC_SETS = ['open-nc'];
 const WORLD_SETS = [...OPEN_SETS, ...NON_OPEN_SETS];
 
 /**
@@ -1318,17 +1334,25 @@ const LARGE = { minKm: SPLIT_KM };
 
 export const DEMO_SETS = {
   opendata: {
-    label: '3D Tiles RESOURCES.md open data — 10 datasets, 4 continents',
+    label: '3D Tiles RESOURCES.md open data — 9 datasets, 4 continents',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
   },
-  /** Every open or evaluation dataset from outside Iconem: the demo app's "Open data" pill. */
+  /** Every dataset from outside Iconem whose source states an open licence or grant: the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D; datasets whose licence states nothing left out (licence-unknown)',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown) left out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
-    licence: 'known',
+    licence: 'open',
+  },
+  /** The open sets' datasets under a Creative Commons licence with a non-commercial or no-derivatives clause. */
+  'open-nc': {
+    label: 'Open, non-commercial — datasets of the open sets under a Creative Commons NC or ND licence (CC BY-NC, BY-NC-SA, BY-ND, BY-NC-ND): Open Heritage 3D scans, funes.world splats, a few meshes and point clouds; free to view and share with credit, not for commercial use',
+    urls: [],
+    entries: [],
+    include: OPEN_SETS,
+    licence: 'nc',
   },
   /** The open sets' datasets whose licence states nothing (no licence, a disclaimer, "not stated"): neither open nor restricted. */
   'licence-unknown': {
@@ -1344,11 +1368,11 @@ export const DEMO_SETS = {
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...OPEN_SETS, 'lidar-usa-regional'],
-    licence: 'known',
+    licence: 'open',
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'World — every committed dataset: Open data + licence unknown + vendor demo meshes + vendor point clouds and splats + restricted meshes + funes.world (CC BY-NC) + Aerometrex + Vexcel',
+    label: 'World — every committed dataset: Open data + open non-commercial (CC NC/ND) + licence unknown + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)

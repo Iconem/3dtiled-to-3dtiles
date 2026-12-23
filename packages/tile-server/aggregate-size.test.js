@@ -101,15 +101,17 @@ function request(env, url) {
   });
 }
 
-test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set, open + licence-unknown + not open = world', async () => {
+test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set, open + open-nc + licence-unknown + not open = world', async () => {
   const BLANKETS = ['flai', 'lidar-usa-regional'];
   for (const name of ['open', 'world']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
   assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, ...BLANKETS]);
   // open-regional: open + the regional US lidar, a set of its own (open itself unchanged)
   assert.deepEqual(DEMO_SETS['open-regional'].include, [...DEMO_SETS.open.include, 'lidar-usa-regional']);
-  // the US lidar surveys under 50 km are open data; funes.world (CC BY-NC) is in world only
+  // the US lidar surveys under 50 km are open data; funes.world (CC BY-NC) is read with the open sets, so open-nc serves it
   assert.ok(DEMO_SETS.open.include.includes('lidar-usa'));
-  assert.ok(!DEMO_SETS.open.include.includes('funes') && DEMO_SETS.world.include.includes('funes'));
+  assert.ok(DEMO_SETS.open.include.includes('funes') && DEMO_SETS.world.include.filter((k) => k === 'funes').length === 1);
+  // small-scans (interiors, building models, objects, homes, scans under 20 m) is in no composite set
+  for (const name of ['open', 'open-nc', 'licence-unknown', 'open-regional', 'world', 'world-small', 'world-large', 'world-all']) assert.ok(!DEMO_SETS[name].include.includes('small-scans'), `${name} has no small-scans`);
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-size-'));
   try {
     // no local sets, no shared folder: the committed manifests alone
@@ -126,15 +128,19 @@ test('set membership: flai and the regional US lidar out of world and open, worl
     assert.equal(n('photomeshes-world-small') + n('photomeshes-world-large'), n('photomeshes-world'));
     assert.ok(n('world-large') > 0 && n('world-small') > n('world-large'));
     assert.ok(n('open') < n('world'));
-    // three licence classes: open (its rule leaves out the entries of unknown licence), licence-unknown, the sets not open;
-    // world holds all three, each entry once
-    assert.equal(DEMO_SETS.open.licence, 'known');
-    assert.equal(DEMO_SETS['open-regional'].licence, 'known');
+    // three licence classes: open (its rule keeps open licences and grants alone), licence-unknown, not open: the sets
+    // not open and open-nc (the open sets' entries under a Creative Commons NC/ND licence); world holds all, each entry once
+    assert.equal(DEMO_SETS.open.licence, 'open');
+    assert.equal(DEMO_SETS['open-regional'].licence, 'open');
+    assert.deepEqual(DEMO_SETS['open-nc'].include, DEMO_SETS.open.include);
+    assert.equal(demo['open-nc'].licence, 'nc');
+    assert.ok(n('open-nc') > 400, 'Open Heritage 3D’s non-commercial scans are in open-nc');
+    assert.ok(n('small-scans') > 200, 'small-scans is a set of its own');
     assert.deepEqual(DEMO_SETS['licence-unknown'].include, DEMO_SETS.open.include);
     assert.equal(demo['licence-unknown'].licence, 'unknown');
     assert.ok(n('licence-unknown') > 1000, 'the public ArcGIS items of unstated licence are a class of their own');
     const notOpen = DEMO_SETS.world.include.filter((k) => !DEMO_SETS.open.include.includes(k));
-    assert.equal(n('open') + n('licence-unknown') + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
+    assert.equal(n('open') + n('open-nc') + n('licence-unknown') + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
     assert.deepEqual(demo['world-large'].size, { minKm: SPLIT_KM });
   } finally {
     await rm(dir, { recursive: true, force: true });

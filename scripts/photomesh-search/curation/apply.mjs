@@ -64,7 +64,7 @@ const drops = [], unsure = [], moves = [], stats = {};
 const st = (set) => (stats[set] ??= { before: 0, dropped: 0, movedOut: 0, movedIn: 0, relicensed: 0, cls0: { open: 0, restricted: 0, unknown: 0 }, cls1: { open: 0, restricted: 0, unknown: 0 } });
 const keptLines = new Map([...files.keys()].map((s) => [s, []]));     // set → [{ line | entry }]
 const urls = new Map([...files.keys()].map((s) => [s, new Set()]));
-const row = (r, extra) => ({ set: r.f.set, name: r.f.e.name, url: r.f.e.url, ...extra, kind: r.f.kind, widthM: r.f.size?.long != null ? Math.round(r.f.size.long) : null, owner: r.f.it?.owner ?? r.f.e.provider ?? null });
+const row = (r, extra) => ({ set: r.f.set, name: r.f.e.name, url: r.f.e.url, ...extra, kind: r.f.kind, widthM: r.f.size?.long != null ? Math.round(r.f.size.long) : null, org: r.f.org ?? null });
 
 for (const [set, rs] of byKey) {
   const F = files.get(set);
@@ -167,10 +167,10 @@ ${lic.join('\n')}
 
 ## The 50 largest removed entries
 
-${list([...drops].sort(big).slice(0, 50), ['set', 'name', 'width', 'category', 'reason', 'owner'])}
+${list([...drops].sort(big).slice(0, 50), ['set', 'name', 'width', 'category', 'reason', 'org'])}
 
 ## 50 entries kept with a doubt (the largest; ${n(unsure.length)} in all, in unsure.jsonl)
 
-${list(unsure.slice(0, 50), ['set', 'name', 'width', 'reason', 'owner'])}
+${list(unsure.slice(0, 50), ['set', 'name', 'width', 'reason', 'org'])}
 `);
 }

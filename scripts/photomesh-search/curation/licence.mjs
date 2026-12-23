@@ -11,6 +11,7 @@
  *   7. else "not stated on the item (checked 2026-12-22)".
  * The class of the text is the tile server's rule (packages/tile-server/aggregate-licence.js): open, restricted, unknown.
  */
+import crypto from 'node:crypto';
 import { licenceClass } from '../../../packages/tile-server/aggregate-licence.js';
 
 const CHECKED = 'checked 2026-12-22';
@@ -49,11 +50,13 @@ const DECISIONS = [
 ];
 const VENDOR_IMAGERY = /\b(nearmap|bluesky|aerometrex|vexcel|eagleview|cyclomedia|hexagon|aerowest|geofly|phase ?one|nframes|maxar|airbus|vantor|blacksky|getmapping|kavel ?10)\b/i;
 
+// an account is named by a hash of its lowercased name, never by the name (as in relevance.mjs)
+const ownerHash = (o) => crypto.createHash('sha256').update(String(o ?? '').toLowerCase()).digest('hex').slice(0, 12);
 /** Organisations whose terms cover all the data they publish: [test on organisation id, name or owner, licence, source]. */
 const ORGS = [
   [(f) => ['XG15cJAlne2vxtgt', 'v01gqwM5QqNysAAi', 'C8EMgrsFcRFL6LrL', 'WSiUmUhlFx4CtMBB', 'SXbDpmb7xQkk44JV', 'wooIevDLYznutGEM'].includes(f.orgId),
     (f) => `US federal government work (${f.org}): public domain in the United States (17 U.S.C. § 105); the item states no licence`, 'organisation: US federal agency'],
-  [(f) => f.org === 'Riga City Council' || f.it?.owner === 'GeoRiga',
+  [(f) => f.org === 'Riga City Council' || ownerHash(f.it?.owner) === '379563019e59',
     'CC BY 4.0: the GEO RĪGA portal’s open-data licence ("Atvērto datu izmantošanas licence", georiga.eu footer); the item states none', 'organisation terms: https://www.georiga.eu/'],
   [(f) => f.org === 'Maa- ja Ruumiamet',
     'Estonian Land Board open data licence (attribution; equivalent to CC BY 4.0): cite Maa- ja Ruumiamet', 'organisation terms: https://geoportaal.maaamet.ee/opendata-licence'],
