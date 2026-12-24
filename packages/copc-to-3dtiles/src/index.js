@@ -14,6 +14,7 @@
  *   <outDir>/subtrees/<level>/<x>/<y>/<z>.subtree
  */
 
+import { tilesetAsset } from '../../core/generator.js';
 import fs   from 'fs/promises';
 import path  from 'path';
 import { fileURLToPath } from 'node:url';
@@ -142,7 +143,7 @@ export async function convert(inputPath, outDir, opts = {}) {
       refine: 'ADD',
     });
     if (transform) root.transform = transform;
-    tileset = { asset: { version: '1.1' }, geometricError: rootError, root };
+    tileset = { asset: tilesetAsset('copc'), geometricError: rootError, root };
     console.log('  explicit tree (no subtrees)');
   } else {
     // ── Implicit octree (subtree files). Subtree roots: every node at level % SUBTREE_LEVELS === 0. ──
@@ -157,7 +158,7 @@ export async function convert(inputPath, outDir, opts = {}) {
     }
     console.log(`  ${subtreeDone} subtrees`);
     tileset = {
-      asset: { version: '1.1' },
+      asset: tilesetAsset('copc'),
       geometricError: rootError,
       root: {
         boundingVolume: { box: [0,0,0, (cube[3]-cube[0])/2,0,0, 0,(cube[4]-cube[1])/2,0, 0,0,(cube[5]-cube[2])/2] },

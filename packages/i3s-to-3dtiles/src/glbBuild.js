@@ -12,6 +12,7 @@
  * out by the caller before reaching here (no decoder in this adapter, same as Draco geometry).
  * Vertices are written in a node-LOCAL frame; the 3D Tiles tile transform places them in ECEF.
  */
+import { generator } from '../../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 
 // One bufferView per attribute, as the hand-written container had. glTF-Transform writes vertex data component by
@@ -24,13 +25,14 @@ const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE);
  *                       normals?:Float32Array(3N), colors?:Uint8Array(4N), uvs?:Float32Array(2N),
  *                       texture?:{bytes:Uint8Array, mimeType:'image/jpeg'|'image/png'},
  *                       attributes?:{[name:string]: Uint8Array|Uint16Array|Float32Array} (N scalars each, glTF custom
- *                       attributes such as `_INTENSITY`, raw and not normalized), extras?: object (the primitive's) }
+ *                       attributes such as `_INTENSITY`, raw and not normalized), extras?: object (the primitive's),
+ *                       tool?: string (the generator's tool id, default 'i3s': core/generator.js) }
  * @returns {Promise<Buffer>} the GLB
  */
 export async function buildGlb(g) {
   const N = g.positions.length / 3;
   const doc = new Document();
-  doc.getRoot().getAsset().generator = 'i3s-to-3dtiles';
+  doc.getRoot().getAsset().generator = generator(g.tool || 'i3s');
   const buffer = doc.createBuffer();
   const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   // glTF-Transform keeps the array it is given: a view over a larger buffer (a Node Buffer slice) is handed as its own typed array

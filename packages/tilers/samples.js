@@ -14,6 +14,7 @@
  * Nothing here is real data: the files are small enough to run every tool in seconds and to see that the chain
  * from raw file to streamed tiles works. Deterministic (a seeded generator), so two runs write the same bytes.
  */
+import { generator } from '../core/generator.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -134,7 +135,7 @@ const ramp = (t) => [Math.min(1, Math.max(0, 1.6 * t - 0.2)), Math.min(1, Math.m
     const p3 = yup(pos), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (let v = 0; v < p3.length; v += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], p3[v + k]); max[k] = Math.max(max[k], p3[v + k]); }
     const gltf = {
-      asset: { version: '2.0', generator: '3dtiled tile samples' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'terrain' }],
+      asset: { version: '2.0', generator: generator('samples') }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'terrain' }],
       meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }],
       materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
       textures: [{ source: 0, sampler: 0 }], samplers: [{ magFilter: 9729, minFilter: 9987 }], images: [{ bufferView: 4, mimeType: 'image/png' }],

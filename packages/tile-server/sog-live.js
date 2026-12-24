@@ -20,6 +20,7 @@
  * not 400 000 tiles and 100 MB. A merged tile names its node (`m<path>`, one child index per character from the root)
  * and its level; the server collects the runs under it. `&splatBudget=0` is the old mapping, one tile per leaf run.
  */
+import { tilesetAsset } from '../core/generator.js';
 import path from 'node:path';
 import { readSog, MemoryReadFileSystem } from '@playcanvas/splat-transform';
 import { extractRange } from '../sog-to-3dtiles/src/sogChunk.js';
@@ -164,7 +165,7 @@ function buildTileset(ctx, urlParam, centroids = false, budget = SPLAT_BUDGET, u
     const c = upright(centre), lo = upright(low), hi = upright(high);
     if (c.every(Number.isFinite)) { t[12] = -c[0]; t[13] = -c[1]; t[14] = -Math.min(lo[2], hi[2]); }
   }
-  const ts = { asset: { version: '1.1' }, geometricError: Math.max(rootDiagGE, root.geometricError), root, extensionsUsed: ['3DTILES_content_gltf'] };
+  const ts = { asset: tilesetAsset('sog'), geometricError: Math.max(rootDiagGE, root.geometricError), root, extensionsUsed: ['3DTILES_content_gltf'] };
   // centroids mode emits glTF POINTS tiles → do NOT advertise the gaussian-splatting extension.
   if (!centroids) ts.extensions = { '3DTILES_content_gltf': {
     extensionsUsed: ['KHR_gaussian_splatting', 'KHR_gaussian_splatting_compression_spz_2'],

@@ -17,6 +17,7 @@
  * Status: 2.0 decode is authoritative (PotreeConverter / potree23dtiles); 1.x is best-effort.
  * Both UNTESTED here (no sample in repo) — validate against a real dataset.
  */
+import { tilesetAsset } from '../../core/generator.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +175,7 @@ export async function convert(inDir, outDir, opts = {}) {
     }
     await src.close();
     tileset = {
-      asset: { version: '1.1' },
+      asset: tilesetAsset('potree'),
       geometricError: rootDiag,
       root: {
         boundingVolume: { box: boxOf(src.rootBox) }, refine: 'ADD', geometricError: rootSpacing,
@@ -196,7 +197,7 @@ export async function convert(inDir, outDir, opts = {}) {
     const root = buildTile('r');
     if (transform) root.transform = transform;
     await src.close();
-    tileset = { asset: { version: '1.1' }, geometricError: rootDiag, root };
+    tileset = { asset: tilesetAsset('potree'), geometricError: rootDiag, root };
   }
 
   await fs.writeFile(path.join(outDir, 'tileset.json'), JSON.stringify(tileset, null, 2));

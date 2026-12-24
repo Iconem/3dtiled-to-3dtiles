@@ -19,6 +19,7 @@
  *     stream can't work. We fetch+inflate data.bin ONCE (cached on ctx, same lifetime as meta/index)
  *     and slice tiles out of the decompressed buffer in memory instead of re-reading over HTTP.
  */
+import { tilesetAsset } from '../core/generator.js';
 import { lccSplatGlb } from './splat-tile.js';
 import { tilePoolFor, runTileTaskOr, ownBytes, lccGeoref, LCC_LOCAL_UPRIGHT, memoizeAsync, fetchSource as fetchBuf, densityError, boxSides, DENSITY_K } from '../core/index.js';
 import { readRange } from './range-getter.js';
@@ -156,7 +157,7 @@ function buildTileset(ctx, urlParam, centroids = false, density = false) {
   }
   const root = { boundingVolume: { box: ctx.sceneBox }, geometricError: ctx.rootGE * 2, refine: 'REPLACE', children };
   if (ctx.transform) root.transform = ctx.transform;        // ENU→ECEF placement from meta.lcc epsg+offset
-  const ts = { asset: { version: '1.1' }, geometricError: ctx.rootGE * 2, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  const ts = { asset: tilesetAsset('lcc'), geometricError: ctx.rootGE * 2, root, extensionsUsed: ['3DTILES_content_gltf'] };
   // centroids mode emits glTF POINTS tiles → do NOT advertise the gaussian-splatting extension.
   if (!centroids) ts.extensions = { '3DTILES_content_gltf': {
     extensionsUsed: ['KHR_gaussian_splatting', 'KHR_gaussian_splatting_compression_spz_2'],

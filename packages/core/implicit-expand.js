@@ -5,6 +5,7 @@
  *
  * Shared by implicit-to-explicit (local and remote) and the `3dtiled cut` reader.
  */
+import { passThroughAsset } from './generator.js';
 import { keyToCoords, coordsToKey, loadSubtree, subtreeBufferUri } from './tiling.js';
 import { implicitVolume } from './implicit-volume.js';
 
@@ -189,7 +190,7 @@ export async function buildExplicitTileset(raw, readSubtree, maxLevels = null, w
   if (raw.root.transform) explicitRoot.transform = raw.root.transform;
 
   const tileset = {
-    asset: raw.asset,
+    asset: passThroughAsset(raw.asset, 'implicit-to-explicit'),
     geometricError: raw.geometricError ?? raw.root.geometricError,
     root: explicitRoot,
   };

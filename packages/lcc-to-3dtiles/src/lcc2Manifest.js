@@ -20,6 +20,7 @@
  * Not carried over: the environment chunk (`root.data.env`, a far shell of splats around the scene), the collision
  * meshes (`meshFiles`, `bvhFiles`) and `virtualLoD`, the settings of an extra LOD a renderer derives by itself.
  */
+import { tilesetAsset } from '../../core/generator.js';
 import { lccGeoref, LCC_LOCAL_UPRIGHT, densityError, DENSITY_K } from '../../core/index.js';
 
 const ROOT_GE_FACTOR = 0.05, DEPTH_RATIO = 0.5;
@@ -105,7 +106,7 @@ export function lcc2Tileset(manifest, contentUri, { centroids = false, tag = 'lc
   const tile = build(root, 0, bb);
   // `epsg` + `offset` place the scene as LCC's do; without a usable CRS (the Tunis sample has epsg 0) it is only stood upright.
   tile.transform = lccGeoref(meta, tag) || LCC_LOCAL_UPRIGHT;
-  const tileset = { asset: { version: '1.1' }, geometricError: tile.geometricError, root: tile, extensionsUsed: ['3DTILES_content_gltf'] };
+  const tileset = { asset: tilesetAsset(tag), geometricError: tile.geometricError, root: tile, extensionsUsed: ['3DTILES_content_gltf'] };
   if (!centroids) tileset.extensions = { '3DTILES_content_gltf': {
     extensionsUsed: ['KHR_gaussian_splatting', 'KHR_gaussian_splatting_compression_spz_2'],
     extensionsRequired: ['KHR_gaussian_splatting', 'KHR_gaussian_splatting_compression_spz_2'],

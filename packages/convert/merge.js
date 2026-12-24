@@ -15,6 +15,7 @@
  *   await mergeTilesetsCoarse({ inputs, out })   the same, with a light mesh in each group of neighbours (merge-coarse.js):
  *                                                 from far away one mesh is drawn for a group, and one for the whole
  */
+import { tilesetAsset } from '../core/generator.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { llhToEcef, ecefToLlh, openZip } from '3dtiles-convert-core';
@@ -375,7 +376,7 @@ function finishMerge(p, coarse, { write, overwrite }) {
   (function walk(t, d) { depth = Math.max(depth, d); (t.children ?? []).forEach((c) => walk(c, d + 1)); })(root, 0);
   // the error of not showing the tileset at all: twice its root's, and for a root with a mesh, no less than its size
   const top = Math.max(root.geometricError, coarse.has(root) ? info.get(root).radius : 0);
-  const tileset = { asset: { version: '1.1', generator: '3dtiled merge', ...(recipe?.name ? { extras: { name: recipe.name } } : {}) }, geometricError: 2 * top, root };
+  const tileset = { asset: tilesetAsset('merge', { ...(recipe?.name ? { extras: { name: recipe.name } } : {}) }), geometricError: 2 * top, root };
   if (write) {
     if (fs.existsSync(outFile) && !overwrite) throw new Error(`${outFile} exists; pass --overwrite to replace it`);
     fs.mkdirSync(outDir, { recursive: true });

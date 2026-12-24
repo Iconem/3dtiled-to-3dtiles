@@ -3,7 +3,8 @@
  * Inputs are tile-local coords; Y-up convention (store East, Up, −North) so CesiumJS's
  * glTF→Z-up RX(+90°) yields (East, North, Up). Returns the GLB bytes (caller writes/queues).
  */
-import { Document, NodeIO, VertexLayout, VERSION } from '@gltf-transform/core';
+import { generator } from './generator.js';
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 
 /*
  * glTF 2.0 defines COLOR_0 as LINEAR. Point-cloud sources (LAS/COPC Red/Green/Blue, Potree RGB) store
@@ -213,7 +214,7 @@ export async function buildPointsGlb(posLocal, colors, count, opts = {}) {
   const primitive = { attributes, mode: 0 /* POINTS */ };
   if (attrExtras && Object.keys(attrExtras).length) primitive.extras = attrExtras;
   const json = Buffer.from(JSON.stringify({
-    asset: { generator: `glTF-Transform ${VERSION}`, version: '2.0' },
+    asset: { generator: generator('points'), version: '2.0' },
     accessors, bufferViews, buffers: [{ byteLength: bin.byteLength }],
     meshes: [{ name: 'points', primitives: [primitive] }], nodes: [{ name: 'tile', mesh: 0 }], scenes: [{ nodes: [0] }],
   }), 'utf8');
@@ -244,6 +245,7 @@ export async function buildPointsGlbDocument(posLocal, colors, count, opts = {})
     posLocal = local;
   }
   const doc = new Document(); doc.createBuffer();
+  doc.getRoot().getAsset().generator = generator('points');
   const mesh = doc.createMesh('points');
   const p = doc.createPrimitive().setMode(0 /* POINTS */);
   const positions = new Float32Array(count * 3);

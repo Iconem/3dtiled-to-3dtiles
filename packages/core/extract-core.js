@@ -20,6 +20,7 @@
  * tiles contribute at every level down to `maxGE`; **REPLACE** tiles only at the refinement frontier (geometric error
  * ≤ maxGE, or a leaf). Explicit children, external tilesets and implicit tilings are followed.
  */
+import { tilesetAsset } from './generator.js';
 import { llhToEcef, ecefToLlh, enuFrame } from './ecef.js';
 import { implicitVolume } from './implicit-volume.js';
 import { splatCentres, splitGlb, spzExtension, nodeMatrix } from './splat-centres.js';
@@ -234,7 +235,7 @@ async function rootOriginEcef(tilesetUrl, initM, fetchBytes) {
   } catch { return null; }
 }
 
-const cropRoot = (box, children) => { const bb = box.outer ?? box; return { asset: { version: '1.1' }, geometricError: 1e7,
+const cropRoot = (box, children) => { const bb = box.outer ?? box; return { asset: tilesetAsset('extract'), geometricError: 1e7,
   root: { boundingVolume: { region: [bb[0]/R2D, bb[1]/R2D, bb[3]/R2D, bb[4]/R2D, bb[2], bb[5]] }, geometricError: 1e7, refine: 'ADD', children } }; };
 // a tile's volume in a cropped tileset: its own (a region stays one: a tile's transform does not apply to it)
 const volumeOf = (node) => { const { box, region, sphere } = node?.boundingVolume ?? {}; return region ? { region } : box ? { box } : sphere ? { sphere } : { box: [0,0,0, 1,0,0, 0,1,0, 0,0,1] }; };

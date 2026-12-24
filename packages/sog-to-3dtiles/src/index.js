@@ -28,6 +28,7 @@
  * SOG decoding (WebP + dequant) is delegated to @playcanvas/splat-transform's readSog.
  */
 
+import { tilesetAsset } from '../../core/generator.js';
 import fs   from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
@@ -229,7 +230,7 @@ export async function convert(input, outDir, opts = {}) {
   // tile's error alone.
   const sceneBound = budget > 0 ? strayFreeBounds(lod.tree)(lod.tree) : lod.tree.bound;
   const tileset = {
-    asset: { version: '1.1' },
+    asset: tilesetAsset('sog'),
     geometricError: Math.max(boundDiagonal(sceneBound.min, sceneBound.max) * ROOT_GE_FACTOR, root.tile.geometricError),
     root: root.tile,
     // centroids mode emits plain glTF POINTS tiles → no splat-extension advertisement.

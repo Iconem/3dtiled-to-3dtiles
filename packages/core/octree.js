@@ -5,6 +5,7 @@
  * geometric errors, and the max level. One builder, parameterized, so the two adapters can't drift.
  * (Subtree buffers themselves come from core/tiling.js buildSubtreeBuffer.)
  */
+import { tilesetAsset } from './generator.js';
 
 /**
  * Implicit-OCTREE tileset: one root with an implicitTiling block + `{level}-{x}-{y}-{z}` content and
@@ -18,8 +19,9 @@
  * @param {number[]=} o.transform          root ENU→ECEF transform (omitted if null)
  * @param {string}   o.urlParam            raw source URL (encoded into the templates)
  * @param {string=}  o.refine              'ADD' (default) | 'REPLACE'
+ * @param {string=}  o.tool                the generator's tool id (core/generator.js): 'copc', 'ept', 'potree'…
  */
-export function buildImplicitTileset({ box, rootGeometricError, contentGeometricError, maxLevel, subtreeLevels, transform, urlParam, refine = 'ADD' }) {
+export function buildImplicitTileset({ box, rootGeometricError, contentGeometricError, maxLevel, subtreeLevels, transform, urlParam, refine = 'ADD', tool = 'octree' }) {
   const enc = encodeURIComponent(urlParam);
   const root = {
     boundingVolume: { box },
@@ -31,5 +33,5 @@ export function buildImplicitTileset({ box, rootGeometricError, contentGeometric
     content: { uri: `tile/{level}-{x}-{y}-{z}.glb?url=${enc}` },
   };
   if (transform) root.transform = transform;
-  return { asset: { version: '1.1' }, geometricError: rootGeometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset(tool), geometricError: rootGeometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }

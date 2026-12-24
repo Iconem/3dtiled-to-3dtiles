@@ -32,6 +32,7 @@
  * Related: s1dny/bing-maps-tile-downloader (https://github.com/s1dny/bing-maps-tile-downloader/) — a
  * downloader for the same Bing `tf=3dv4` tiles (offline grab vs. our live `td1` → 3D Tiles proxy).
  */
+import { tilesetAsset, generator } from '../core/generator.js';
 import { decompressTile, sendJson, sendGlb, sendErr, CORS } from '../core/index.js';
 import { globeTileGlb, resolveBasemap, DEFAULT_GLOBE_MAX_LEVEL } from './bing-globe.js';
 import { nameParam, firstName, stampName } from './tileset-name.js';
@@ -158,7 +159,7 @@ async function buildFragment(faceMeta, L, x, y, g, isRoot, globe = {}) {
   const root = await tileNode(L, x, y);
   if (!root) return null;
   if (isRoot) root.geometricError = rootGEof(faceMeta);
-  return { asset: { version: '1.1' }, geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('bing'), geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 const rootGEof = (faceMeta) => faceMeta._rootGE;
 
@@ -175,7 +176,7 @@ export async function bingTileset(g = DEFAULT_G, globe = {}) {
   // NB: Bing tile GLBs are standard glTF **Y-up** with the ECEF placement in the node matrix — Cesium's
   // default Y-up→Z-up correctly lands them on the globe, so leave gltfUpAxis at its default (do NOT set Z).
   const globeOn = (globe.maxLevel ?? DEFAULT_GLOBE_MAX_LEVEL) >= 0;
-  return { asset: { version: '1.1',
+  return { asset: { version: '1.1', generator: generator('bing'),
                     // 3D Tiles clients surface asset.copyright — which is how the basemap raster's
                     // required attribution travels with the tileset instead of living in a viewer.
                     // Resolved from the REQUESTED basemap, so &basemap=osm credits OSM, not Bing.

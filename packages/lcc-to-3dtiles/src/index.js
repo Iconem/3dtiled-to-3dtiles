@@ -16,6 +16,7 @@
  * License note: LCC is XGRIDS' format — see docs-references/lcc-format.md (attribution required).
  */
 
+import { tilesetAsset } from '../../core/generator.js';
 import fs   from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
@@ -136,7 +137,7 @@ export async function convert(input, outDir, opts = {}) {
   // Y-up→Z-up flip with no ENU placement, so content still renders flat/upright instead of on its side.
   const transform = lccGeoref(meta, 'lcc-offline') || LCC_LOCAL_UPRIGHT;
   const tileset = {
-    asset: { version: '1.1' },
+    asset: tilesetAsset('lcc'),
     geometricError: ROOT_GE * 2,
     root: { boundingVolume: { box: rootBox }, geometricError: ROOT_GE * 2, refine: 'REPLACE',
             transform, children: unitTiles },

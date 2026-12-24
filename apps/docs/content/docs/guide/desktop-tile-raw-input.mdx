@@ -123,7 +123,14 @@ second does the same through this project's CLI, which also finds and downloads 
 
 **A very large mesh in mago 3DTiler.** mago reads a mesh whole, and may need about 30 times the file's size in memory. The
 app says so above the options when that comes near what the machine can give. Split the mesh into pieces and give the
-folder; JPEG textures and *Photogrammetry pipeline* help too.
+folder; JPEG textures help too.
+
+**A reality mesh in mago 3DTiler.** *Reality mesh (photogrammetry)* (`--photogrammetry`) is off by default. Turn it on
+for a photogrammetry or scan mesh (OBJ, glTF, DAE, FBX…): mago then cuts the mesh itself into leaf tiles of about 25 m
+and builds decimated, re-textured parents with REPLACE refinement, instead of tiling the model as whole objects. *ADD
+refinement* has no effect there, meshes are quantized unless Draco is chosen, and mago 1.18.1 still calls this pipeline
+experimental. It renders with OpenGL: on Linux without a display, run it under `xvfb-run`. For CityGML, GIS vectors,
+IFC and point clouds the app leaves it off and says so.
 
 ### Streamed SOG chunks (splat-transform)
 

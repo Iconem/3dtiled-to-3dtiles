@@ -41,6 +41,7 @@
  * 16 px by default. The same metric, so geometricError = (16 / 2) × error reproduces Nexus's refinement; `geScale`
  * (default 8) is that factor.
  */
+import { tilesetAsset } from '../../core/generator.js';
 import { nodeChildren, nexusStats } from './nexus-reader.js';
 
 export const DAG_MODES = ['levels', 'paths'];
@@ -126,6 +127,6 @@ export function nexusTileset(index, contentUri, { dag = 'levels', geScale = DEFA
     for (let i = 0; i < index.nroots; i++) roots.push(build(i));
     root = roots.length === 1 ? roots[0] : { boundingVolume: { sphere: modelSphere }, geometricError: num(model[3] * 1e3 * geScale), refine: 'REPLACE', children: roots };
   }
-  const tileset = { asset: { version: '1.1', generator: `${tag} (3dtiled-to-3dtiles)` }, geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  const tileset = { asset: tilesetAsset(tag), geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
   return { tileset, stats, tiles, mode: dag };
 }

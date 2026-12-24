@@ -3,6 +3,7 @@
  * context, so that it runs the same on the server's thread (i3s-live.js, threemx-live.js, osgb-live.js) and on a tile worker
  * (tile-tasks-mesh.js, behind TILED_WORKERS).
  */
+import { generator } from '../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { decodeDefaultGeometry, geodeticToEnuYUp } from '../i3s-to-3dtiles/src/i3sParse.js';
 import { decodeLepccRgb, decodeLepccIntensity } from '../i3s-to-3dtiles/src/lepccDecode.js';
@@ -217,6 +218,7 @@ export async function threemxResourcesGlb(resources) {
   if (!resources) return null;
 
   const doc = new Document();
+  doc.getRoot().getAsset().generator = generator('3mx');
   const buffer = doc.createBuffer();
   const mesh = doc.createMesh();
   const texCache = new Map();                               // textureBuffer id → glTF Texture (dedup)
@@ -274,7 +276,7 @@ export async function osgbParsedUnitGlb(unit) {
   if (!unit || !unit.meshes.length) return null;
 
   const doc = new Document();
-  doc.getRoot().getAsset().generator = 'osgb-to-3dtiles';
+  doc.getRoot().getAsset().generator = generator('osgb');
   const buffer = doc.createBuffer();
   const mesh = doc.createMesh();
   const materials = new Map();                              // osg::Image → glTF material (a texture shared by meshes is written once)

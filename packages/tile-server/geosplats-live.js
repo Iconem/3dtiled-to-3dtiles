@@ -21,6 +21,7 @@
  * `Referer: https://www.maptiler.com/` (server-side); the browser only ever talks to this middleware.
  * Reverse-engineered structure: docs-references/maptiler-geosplats.md.
  */
+import { tilesetAsset } from '../core/generator.js';
 import { llhToEcef, enuFrame, fetchSource, tilePoolFor, runTileTaskOr, ownBytes, densityError, DENSITY_K } from '../core/index.js';
 import { geosplatsBundleGlb } from './splat-tile.js';
 
@@ -243,7 +244,7 @@ export async function geosplatsTileset(modelUrl, opts = {}) {
   // KHR_gaussian_splatting (see GaussianSplat3DTileContent.tilesetRequiresGaussianSplattingExt). Without
   // this block Cesium loads our splat GLBs as ordinary meshes → "attribute.value.length must be in [1,4]"
   // on the splat-only SCALE/ROTATION attributes. Every other splat converter here emits the same block.
-  return { asset: { version: '1.1', tilesetVersion: 'geosplats' }, geometricError: ghalf * 4 * S, root,
+  return { asset: tilesetAsset('geosplats', { tilesetVersion: 'geosplats' }), geometricError: ghalf * 4 * S, root,
     extensionsUsed: ['3DTILES_content_gltf'],
     extensions: { '3DTILES_content_gltf': {
       extensionsUsed:     ['KHR_gaussian_splatting', 'KHR_gaussian_splatting_compression_spz_2'],

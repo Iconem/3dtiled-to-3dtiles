@@ -31,6 +31,7 @@
  * that points at it has that error too, and each level below stays under the level above. So the error never rises
  * with depth, within a fragment or across a boundary.
  */
+import { tilesetAsset } from '../../core/generator.js';
 
 const GEOMETRIC_ERROR_SCALE    = 1.0;
 const GEOMETRIC_ERROR_ROOT_DEFAULT = 1000;
@@ -189,7 +190,7 @@ export function buildTileset(nodes, opts = {}) {
   ];
 
   return {
-    asset: { version: '1.1' },
+    asset: tilesetAsset('rad'),
     geometricError: rootError,
     root: root3dt
   };

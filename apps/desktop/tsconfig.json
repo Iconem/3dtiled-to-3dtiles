@@ -13,15 +13,17 @@
 		"noEmit": true,
 		"strict": true,
 		"skipLibCheck": true,
+		// named, as TypeScript 6 no longer loads every @types package by itself (Bun's bring Node's)
+		"types": ["bun"],
 		"noFallthroughCasesInSwitch": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
 		"noPropertyAccessFromIndexSignature": true,
 		// `paths` replaces the devkit's rather than merging with it, so the Electrobun entries this
 		// app imports are repeated here next to the view's `@/` alias (vite.config.ts mirrors both).
-		// `baseUrl` stays: the devkit's tsconfig sets its own, and `paths` would resolve from there without this one.
-		// (TypeScript 6 deprecates it; this app pins 5.9 in its lockfile, so run tsc from its own node_modules.)
-		"baseUrl": ".",
+		// No `baseUrl` (TypeScript 6 deprecates it, 7 drops it): without one, `paths` resolve from this file, so each
+		// starts with "./". The devkit's tsconfig sets one of its own; null unsets that inherited value.
+		"baseUrl": null,
 		"paths": {
 			"@/*": ["./src/mainview/*"],
 			"electrobun": ["./.hutch/devkit/api/sdks/main/index.ts"],

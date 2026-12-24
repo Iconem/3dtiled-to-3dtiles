@@ -10,6 +10,7 @@ import { handleStream, __test as streamInternals } from './stream-live.js';
 import { handleProxy } from './proxy-live.js';
 import { buildAggregate, __test as aggregateInternals } from './aggregate-live.js';
 import { llhToEcef } from '../core/index.js';
+import { generator } from '../core/generator.js';
 
 const TOKEN = 'Zk3q9TxW2pLmN8vR4sYb7cDe';
 const BOX = { box: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] };
@@ -244,7 +245,7 @@ test('/proxy keeps the upstream tileset\'s own name, else reads its address; &na
   assert.equal(named.asset.extras.name, 'Soest 3D mesh');
 
   const extras = await via('/extras/tileset.json');
-  assert.deepEqual(extras.asset.extras, { name: 'Aarhus', licence: 'CC-BY' });
+  assert.deepEqual(extras.asset.extras, { name: 'Aarhus', licence: 'CC-BY', generator: generator('proxy') }, 'their extras kept, ours added');
   assert.equal(extras.metadata, undefined, 'a 1.0 tileset gets no 1.1 metadata');
 
   const lille = await via('/cities/lille/tileset.json');

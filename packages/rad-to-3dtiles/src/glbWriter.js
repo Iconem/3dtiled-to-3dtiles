@@ -30,6 +30,7 @@
  *     has no official @gltf-transform/extensions class yet (RC only)
  */
 
+import { generator } from '../../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import fs   from 'fs/promises';
 import path from 'path';
@@ -66,6 +67,7 @@ export async function writeSplatGlbFromColumns(columns, numSplats, outputPath) {
   if (!xCol) throw new Error(`No x/y/z columns. Available: ${[...columns.keys()].join(', ')}`);
 
   const doc = new Document();
+  doc.getRoot().getAsset().generator = generator('rad');
   doc.createBuffer();
 
   // POSITION (Float32 VEC3)
@@ -164,6 +166,7 @@ export async function writeSplatGlbFromPackedSplats(packedSplats, splatIndices, 
   }
 
   const doc = new Document();
+  doc.getRoot().getAsset().generator = generator('rad');
   doc.createBuffer();
 
   // Optional: SH coefficients from extra.sh1/sh2/sh3 Uint32Arrays

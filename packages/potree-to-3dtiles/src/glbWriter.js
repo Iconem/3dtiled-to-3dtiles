@@ -7,6 +7,7 @@
  * COPC path: store (East, Up, −North) so CesiumJS's glTF→Z-up RX(+90°) yields
  * (East, North, Up).
  */
+import { generator } from '../../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import fs from 'fs/promises';
 import path from 'path';
@@ -19,6 +20,7 @@ import path from 'path';
  */
 export async function writePointsGlb(posLocal, colors, count, outputPath) {
   const doc = new Document();
+  doc.getRoot().getAsset().generator = generator('potree');
   doc.createBuffer();
   const mesh = doc.createMesh('points');
   const prim = doc.createPrimitive().setMode(0 /* POINTS */);

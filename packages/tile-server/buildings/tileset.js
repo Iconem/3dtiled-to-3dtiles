@@ -17,6 +17,7 @@
  * Tile heights come from the terrain when one is used: a tight region lets a client judge its distance to a tile
  * properly. Buildings are given 500 m above the highest ground.
  */
+import { tilesetAsset } from '../../core/generator.js';
 import { levelError, tileRegion } from './grid.js';
 import { tileFrame } from './mesh.js';
 import { MAX_ZOOM } from './source.js';
@@ -95,7 +96,7 @@ export async function buildFragment({ z: rootZ, x: rootX, y: rootY, query = '', 
   const root = await node(rootZ, rootX, rootY);
   if (!root) return null;
   return {
-    asset: { version: '1.1', generator: '3dtiled buildings', copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) },
+    asset: tilesetAsset('buildings', { copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) }),
     geometricError: root.geometricError,
     root,
   };

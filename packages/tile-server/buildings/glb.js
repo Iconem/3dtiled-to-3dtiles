@@ -15,6 +15,7 @@
  * corner then needs nothing but its place and its colour, so the walls of a building share theirs. A client must then shade faces itself: Blender and three.js do,
  * CesiumJS draws such a tile unlit.
  */
+import { generator } from '../../core/generator.js';
 import { MeshoptEncoder } from 'meshoptimizer';
 
 export const ATTRIBUTION = '© OpenStreetMap contributors, © Overture Maps Foundation (ODbL)';
@@ -134,7 +135,7 @@ export function weld(mesh, ids = true) {
  * @returns {Promise<Uint8Array>}
  */
 export async function writeBuildingsGlb(mesh, { meshopt = false, normals = true, ids = true, extras, copyright } = {}) {
-  const asset = { version: '2.0', generator: '3dtiled buildings', copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) };
+  const asset = { version: '2.0', generator: generator('buildings'), copyright: copyright || ATTRIBUTION, ...(extras ? { extras } : {}) };
   if (!normals) mesh = weld(mesh, ids);
   const vertices = mesh.featureIds.length;
   if (!vertices || !mesh.indices.length) return glbOf({ asset, scene: 0, scenes: [{ nodes: [] }] }, new Bin());

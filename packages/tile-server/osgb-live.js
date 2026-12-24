@@ -45,6 +45,7 @@
  * a mesh is written (x, z, −y) (mesh-tile.js). `metadata.xml` gives the root transform: `ENU:lat,lon` is an east-north-up
  * frame at that point, `EPSG:n` (or WKT) a projected CRS placed through core/geo.js, both offset by `SRSOrigin`.
  */
+import { tilesetAsset } from '../core/generator.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -371,7 +372,7 @@ function groupSpatially(tiles, max = 16) {
   return [sorted.slice(0, half), sorted.slice(half)].map((part) => groupTile(groupSpatially(part, max)));
 }
 
-const tilesetOf = (root) => ({ asset: { version: '1.1' }, geometricError: root.geometricError, root });
+const tilesetOf = (root) => ({ asset: tilesetAsset('osgb'), geometricError: root.geometricError, root });
 
 async function buildRoot(ctx, url) {
   const perFile = new Array(ctx.roots.length);

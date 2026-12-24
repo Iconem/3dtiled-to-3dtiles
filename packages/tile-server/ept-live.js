@@ -13,6 +13,7 @@
  *
  * Geometric error: the root spacing is the cube's width over `span` (the grid of each node), halved per level.
  */
+import { tilesetAsset } from '../core/generator.js';
 import { fetchSource, fetchSourceJson, tilePoolFor, runTileTaskOr, ownBytes, keyToCoords, buildSubtreeBuffer, keptSubtree, georefFromCrs, buildImplicitTileset, memoizeAsync } from '../core/index.js';
 import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
 import { verticalUnitOf, verticalCodeUnit } from '../core/vertical.js';
@@ -211,13 +212,13 @@ function buildTilesetExplicit(ctx, urlParam, curved, maxDepth = Infinity) {
   const root = buildPageTree(ctx, urlParam, curved, '0-0-0-0', true, maxDepth);
   const transform = curved?.transform ?? ctx.transform;
   if (transform) root.transform = transform;
-  return { asset: { version: '1.1' }, geometricError: ctx.rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('ept'), geometricError: ctx.rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 function buildTilesetImplicit(ctx, urlParam) {
   const { cube } = ctx;
   const box = [0,0,0, (cube[3]-cube[0])/2,0,0, 0,(cube[4]-cube[1])/2,0, 0,0,(cube[5]-cube[2])/2];
-  return buildImplicitTileset({ box, rootGeometricError: ctx.rootDiag, contentGeometricError: ctx.spacing,
+  return buildImplicitTileset({ tool: 'ept', box, rootGeometricError: ctx.rootDiag, contentGeometricError: ctx.spacing,
     maxLevel: 24, subtreeLevels: SUBTREE_LEVELS, transform: ctx.transform, urlParam });
 }
 
@@ -259,7 +260,7 @@ export async function eptPage(url, key, opts = {}) {
   const kept = curved ? (curved.pages ??= new Map()) : ctx.fragments;
   if (!kept.has(key)) {
     const root = buildPageTree(ctx, url, curved, key, false);
-    kept.set(key, { asset: { version: '1.1' }, geometricError: root.geometricError * 2, root });
+    kept.set(key, { asset: tilesetAsset('ept'), geometricError: root.geometricError * 2, root });
   }
   return kept.get(key);
 }

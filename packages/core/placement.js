@@ -14,6 +14,7 @@
  *
  * All matrices are column-major 4×4, as in glTF and 3D Tiles.
  */
+import { tilesetAsset } from './generator.js';
 import { DEG, llhToEcef, ecefToLlh, enuFrame } from './ecef.js';
 
 const mul = (a, b) => {
@@ -112,7 +113,7 @@ export function streamUrlPlacement(url) {
  */
 export function placedTileset(sourceUrl, matrix, { sphere, geometricError, placement }) {
   return {
-    asset: { version: '1.1', extras: { placedFrom: sourceUrl, ...(placement ? { placement } : {}) } },
+    asset: tilesetAsset('placement', { extras: { placedFrom: sourceUrl, ...(placement ? { placement } : {}) } }),
     geometricError,
     root: {
       transform: Array.from(matrix),

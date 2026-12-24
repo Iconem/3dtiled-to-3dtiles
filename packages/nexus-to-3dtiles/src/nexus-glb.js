@@ -9,6 +9,7 @@
  * patch names a texture, so there is one primitive per run of patches with the same texture (most nodes have one),
  * the texture embedded as the file holds it (JPEG). Nexus's v axis points up the image, glTF's down: v → 1 − v.
  */
+import { generator } from '../../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { decodeNode, textureImage } from './nexus-reader.js';
 
@@ -26,7 +27,7 @@ export async function nexusNodeGlb(index, i, nodeBytes, textures = new Map()) {
   const nv = node.nvert;
 
   const doc = new Document();
-  doc.getRoot().getAsset().generator = 'nexus-to-3dtiles';
+  doc.getRoot().getAsset().generator = generator('nexus');
   const buffer = doc.createBuffer();
   const mesh = doc.createMesh();
   const position = doc.createAccessor().setType('VEC3').setArray(g.positions instanceof Float32Array ? g.positions : new Float32Array(g.positions)).setBuffer(buffer);

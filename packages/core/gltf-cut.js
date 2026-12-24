@@ -9,6 +9,7 @@
  * transforms, Y up to Z up, a move to east-north-up). Draco and meshopt are read, and written again the same way.
  * Vertices are kept as they are: only the triangles go, so textures, normals and batch ids stay valid.
  */
+import { generator } from './generator.js';
 import { Logger, NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
@@ -206,7 +207,7 @@ export async function cutGlb(glb, m, drop, { split = 0, skirt = 0 } = {}) {
 
 /** A GLB with a scene and nothing in it: what an implicit tile left empty holds, as its file must stay. */
 export async function emptyGlb() {
-  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: '3dtiled cut' }, scene: 0, scenes: [{ nodes: [] }] }).padEnd(84));
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: generator('cut') }, scene: 0, scenes: [{ nodes: [] }] }).padEnd(84));
   const pad = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 0x20)]);
   const head = Buffer.alloc(20); head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(20 + pad.length, 8); head.writeUInt32LE(pad.length, 12); head.write('JSON', 16);
   return Buffer.concat([head, pad]);

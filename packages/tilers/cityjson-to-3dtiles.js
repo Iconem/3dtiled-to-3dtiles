@@ -20,6 +20,7 @@
  * every file is read whole. Each tile is placed exactly: positions are ENU metres from the tile's centre (ECEF, not
  * a tangent-plane approximation), so a city-wide set stays right.
  */
+import { tilesetAsset } from '../core/generator.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -216,7 +217,7 @@ export async function cityjsonToTileset(input, outDir, o = {}) {
   const rootError = Math.max(50, Math.round(diag * 2));
   const pad = 1e-7;
   const tileset = {
-    asset: { version: '1.1', generator: '3dtiled cityjson-to-3dtiles', extras: { credit: CREDIT, crs: crsUsed } },
+    asset: tilesetAsset('cityjson', { extras: { credit: CREDIT, crs: crsUsed } }),
     geometricError: rootError,
     root: {
       boundingVolume: { region: [(all.west - pad) * DEG, (all.south - pad) * DEG, (all.east + pad) * DEG, (all.north + pad) * DEG, all.minH - 1, all.maxH + 1] },

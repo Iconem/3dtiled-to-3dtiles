@@ -34,6 +34,7 @@
  * number of requests in flight and a bounded queue (503 beyond it), a failed key fetch is remembered for a minute, and
  * a key is fetched once however many tiles wait for it.
  */
+import { passThroughAsset } from '../core/generator.js';
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -312,6 +313,7 @@ export async function handleVendorShare(req, res, u) {
           json = fixed.tileset;
           json.asset.extras = { ...(json.asset.extras || {}), repaired: summarise(fixed.repairs) };
         }
+        json.asset = passThroughAsset(json.asset, 'vendor-share');
         rewriteTree(json.root, s.base, `${VENDOR_PATH_PREFIX}${vendor}/${encodeURIComponent(id)}/`);
         stampName(json, firstName(nameParam(u.searchParams), tilesetOwnName(json), name.replace(/\.json$/i, '')));
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600', ...CORS });

@@ -24,6 +24,7 @@
  * So a resolved child URI that doesn't carry its own query string inherits the PARENT's — same as how a
  * browser would resolve a relative link, since query strings aren't part of path resolution at all.
  */
+import { passThroughAsset } from '../core/generator.js';
 import { CORS, sendErr } from '../core/index.js';
 import { nameParam, tilesetOwnName, sourceName, formatName, firstName, stampName } from './tileset-name.js';
 import { encodeTemplate, keepTemplate, mapTilesetUris, resolveUri } from './tileset-uris.js';
@@ -172,6 +173,7 @@ export async function handleProxy(req, res, u) {
           json.asset.extras = { ...(json.asset.extras || {}), repaired: summarise(fixed.repairs) };
           console.warn(`[proxy] repaired ${sourceName(url) || 'tileset'}: ${summarise(fixed.repairs)}`);
         }
+        json.asset = passThroughAsset(json.asset, 'proxy');   // their generator stays, ours goes to extras
         rewriteUris(json, url, fixed.capRadius, !!direct);
         // `&name=` is ours: it is read here and never part of `url`, the only thing the upstream host is asked.
         // Else the upstream tileset's own name, else a readable piece of its address (never a share-link token).

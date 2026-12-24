@@ -27,6 +27,7 @@
  * was does not make the coarse one worse.
  * No sharp: JPEG by jpeg-js, PNG by pngjs, WebP by @jsquash/webp, KTX2 by the Basis transcoder.
  */
+import { generator as generatorOf } from './generator.js';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -779,7 +780,7 @@ function normalsOf(pos, idx) {
  * without a transform on the tile, which its children would inherit.
  * @param {'draco'|'meshopt'|null} [o.compress]  how the geometry is written; say what the tiles around it use
  */
-export async function coarseGlb(mesh, { matrix = IDENT, compress = null, generator = '3dtiled merge' } = {}) {
+export async function coarseGlb(mesh, { matrix = IDENT, compress = null, generator = generatorOf('merge') } = {}) {
   await MeshoptSimplifier.ready;
   const io = await gltfIO(), doc = new Document(), buffer = doc.createBuffer(), V = mesh.pos.length / 3;
   doc.getRoot().getAsset().generator = generator;

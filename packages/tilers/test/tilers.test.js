@@ -209,6 +209,19 @@ test('commands: each tool is called the way it documents', () => {
   const m = planRun('mago-3d-tiler', obj, out, { crs: 'EPSG:5186', rotateX: 90 }, found(['java', '-jar', 'mago.jar']));
   assert.deepEqual(m.steps[0].cmd, ['java', '-jar', 'mago.jar', '--input', obj, '--output', out, '--temp', path.join(out, '.tiler-tmp'), '--inputType', 'obj', '--tilesVersion', '1.1', '--crs', '5186', '--rotateXAxis', '90']);
   assert.ok(planRun('mago-3d-tiler', obj, out, { crs: '+proj=utm +zone=31' }, exe).steps[0].cmd.join(' ').includes('--proj +proj=utm +zone=31'), 'a proj4 string goes to --proj');
+  // --photogrammetry: a shown option, off by default; only for the mesh types mago's Assimp reader takes
+  const pgOpt = toolById('mago-3d-tiler').options.find((o) => o.key === 'photogrammetry');
+  assert.deepEqual([pgOpt.default, !!pgOpt.advanced], [false, false], 'off by default, and not hidden in Advanced');
+  assert.ok(!m.steps[0].cmd.includes('--photogrammetry'));
+  const pg = planRun('mago-3d-tiler', obj, out, { crs: '5186', photogrammetry: true, highDynamicRange: true, refineAdd: true }, exe);
+  assert.deepEqual(pg.steps[0].cmd.slice(-3), ['--refineAdd', '--photogrammetry', '--highDynamicRange']);
+  assert.match(pg.notes.join(' '), /ADD refinement is ignored/, 'the pipeline writes REPLACE: --refineAdd does nothing');
+  assert.ok(!planRun('mago-3d-tiler', obj, out, { highDynamicRange: true }, exe).steps[0].cmd.includes('--highDynamicRange'), 'HDR only with the photogrammetry pipeline');
+  const shp = path.join(dir, 'footprints.shp'); fs.writeFileSync(shp, '');
+  const pgShp = planRun('mago-3d-tiler', shp, out, { photogrammetry: true }, exe);
+  assert.ok(!pgShp.steps[0].cmd.includes('--photogrammetry'), 'not for a GIS vector: mago would read it with Assimp');
+  assert.match(pgShp.notes.join(' '), /Reality mesh is for mesh files, not shp/);
+  assert.ok(planRun('mago-3d-tiler', path.join(dir, 'm.glb'), out, { photogrammetry: true }, exe).steps[0].cmd.includes('--photogrammetry'));
   const osgb = path.join(dir, 'oblique'); fs.mkdirSync(path.join(osgb, 'Data'), { recursive: true }); fs.writeFileSync(path.join(osgb, 'Data', 'a.osgb'), '');
   const f = planRun('fanvanzh-3dtiles', osgb, out, { lon: 108.96, lat: 34.22, maxLevel: 18 }, exe);
   assert.deepEqual(f.steps[0].cmd, ['t.exe', '-f', 'osgb', '-i', osgb, '-o', out, '-c', '{"x":108.96,"y":34.22,"max_lvl":18}']);

@@ -22,6 +22,7 @@
  *     (Lille's hierarchy.bin is 249 MB), so it cannot be drained into one tree as COPC's is.
  *   Default: curved past 20 km of extent, frame below.
  */
+import { tilesetAsset } from '../core/generator.js';
 import { tilePoolFor, runTileTaskOr, ownBytes, coordsToKey, keyToCoords, buildSubtreeBuffer, keptSubtree, georefFromCrs, buildImplicitTileset, parallelMap, defaultConcurrency, progressStart, progressTick, progressDone, memoizeAsync, fetchSource, wantedAttributeNames } from '../core/index.js';
 import { readRange } from './range-getter.js';
 import { preparePotree2Schema, parsePotree2Hierarchy, parsePotree2Chunk, decodePotree2Node } from '../potree-to-3dtiles/src/potree2.js';
@@ -374,7 +375,7 @@ function buildTilesetExplicit(ctx, urlParam) {
   };
   const root = tileFor('r');
   if (transform) root.transform = transform;
-  return { asset: { version: '1.1' }, geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('potree'), geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // Implicit octree: root box = full extent (centred on the origin in x and y); content/subtree templates use the
@@ -384,7 +385,7 @@ function buildTilesetImplicit(ctx, urlParam) {
   const h = [0,1,2].map(k => Math.max((rootBox.max[k] - rootBox.min[k]) / 2, 0.01));
   const c = [0,1,2].map(k => (rootBox.min[k] + rootBox.max[k]) / 2 - origin[k]);   // 0 in x and y; z: the origin sits at the points' mid-height
   const box = [c[0],c[1],c[2], h[0],0,0, 0,h[1],0, 0,0,h[2]];
-  return buildImplicitTileset({ box, rootGeometricError: rootDiag, contentGeometricError: spacing,
+  return buildImplicitTileset({ tool: 'potree', box, rootGeometricError: rootDiag, contentGeometricError: spacing,
     maxLevel, subtreeLevels: SUBTREE_LEVELS, transform, urlParam });
 }
 
@@ -433,7 +434,7 @@ async function curvedTileset(ctx, urlParam, curved) {
   const root = bounds && ctx.nodeOf('r') ? curvedChunkTree(ctx, 'r', bounds, curved, urlParam, false)
     : { boundingVolume: { box: curvedBox(placedCube(ctx, ctx.rootBox), curved.toLocal) }, geometricError: ctx.spacing, refine: 'ADD' };
   root.transform = curved.transform;
-  return { asset: { version: '1.1' }, geometricError: ctx.rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('potree'), geometricError: ctx.rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 /**
@@ -447,7 +448,7 @@ export async function potreeFragment(url, name, opts = {}) {
   if (!curved) return null;
   const bounds = await ctx.chunk(name);
   if (!bounds || !ctx.nodeOf(name)) return null;
-  return { asset: { version: '1.1' }, geometricError: ctx.spacing / 2 ** (name.length - 2), root: curvedChunkTree(ctx, name, bounds, curved, url, true) };
+  return { asset: tilesetAsset('potree'), geometricError: ctx.spacing / 2 ** (name.length - 2), root: curvedChunkTree(ctx, name, bounds, curved, url, true) };
 }
 
 async function serveTileGlb(ctx, name, colorsEnc, attrSpec = null, curved = null, sc = null) {
@@ -511,7 +512,7 @@ async function buildTilesetExplicit1x(ctx, urlParam) {
   };
   const root = tileFor('r') || { boundingVolume: { box: boxOfTile(src.boxOf('r')) }, geometricError: geAt(0), refine: 'ADD' };
   if (transform) root.transform = transform;
-  return { asset: { version: '1.1' }, geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('potree'), geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // Pure builders the /stream dispatcher reuses. Tile token is a Potree name (explicit, "r012") OR a

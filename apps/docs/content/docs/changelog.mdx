@@ -8,6 +8,16 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-24 (our tiles name their maker; mago reality-mesh option)
+- Every tileset.json and glTF we write now names its maker the same way: `asset.generator =
+  "3dtiled-to-3dtiles &lt;tool> &lt;version>"` (copc, potree, ept, i3s, sog, lcc, rad, nexus, osgb, 3mx, merge, buildings,
+  splats, points, extract, placement…). Tilesets we only pass through (proxy, repair, export) keep their own
+  generator and get ours in `asset.extras.generator`, so the original tiler stays visible.
+- Tiler, mago 3DTiler: "Reality mesh (photogrammetry)" is now a visible option, not hidden in Advanced. It stays
+  off by default (still experimental upstream, needs OpenGL). It is sent only for the mesh types it reads, with
+  notes when ADD refinement is ignored or Linux needs `xvfb-run`. New `--highDynamicRange` option beside it.
+- Desktop type check runs again (TypeScript 6: no `baseUrl`); the viewer has a `typecheck` script.
+
 ### Changed — 2026-12-23 (aggregate sets curated, round 2)
 - New set `open-nc` (442): non-commercial licences (CC BY-NC and variants) no longer count as open, among them 427
   of Open Heritage 3D's scans; its CC BY and CC BY-SA scans stay in `open`.

@@ -15,6 +15,7 @@
  *   _CLASSIFICATION Uint8Array SCALAR if Classification present
  */
 
+import { generator } from '../../core/generator.js';
 import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { srgbToLinear } from '../../core/index.js';
 import fs from 'fs/promises';
@@ -33,6 +34,7 @@ export async function writeTileGlb(view, tileCenter, outputPath) {
   const [cx, cy, cz] = tileCenter;
 
   const doc = new Document();
+  doc.getRoot().getAsset().generator = generator('copc');
   doc.createBuffer(); // required by gltf-transform v4 before writing binary
 
   const mesh = doc.createMesh('points');

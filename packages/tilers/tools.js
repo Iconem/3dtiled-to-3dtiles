@@ -344,6 +344,10 @@ const FANVANZH = {
 };
 const archive = { format: 'package', path: (ctx) => path.join(ctx.outDir, `${ctx.name}.3tz`), label: '3D Tiles archive (.3tz)' };
 
+// mago 3DTiler's --photogrammetry inputs: the mesh types its Assimp reader takes (FormatType, 1.18.1). Not CityGML, IFC,
+// GIS vectors or points.
+const MAGO_PHOTOGRAMMETRY_INPUTS = new Set(['obj', 'fbx', '3ds', 'gltf', 'glb', 'dae', 'ply', 'stl', '3mf', 'x3d', 'ase', 'lwo', 'lws', 'lxo', 'x']);
+
 export const TOOLS = [
   // ── point clouds ───────────────────────────────────────────────────────────────────────────────────────────────
   {
@@ -733,7 +737,13 @@ export const TOOLS = [
       { key: 'meshCompression', label: 'Mesh compression', type: 'enum', values: ['none', 'quantize', 'draco'], default: 'none', advanced: true, help: '--meshCompression' },
       { key: 'textureCompression', label: 'Texture compression', type: 'enum', values: ['none', 'ktx2'], default: 'none', advanced: true, help: '--textureCompression: ktx2 needs a viewer with a Basis transcoder.' },
       { key: 'unlit', label: 'Unlit materials', type: 'bool', default: false, advanced: true, help: '--unlit' },
-      { key: 'photogrammetry', label: 'Photogrammetry pipeline', type: 'bool', default: false, advanced: true, help: '--photogrammetry (experimental): for large reality meshes.' },
+      // --photogrammetry, read in the 1.18.1 source (Mago3DTiler.getProcessModel, PhotogrammetryProcessFlow, GlobalOptions):
+      // it swaps the batched pipeline for PhotogrammetryTiler when the output is b3dm (every input but LAS/LAZ), reads the
+      // input with Assimp whatever its type, splits the mesh itself into an octree of 25 m leaves with decimated and
+      // re-textured parents (REPLACE, --refineAdd has no effect), forces quantized meshes unless draco, renders with
+      // OpenGL, and still calls itself experimental. Off by default for that, but shown: it is the right one for a scan.
+      { key: 'photogrammetry', label: 'Reality mesh (photogrammetry)', type: 'bool', default: false, help: '--photogrammetry: for a photogrammetry or scan mesh (OBJ, glTF, DAE, FBX…). The tool cuts the mesh itself into 25 m leaf tiles and builds lighter, re-textured parents (REPLACE refinement, meshes quantized unless draco), instead of tiling it as whole objects. Experimental in the tool, uses OpenGL, and slower with more temporary disk. Not for CityGML, GIS vectors, IFC or points.' },
+      { key: 'highDynamicRange', label: 'Balance texture exposure', type: 'bool', default: false, advanced: true, help: '--highDynamicRange (experimental): with Reality mesh only. Evens the exposure of the textures across the set; only the temporary copies change.' },
       { key: 'maxPoints', label: 'Points per tile', type: 'int', min: 1000, max: 10000000, default: '', advanced: true, placeholder: 'tool default', help: '--maxPoints: point clouds only.' },
       { key: 'pointRatio', label: 'Points kept (%)', type: 'int', min: 1, max: 100, default: '', advanced: true, placeholder: '100', help: '--pointRatio: point clouds only.' },
       { key: 'recursive', label: 'Read sub-folders', type: 'bool', default: true, advanced: true, help: '--recursive: for a folder input.' },
@@ -752,7 +762,16 @@ export const TOOLS = [
       if (opt.meshCompression !== 'none') cmd.push('--meshCompression', opt.meshCompression);
       if (opt.textureCompression !== 'none') cmd.push('--textureCompression', opt.textureCompression);
       if (opt.unlit) cmd.push('--unlit');
-      if (opt.photogrammetry) cmd.push('--photogrammetry');
+      // mago reads every photogrammetry input with Assimp: a GIS vector or CityGML would fail, an IFC is a building model,
+      // not a scan, and LAS/LAZ go to points where the flag does nothing. Dropped there, with a note.
+      const photogrammetry = opt.photogrammetry && MAGO_PHOTOGRAMMETRY_INPUTS.has(type);
+      if (opt.photogrammetry && !photogrammetry) ctx.notes.push(`Reality mesh is for mesh files, not ${type}: left off.`);
+      if (photogrammetry) {
+        cmd.push('--photogrammetry');
+        if (opt.highDynamicRange) cmd.push('--highDynamicRange');
+        if (opt.refineAdd) ctx.notes.push('Reality mesh writes REPLACE tiles: ADD refinement is ignored.');
+        if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) ctx.notes.push('Reality mesh renders with OpenGL: without a display, run it under xvfb (xvfb-run).');
+      }
       if (opt.maxPoints !== '') cmd.push('--maxPoints', String(opt.maxPoints));
       if (opt.pointRatio !== '') cmd.push('--pointRatio', String(opt.pointRatio));
       if (isDir && opt.recursive) cmd.push('--recursive');

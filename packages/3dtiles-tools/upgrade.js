@@ -7,6 +7,7 @@
  * These are the per-tile helpers used by the streaming tile handler.
  * The heavy "walk the whole tileset + write to disk" path (upgradeTileset) is kept for CLI use.
  */
+import { passThroughAsset, generator } from '../core/generator.js';
 import fs   from 'node:fs/promises';
 import fss  from 'node:fs';
 import path from 'node:path';
@@ -280,7 +281,7 @@ export function buildPointsGlbFast(positions, colorsU8, count, rtcCenter) {
   if (rtcCenter) nodeObj.translation = rtcCenter;
 
   const gltfObj = {
-    asset: { version: '2.0' },
+    asset: { version: '2.0', generator: generator('upgrade') },
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [nodeObj],
@@ -446,6 +447,7 @@ export async function upgradeTileset(tilesetDir, opts = {}) {
   });
 
   if (raw.asset?.version === '1.0') raw.asset.version = '1.1';
+  raw.asset = passThroughAsset(raw.asset, 'upgrade');
   if (!opts.dryRun) await fs.writeFile(path.join(tilesetDir, opts.outFile ?? tilesetFile), JSON.stringify(raw, null, 2), 'utf8');
   return { upgraded, skipped };
 }

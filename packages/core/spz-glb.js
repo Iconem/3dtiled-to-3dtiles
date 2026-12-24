@@ -10,6 +10,7 @@
  * Inputs are renderer-ready linear values: positions xyz, alphas[0,1], rgb[0,1], scales (linear),
  * rotations (unit quaternion xyzw). Pass null for missing channels.
  */
+import { generator } from './generator.js';
 import zlib from 'zlib';
 import { promisify } from 'util';
 import { isMainThread } from 'node:worker_threads';
@@ -171,7 +172,7 @@ export function buildSpzGlb(spzBuf, count, bounds, shDegree = 0) {
     shAccessors.push({ componentType: 5126, count, type: 'VEC3' });
   }
   const gltf = {
-    asset:{version:'2.0'},
+    asset:{version:'2.0',generator:generator('splats')},
     extensionsUsed:['KHR_materials_unlit','KHR_gaussian_splatting','KHR_gaussian_splatting_compression_spz_2'],
     extensionsRequired:['KHR_gaussian_splatting','KHR_gaussian_splatting_compression_spz_2'],
     buffers:[{byteLength:spzBuf.byteLength}], bufferViews:[{buffer:0,byteOffset:0,byteLength:spzBuf.byteLength}],

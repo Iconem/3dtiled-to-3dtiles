@@ -32,6 +32,7 @@
  *                         gltf-pipeline, not just re-pointed). Batch: converts the WHOLE tileset once
  *                         into a cache dir, then serves the static result — see its section below.
  */
+import { passThroughAsset } from '../core/generator.js';
 import fs   from 'node:fs/promises';
 import fss  from 'node:fs';
 import os   from 'node:os';
@@ -244,6 +245,7 @@ async function upgradedTilesetText(tilesetUrl, wrap, finish = (o) => o, capR = n
     obj.asset = { ...(obj.asset || {}), extras: { ...(obj.asset?.extras || {}), repaired: summarise(fixed.repairs) } };
   }
   if (obj.asset) obj.asset.version = '1.1';
+  if (obj?.root) obj.asset = passThroughAsset(obj.asset, 'upgrade');   // their generator stays, ours goes to extras
   // a nested tileset is capped with the DATASET's radius, carried as `r` (Macao's nested roots are 4× larger)
   const r = fixed?.capRadius;
   const baseParam = `url=${encodeURIComponent(baseOfTileset(tilesetUrl))}${r > 0 ? `&r=${Math.round(r)}` : ''}`;
@@ -341,6 +343,7 @@ async function serveUpgradeTile(relPathRaw, u, res, req) {
     if (ext === '.json') {
       const obj = JSON.parse(await fs.readFile(abs, 'utf8'));
       if (obj.asset) obj.asset.version = '1.1';
+      if (obj.root) obj.asset = passThroughAsset(obj.asset, 'upgrade');
       const newBaseParam = `dir=${encodeURIComponent(path.dirname(abs))}`;
       rewriteContentUris(obj.root, (uri) => wrapNestedTileUri(uri, `tool=upgrade&${newBaseParam}`));
       res.writeHead(200, CORS_JSON); res.end(JSON.stringify(obj));

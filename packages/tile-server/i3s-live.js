@@ -58,6 +58,7 @@
  * Units. A layer in degrees has its heights in metres: the I3S specification says so, whatever unit the layer states. A
  * layer in a projected CRS has them in the unit it states (core/vertical.js i3sVerticalUnit), metres when it states none.
  */
+import { tilesetAsset, generator } from '../core/generator.js';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { parseSLPKArchive } from '@loaders.gl/i3s';
@@ -586,7 +587,7 @@ async function buildTileset(ctx, urlParam, { geRule, hierarchy, depth } = {}) {
     root.transform = [ E[0],E[1],E[2],0, N[0],N[1],N[2],0, U[0],U[1],U[2],0, o[0],o[1],o[2],1 ];
   } else if (ctx.projected) root.transform = ctx.projected.transform.slice();
   return {
-    asset: { version: '1.1' },
+    asset: tilesetAsset('i3s'),
     geometricError: root.geometricError || 1e6,
     root,
     extensionsUsed: ['3DTILES_content_gltf'],
@@ -610,13 +611,13 @@ async function buildFragment(ctx, urlParam, key, { geRule, parentError } = {}) {
   if (geRule === 'density') for (const c of children) applyDensityRule(ctx, c, nodeOf, error);
   const root = { boundingVolume: { box }, geometricError: error, refine: 'REPLACE', children };
   linkFragments(root, uris);
-  return { asset: { version: '1.1' }, geometricError: error, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('i3s'), geometricError: error, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // Minimal valid glTF 2.0 GLB with an empty scene — served when a node advertises content but its
 // geometry is missing/empty, so renderers don't error on a 404 (they just draw nothing for it).
 const EMPTY_GLB = (() => {
-  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [] }] }), 'utf8');
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: generator('i3s') }, scene: 0, scenes: [{ nodes: [] }] }), 'utf8');
   const pad = (4 - (json.length & 3)) & 3;
   const out = Buffer.allocUnsafe(12 + 8 + json.length + pad);
   let o = 0;

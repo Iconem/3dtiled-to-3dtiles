@@ -36,6 +36,7 @@
  * TILED_ALLOW_EXPORT=1 (the desktop app sets it) and they only answer loopback clients.
  * The same exporter is `3dtiled export <url> <outDir>` on the CLI.
  */
+import { generator } from '../core/generator.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -257,7 +258,7 @@ export async function exportTileset(rootUrl, outDir, { maxDepth = Infinity, conc
       schedule(abs, sRel);
       json.schemaUri = relTo(sRel);
     }
-    json.asset = { ...json.asset, extras: { ...json.asset?.extras, exportedFrom: url, exportedAt: new Date().toISOString() } };
+    json.asset = { ...json.asset, extras: { ...json.asset?.extras, generator: generator('export'), exportedFrom: url, exportedAt: new Date().toISOString() } };
     const dest = path.join(outDir, ...rel.split('/'));
     await mkdir(path.dirname(dest), { recursive: true });
     await writeFile(dest, JSON.stringify(json));

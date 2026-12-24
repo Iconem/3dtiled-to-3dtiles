@@ -21,6 +21,7 @@
  * Resource files may be gzip'd inside; that is handled transparently.
  */
 
+import { tilesetAsset } from '../../core/generator.js';
 import fs   from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
@@ -203,7 +204,7 @@ export async function convert(inDir, outDir, opts = {}) {
   }
 
   const tileset = {
-    asset: { version: '1.1' },
+    asset: tilesetAsset('i3s'),
     geometricError: root.geometricError || 1e6,
     root,
     extensionsUsed: ['3DTILES_content_gltf'],

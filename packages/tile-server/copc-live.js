@@ -9,6 +9,7 @@
  *   GET /copc/tileset.json?url=<COPC_URL>          → 3D Tiles 1.1 tileset (explicit tree, ADD refine)
  *   GET /copc/tile/<D-X-Y-Z>.glb?url=<COPC_URL>    → that node's points as a POINTS GLB
  */
+import { tilesetAsset } from '../core/generator.js';
 import { Copc, Las } from 'copc';
 import { rangeGetter } from './range-getter.js';
 import { geoidHeight, wktHeightsAreGravity } from '../core/geoid.js';
@@ -272,7 +273,7 @@ function buildTilesetExplicit(ctx, urlParam, curved = null, maxDepth = Infinity)
   };
   const root = tileFor('0-0-0-0');
   if (transform) root.transform = transform;
-  return { asset: { version: '1.1' }, geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('copc'), geometricError: rootDiag, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // Implicit octree: one root with implicitTiling + content/subtree templates (subtrees built on the fly).
@@ -282,7 +283,7 @@ function buildTilesetImplicit(ctx, urlParam) {
   // A floor of 8 here would have cut a deeper file off at level 8.
   const maxLevel = 24;
   const box = [0,0,0, (cube[3]-cube[0])/2,0,0, 0,(cube[4]-cube[1])/2,0, 0,0,(cube[5]-cube[2])/2];
-  return buildImplicitTileset({ box, rootGeometricError: rootDiag, contentGeometricError: spacing,
+  return buildImplicitTileset({ tool: 'copc', box, rootGeometricError: rootDiag, contentGeometricError: spacing,
     maxLevel, subtreeLevels: SUBTREE_LEVELS, transform, urlParam });
 }
 

@@ -17,6 +17,7 @@
  * + concatenated payload buffers (sliced by resource size, in order). Child paths are relative to the
  * containing `.3mxb`'s directory → remote-friendly (we URL-join against the master's base).
  */
+import { tilesetAsset } from '../core/generator.js';
 import { pathKey, pathOfKey } from './path-key.js';
 import path from 'node:path';
 import { sourceCrs } from './source-crs.js';
@@ -121,7 +122,7 @@ async function buildFragment(ctx, relPath, masterUrl, isRoot, from = {}) {
     ? { boundingVolume: { box: bb ? boxOf(bb.slice(0, 3), bb.slice(3)) : boxOf(mn, mx) }, geometricError: from.ge, refine: 'REPLACE', children: tiles }
     : { boundingVolume: { box: boxOf(mn, mx) }, geometricError: num(Math.max(diagOf(mn, mx) * 2, ...tiles.map((t) => t.geometricError))), refine: 'REPLACE', children: tiles };
   if (isRoot && ctx.transform) root.transform = ctx.transform;
-  return { asset: { version: '1.1' }, geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
+  return { asset: tilesetAsset('3mx'), geometricError: root.geometricError, root, extensionsUsed: ['3DTILES_content_gltf'] };
 }
 
 // ── per-node textured GLB (OpenCTM → glTF + JPEG/PNG baseColor) ──────────────────
