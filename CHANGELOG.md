@@ -5,6 +5,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-24 (aggregate sets curated, round 3)
+- Licences found for 66 more entries, each with its source in `org-terms.json`: Colombia's national parks (CC BY-SA),
+  Kreis Unna, Regionalverband Ruhr, Solingen, Remscheid and Soest (dl-de), Lille's 2020 photomesh (Licence Ouverte)
+  to open; Kassel and Braunschweig to not open.
+- `small-scans` entries now also count in the sets of their licence class: open ones in `open`, unknown ones in
+  `licence-unknown`, all of them in `world` (correcting round 2, where they were kept apart).
+- 29 dropped surveys of named places restored (Nearmap's Statue of Liberty, US Capitol, Epcot…; Miami districts;
+  Cuatro Ciénegas; central Bangkok…). Review lists with viewer links in `scripts/photomesh-search/curation/REVIEW.md`.
+- The aggregate tileset names its maker too (`asset.generator`).
+- New counts: open 2,552, open-nc 442, open-regional 4,788, licence-unknown 4,919, world 9,406, world-all 11,755.
+
 ### Changed — 2026-12-24 (our tiles name their maker; mago reality-mesh option)
 - Every tileset.json and glTF we write now names its maker the same way: `asset.generator =
   "3dtiled-to-3dtiles <tool> <version>"` (copc, potree, ept, i3s, sog, lcc, rad, nexus, osgb, 3mx, merge, buildings,

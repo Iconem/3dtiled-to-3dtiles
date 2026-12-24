@@ -493,8 +493,10 @@ export function SourcesSummary() {
   if (!data) return null;
   const read = (k: string) => data.rows.filter((r) => r.set === k && r.s?.ok).length;
   const order = Object.keys(SECTIONS);
-  // small-scans is in no composite set; flai and lidar-usa-regional are in world-all alone
-  const inWorld = data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional' && r.set !== 'small-scans');
+  // flai and lidar-usa-regional are in world-all alone. small-scans is read like an open set (since 2026-12-24), and is
+  // the one that keeps entries under other restricting terms: world alone takes those
+  const inWorld = data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional');
+  const worldOnly = (k: string) => data.rows.filter((r) => r.set === k && r.access === 'not-open' && !r.nc).length;
   const sets = [...data.sets].sort((a, b) => Number(b.open) - Number(a.open) || order.indexOf(a.section) - order.indexOf(b.section) || b.count - a.count);
   return (
     <div className="not-prose my-4 overflow-x-auto rounded-lg border border-fd-border text-sm">
@@ -507,8 +509,9 @@ export function SourcesSummary() {
           {sets.map((x) => (
             <tr key={x.key} id={`set-${x.key}`} className="border-t border-fd-border">
               <td className="px-2 py-1"><code className="text-xs">{x.key}</code></td>
-              <td className="px-2 py-1 text-xs">{x.key === 'small-scans' ? 'on its own, in no other set' : !x.open ? 'world only'
-                : [x.nc === x.count ? 'open-nc' : 'open', x.unknown ? `${x.unknown.toLocaleString('en-US')} licence unknown` : '', x.nc && x.nc !== x.count ? `${x.nc.toLocaleString('en-US')} in open-nc` : ''].filter(Boolean).join('; ')}</td>
+              <td className="px-2 py-1 text-xs">{!x.open ? 'world only'
+                : [x.nc === x.count ? 'open-nc' : 'open', x.unknown ? `${x.unknown.toLocaleString('en-US')} licence unknown` : '', x.nc && x.nc !== x.count ? `${x.nc.toLocaleString('en-US')} in open-nc` : '',
+                  x.key === 'small-scans' && worldOnly(x.key) ? `${worldOnly(x.key).toLocaleString('en-US')} world only` : ''].filter(Boolean).join('; ')}</td>
               <td className="px-2 py-1 text-xs">{SECTIONS[x.section] ?? x.section}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{x.count.toLocaleString('en-US')}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{read(x.key).toLocaleString('en-US')}</td>
@@ -519,7 +522,7 @@ export function SourcesSummary() {
           {([['open', inWorld.filter((r) => r.open), 'entries of the open sets under an open licence'],
             ['open-nc', inWorld.filter((r) => r.nc), 'entries of the open sets under a Creative Commons NC or ND licence'],
             ['licence-unknown', inWorld.filter((r) => r.access === 'unknown'), 'entries of the open sets whose source states no licence'],
-            ['world', inWorld, 'all but flai, lidar-usa-regional and small-scans'], ['world-all', data.rows.filter((r) => r.set !== 'small-scans'), 'all but small-scans']] as [string, Row[], string][]).map(([label, rows, note]) => (
+            ['world', inWorld, 'all but flai and lidar-usa-regional'], ['world-all', data.rows, 'every dataset']] as [string, Row[], string][]).map(([label, rows, note]) => (
             <tr key={label} id={`set-${label}`} className="border-t border-fd-border font-medium">
               <td className="px-2 py-1 text-xs" colSpan={3}><code>{label}</code>{note ? <span className={`ml-2 font-normal ${MUTED}`}>{note}</span> : null}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.length.toLocaleString('en-US')}</td>

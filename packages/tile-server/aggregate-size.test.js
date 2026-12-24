@@ -4,12 +4,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { extentKm, ringsExtentKm, sizeTest, sizeRuleOfQuery, SPLIT_KM } from './aggregate-size.js';
 import { __test, DEMO_SETS } from './aggregate-live.js';
+import { licenceClass, licenceNonCommercial } from './aggregate-licence.js';
 import { llhToEcef } from '../core/index.js';
 
 const MODULE = pathToFileURL(fileURLToPath(new URL('./aggregate-live.js', import.meta.url))).href;
@@ -110,8 +112,9 @@ test('set membership: flai and the regional US lidar out of world and open, worl
   // the US lidar surveys under 50 km are open data; funes.world (CC BY-NC) is read with the open sets, so open-nc serves it
   assert.ok(DEMO_SETS.open.include.includes('lidar-usa'));
   assert.ok(DEMO_SETS.open.include.includes('funes') && DEMO_SETS.world.include.filter((k) => k === 'funes').length === 1);
-  // small-scans (interiors, building models, objects, homes, scans under 20 m) is in no composite set
-  for (const name of ['open', 'open-nc', 'licence-unknown', 'open-regional', 'world', 'world-small', 'world-large', 'world-all']) assert.ok(!DEMO_SETS[name].include.includes('small-scans'), `${name} has no small-scans`);
+  // small-scans (interiors, building models, objects, homes, scans under 20 m) is read by every composite set, by its
+  // licence rule (2026-12-24): listed once with the open sets, no entry copied
+  for (const name of ['open', 'open-nc', 'licence-unknown', 'open-regional', 'world', 'world-small', 'world-large', 'world-all']) assert.equal(DEMO_SETS[name].include.filter((k) => k === 'small-scans').length, 1, `${name} reads small-scans once`);
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-size-'));
   try {
     // no local sets, no shared folder: the committed manifests alone
@@ -135,12 +138,16 @@ test('set membership: flai and the regional US lidar out of world and open, worl
     assert.deepEqual(DEMO_SETS['open-nc'].include, DEMO_SETS.open.include);
     assert.equal(demo['open-nc'].licence, 'nc');
     assert.ok(n('open-nc') > 400, 'Open Heritage 3D’s non-commercial scans are in open-nc');
-    assert.ok(n('small-scans') > 200, 'small-scans is a set of its own');
+    assert.ok(n('small-scans') > 200, 'small-scans is still a set of its own');
     assert.deepEqual(DEMO_SETS['licence-unknown'].include, DEMO_SETS.open.include);
     assert.equal(demo['licence-unknown'].licence, 'unknown');
     assert.ok(n('licence-unknown') > 1000, 'the public ArcGIS items of unstated licence are a class of their own');
     const notOpen = DEMO_SETS.world.include.filter((k) => !DEMO_SETS.open.include.includes(k));
-    assert.equal(n('open') + n('open-nc') + n('licence-unknown') + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
+    // the small scans under other restricting terms are in no licence class set: world alone takes them
+    const smallRestricted = JSON.parse(readFileSync(new URL('./aggregate-sets/small-scans.json', import.meta.url), 'utf8')).entries
+      .filter((e) => licenceClass(e.licence) === 'restricted' && !licenceNonCommercial(e.licence)).length;
+    assert.ok(smallRestricted > 0);
+    assert.equal(n('open') + n('open-nc') + n('licence-unknown') + smallRestricted + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
     assert.deepEqual(demo['world-large'].size, { minKm: SPLIT_KM });
   } finally {
     await rm(dir, { recursive: true, force: true });

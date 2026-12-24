@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
+import { generator } from '../core/generator.js';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { datasetGroundSamples, offsetFromSamples, sceneOffsetFromSamples } from '../core/dataset-ground.js';
@@ -1169,6 +1170,7 @@ export async function buildAggregate(urls, { nest = 'auto', ttlMs = DEFAULT_TTL_
   return {
     asset: {
       version: '1.1',
+      generator: generator('aggregate'),
       extras: {
         name: mosaicProps.name,
         datasets: children.length,
@@ -1281,7 +1283,8 @@ try {
  * non-commercial or no-derivatives clause (CC BY-NC, BY-NC-SA, BY-ND, BY-NC-ND): Open Heritage 3D's 427 scans, the two
  * funes.world splats, a few city meshes and point clouds. A rule on OPEN_SETS like `licence-unknown` (`licence: 'nc'`),
  * not a file: they are in the restricted class (a term restricts use), so never in `open`. Every entry of the open
- * sets is in exactly one of `open`, `open-nc` and `licence-unknown`.
+ * sets is in exactly one of `open`, `open-nc` and `licence-unknown`, but for the small scans under other restricting
+ * terms (see `small-scans` below), which `world` alone takes.
  *
  * `esri-sites` (ArcGIS integrated meshes under 5 km², single sites) is open on the same terms as photomeshes-world: it
  * holds only public bodies and personal accounts; the small vendor demos and restricted meshes of the same crawl went to
@@ -1299,7 +1302,12 @@ try {
  * non-commercial ones, `open` the 14 Open Heritage 3D scans under CC BY or CC BY-SA.
  *
  * `small-scans` (since 2026-12-23) holds interiors, building models, objects, homes and scans under 20 m, which the
- * review took out of the other sets: in neither `open` nor `world` nor `world-all`, served alone by `set=small-scans`.
+ * review took out of the other sets. It keeps its own endpoint (`set=small-scans`), and since 2026-12-24 it is listed
+ * with the open sets, so its entries are read one by one like theirs: `open` takes the ones with an open licence,
+ * `open-nc` the Creative Commons NC/ND ones, `licence-unknown` the ones that state nothing. It is the one open set that
+ * also holds entries under other restricting terms (they stayed with the small scans instead of moving to
+ * restricted-meshes): no licence rule takes those, so they are in `world` (which has no licence rule) and its size
+ * halves and `world-all` only. No entry is copied: these are rules on the one file.
  *
  * `lidar-usa` (USGS 3DEP projects and NOAA Digital Coast data sets under 50 km, public domain and NOAA open data, one
  * EPT each) is open. `lidar-usa-regional` holds the same two archives' surveys of 50 km and more: like `flai` it is in
@@ -1311,7 +1319,7 @@ try {
  * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out, by
  * the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'funes'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'funes', 'small-scans'];
 // open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
 const BLANKET_SETS = ['flai', 'lidar-usa-regional'];
 const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'aerometrex', 'vexcel'];
@@ -1338,7 +1346,7 @@ export const DEMO_SETS = {
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
   },
-  /** Every dataset from outside Iconem whose source states an open licence or grant: the demo app's "Open data" pill. */
+  /** Every dataset from outside Iconem whose source states an open licence or grant (the small scans' open ones included): the demo app's "Open data" pill. */
   open: {
     label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown) left out',
     urls: OPEN_DATA.map((d) => d.url),
@@ -1372,7 +1380,7 @@ export const DEMO_SETS = {
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'World — every committed dataset: Open data + open non-commercial (CC NC/ND) + licence unknown + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel',
+    label: 'World — every committed dataset: Open data + open non-commercial (CC NC/ND) + licence unknown + small scans + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)

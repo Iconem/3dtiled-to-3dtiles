@@ -1,29 +1,29 @@
 {
- "generatedAt": "2026-12-23T22:54:04.427Z",
+ "generatedAt": "2026-12-24T13:24:22.357Z",
  "splitKm": 50,
  "totals": {
-  "world-all": 11461,
-  "world": 9112,
-  "world-small": 8972,
+  "world-all": 11755,
+  "world": 9406,
+  "world-small": 9266,
   "world-large": 140,
   "flai": 113,
   "lidar-usa-regional": 2236,
-  "open": 2471,
-  "licence-unknown": 4828,
-  "non-open": 1813
+  "open": 2552,
+  "licence-unknown": 4919,
+  "non-open": 1935
  },
  "nodes": [
   {
    "id": "world-all",
    "column": 0,
-   "value": 11461,
+   "value": 11755,
    "group": "world",
    "set": true
   },
   {
    "id": "world-small",
    "column": 1,
-   "value": 8972,
+   "value": 9266,
    "group": "world",
    "set": true,
    "sub": "< 50 km",
@@ -31,11 +31,11 @@
    "breakdown": [
     [
      "esri-sites",
-     2607
+     2610
     ],
     [
      "photomeshes-world",
-     1183
+     1180
     ],
     [
      "esri-pointclouds",
@@ -47,7 +47,7 @@
     ],
     [
      "vendor-meshes",
-     737
+     761
     ],
     [
      "openheritage3d",
@@ -59,7 +59,7 @@
     ],
     [
      "vendor-scans",
-     353
+     355
     ],
     [
      "plateau",
@@ -70,8 +70,12 @@
      280
     ],
     [
+     "small-scans",
+     265
+    ],
+    [
      "restricted-meshes",
-     234
+     237
     ],
     [
      "splats-world",
@@ -191,14 +195,14 @@
   {
    "id": "open",
    "column": 2,
-   "value": 2471,
+   "value": 2552,
    "group": "open",
    "set": true
   },
   {
    "id": "licence-unknown",
    "column": 2,
-   "value": 4828,
+   "value": 4919,
    "group": "unknown",
    "set": true,
    "note": "entries of the open sets whose source states no licence and no term: neither open nor restricted"
@@ -206,7 +210,7 @@
   {
    "id": "non-open",
    "column": 2,
-   "value": 1813,
+   "value": 1935,
    "group": "non-open",
    "note": "not a set: the part of world outside open and licence-unknown; 442 of them under a Creative Commons NC/ND licence are the open-nc set"
   },
@@ -220,29 +224,29 @@
   {
    "id": "esri",
    "column": 4,
-   "value": 2609,
+   "value": 2612,
    "group": "unknown",
    "label": "Esri",
    "sub": "esri-sites + esri-3d",
    "breakdown": [
     [
      "esri-sites",
-     2607
+     2610
     ],
     [
      "esri-3d",
      2
     ]
    ],
-   "note": "361 open, 2,238 licence unknown, 10 non-commercial or no-derivatives"
+   "note": "392 open, 2,210 licence unknown, 10 non-commercial or no-derivatives"
   },
   {
    "id": "photomeshes-world",
    "column": 4,
-   "value": 1199,
+   "value": 1196,
    "group": "unknown",
    "set": true,
-   "note": "364 open, 835 licence unknown"
+   "note": "394 open, 802 licence unknown"
   },
   {
    "id": "cities",
@@ -250,7 +254,7 @@
    "value": 57,
    "group": "open",
    "set": true,
-   "note": "32 open, 25 licence unknown"
+   "note": "34 open, 23 licence unknown"
   },
   {
    "id": "opendata",
@@ -374,9 +378,24 @@
    "note": "0 open, 2 non-commercial or no-derivatives"
   },
   {
+   "id": "section:small",
+   "column": 3,
+   "value": 265,
+   "group": "open",
+   "label": "Small scans"
+  },
+  {
+   "id": "small-scans",
+   "column": 4,
+   "value": 265,
+   "group": "unknown",
+   "set": true,
+   "note": "18 open, 154 licence unknown, 93 non-commercial or no-derivatives"
+  },
+  {
    "id": "section:vendor",
    "column": 3,
-   "value": 1131,
+   "value": 1157,
    "group": "non-open",
    "label": "vendor-meshes",
    "set": true,
@@ -386,17 +405,17 @@
   {
    "id": "vendor:ArcGIS Online / Esri",
    "column": 4,
-   "value": 890,
+   "value": 916,
    "group": "non-open",
    "label": "ArcGIS Online / Esri",
    "breakdown": [
     [
      "vendor-meshes",
-     519
+     543
     ],
     [
      "vendor-scans",
-     371
+     373
     ]
    ]
   },
@@ -472,14 +491,14 @@
   {
    "id": "section:restricted",
    "column": 3,
-   "value": 240,
+   "value": 243,
    "group": "non-open",
    "label": "Restricted"
   },
   {
    "id": "restricted-meshes",
    "column": 4,
-   "value": 240,
+   "value": 243,
    "group": "non-open",
    "set": true
   }
@@ -488,7 +507,7 @@
   {
    "source": "world-all",
    "target": "world-small",
-   "value": 8972,
+   "value": 9266,
    "group": "world"
   },
   {
@@ -512,31 +531,31 @@
   {
    "source": "world-small",
    "target": "open",
-   "value": 2424,
+   "value": 2501,
    "group": "open"
   },
   {
    "source": "world-small",
    "target": "licence-unknown",
-   "value": 4771,
+   "value": 4866,
    "group": "unknown"
   },
   {
    "source": "world-small",
    "target": "non-open",
-   "value": 1777,
+   "value": 1899,
    "group": "non-open"
   },
   {
    "source": "world-large",
    "target": "open",
-   "value": 47,
+   "value": 51,
    "group": "open"
   },
   {
    "source": "world-large",
    "target": "licence-unknown",
-   "value": 57,
+   "value": 53,
    "group": "unknown"
   },
   {
@@ -548,13 +567,13 @@
   {
    "source": "open",
    "target": "section:cities",
-   "value": 766,
+   "value": 829,
    "group": "open"
   },
   {
    "source": "licence-unknown",
    "target": "section:cities",
-   "value": 3098,
+   "value": 3035,
    "group": "unknown"
   },
   {
@@ -566,13 +585,13 @@
   {
    "source": "section:cities",
    "target": "esri",
-   "value": 2609,
+   "value": 2612,
    "group": "unknown"
   },
   {
    "source": "section:cities",
    "target": "photomeshes-world",
-   "value": 1199,
+   "value": 1196,
    "group": "unknown"
   },
   {
@@ -720,15 +739,39 @@
    "group": "non-open"
   },
   {
+   "source": "open",
+   "target": "section:small",
+   "value": 18,
+   "group": "open"
+  },
+  {
+   "source": "licence-unknown",
+   "target": "section:small",
+   "value": 154,
+   "group": "unknown"
+  },
+  {
+   "source": "non-open",
+   "target": "section:small",
+   "value": 93,
+   "group": "non-open"
+  },
+  {
+   "source": "section:small",
+   "target": "small-scans",
+   "value": 265,
+   "group": "unknown"
+  },
+  {
    "source": "non-open",
    "target": "section:vendor",
-   "value": 1131,
+   "value": 1157,
    "group": "non-open"
   },
   {
    "source": "section:vendor",
    "target": "vendor:ArcGIS Online / Esri",
-   "value": 890,
+   "value": 916,
    "group": "non-open"
   },
   {
@@ -764,13 +807,13 @@
   {
    "source": "non-open",
    "target": "section:restricted",
-   "value": 240,
+   "value": 243,
    "group": "non-open"
   },
   {
    "source": "section:restricted",
    "target": "restricted-meshes",
-   "value": 240,
+   "value": 243,
    "group": "non-open"
   }
  ]

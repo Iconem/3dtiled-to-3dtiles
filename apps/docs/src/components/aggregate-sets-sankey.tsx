@@ -102,7 +102,7 @@ function nodeTitle(n: Placed) {
 // fumadocs heading ids (github-slugger) of the sections in content/docs/guide/aggregate-sources.mdx
 const SECTION_HEADING: Record<string, string> = {
   cities: 'cities-and-urban-photomeshes', buildings: 'buildings', heritage: 'heritage', pointclouds: 'point-clouds',
-  splats: 'splats', vendor: 'vendor-demos', restricted: 'restricted',
+  splats: 'splats', vendor: 'vendor-demos', restricted: 'restricted', small: 'small-scans',
 };
 /** Where a node links to on the page, or null (world-small, world-large, opendata and the other vendors have no place). */
 function targetOf(n: FlowNode): string | null {

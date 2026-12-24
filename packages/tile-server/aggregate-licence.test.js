@@ -109,11 +109,12 @@ test('the texts of the 2026-12-23 round: an organisation’s own terms are open,
   assert.equal(licenceClass('All rights reserved: Stellenbosch University (SUFM)’s portal says "Copyright All rights reserved"; the item itself states none'), 'restricted');
 });
 
-test('the committed sets: every entry of the open sets is open, CC NC/ND or unknown; no e-mail address anywhere', () => {
+test('the committed sets: every entry of the open sets is open, CC NC/ND or unknown (small-scans keeps its restricted ones); no e-mail address anywhere', () => {
   const dir = new URL('./aggregate-sets/', import.meta.url);
   const read = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, dir), 'utf8'));
-  // an entry with other restricting terms belongs to vendor-meshes, vendor-scans or restricted-meshes
-  for (const name of DEMO_SETS.open.include) for (const e of read(name).entries) {
+  // an entry with other restricting terms belongs to vendor-meshes, vendor-scans or restricted-meshes; the small scans
+  // alone keep theirs (a set of its own first: no licence rule takes them, world does)
+  for (const name of DEMO_SETS.open.include.filter((k) => k !== 'small-scans')) for (const e of read(name).entries) {
     const c = licenceClass(e.licence);
     assert.ok(c !== 'restricted' || licenceNonCommercial(e.licence), `${name}: "${e.name}" has restricting terms that are not a CC NC/ND licence: ${e.licence}`);
   }
@@ -121,9 +122,17 @@ test('the committed sets: every entry of the open sets is open, CC NC/ND or unkn
   for (const name of ['vendor-meshes', 'vendor-scans', 'restricted-meshes']) for (const e of read(name).entries) assert.notEqual(licenceClass(e.licence), 'open', `${name}: "${e.name}" is open: ${e.licence}`);
   const email = /[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) assert.ok(!email.test(readFileSync(new URL(f, dir), 'utf8')), `${f} holds an e-mail address`);
-  // small-scans is a set of its own, in no composite
-  assert.ok(read('small-scans').entries.length > 200);
-  for (const k of ['open', 'open-nc', 'licence-unknown', 'world', 'world-all']) assert.ok(!DEMO_SETS[k].include.includes('small-scans'), `${k} has no small-scans`);
+  // small-scans is a set of its own that the composites read by licence class (2026-12-24): once in each, never copied
+  const small = read('small-scans').entries;
+  assert.ok(small.length > 200);
+  for (const k of ['open', 'open-nc', 'licence-unknown', 'world', 'world-all']) assert.equal(DEMO_SETS[k].include.filter((x) => x === 'small-scans').length, 1, `${k} reads small-scans once`);
+  assert.ok(small.filter(licenceTest('open')).length > 10, 'some small scans are open data');
+  assert.ok(small.filter(licenceTest('unknown')).length > 100, 'most small scans state no licence');
+  assert.ok(small.some((e) => licenceClass(e.licence) === 'restricted' && !licenceNonCommercial(e.licence)), 'small-scans keeps its restricted entries');
+  // round 3 (2026-12-24): terms read in a publisher's own viewer or on the national catalogue
+  assert.equal(licenceClass(read('cities').entries.find((e) => /Soest photomesh 2023/.test(e.name)).licence), 'open');
+  assert.equal(licenceClass(read('cities').entries.find((e) => /Lille Métropole photomesh 2020/.test(e.name)).licence), 'open');
+  assert.ok(read('restricted-meshes').entries.some((e) => /Kassel 3D-Mesh 2024/.test(e.name)) && !read('photomeshes-world').entries.some((e) => /Kassel 3D-Mesh 2024/.test(e.name)), 'Kassel moved to restricted-meshes');
 });
 
 test('"no open licence" is a restricting term, not a grant', () => {

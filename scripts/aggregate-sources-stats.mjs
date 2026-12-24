@@ -86,7 +86,8 @@ const SET_INFO = {
   aerometrex: { open: false, section: 'vendor' },
   vexcel: { open: false, section: 'vendor' },
   'restricted-meshes': { open: false, section: 'restricted' },
-  // interiors, building models, objects, homes and scans under 20 m: a set of its own, in no composite set
+  // interiors, building models, objects, homes and scans under 20 m: a set of its own, which the composite sets also
+  // read by licence class (aggregate-live.js lists it with the open sets since 2026-12-24)
   'small-scans': { open: true, section: 'small' },
 };
 const REFERER_HOSTS = new Set(['dtv-catalogue-assets-open.s3.ap-southeast-2.amazonaws.com', 'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com', 'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com']);

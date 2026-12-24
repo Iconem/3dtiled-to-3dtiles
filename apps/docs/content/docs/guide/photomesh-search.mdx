@@ -31,13 +31,14 @@ and wrote the resolution the sources state on the entries. They are in fourteen 
 The datasets are in three licence classes. `open` holds the entries of the open sets (`photomeshes-world`,
 `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`, `plateau`, `splats-world`, `japan-pointclouds`,
 `heritage-meshes`, `lidar-usa` and the older ones) with a stated open licence or grant: 2,471 datasets. Their
-entries whose source states no licence and no term, 4,828 (most ArcGIS Online items state none, or only a
+entries whose source states no licence and no term, 4,919 (most ArcGIS Online items state none, or only a
 disclaimer), are `licence-unknown`: neither open nor restricted, they stay in their sets and in `world`, out of
 `open` since 2026-12-21 (the passes below put them in `open`). Their entries under a Creative Commons licence with a
 non-commercial or no-derivatives clause, 442 (Open Heritage 3D's, mostly), are `open-nc` since 2026-12-23. `world` is
 `open` plus `open-nc` plus `licence-unknown` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, Aerometrex
-and Vexcel: 9,112. `small-scans` (265 interiors, building models, objects, homes and scans under 20 m) is a set of
-its own, in none of them. Each entry carries the licence its item states (see the licence column of the sources
+and Vexcel: 9,406. `small-scans` (265 interiors, building models, objects, homes and scans under 20 m) is a set of
+its own that those sets also read by licence class since 2026-12-24 (18 open, 154 unknown, 93 restricted ones in
+`world` only). Each entry carries the licence its item states (see the licence column of the sources
 table before any reuse).
 The scripts are in [`scripts/photomesh-search/`](https://github.com/jo-chemla/3dtiled-to-3dtiles/tree/main/scripts/photomesh-search).
 Every dataset found is in the [Aggregate sources](/docs/guide/aggregate-sources) table, with filters by format,
@@ -521,7 +522,19 @@ portal name, or "ArcGIS Online organisation" and the id found in the service add
 | `bim-cad`, `object` | 10 | not small enough for `small-scans` and not a scan of a place |
 
 **Small scans.** The 182 entries the first review had removed as `interior`, `bim-cad`, `object`, `private` or `tiny`
-came back in `small-scans`, with 83 of the doubts: 265 entries in a set of its own, in neither `open` nor `world`.
+came back in `small-scans`, with 83 of the doubts: 265 entries in a set of its own, in neither `open` nor `world`
+until 2026-12-24.
+
+**Third review, 2026-12-24.** A licence was looked for outside the items, publisher by publisher: the open-data
+portal, the legal notice, the national open-data catalogue (`catalogue-search.mjs`) and the terms a publisher's own
+3D viewer shows for a layer (`viewer-terms.mjs` reads a VC Map configuration). 66 entries left the unknown class:
+63 open (Parques Nacionales Naturales de Colombia, Kreis Unna, Regionalverband Ruhr, Solingen, Remscheid, Soest,
+Lille's 2020 photomesh) and 3 restricted (Kassel, Braunschweig). `org-terms.json` gives the source of each, and
+`org-terms-searched.json` what was read for the publishers that gave nothing (Saitama, Brest, Annecy, Madrid, NLSC,
+the universities …). 29 works surveys came back as real sites, and `small-scans` joined the composite sets by
+licence class. `curation/REVIEW.md` now starts with three lists to check by eye, each entry with a viewer link:
+the 177 unidentified removals, the 211 extracts of one lidar class (176 cut from a public lidar programme, 35 from
+the publisher's own scan) and the works surveys of the 71 publishers with ten or more.
 
 `curation/REVIEW.md` has the tables by set, and `unsure-resolved.jsonl` and `unidentified-resolved.jsonl` the status
 of each entry read.

@@ -1,4 +1,4 @@
-# Curation of 2026-12-22 and 2026-12-23: licence and relevance of every entry
+# Curation of 2026-12-22, 23 and 24: licence and relevance of every entry
 
 One review of all the aggregate sets (`packages/tile-server/aggregate-sets/*.json`, 17,869 entries at commit
 db4f3c7a), for two questions: what licence does the source state, and is the dataset worth showing.
@@ -117,3 +117,52 @@ To bring an entry back, change its status in `unsure-resolved.jsonl` or `unident
 its line of `drops.jsonl` for a rule's drop and add an exception in `relevance.mjs`) and run
 `node round2.mjs --write`, then the three statistics scripts (`scripts/aggregate-sources-stats.mjs --offline`,
 `scripts/aggregate-sets-flow.mjs`, `scripts/coverage-stats/city-coverage.mjs`).
+
+## Round 3 (2026-12-24)
+
+`node round3.mjs` (dry run) or `node round3.mjs --write`. It starts from round 2's commit (`base.mjs` `ROUND2`), so
+it gives the same files each time; when both rounds are run again, run `round2.mjs` first.
+
+1. **Licences found outside the items.** The unknown class was searched publisher by publisher, the 230 with five
+   or more entries first: the open-data portal and the legal notice (`page-terms.mjs`, `org-sites-deep.mjs`), the
+   national open-data catalogue (`catalogue-search.mjs`: data.gouv.fr, GovData, data.overheid.nl, datos.gob.es,
+   data.europa.eu) and the terms a publisher's own 3D viewer shows for a layer (`viewer-terms.mjs`, which reads a
+   VC Map configuration). A finding goes into `org-terms.mjs` (`SITE3` for an ArcGIS Online organisation, `HOSTS`
+   for another host, with a pattern when it covers some layers only) and from there into `org-terms.json` with
+   `round: 3` and its source URL. A publisher searched without a result goes into `org-terms-searched.json`, with
+   what was read and why it does not settle the question.
+   The rule: open needs an open licence the publisher states for that data. A portal's licence does not reach a
+   model the portal does not list (Bonn, Köln, Bremen, Land Oberösterreich, Madrid), and a record of the building
+   model does not cover the photomesh (Rotterdam, Köln). 66 entries left the unknown class: 63 open, 3 restricted
+   (moved to `restricted-meshes`).
+2. **Works surveys that are real sites.** The 3,011 works surveys removed by rounds 1 and 2 were read again
+   publisher by publisher for the 71 publishers with ten or more. `RESTORE` in `round3.mjs` names what comes back
+   (29 entries: districts, landmarks, campuses, a nature reserve), `FLAG` the publishers worth a second look.
+   `restored.jsonl` lists them; they leave `drops.jsonl`.
+3. **small-scans in the composite sets.** No entry moves: `aggregate-live.js` lists `small-scans` with the open
+   sets, so `open`, `open-nc` and `licence-unknown` take its entries by licence class and `world` takes all of them.
+4. **Review lists.** `REVIEW.md` starts with three tables, each entry with a link that opens it in the demo viewer
+   (built as `scripts/aggregate-sources-stats.mjs` builds a dataset's): the 177 unidentified removals, the 211 class
+   extracts with where their cloud comes from (176 a public lidar programme, 35 the publisher's own scan: a reading
+   of titles, publishers and footprints), and the works surveys by publisher.
+
+| Set | Round 2 | Round 3 |
+|---|--:|--:|
+| `esri-sites` | 2,607 | 2,610 |
+| `photomeshes-world` | 1,199 | 1,196 |
+| `restricted-meshes` | 240 | 243 |
+| `vendor-meshes` | 744 | 768 |
+| `vendor-scans` | 376 | 378 |
+| `open` | 2,471 | 2,552 |
+| `open-nc` | 442 | 442 |
+| `licence-unknown` | 4,828 | 4,919 |
+| `open-regional` | 4,707 | 4,788 |
+| `world` | 9,112 | 9,406 |
+| `world-all` | 11,461 | 11,755 |
+
+`open`, `licence-unknown` and `world` grew mostly because they now read `small-scans` (18, 154 and 265 entries).
+Without it, licence unknown went from 4,828 to 4,765.
+
+To bring a works survey back, add its name to `RESTORE` and run `node round3.mjs --write`, then the three statistics
+scripts. To accept a publisher's terms, add a row to `SITE3` or `HOSTS` in `org-terms.mjs`, run `node org-terms.mjs`
+(it needs `work/org-items`), then `round3.mjs --write`.

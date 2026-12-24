@@ -68,6 +68,35 @@ const RESTRICT = [
   ['ebkxxNZzyEryhBeM', 'Stellenbosch University (SUFM)', 'Copyright All rights reserved'],
 ];
 
+// ── round 3 (2026-12-24) ────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Round 3 read each publisher's own pages: its open-data portal and legal notice, the national catalogue, and the
+ * configuration its viewer publishes (viewer-terms.mjs). What was read and found nothing is in
+ * org-terms-searched.json. Same shape as SITE: the organisation's terms for all its open data.
+ */
+const SITE3 = [
+  // Ayuntamiento de Madrid (UrtTdLP2PYSxwtI6) is not here: datos.madrid.es states CC BY 4.0 for the datasets of its
+  // open-data portal, but the 98 entries are working scans its staff uploaded to ArcGIS Online, listed on no portal
+  // (org-terms-searched.json). To accept them, add a row: [id, name, 'CC BY 4.0', quote, 'https://datos.madrid.es/pages/condiciones-de-uso'].
+  ['flBhk9lC6HvZV0Sw', 'Parques Nacionales Naturales de Colombia', 'CC BY-SA 4.0', 'El USUARIO que utilice la información geoespacial publicada … deberá tener en cuenta los siguientes términos y condiciones de uso que serán adaptadas de la licencia “creative commons - compartir igual”. … 2025 por Parques Nacionales Naturales licenciado bajo CC BY-SA 4.0', 'https://portaldatosabiertos-pnnc.hub.arcgis.com/pages/trminos-y-condiciones'],
+];
+/**
+ * Publishers outside ArcGIS Online, by the host of their tiles: [host, pattern on the address (or null: every entry
+ * of the host), publisher, class, licence, basis, the publisher's words, where they were read].
+ * basis: viewer (the terms or the layer credit in the viewer's own configuration), catalogue (the record of the same
+ * model on a national open-data catalogue).
+ */
+const HOSTS = [
+  ['3d.ruhr', '/3d_mesh/', 'Regionalverband Ruhr', 'open', 'Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0)', 'viewer', 'the credit of each 3D mesh layer: "RVR, dl-de/by-2-0"', 'https://3d.ruhr/configs/3a29da1d-001b-475e-a093-a201499a250f.json'],
+  ['kreis-unna.virtualcitymap.de', null, 'Kreis Unna', 'open', 'Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0)', 'viewer', 'Die in den Anwendungen präsentierten Luftbilder und das 3D-Modell sind im Rahmen der Datenlizenz Deutschland – Namensnennung – Version 2.0 … für jede Nutzung freigegeben: Kreis Unna und RVR (ggf. Bildflugjahr)', 'https://kreis-unna.virtualcitymap.de/configs/91e36db0-8feb-4fd2-99f2-015cbb7342f2.json'],
+  ['solingen.virtualcitymap.de', null, 'Klingenstadt Solingen', 'open', 'Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)', 'viewer', 'Die enthaltenen Geodaten werden Ihnen von der Klingenstadt Solingen als OpenData bereitgestellt. Mit Ausnahme des Stadtplanwerkes können alle Datenbestände ohne Einschränkungen weiterverwendet werden. (its table lists each "3D-Stadtmodell (Mesh)" under DL-DE->Zero-2.0)', 'https://solingen.virtualcitymap.de/configs/d1629412-f4ce-4912-af29-8a89ef8d7db1.json'],
+  ['soest.virtualcitymap.de', null, 'Stadt Soest', 'open', 'Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)', 'viewer', 'Für die Datensätze gilt die Datenlizenz Deutschland Zero, Version 2.0 … Diese gilt sowohl für die abgebildeten als auch für die herunter geladenen Daten.', 'https://soest.virtualcitymap.de/configs/44aaee23-f1e4-4618-9f1e-3a46dd1f0447.json'],
+  ['remscheid.virtualcitymap.de', '05_Mesh3D_Cesium|Mesh_2022', 'Stadt Remscheid', 'open', 'Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)', 'viewer', 'PDF-Exporte und Screenshots von den folgenden Datensätzen unterliegen der Datenlizenz Deutschland – Zero – Version 2.0: … 3D-Stadtmodell 2022 (3D-Mesh) … 3D-Stadtmodell 2019 (3D-Mesh); "können alle Darstellungen der Daten ohne Einschränkungen weiterverwendet werden"', 'https://remscheid.virtualcitymap.de/configs/fda0127f-3daf-41f9-a13c-5fba0c9d3ecb.json'],
+  ['webimaging.lillemetropole.fr', 'maillage/2020_mel', 'Métropole Européenne de Lille', 'open', 'Licence Ouverte 2.0 (Etalab)', 'catalogue', 'Maquette 3D - 2020 - MEL: "produite par photogrammétrie à partir de photos aériennes prises au printemps 2020", licence Licence Ouverte / Open Licence version 2.0', 'https://www.data.gouv.fr/datasets/maquette-3d-2020-mel-1'],
+  ['kassel.virtualcitymap.de', null, 'Stadt Kassel', 'restricted', 'Not to be used without the permission of Stadt Kassel, private use excepted', 'viewer', 'Das 3D-Stadtmodell und alle Schrägluftbilder sind urheberrechtlich geschützt … Die Nutzung der Verzeichnisse, Karten und Bilder ist - außer zum privaten, persönlichen Gebrauch - auch auszugsweise nicht gestattet.', 'https://kassel.virtualcitymap.de/configs/21fca51f-f6ce-48c7-b584-e2f79286405c.json'],
+  ['braunschweig.virtualcitymap.de', null, 'Stadt Braunschweig', 'restricted', 'All rights reserved: not to be copied, distributed or changed for commercial purposes without the consent of Stadt Braunschweig', 'viewer', 'Alle Rechte vorbehalten. Sämtliche Inhalte (Texte, Bilder, Grafiken, Animationen) sind urheberrechtlich geschützt. Sie dürfen ohne Zustimmung der Stadt Braunschweig zu kommerziellen Zwecken weder kopiert, verbreitet noch verändert werden.', 'https://braunschweig.virtualcitymap.de/configs/554dc091-3472-4910-a081-2cdfbcbf4963.json'],
+];
+
 const OPEN_FAMILY = /^(CC0|CC BY|CC BY-SA|OGL|Licence Ouverte|DL-DE BY|DL-DE Zero|public domain)$/;
 /** The licence family an item's terms of use name, or null (a template's or a basemap's licence is not the organisation's). */
 export const family = (t) => {
@@ -105,17 +134,24 @@ if (process.argv[1]?.endsWith('org-terms.mjs')) {
   }
   for (const [id, name] of FEDERAL) out.push({ org: id, name, class: 'open', licence: 'Public domain in the United States (US federal government work, 17 U.S.C. § 105)', basis: 'law', quote: 'a work of the United States Government', source: 'https://www.govinfo.gov/app/details/USCODE-2023-title17/USCODE-2023-title17-chap1-sec105' });
   for (const [id, name, words] of RESTRICT) out.push({ org: id, name, class: 'restricted', licence: 'All rights reserved', basis: 'portal', quote: words, source: `https://www.arcgis.com/sharing/rest/portals/${id}?f=json` });
+  for (const [id, name, licence, quote, site] of SITE3) out.push({ org: id, name, class: 'open', licence, basis: 'site', quote, source: site, round: 3 });
+  for (const [host, match, name, cls, licence, basis, quote, source] of HOSTS) out.push({ host, ...(match ? { match } : {}), name, class: cls, licence, basis, quote, source, round: 3 });
   fs.writeFileSync(file, `[\n${out.map((o) => `  ${JSON.stringify(o)}`).join(',\n')}\n]\n`);
   console.log(`${out.length} organisations with terms (${out.filter((o) => o.basis === 'site').length} by their site, ${out.filter((o) => o.basis === 'items').length} by their items, ${out.filter((o) => o.basis === 'law').length} by law, ${out.filter((o) => o.class === 'restricted').length} restricting)`);
   if (refused.length) console.log(`refused by the rule: ${refused.join('; ')}`);
 }
 
-/** org id → finding, from the committed file. */
-export const orgTerms = () => new Map(JSON.parse(fs.readFileSync(file, 'utf8')).map((o) => [o.org, o]));
+/** org id → finding, from the committed file: the findings of round 2 by default, of rounds 2 and 3 with `orgTerms(3)`. */
+export const orgTerms = (round = 2) => new Map(JSON.parse(fs.readFileSync(file, 'utf8')).filter((o) => o.org && (o.round ?? 2) <= round).map((o) => [o.org, o]));
+/** The findings for publishers outside ArcGIS Online (round 3), and the one that covers an address, if any. */
+export const hostTerms = () => JSON.parse(fs.readFileSync(file, 'utf8')).filter((o) => o.host);
+export const hostTermFor = (list, url) => { let h = ''; try { h = new URL(url).host; } catch { return null; } return list.find((o) => o.host === h && (!o.match || new RegExp(o.match).test(url))) ?? null; };
 /** The licence text an entry gets from its organisation's terms. */
 export const orgLicence = (o) => ({
   licence: o.basis === 'site' ? `${o.licence}: ${o.name}’s terms for all its open data (${o.source}); the item itself states none`
     : o.basis === 'items' ? `${o.licence}: the licence ${o.name} states on its other public items (${o.quote}); the item itself states none`
+    : o.basis === 'viewer' ? `${o.licence}: ${o.name}’s terms in its own viewer (${o.source})`
+    : o.basis === 'catalogue' ? `${o.licence}: ${o.name}’s record of this model on the national open-data catalogue (${o.source})`
     : o.basis === 'law' ? `${o.licence}: ${o.name}; the item itself states none`
     : `${o.licence}: ${o.name}’s portal says "${o.quote}"; the item itself states none`,
   source: `organisation terms: ${o.source}`,

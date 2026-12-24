@@ -25,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveCommittedSet } from '../packages/tile-server/aggregate-live.js';
 import { SPLIT_KM } from '../packages/tile-server/aggregate-size.js';
+import { licenceNonCommercial } from '../packages/tile-server/aggregate-licence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
@@ -36,10 +37,10 @@ const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
   'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
   'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'lidar-usa': 'pointclouds', 'splats-world': 'splats',
-  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'splats',
+  'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'splats', 'small-scans': 'small',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],
-  ['splats', 'Splats'], ['vendor', 'Vendor demos'], ['restricted', 'Restricted']];
+  ['splats', 'Splats'], ['small', 'Small scans'], ['vendor', 'Vendor demos'], ['restricted', 'Restricted']];
 const LEAF_OF_SET = { 'esri-sites': 'esri', 'esri-3d': 'esri' };
 
 /** A vendor demo's vendor, from its provider text: the platform or company, not the account that published it. */
@@ -110,7 +111,9 @@ const inWorld = new Set(world.entries.map((e) => `${e.set === 'world' ? 'world-a
 const extra = worldAll.entries.filter((e) => !inWorld.has(`${e.set}|${e.url}`));
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
 check(open.entries.length + unknown.entries.length + nonOpenTotal === world.entries.length, `open ${open.entries.length} + licence-unknown ${unknown.entries.length} + non-open ${nonOpenTotal} ≠ world ${world.entries.length}`);
-check(world.entries.filter((e) => { const set = setOf(e, 'world'); return SECTION[set] !== 'vendor' && SECTION[set] !== 'restricted' && kindOf(set, e) === 'non-open'; }).length === ncTotal, `the non-open entries of the open sets ≠ open-nc ${ncTotal}`);
+// (small-scans is the one open set that keeps entries under other restricting terms: world takes them, open-nc does not)
+const smallRestricted = world.entries.filter((e) => setOf(e, 'world') === 'small-scans' && kindOf('small-scans', e) === 'non-open' && !licenceNonCommercial(e.licence)).length;
+check(world.entries.filter((e) => { const set = setOf(e, 'world'); return SECTION[set] !== 'vendor' && SECTION[set] !== 'restricted' && kindOf(set, e) === 'non-open'; }).length === ncTotal + smallRestricted, `the non-open entries of the open sets ≠ open-nc ${ncTotal} + the restricted small scans ${smallRestricted}`);
 check(small.entries.length + large.entries.length === world.entries.length, `world-small ${small.entries.length} + world-large ${large.entries.length} ≠ world ${world.entries.length}`);
 check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa-regional`);
 check(world.entries.length + blanketTotal === worldAll.entries.length, `world ${world.entries.length} + blankets ${blanketTotal} ≠ world-all ${worldAll.entries.length}`);
