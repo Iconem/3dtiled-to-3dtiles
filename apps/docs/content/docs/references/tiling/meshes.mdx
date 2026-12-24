@@ -266,7 +266,9 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
   export, with an optional shift (that shift is not saved anywhere, which is why rusty-tiles takes an offset file).
   Overlap: 4 of 17 public Metashape tilesets measured have tiles that run into their neighbours, a strip of 4.7
   triangle edges in the median (1.0 to 12.8), with triangles of their own on each side as RealityScan does (the same
-  triangle sits in both tiles 45 % of the time); the other exports do not overlap (see the table below).
+  triangle sits in both tiles 45 % of the time); the other exports do not overlap (see the table below). Its manual
+  has no setting for it. Bounding volumes are boxes with the parent's axes (16 of the 17; one uses spheres). Its
+  tiles say `Agisoft Metashape` in the glTF `generator`.
 - **RealityScan** (Epic Games; RealityCapture until the 2.0 rename in 2025): Export > Level of Detail > Cesium 3D
   Tiles, b3dm. If large triangles come out untextured in the tiles, raise "Large Triangle Removal Threshold" or
   lower "Maximum node triangle count" from its default 10 000 to about 1 000.
@@ -347,39 +349,165 @@ project with a few aligned photos, then export it as 3D Tiles with the suite's s
   Source: the Blender add-on's write-up,
   [how RealityCapture lays out its tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#how-realitycapture-lays-out-its-tiles-a-k-d-tree-whose-tiles-overlap),
   and its [cut overlapping tiles](https://blender-3dtiles.iconem.com/features/meshes/#cut-overlapping-tiles) option.
+- **ArcGIS Reality (nFrames SURE)**: Esri's photogrammetry engine, the former SURE of nFrames, sold as ArcGIS
+  Reality Studio, ArcGIS Reality for ArcGIS Pro and SURE. Many public city meshes come from it: Freiburg, Koblenz,
+  Salzburg, Nürnberg, Bremen, Lübeck, Stuttgart, München, Zürich, Spain's PNOA.
+  **How to recognise it.** Its mesh tiles name no program anywhere, so the file names are the signal:
+  - **File names.** The root tileset points to `L<n>/<XX>/<x>_<y>_<z>_lv<n>_0.json`, and the tiles are named
+    `<x>_<y>_<z>_lv<N>_group_<i>_<j>.b3dm`.
+  - **Inside a tile.** b3dm holding glTF 2.0, `KHR_materials_unlit`, a double-sided material, no normals, JPEG
+    textures, one node with a y-up matrix, and no `generator`.
+  - **In the tileset.** `REPLACE` refinement, boxes as bounding volumes, an `asset` with nothing but the version.
+  - **Why the name is known.** Esri's 3D team publishes a
+    [demo mesh of Zürich](https://tiles.arcgis.com/tiles/oQnbmhWcCuy4gMUa/arcgis/rest/services/Zurich__mesh_3dtiles/3DTilesServer/tileset.json)
+    described as created with ArcGIS Reality: same root layout, same tile names, same glTF as München's (checked
+    2026-12-24). The Gaussian splat layers Esri hosts as 3D Tiles write the engine in the tileset's
+    `asset.extras`: `"generator": "SURE 2026.1.4"`, or `Reality Engine 2025.5.7`. The meshes carry no such field,
+    so the product and version behind a given city are not known.
+
+  **How its tiles overlap** (17 of the 25 tilesets measured; 8 show no overlap at the level reached):
+  - **The very same triangles on both sides.** Along a border, two neighbouring tiles hold identical triangles, about
+    3 edges deep (1 to 4 m on city meshes). Their corners differ by 0.02 mm at most, which is single-float rounding.
+  - **The border is not a plane.** It follows triangle edges and wanders 3 to 13 m inside the overlap of the two
+    boxes. On one pair, 90 % of the doubled strip lay on one side of the middle plane.
+  - **Boxes with their own axes.** Sibling boxes have different axes in 16 of the 25 tilesets, and share them in 9.
+
+  **What it means for a viewer:**
+  - **A clipping plane between two tiles is wrong here.** It takes from a tile triangles its neighbour does not
+    hold (4 to 23 m² a pair at the two deepest levels), so holes open (1 000 to 5 300 black pixels a view of 1.6
+    million on München), and part of the stripes stays.
+  - **Dropping the shared triangles is exact.** One of the two tiles drops the triangles its neighbour also holds.
+    The add-on matches triangles by their middles in Earth-centred coordinates, within 1 % of an edge, and the first
+    tile by its key keeps them. It needs no bounding box. 19 ms a tile in the median.
+  - **Only blended materials show it.** An opaque render looks the same with or without the doubled strip. In X-ray,
+    or with any material that adds surfaces up, the strip shows as lighter stripes on 13 to 14 % of the pixels
+    (München, two views of 49 and 317 tiles); none are left after the drop, and no black pixel is added.
+  - **Between two levels of detail** the triangles differ, so nothing is dropped and a stripe can remain.
+
+  **In contrast**, RealityScan, some Metashape exports and Obj2Tiles with `--overlap` split along a plane and let
+  each tile keep triangles of its own in the strip. There a plane in the middle of the overlap is the right cut
+  (see RealityScan above). A reader can tell the two apart on its first pairs of neighbours, as the add-on does:
+  when 90 % or more of a tile's triangles lying on the neighbour's surface are the neighbour's own triangles, drop
+  them; otherwise cut at planes. München gives 78 of 79 and 98 of 99, a RealityCapture scan 65 of 214.
+
+  Source: the Blender add-on's
+  [other tilers that overlap their tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender/#other-tilers-that-overlap-their-tiles) and its
+  [cut overlapping tiles](https://blender-3dtiles.iconem.com/features/meshes/#cut-overlapping-tiles) option.
 - **Bentley iTwin Capture Modeler** (ContextCapture): exports 3D Tiles, 3MX and OSGB from the same reconstruction;
   the OSGB and 3MX trees are what [OSGB](../mesh-generic/osgb) reads. Its fourth output, **3SM** (Scalable Mesh,
   one file with the whole hierarchy and the CRS inside), is Bentley's own: no published layout, no reader outside
   Bentley's products (iTwin, MicroStation, Bentley View), and no public dataset ships as 3SM, the open ones are 3MX,
   OSGB or 3D Tiles. Not worth a parser until one does. Its 3D Tiles do not overlap (3 public tilesets measured, see
-  the table below).
+  the table below) and use spheres as bounding volumes. The glTF `generator` gives the edition and update:
+  `ContextCapture Center edition Update 20.1`, `iTwin Capture Modeler 2024 Update 1`.
 - **Cesium ion**: upload a mesh (OBJ, FBX, glTF…), the 3D Photogrammetry Model Tiler returns a tileset that can be
   downloaded as an archive, so ion can be used for conversion alone; storage and streaming are the priced part.
   **Cesium ion Self-Hosted** ships the same tilers on Kubernetes or as plain container images for air-gapped sites,
   paid, pricing on request.
-- **Safe FME**: a `cesium3dtiles` writer in FME Desktop; the licence is priced for the enterprise.
+- **Safe FME**: a `cesium3dtiles` writer in FME Desktop; the licence is priced for the enterprise. Its tiles say
+  `FME 2024.1.3.0` in the glTF `generator`, and its bounding volumes are regions. 1 of 3 public tilesets measured
+  overlaps, by a strip of 28.7 triangle edges where 18 % of the triangles are in both tiles: a different layout from
+  the thin bands above.
+- **Skyline PhotoMesh and TerraExplorer**: PhotoMesh builds the mesh, TerraExplorer and SkylineGlobe Server publish
+  it. The glTF `generator` says `TerraExplorer` either way. None of the 8 public tilesets measured overlaps.
+  Bounding volumes are regions (5) or boxes with the parent's axes (3).
+- **DJI Terra**: b3dm, `"gltfUpAxis": "Z"` and version `0.0` in the tileset's `asset`, `DJI Terra` in the glTF
+  `generator`. Neither of the 2 public tilesets measured overlaps; boxes with the parent's axes.
+- **cesiumlab**: a Chinese commercial converter (OSGB, terrain and BIM to 3D Tiles), not related to Cesium. It
+  names itself in the tileset's `asset`, as `"generatetool": "cesiumlab@www.cesiumlab.com"` or
+  `osgb2tiles5@www.cesiumlab.com`. 1 of 4 public tilesets measured overlaps, by 1.2 triangle edges with no triangle
+  in both tiles; boxes with the parent's axes.
 
 **Which tilers overlap their tiles.** The Blender add-on measured the public tilesets that 3dtiled lists
-(2026-12-21): a few sibling tiles of one deep level put in one frame, and the triangles of a tile that lie within 5 %
-of the median edge of a neighbour's surface counted; a tileset overlaps when half its neighbouring pairs have 20 such
-triangles or more. 76 of the 173 tilesets could be measured (the others had no triangle mesh at the level reached,
-were points, glTF 1 or meshopt), so the counts are lower bounds. Grouped by the glTF `generator`:
+(2026-12-22), one per host and provider among the open 3D Tiles: 173 tilesets, of which 99 are meshes (60 are
+Gaussian splats, 9 are point clouds, 5 did not answer or have no sibling tiles), and 82 of the meshes have
+neighbouring pairs to measure. A few sibling tiles of one deep level are put in one frame, and the triangles of a
+tile whose centroid lies on the neighbour's surface, closer than 5 % of the median edge, are counted. A tileset
+overlaps when half its neighbouring pairs have 20 such triangles or more, in a strip at least one edge wide. Only a
+handful of tiles per tileset are read, so the counts are lower bounds.
 
-| Written by | Measured | Overlap | Strip, in triangle edges (median, range) | Same triangle in both tiles |
-|---|---|---|---|---|
-| No generator, files named `…_lv0_group_…`, unlit material (Freiburg, Koblenz, Salzburg, Nürnberg, Bremen, Lübeck, Stuttgart, Zürich, Spain PNOA) | 33 | 18 | 3.0 (1.2 to 32.6) | 99 % |
-| Agisoft Metashape | 17 | 4 | 4.7 (1.0 to 12.8) | 45 % |
-| Skyline TerraExplorer | 8 | 0 | | |
-| cesiumlab | 4 | 1 | 1.2 | 0 % |
-| ContextCapture, iTwin Capture Modeler | 3 | 0 | | |
-| DJI Terra | 2 | 0 | | |
-| Others (FME, GeoFox, GISBox, DasLOD, Vricon, X3DM, glTF-Transform) | 9 | 2 | | |
+| Written by | Measured | Overlap | Strip, in triangle edges (median, range) | Same triangle in both tiles | Bounding volumes of siblings |
+|---|---|---|---|---|---|
+| ArcGIS Reality (nFrames SURE), files named `…_lv0_group_…` (Freiburg, Koblenz, Salzburg, Nürnberg, Bremen, Lübeck, Stuttgart, München, Zürich, Spain PNOA) | 25 | 17 | 2.7 (1.2 to 8.5) | 99 % | boxes; axes differ between siblings in 16, shared in 9 |
+| Agisoft Metashape | 17 | 4 | 4.7 (1.0 to 12.8) | 45 % | boxes with the parent's axes (16), sphere (1) |
+| Skyline TerraExplorer / PhotoMesh | 8 | 0 | | | regions (5), boxes with the parent's axes (3) |
+| cesiumlab | 4 | 1 | 1.2 | 0 % | boxes with the parent's axes |
+| ContextCapture, iTwin Capture Modeler | 3 | 0 | | | spheres |
+| FME | 3 | 1 | 28.7 | 18 % | regions |
+| DJI Terra | 2 | 0 | | | boxes with the parent's axes |
+| glTF 1 tiles of 2015 to 2019 (Lille, Remscheid, Helsinki, Stalowa Wola, Macao) | 5 | 0 | | | regions, spheres |
+| No program named, other layouts | 9 | 2 | 8.4 | 97 % | mixed |
+| Others (GeoFox, GISBox, DasLOD, Vricon, X3DM, Geoflow, glTF-Transform) | 8 | 0 | | | mixed |
 
-The RealityScan scan above gives 3 to 4 edges by the same measure. The unnamed family copies the very same triangles
-into both tiles, about three edges deep (1 to 4 m on city meshes with 0.4 to 1.2 m edges), so a reader could drop the
-triangles its neighbour already holds instead of cutting; its boxes are oriented tile by tile, so the add-on's
-plane cut leaves those tilesets alone for now. Source:
-[other tilers that overlap their tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender#other-tilers-that-overlap-their-tiles).
+The RealityScan scan above gives 3 to 4 edges on every pair by the same measure. The last column says how a strip is
+made: near 100 %, the tiler copied the same triangles into both tiles (ArcGIS Reality); well below, each tile has
+triangles of its own in the strip (Metashape, RealityScan). No vendor's documentation mentions overlapping tiles:
+nothing was found for Metashape, RealityScan, ContextCapture, PhotoMesh, DJI Terra or SURE.
+
+The open-source mesh tilers, run on one mesh (a 1 km terrain of 2 million triangles with 40 blocks, 1.2 m edges) and
+read in source:
+
+| Tiler | A triangle that crosses a split | Pairs that overlap | Bounding volumes |
+|---|---|---|---|
+| Obj2Tiles 1.10.2 | cut at the plane | 0 of 94, three levels. With `--overlap 3`: 92 of 94, a strip of 3 to 5 edges | boxes fitted to the content, touching |
+| mago-3d-tiler 1.18.1, `--photogrammetry` | cut at the plane, then given by barycentre | 0 of 136, six levels. Coarse levels reach 0.2 edge past the neighbour | regions, the octree cells, touching |
+| mago-3d-tiler 1.18.1, default | one file is one object: no split | nothing to measure | one region |
+| rusty-tiles 0.4.1 | kept whole, given to the cell of its centroid | 0 of 150. Leaf borders are jagged, nothing is held twice | boxes fitted to the content, overlapping by about one edge |
+| fanvanzh/3dtiles 0.4 (source only) | the OSGB's geometry is copied as it is | not run: whatever the OSGB holds | box of the vertices |
+| Nexus nxsbuild (source only) | kept whole, given to the side that holds most of its vertices | not run; not 3D Tiles | |
+
+So among the open-source tilers only Obj2Tiles can overlap, and only when asked (`--overlap`, 0 by default). Source:
+[other tilers that overlap their tiles](https://blender-3dtiles.iconem.com/dev/gltf-to-blender/#other-tilers-that-overlap-their-tiles).
+
+## Which program wrote this tileset
+
+A tileset rarely says it in one place. In the order they can be trusted:
+
+1. **File names**, for ArcGIS Reality only: its meshes name no program, and its `…_lv<N>_group_<i>_<j>.b3dm` names
+   are the one signal (see its entry above).
+2. **The glTF `asset.generator` of a tile**: `Agisoft Metashape`, `TerraExplorer`, `ContextCapture Center edition
+   Update 20.1`, `DJI Terra`, `FME 2024.1.3.0`. Open one tile, skip the b3dm header, read the glTF JSON chunk.
+3. **The tileset's `asset`**: `generator`, `extras.generator` (Esri's splat layers: `SURE 2026.1.4`),
+   `generatetool` (cesiumlab), `extras.ion` (Cesium ion).
+4. **Nothing**: 73 of the 1 333 3D Tiles entries read here. The glTF 1 meshes of 2015 to 2019 are the largest group.
+
+Some names are not the tiler: `glTF-Transform`, `draco_decoder`, `gltf-pipeline` or `COLLADA2GLTF` name the tool
+that wrote the file last, and a few tilesets carry a placeholder string.
+
+**I3S has no field for it.** A scene layer names its writer in three cases only: DJI Terra writes its name as the
+layer's `version`; Metashape writes the same GUID there in every export
+(`00294823-18be-4784-8ae2-3d6c2cd672ae`, inferred from 482 layers of 90 publishers: all 112 whose ArcGIS item
+names a program name Metashape); and a `3DObject` layer with `ZFactor` and `associatedLayerID` was built by ArcGIS
+from a feature layer. Beyond that, only the publisher's own words on the ArcGIS item say it (the tags `Drone2Map`
+and `Site Scan` are frequent), and 3 930 of 6 724 I3S entries stay unnamed.
+
+**Point clouds say it in their metadata**: `software` and `version` in an EPT's `ept-build.json` (Entwine 2.1.0),
+the generating software of a COPC's LAS header, the format version of a Potree `metadata.json` (2.0, PotreeConverter
+2) or `cloud.js` (1.x, PotreeConverter 1).
+
+[`scripts/tilers/tiler-detect.mjs`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/tiler-detect.mjs) reads these signals for one address or
+for a whole aggregate set, in at most 12 requests a tileset. Its answers for the 11 758 entries of the
+[aggregate sets](/docs/guide/aggregate-sources), checked 2026-12-24, are in
+[`scripts/tilers/aggregate-tilers.json`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/aggregate-tilers.json), with the count
+per set and per format in the [script's README](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/README.md#counts). Among the 1 333 3D Tiles
+entries:
+
+| Program | 3D Tiles entries | Read from |
+|---|--:|---|
+| Safe FME | 314 | glTF generator (301 are in the PLATEAU set) |
+| ArcGIS Reality (nFrames SURE) | 281 | file names (70 meshes); tileset `asset.extras` (211 Gaussian splat layers) |
+| Skyline TerraExplorer / PhotoMesh | 244 | glTF generator |
+| Agisoft Metashape | 37 | glTF generator |
+| Cesium ion | 36 | tileset `asset.extras.ion` |
+| Esri ArcGIS (splat layers with `ArcGIS (backend build …)`) | 26 | tileset `asset.extras.generator` |
+| Bentley ContextCapture, iTwin Capture Modeler | 25 | glTF generator |
+| PLATEAU GIS Converter (nusamai) | 14 | glTF generator |
+| virtualcitySYSTEMS | 9 | glTF generator |
+| cesiumlab | 6 | glTF generator |
+| Other programs, 1 to 6 entries each | 36 | glTF generator |
+| Last writer only (glTF-Transform, COLLADA2GLTF, a placeholder) | 14 | glTF generator |
+| Not named | 73 | |
+| Not read (host down, or behind a key or a referer check) | 218 | |
 
 ## Open massive mesh tilesets
 

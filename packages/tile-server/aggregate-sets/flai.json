@@ -10,6 +10,8 @@
   "entries": [
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/SPW/LIEGE_2021-2022/overview/overview.copc.laz",
       "crs": "EPSG:3812",
       "name": "Belgium — SPW LIEGE 2021-2022",
@@ -29,6 +31,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/SPW/BRABANT_2021-2022/overview/overview.copc.laz",
       "crs": "EPSG:3812",
       "name": "Belgium — SPW BRABANT 2021-2022",
@@ -48,6 +52,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/SPW/NAMUR_2021-2022/overview/overview.copc.laz",
       "crs": "EPSG:3812",
       "name": "Belgium — SPW NAMUR 2021-2022",
@@ -71,6 +77,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/SPW/HAINAUT_2021-2022/overview/overview.copc.laz",
       "crs": "EPSG:3812",
       "name": "Belgium — SPW HAINAUT 2021-2022",
@@ -94,6 +102,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/SPW/LUXEMBOURG_2021-2022/overview/overview.copc.laz",
       "crs": "EPSG:3812",
       "name": "Belgium — SPW LUXEMBOURG 2021-2022",
@@ -113,6 +123,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/overview/overview.copc.laz",
       "crs": "EPSG:31370",
       "name": "Belgium — EODaS LiDAR DHMV II-2013-2015",
@@ -132,6 +144,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/DK/SDFI/DHM_2018-2022/overview/overview.copc.laz",
       "crs": "EPSG:25832",
       "name": "Denmark — SDFI DHM 2018-2022",
@@ -156,6 +170,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/IE/NYU_EDU/Dublin_City_2015/overview/overview.copc.laz",
       "crs": "EPSG:29902",
       "name": "Dublin City — NYU_EDU Dublin City 2015",
@@ -175,6 +191,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2023_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2023 madal",
@@ -200,6 +218,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2022_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2022 madal",
@@ -236,6 +256,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2021_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2021 madal",
@@ -269,6 +291,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2020_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2020 madal",
@@ -308,6 +332,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2019_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2019 madal",
@@ -341,6 +367,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2018_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2018 madal",
@@ -377,6 +405,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2017_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2017 madal",
@@ -411,6 +441,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2016_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2016 madal",
@@ -443,6 +475,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2015_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2015 madal",
@@ -480,6 +514,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2014_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2014 madal",
@@ -515,6 +551,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2013_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2013 madal",
@@ -548,6 +586,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2012_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2012 madal",
@@ -585,6 +625,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2010_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2010 madal",
@@ -604,6 +646,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2009_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2009 madal",
@@ -623,6 +667,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2008_madal/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (madal) — Maa_amet ALS 2008 madal",
@@ -648,6 +694,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2023_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2023 mets",
@@ -671,6 +719,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2022_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2022 mets",
@@ -690,6 +740,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2021_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2021 mets",
@@ -709,6 +761,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2020_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2020 mets",
@@ -732,6 +786,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2019_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2019 mets",
@@ -755,6 +811,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2018_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2018 mets",
@@ -774,6 +832,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2017_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2017 mets",
@@ -793,6 +853,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2016_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2016 mets",
@@ -812,6 +874,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2015_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2015 mets",
@@ -835,6 +899,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2013_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2013 mets",
@@ -858,6 +924,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2012_mets/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (mets) — Maa_amet ALS 2012 mets",
@@ -877,6 +945,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2023_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2023 tava",
@@ -896,6 +966,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2022_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2022 tava",
@@ -919,6 +991,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2021_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2021 tava",
@@ -942,6 +1016,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2020_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2020 tava",
@@ -967,6 +1043,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2019_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2019 tava",
@@ -986,6 +1064,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2018_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2018 tava",
@@ -1010,6 +1090,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2017_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2017 tava",
@@ -1033,6 +1115,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2016_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2016 tava",
@@ -1052,6 +1136,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2015_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2015 tava",
@@ -1075,6 +1161,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2014_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2014 tava",
@@ -1094,6 +1182,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2013_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2013 tava",
@@ -1118,6 +1208,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2012_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2012 tava",
@@ -1142,6 +1234,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2011_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2011 tava",
@@ -1161,6 +1255,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2010_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2010 tava",
@@ -1180,6 +1276,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2009_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2009 tava",
@@ -1199,6 +1297,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/EE/Maa_amet/ALS_2008_tava/overview/overview.copc.laz",
       "crs": "EPSG:3301",
       "name": "Estonia (tava) — Maa_amet ALS 2008 tava",
@@ -1225,6 +1325,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2023/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2023",
@@ -1262,6 +1364,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2022/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2022",
@@ -1299,6 +1403,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2021/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2021",
@@ -1336,6 +1442,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2020/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2020",
@@ -1367,6 +1475,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2019/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2019",
@@ -1400,6 +1510,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2018/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2018",
@@ -1430,6 +1542,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2017/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2017",
@@ -1461,6 +1575,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2016/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2016",
@@ -1492,6 +1608,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2015/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2015",
@@ -1525,6 +1643,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2014/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2014",
@@ -1554,6 +1674,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2013/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2013",
@@ -1588,6 +1710,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2012/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2012",
@@ -1622,6 +1746,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2011/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2011",
@@ -1654,6 +1780,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2010/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2010",
@@ -1685,6 +1813,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2009/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2009",
@@ -1717,6 +1847,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FI/NLS/05p_year_2008/overview/overview.copc.laz",
       "crs": "EPSG:3067",
       "name": "Finland — NLS 05p year 2008",
@@ -1741,6 +1873,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/FR/IGN/Lidar_2021/overview/overview.copc.laz",
       "crs": "EPSG:2154",
       "name": "France — IGN Lidar 2021",
@@ -1766,6 +1900,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/DE/GeoSN/lidar_2015-2023/overview/overview.copc.laz",
       "crs": "EPSG:25833",
       "name": "Germany — GeoSN lidar 2015-2023",
@@ -1785,6 +1921,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/LV/LGIA/Lidar_2013-2019/overview/overview.copc.laz",
       "crs": "EPSG:3059",
       "name": "Latvia — LGIA Lidar 2013-2019",
@@ -1805,6 +1943,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/LU/Gouvernement_LUX/Lidar_2019/overview/overview.copc.laz",
       "crs": "EPSG:2169",
       "name": "Luxembourg — Gouvernement_LUX Lidar 2019",
@@ -1824,6 +1964,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/NL/AHN/AHN4_2020-2022/overview/overview.copc.laz",
       "crs": "EPSG:28992",
       "name": "Netherlands — AHN AHN4 2020-2022",
@@ -1843,6 +1985,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2023/overview/overview.copc.laz",
       "crs": "EPSG:2180",
       "name": "Poland — GUGiK Skaning laserowy 2023",
@@ -1870,6 +2014,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2022/overview/overview.copc.laz",
       "crs": "EPSG:2180",
       "name": "Poland — GUGiK Skaning laserowy 2022",
@@ -1896,6 +2042,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2021/overview/overview.copc.laz",
       "crs": "EPSG:2180",
       "name": "Poland — GUGiK Skaning laserowy 2021",
@@ -1922,6 +2070,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2020/overview/overview.copc.laz",
       "crs": "EPSG:2180",
       "name": "Poland — GUGiK Skaning laserowy 2020",
@@ -1964,6 +2114,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2019/overview/overview.copc.laz",
       "crs": "EPSG:2180",
       "name": "Poland — GUGiK Skaning laserowy 2019",
@@ -1991,6 +2143,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/PL/GUGiK/Skaning_laserowy_2018/overview/overview.copc.laz",
       "crs": "EPSG:2177",
       "name": "Poland — GUGiK Skaning laserowy 2018",
@@ -2011,6 +2165,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/SI/GURS/CLSS_2024/overview/overview.copc.laz",
       "crs": "EPSG:3794",
       "name": "Slovenia — GURS CLSS 2024",
@@ -2030,6 +2186,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/SI/GURS/CLSS_2023/overview/overview.copc.laz",
       "crs": "EPSG:3794",
       "name": "Slovenia — GURS CLSS 2023",
@@ -2049,6 +2207,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/SI/GURS/LSS_2011-2015/overview/overview.copc.laz",
       "crs": "EPSG:3794",
       "name": "Slovenia — GURS LSS 2011-2015",
@@ -2068,6 +2228,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/SI/GURS/CLSS_2023_extension/overview/overview.copc.laz",
       "crs": "EPSG:3794",
       "name": "Slovenia - extension — GURS CLSS 2023 extension",
@@ -2091,6 +2253,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/SI/GURS/Water_Corridors_2023/overview/overview.copc.laz",
       "crs": "EPSG:3794",
       "name": "Slovenia - Water Corridors — GURS Water Corridors 2023",
@@ -2114,6 +2278,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2015-2021_epsg25831/overview/overview.copc.laz",
       "crs": "EPSG:25831",
       "name": "Spain — CNIG Lidar 2015-2021 epsg25831",
@@ -2133,6 +2299,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2015-2021_epsg25829/overview/overview.copc.laz",
       "crs": "EPSG:25829",
       "name": "Spain — CNIG Lidar 2015-2021 epsg25829",
@@ -2155,6 +2323,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2008-2015_epsg25830/overview/overview.copc.laz",
       "crs": "EPSG:25830",
       "name": "Spain — CNIG Lidar 2008-2015 epsg25830",
@@ -2174,6 +2344,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2008-2015_epsg25829/overview/overview.copc.laz",
       "crs": "EPSG:25829",
       "name": "Spain — CNIG Lidar 2008-2015 epsg25829",
@@ -2193,6 +2365,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2008-2015_epsg25831/overview/overview.copc.laz",
       "crs": "EPSG:25831",
       "name": "Spain — CNIG Lidar 2008-2015 epsg25831",
@@ -2217,6 +2391,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2022-2025_epsg4083/overview/overview.copc.laz",
       "crs": "EPSG:4083",
       "name": "Spain - Canary Islands — CNIG Lidar 2022-2025 epsg4083",
@@ -2244,6 +2420,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2015-2021_epsg4083/overview/overview.copc.laz",
       "crs": "EPSG:4083",
       "name": "Spain - Canary Islands — CNIG Lidar 2015-2021 epsg4083",
@@ -2263,6 +2441,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/ES/CNIG/Lidar_2008-2015_epsg4083/overview/overview.copc.laz",
       "crs": "EPSG:4083",
       "name": "Spain - Canary Islands — CNIG Lidar 2008-2015 epsg4083",
@@ -2290,6 +2470,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/CH/Swiss_federal_authorities/swisssurface3d_2023/overview/overview.copc.laz",
       "crs": "EPSG:2056",
       "name": "Switzerland — Swiss_federal_authorities swisssurface3d 2023",
@@ -2310,6 +2492,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/CH/Swiss_federal_authorities/swisssurface3d_2022/overview/overview.copc.laz",
       "crs": "EPSG:2056",
       "name": "Switzerland — Swiss_federal_authorities swisssurface3d 2022",
@@ -2330,6 +2514,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2022/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2022",
@@ -2359,6 +2545,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2021/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2021",
@@ -2390,6 +2578,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2020/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2020",
@@ -2422,6 +2612,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2019/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2019",
@@ -2453,6 +2645,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2018/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2018",
@@ -2491,6 +2685,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2017/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2017",
@@ -2527,6 +2723,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2016/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2016",
@@ -2559,6 +2757,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2015/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2015",
@@ -2589,6 +2789,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2014/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2014",
@@ -2619,6 +2821,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2013/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2013",
@@ -2649,6 +2853,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2012/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2012",
@@ -2673,6 +2879,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2011/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2011",
@@ -2697,6 +2905,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2010/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2010",
@@ -2726,6 +2936,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2009/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2009",
@@ -2749,6 +2961,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2008/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2008",
@@ -2772,6 +2986,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2007/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2007",
@@ -2807,6 +3023,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2006/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2006",
@@ -2831,6 +3049,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/UK/DEFRA/LIDAR_2005/overview/overview.copc.laz",
       "crs": "EPSG:27700",
       "name": "United Kingdom — DEFRA LIDAR 2005",
@@ -2861,6 +3081,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/US/NOAA/NGS_Topobathy_Lidar_2021/overview/overview.copc.laz",
       "crs": "EPSG:32617",
       "name": "USA Topobathy — NOAA NGS Topobathy Lidar 2021",
@@ -2881,6 +3103,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/US/NOAA/NGS_Topobathy_Lidar_2021_South_Tampa_Bay/overview/overview.copc.laz",
       "crs": "EPSG:32617",
       "name": "USA Topobathy — NOAA NGS Topobathy Lidar 2021 South Tampa Bay",
@@ -2901,6 +3125,8 @@
     },
     {
       "format": "copc",
+      "tiler": "LASzip DLL",
+      "tiler_from": "LAS header generating software (a library: the program that called it is not named)",
       "url": "https://open-lidar-data.s3.eu-central-1.amazonaws.com/data/US/NOAA/NGS_Topobathy_Coastal_VA_NC_SC/overview/overview.copc.laz",
       "crs": "EPSG:32618",
       "name": "USA Topobathy — NOAA NGS Topobathy Coastal VA NC SC",

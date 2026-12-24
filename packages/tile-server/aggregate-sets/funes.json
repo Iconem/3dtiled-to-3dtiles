@@ -21,6 +21,8 @@
       "lon": 14.4886761,
       "lat": 40.7513570697598,
       "alt": 35,
+      "tiler": "splat-transform (PlayCanvas)",
+      "tiler_from": "SOG meta.json asset.generator",
       "url": "https://cdn.funes.world/model3d-lod_cf5c57a1-fd58-4b93-858d-d9e8778bd54a/lod-meta.json",
       "params": {
         "up": "y",
@@ -47,6 +49,8 @@
       "lon": 110.9260551,
       "lat": 36.7018824,
       "alt": 1022,
+      "tiler": "splat-transform (PlayCanvas)",
+      "tiler_from": "SOG meta.json asset.generator",
       "url": "https://cdn.funes.world/model3d-lod_2c780b29-25ee-4385-9532-fa5c2f1b425e/lod-meta.json",
       "params": {
         "up": "y",

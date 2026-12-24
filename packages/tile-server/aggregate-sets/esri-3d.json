@@ -16,6 +16,8 @@
       "licence": "not stated: the item keeps ArcGIS Online’s placeholder (\"No special restrictions or limitations … have been provided\"), © THÜRINGER LANDESAMT FÜR BODENMANAGEMENT UND GEOINFORMATION",
       "licenceSource": "item terms of use",
       "attribution": "© Esri and the data owner",
+      "tiler": "Esri ArcGIS Reality (nFrames SURE)",
+      "tiler_from": "file names",
       "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Jena__Integrated_Mesh_3DTiles_WGS84/3DTilesServer/tileset.json",
       "bounds": {
         "sphere": [3946584.71, 809159.407, 4928457.544, 4582.776],
@@ -33,6 +35,8 @@
       "licence": "not stated: the item keeps ArcGIS Online’s placeholder (\"No special restrictions or limitations … have been provided\"), © Amt der Oberoesterreichischen Landesregierung / Esri",
       "licenceSource": "item terms of use",
       "attribution": "© Esri and the data owner",
+      "tiler": "Esri ArcGIS Reality (nFrames SURE)",
+      "tiler_from": "file names",
       "url": "https://tiles.arcgis.com/tiles/z2tnIkrLQ2BRzr6P/arcgis/rest/services/Linz__Integrated_Mesh_3DTiles_WGS84/3DTilesServer/tileset.json",
       "bounds": {
         "sphere": [4119301.302, 1050834.314, 4739267.23, 6053.847],

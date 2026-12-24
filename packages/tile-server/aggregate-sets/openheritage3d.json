@@ -19,6 +19,8 @@
       "doi": "10.26301/05r8-we91",
       "lon": 94.865459,
       "lat": 21.165235,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/05r8-we91/potree/05r8-we91_lidar_terrestrial/metadata.json",
       "alt": 60,
       "bounds": {
@@ -46,6 +48,8 @@
       "doi": "10.26301/07af-c325",
       "lon": -122.028008,
       "lat": 36.97755,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/07af-c325/potree/07af-c325_lidar_terrestrial/metadata.json",
       "alt": 20,
       "bounds": {
@@ -73,6 +77,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3510027.79, 2467195.34, 4703634.534, 0.071],
@@ -99,6 +105,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3510027.823, 2467195.319, 4703634.52, 0.097],
@@ -125,6 +133,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3510027.806, 2467195.335, 4703634.525, 0.153],
@@ -151,6 +161,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3510027.778, 2467195.357, 4703634.534, 0.158],
@@ -177,6 +189,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3510027.769, 2467195.351, 4703634.544, 0.05],
@@ -203,6 +217,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3510027.782, 2467195.36, 4703634.53, 0.073],
@@ -229,6 +245,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3510027.767, 2467195.349, 4703634.547, 0.084],
@@ -255,6 +273,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3510027.77, 2467195.352, 4703634.543, 0.038],
@@ -281,6 +301,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3510027.77, 2467195.342, 4703634.548, 0.038],
@@ -307,6 +329,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_10/metadata.json",
       "bounds": {
         "sphere": [3510027.765, 2467195.348, 4703634.548, 0.02],
@@ -333,6 +357,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_11/metadata.json",
       "bounds": {
         "sphere": [3510027.769, 2467195.351, 4703634.544, 0.033],
@@ -359,6 +385,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_12/metadata.json",
       "bounds": {
         "sphere": [3510027.766, 2467195.349, 4703634.547, 0.03],
@@ -385,6 +413,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_13/metadata.json",
       "bounds": {
         "sphere": [3510027.768, 2467195.35, 4703634.546, 0.036],
@@ -411,6 +441,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_14/metadata.json",
       "bounds": {
         "sphere": [3510027.774, 2467195.354, 4703634.539, 0.045],
@@ -437,6 +469,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_15/metadata.json",
       "bounds": {
         "sphere": [3510027.769, 2467195.351, 4703634.544, 0.04],
@@ -463,6 +497,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_16/metadata.json",
       "bounds": {
         "sphere": [3510027.769, 2467195.343, 4703634.548, 0.029],
@@ -489,6 +525,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_17/metadata.json",
       "bounds": {
         "sphere": [3510027.765, 2467195.348, 4703634.548, 0.146],
@@ -515,6 +553,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_18/metadata.json",
       "bounds": {
         "sphere": [3510027.779, 2467195.344, 4703634.54, 0.112],
@@ -541,6 +581,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_19/metadata.json",
       "bounds": {
         "sphere": [3510027.768, 2467195.345, 4703634.548, 0.033],
@@ -567,6 +609,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_20/metadata.json",
       "bounds": {
         "sphere": [3510027.767, 2467195.346, 4703634.548, 0.034],
@@ -593,6 +637,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_21/metadata.json",
       "bounds": {
         "sphere": [3510027.772, 2467195.339, 4703634.548, 0.034],
@@ -619,6 +665,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_22/metadata.json",
       "bounds": {
         "sphere": [3510027.768, 2467195.351, 4703634.545, 0.037],
@@ -645,6 +693,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_23/metadata.json",
       "bounds": {
         "sphere": [3510027.766, 2467195.349, 4703634.548, 0.036],
@@ -671,6 +721,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_24/metadata.json",
       "bounds": {
         "sphere": [3510027.765, 2467195.348, 4703634.548, 0.033],
@@ -697,6 +749,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_25/metadata.json",
       "bounds": {
         "sphere": [3510027.772, 2467195.353, 4703634.541, 0.035],
@@ -723,6 +777,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_26/metadata.json",
       "bounds": {
         "sphere": [3510027.768, 2467195.35, 4703634.546, 0.039],
@@ -749,6 +805,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_27/metadata.json",
       "bounds": {
         "sphere": [3510027.771, 2467195.341, 4703634.548, 0.032],
@@ -775,6 +833,8 @@
       "doi": "10.26301/0gs4-dc04",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0gs4-dc04/potree/artifact_28/metadata.json",
       "bounds": {
         "sphere": [3510027.781, 2467195.343, 4703634.54, 0.16],
@@ -801,6 +861,8 @@
       "doi": "10.26301/0qce-vj74",
       "lon": -3.188108,
       "lat": 58.996541,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0qce-vj74/potree/0qce-vj74_lidar_terrestrial/metadata.json",
       "alt": 20,
       "bounds": {
@@ -828,6 +890,8 @@
       "doi": "10.26301/0scs-yy66",
       "lon": -122.131468,
       "lat": 37.991372,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0scs-yy66/potree/0scs-yy66_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2676880.475, -4262111.31, 3904688.888, 4.428],
@@ -854,6 +918,8 @@
       "doi": "10.26301/0vvn-sv37",
       "lon": 1.139314,
       "lat": 41.646314,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0vvn-sv37/potree/0vvn-sv37_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4772290.881, 94908.466, 4216284.54, 292.815],
@@ -880,6 +946,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_lidar_terrestrial/exterior/metadata.json",
       "alt": 50,
       "bounds": {
@@ -907,6 +975,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_lidar_terrestrial/interior/metadata.json",
       "alt": 50,
       "bounds": {
@@ -934,6 +1004,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_photogrammetry_terrestrial/agisoft_fusion_interior/metadata.json",
       "bounds": {
         "sphere": [4524238.19, 900339.976, 4389921.266, 30.587],
@@ -960,6 +1032,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_photogrammetry_terrestrial/rc_fusion_interior/metadata.json",
       "bounds": {
         "sphere": [4524238.953, 900337.787, 4389920.931, 31.297],
@@ -986,6 +1060,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_photogrammetry_terrestrial/rc_fusion_exterior/metadata.json",
       "bounds": {
         "sphere": [4524235.716, 900341.066, 4389923.576, 113.17],
@@ -1012,6 +1088,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_ground_penetrating_radar/metadata.json",
       "bounds": {
         "sphere": [4524238.346, 900342.41, 4389920.611, 14.363],
@@ -1038,6 +1116,8 @@
       "doi": "10.26301/0x6p-vk89",
       "lon": 11.255061,
       "lat": 43.773122,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/0x6p-vk89/potree/0x6p-vk89_ground_penetrating_radar_244/metadata.json",
       "bounds": {
         "sphere": [4524238.346, 900342.41, 4389920.611, 14.363],
@@ -1065,6 +1145,8 @@
       "doi": "10.26301/1x4b-8e19",
       "lon": 72.927,
       "lat": 6.95485,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/1x4b-8e19/potree/1x4b-8e19_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1858870.278, 6052499.379, 767149.159, 152.036],
@@ -1090,6 +1172,8 @@
       "doi": "10.26301/1y51-6f21",
       "lon": 21.92856,
       "lat": -31.575103,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/1y51-6f21/potree/1y51-6f21_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5045334.737, 2031128.674, -3320457.707, 321.271],
@@ -1116,6 +1200,8 @@
       "doi": "10.26301/2atk-cq42",
       "lon": -88.569274,
       "lat": 20.681379,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2atk-cq42/potree/2atk-cq42_lidar_terrestrial/metadata.json",
       "alt": 30,
       "bounds": {
@@ -1143,6 +1229,8 @@
       "doi": "10.26301/2bkv-jf29",
       "lon": -91.405787,
       "lat": 31.560056,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2bkv-jf29/potree/2bkv-jf29_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-133454.188, -5438109.239, 3318968.244, 195.256],
@@ -1170,6 +1258,8 @@
       "doi": "10.26301/2dgx-dh78",
       "lon": 122.293245,
       "lat": 37.791381,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2dgx-dh78/potree/2dgx-dh78_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2696186.021, 4266063.072, 3887169.155, 354.322],
@@ -1196,6 +1286,8 @@
       "doi": "10.26301/2h6g-jz80",
       "lon": 12.451485,
       "lat": 43.932662,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2h6g-jz80/potree/2h6g-jz80_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492492.043, 991953.231, 4402674.223, 182.035],
@@ -1222,6 +1314,8 @@
       "doi": "10.26301/2pys-t414",
       "lon": -79.405267,
       "lat": 43.638633,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2pys-t414/potree/2pys-t414_lidar_terrestrial/metadata.json",
       "alt": 80,
       "bounds": {
@@ -1249,6 +1343,8 @@
       "doi": "10.26301/2qqm-ad94",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2qqm-ad94/potree/2qqm-ad94_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247935.391, 2740424.365, 3876144.125, 30.074],
@@ -1275,6 +1371,8 @@
       "doi": "10.26301/2ryx-nq44",
       "lon": 62.164631,
       "lat": 37.666869,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2ryx-nq44/potree/2ryx-nq44_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [2360808.638, 4469978.463, 3876241.007, 2428.183],
@@ -1301,6 +1399,8 @@
       "doi": "10.26301/2tka-0y25",
       "lon": -3.208003,
       "lat": 58.994084,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2tka-0y25/potree/2tka-0y25_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3288564.593, -184317.333, 5443555.353, 590.622],
@@ -1328,6 +1428,8 @@
       "doi": "10.26301/2zz6-k952",
       "lon": 73.21285,
       "lat": 6.9595,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/2zz6-k952/potree/2zz6-k952_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1828632.958, 6061637.318, 767668.184, 214.276],
@@ -1354,6 +1456,8 @@
       "doi": "10.26301/34kr-dw21",
       "lon": 1.139314,
       "lat": 41.646314,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/34kr-dw21/potree/34kr-dw21_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [4772252.093, 94851.439, 4216329.423, 332.846],
@@ -1380,6 +1484,8 @@
       "doi": "10.26301/36b2-mp38",
       "lon": -118.151516,
       "lat": 36.727099,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/36b2-mp38/potree/36b2-mp38_lidar_terrestrial/metadata.json",
       "alt": 1200,
       "bounds": {
@@ -1412,6 +1518,8 @@
       "doi": "10.26301/37v3-j883",
       "lon": 1.105694,
       "lat": 41.648511,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/37v3-j883/potree/37v3-j883_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4772147.751, 92104.345, 4216507.223, 11.27],
@@ -1439,6 +1547,8 @@
       "doi": "10.26301/37v3-j883",
       "lon": 1.105694,
       "lat": 41.648511,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/37v3-j883/potree/37v3-j883_data_derivatives_fris/metadata.json",
       "bounds": {
         "sphere": [4772143.965, 92104.272, 4216511.48, 0.986],
@@ -1466,6 +1576,8 @@
       "doi": "10.26301/37v3-j883",
       "lon": 1.105694,
       "lat": 41.648511,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/37v3-j883/potree/37v3-j883_data_derivatives_polychrome/metadata.json",
       "bounds": {
         "sphere": [4772143.964, 92104.272, 4216511.481, 0.985],
@@ -1492,6 +1604,8 @@
       "doi": "10.26301/380r-7d29",
       "lon": 12.446445,
       "lat": 43.936704,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/380r-7d29/potree/380r-7d29_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492252.506, 991503.985, 4403017.508, 185.202],
@@ -1518,6 +1632,8 @@
       "doi": "10.26301/89td-rv98",
       "lon": 12.446589,
       "lat": 43.936786,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/89td-rv98/potree/89td-rv98_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492237.652, 991487.047, 4403036.35, 261.365],
@@ -1544,6 +1660,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3468755.393, 2434632.321, 4750666.324, 0.064],
@@ -1570,6 +1688,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3468755.387, 2434632.312, 4750666.332, 0.057],
@@ -1596,6 +1716,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3468755.398, 2434632.312, 4750666.325, 0.179],
@@ -1622,6 +1744,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3468755.422, 2434632.305, 4750666.311, 0.176],
@@ -1648,6 +1772,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3468755.391, 2434632.319, 4750666.326, 0.134],
@@ -1674,6 +1800,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3468755.415, 2434632.336, 4750666.3, 0.21],
@@ -1700,6 +1828,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3468755.395, 2434632.3, 4750666.332, 0.047],
@@ -1726,6 +1856,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3468755.426, 2434632.3, 4750666.31, 0.044],
@@ -1752,6 +1884,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_10/metadata.json",
       "bounds": {
         "sphere": [3468755.407, 2434632.306, 4750666.321, 0.032],
@@ -1778,6 +1912,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_11/metadata.json",
       "bounds": {
         "sphere": [3468755.428, 2434632.291, 4750666.313, 0.058],
@@ -1804,6 +1940,8 @@
       "doi": "10.26301/39jv-9e11",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39jv-9e11/potree/artifact_12/metadata.json",
       "bounds": {
         "sphere": [3468763.346, 2434620.972, 4750666.332, 18.852],
@@ -1830,6 +1968,8 @@
       "doi": "10.26301/39y0-0z26",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/39y0-0z26/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3510030.628, 2467197.361, 4703631.378, 6.299],
@@ -1856,6 +1996,8 @@
       "doi": "10.26301/3axe-1f63",
       "lon": 25.372546,
       "lat": 37.110086,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/3axe-1f63/potree/3axe-1f63_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4601405.595, 2182195.126, 3827141.114, 79.429],
@@ -1882,6 +2024,8 @@
       "doi": "10.26301/3e9p-t207",
       "lon": -73.844337,
       "lat": 40.743587,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/3e9p-t207/potree/3e9p-t207_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1346466.919, -4648130.563, 4140891.05, 393.029],
@@ -1908,6 +2052,8 @@
       "doi": "10.26301/3h51-9f76",
       "lon": -112.772895,
       "lat": 39.412765,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/3h51-9f76/potree/3h51-9f76_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1910005.359, -4549767.079, 4027753.364, 1227.376],
@@ -1933,6 +2079,8 @@
       "doi": "10.26301/3rcb-4j52",
       "lon": 22.452392,
       "lat": -31.407679,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/3rcb-4j52/potree/3rcb-4j52_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5035549.508, 2080874.784, -3304578.034, 358.805],
@@ -1958,6 +2106,8 @@
       "doi": "10.26301/403p-tb11",
       "lon": -122.537306,
       "lat": 38.35111,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/403p-tb11/potree/403p-tb11_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2693752.576, -4222224.241, 3936081.536, 205.63],
@@ -1984,6 +2134,8 @@
       "doi": "10.26301/43dt-jv84",
       "lon": 166.167974,
       "lat": -77.552983,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/43dt-jv84/potree/43dt-jv84_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1339135.832, 329725.569, -6206370.034, 122.196],
@@ -2011,6 +2163,8 @@
       "doi": "10.26301/46qj-yt38",
       "lon": 73.21195,
       "lat": 6.81645,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/46qj-yt38/potree/46qj-yt38_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1829269.675, 6063427.923, 751954.201, 191.722],
@@ -2038,6 +2192,8 @@
       "doi": "10.26301/4a3n-pn56",
       "lon": -2.253849,
       "lat": 51.34704,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4a3n-pn56/potree/4a3n-pn56_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3988863.985, -157002.782, 4957750.877, 116.153],
@@ -2064,6 +2220,8 @@
       "doi": "10.26301/4cjy-gj54",
       "lon": -0.639937,
       "lat": 51.301722,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4cjy-gj54/potree/4cjy-gj54_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3995659.379, -44724.688, 4954583.429, 267.835],
@@ -2090,6 +2248,8 @@
       "doi": "10.26301/4cxq-gg42",
       "lon": -122.455911,
       "lat": 38.293869,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4cxq-gg42/potree/4cxq-gg42_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2689830.77, -4229401.72, 3931088.222, 428.381],
@@ -2116,6 +2276,8 @@
       "doi": "10.26301/4d56-gj21",
       "lon": 166.641598,
       "lat": -77.84586,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4d56-gj21/potree/4d56-gj21_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1310732.824, 311264.824, -6213335.926, 118.926],
@@ -2142,6 +2304,8 @@
       "doi": "10.26301/4h29-7e80",
       "lon": -79.074844,
       "lat": -8.109914,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4h29-7e80/potree/4h29-7e80_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1196816.416, -6200317.511, -893834.639, 181.002],
@@ -2168,6 +2332,8 @@
       "doi": "10.26301/4jw1-j002",
       "lon": -23.603854,
       "lat": 14.913592,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4jw1-j002/potree/4jw1-j002_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5648916.859, -2468403.595, 1630776.006, 308.497],
@@ -2194,6 +2360,8 @@
       "doi": "10.26301/4qq4-8d77",
       "lon": 4.549107,
       "lat": 7.757121,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4qq4-8d77/potree/4qq4-8d77_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [6300247.164, 501273.878, 855168.453, 59.531],
@@ -2219,6 +2387,8 @@
       "doi": "10.26301/4ttv-q296",
       "lon": -119.787723,
       "lat": 34.504253,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4ttv-q296/potree/4ttv-q296_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2613987.754, -4566547.446, 3592680.749, 55.838],
@@ -2245,6 +2415,8 @@
       "doi": "10.26301/4wxv-ee80",
       "lon": 43.576652,
       "lat": 40.507262,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4wxv-ee80/potree/4wxv-ee80_fusion/metadata.json",
       "bounds": {
         "sphere": [3518170.191, 3347575.504, 4120970.218, 48.966],
@@ -2271,6 +2443,8 @@
       "doi": "10.26301/4wxv-ee80",
       "lon": 43.576652,
       "lat": 40.507262,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4wxv-ee80/potree/4wxv-ee80_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3518170.304, 3347575.31, 4120970.279, 141.442],
@@ -2297,6 +2471,8 @@
       "doi": "10.26301/4z5b-vz23",
       "lon": 107.59829,
       "lat": 16.456667,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/4z5b-vz23/potree/4z5b-vz23_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1849875.547, 5832150.622, 1795241.074, 167.205],
@@ -2323,6 +2499,8 @@
       "doi": "10.26301/54hd-nh02",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/54hd-nh02/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3505116.151, 2065996.86, 4895399.648, 0.072],
@@ -2349,6 +2527,8 @@
       "doi": "10.26301/54hd-nh02",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/54hd-nh02/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3505116.183, 2065996.879, 4895399.617, 0.192],
@@ -2375,6 +2555,8 @@
       "doi": "10.26301/54hd-nh02",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/54hd-nh02/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3505116.156, 2065996.844, 4895399.651, 0.12],
@@ -2401,6 +2583,8 @@
       "doi": "10.26301/54hd-nh02",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/54hd-nh02/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3505116.144, 2065996.856, 4895399.655, 0.069],
@@ -2427,6 +2611,8 @@
       "doi": "10.26301/54hd-nh02",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/54hd-nh02/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3505116.167, 2065996.854, 4895399.639, 0.12],
@@ -2453,6 +2639,8 @@
       "doi": "10.26301/5b6m-ap62",
       "lon": 39.499404,
       "lat": -8.957816,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5b6m-ap62/potree/5b6m-ap62_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4861936.055, 4007785.855, -986560.874, 57.083],
@@ -2479,6 +2667,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3505116.154, 2065996.862, 4895399.645, 0.151],
@@ -2505,6 +2695,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3505116.162, 2065996.842, 4895399.648, 0.158],
@@ -2531,6 +2723,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3505116.139, 2065996.853, 4895399.66, 0.067],
@@ -2557,6 +2751,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3505116.161, 2065996.81, 4895399.662, 0.191],
@@ -2583,6 +2779,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.851, 4895399.662, 0.076],
@@ -2609,6 +2807,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.851, 4895399.662, 0.083],
@@ -2635,6 +2835,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3505116.18, 2065996.834, 4895399.638, 0.208],
@@ -2661,6 +2863,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3505116.152, 2065996.837, 4895399.657, 0.086],
@@ -2687,6 +2891,8 @@
       "doi": "10.26301/5ec5-gp52",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5ec5-gp52/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3505116.177, 2065996.81, 4895399.651, 0.194],
@@ -2712,6 +2918,8 @@
       "doi": "10.26301/5vwp-yh91",
       "lon": -108.487024,
       "lat": 37.183819,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5vwp-yh91/potree/5vwp-yh91_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1613328.853, -4825118.228, 3833664.749, 211.397],
@@ -2738,6 +2946,8 @@
       "doi": "10.26301/5xqf-k959",
       "lon": -99.166367,
       "lat": 19.441702,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5xqf-k959/potree/5xqf-k959_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-958468.546, -5939860.815, 2109509.932, 158.567],
@@ -2764,6 +2974,8 @@
       "doi": "10.26301/5xsf-8w02",
       "lon": 11.253726,
       "lat": 43.769011,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5xsf-8w02/potree/5xsf-8w02_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524582.289, 900301.088, 4389576.907, 233.686],
@@ -2790,6 +3002,8 @@
       "doi": "10.26301/5z6h-qk16",
       "lon": 74.323603,
       "lat": 31.583195,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/5z6h-qk16/potree/5z6h-qk16_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1469512.955, 5236105.176, 3321148.749, 196.277],
@@ -2816,6 +3030,8 @@
       "doi": "10.26301/65te-xx92",
       "lon": -74.002188,
       "lat": 40.733583,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/65te-xx92/potree/65te-xx92_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1333896.983, -4652507.915, 4140048.975, 318.151],
@@ -2842,6 +3058,8 @@
       "doi": "10.26301/6hsn-pw42",
       "lon": 7.684163,
       "lat": 45.068492,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/6hsn-pw42/potree/6hsn-pw42_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4471686.765, 603336.52, 4492727.464, 7.532],
@@ -2868,6 +3086,8 @@
       "doi": "10.26301/6n10-bt34",
       "lon": -97.494275,
       "lat": 25.891398,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/6n10-bt34/potree/6n10-bt34_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-748864.431, -5692539.022, 2768246.217, 448.252],
@@ -2894,6 +3114,8 @@
       "doi": "10.26301/6pyp-hk82",
       "lon": -122.426948,
       "lat": 37.764393,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/6pyp-hk82/potree/6pyp-hk82_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2707146.301, -4261288.625, 3884803.637, 460.174],
@@ -2920,6 +3142,8 @@
       "doi": "10.26301/6s2k-bz27",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/6s2k-bz27/potree/6s2k-bz27_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247940.824, 2740408.338, 3876149.466, 69.288],
@@ -2946,6 +3170,8 @@
       "doi": "10.26301/6spz-ee90",
       "lon": 14.492436,
       "lat": 40.69949,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/6spz-ee90/potree/6spz-ee90_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4688335.86, 1211825.877, 4137180.382, 407.367],
@@ -2972,6 +3198,8 @@
       "doi": "10.26301/708h-ss96",
       "lon": -89.623612,
       "lat": 17.222066,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/708h-ss96/potree/708h-ss96_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [40026.613, -6093826.348, 1876321.654, 190.091],
@@ -2998,6 +3226,8 @@
       "doi": "10.26301/73pg-r549",
       "lon": -98.476339,
       "lat": 29.361581,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/73pg-r549/potree/73pg-r549_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-820035.584, -5502529.371, 3108891.304, 135.021],
@@ -3024,6 +3254,8 @@
       "doi": "10.26301/74v4-k412",
       "lon": 89.732116,
       "lat": 22.678574,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/74v4-k412/potree/74v4-k412_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [27534.665, 5887860.7, 2443914.217, 214.01],
@@ -3050,6 +3282,8 @@
       "doi": "10.26301/773d-jn62",
       "lon": -91.382961,
       "lat": 31.543105,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/773d-jn62/potree/773d-jn62_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-131313.315, -5439181.121, 3317307.964, 277.446],
@@ -3076,6 +3310,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/sfma/salvation%20mountain_uav/metadata.json",
       "bounds": {
         "sphere": [-2296240.043, -4820099.448, 3477506.79, 250.178],
@@ -3102,6 +3338,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/fusion/salvation_mountain_fusion/metadata.json",
       "bounds": {
         "sphere": [-2296228.78, -4820073.641, 3477549.707, 173.338],
@@ -3128,6 +3366,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/tls/salvation_mountain_tls/metadata.json",
       "bounds": {
         "sphere": [-2296230.807, -4820071.065, 3477551.925, 249.833],
@@ -3154,6 +3394,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/mms/mms_indoor/metadata.json",
       "bounds": {
         "sphere": [-2296233.773, -4820084.121, 3477532.005, 196.848],
@@ -3180,6 +3422,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/mms/mms_outdoor/metadata.json",
       "bounds": {
         "sphere": [-2296235.392, -4820087.519, 3477526.265, 209.608],
@@ -3206,6 +3450,8 @@
       "doi": "10.26301/7az2-3v68",
       "lon": -115.472604,
       "lat": 33.254019,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/salvation_mountain/pointclouds/mms/mms_vehicles/metadata.json",
       "bounds": {
         "sphere": [-2296230.886, -4820079.276, 3477540.568, 204.66],
@@ -3232,6 +3478,8 @@
       "doi": "10.26301/7csx-ne47",
       "lon": 76.39728,
       "lat": 30.634405,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7csx-ne47/potree/7csx-ne47_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1291840.506, 5338680.969, 3231084.261, 120.337],
@@ -3258,6 +3506,8 @@
       "doi": "10.26301/7rq9-x394",
       "lon": 11.256703,
       "lat": 43.769028,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7rq9-x394/potree/7rq9-x394_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524520.254, 900523.529, 4389595.1, 301.02],
@@ -3285,6 +3535,8 @@
       "doi": "10.26301/7tbq-c529",
       "lon": 72.8965,
       "lat": 6.9815,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7tbq-c529/potree/7tbq-c529_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1861987.045, 6051167.001, 770076.048, 196.339],
@@ -3311,6 +3563,8 @@
       "doi": "10.26301/7y70-rh48",
       "lon": 44.818384,
       "lat": 40.140378,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7y70-rh48/potree/7y70-rh48_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3463436.595, 3441513.289, 4090046.858, 219.241],
@@ -3337,6 +3591,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_photogrammetry_aerial_1/metadata.json",
       "bounds": {
         "sphere": [4473376.714, 603491.546, 4491035.373, 85.586],
@@ -3363,6 +3619,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_photogrammetry_aerial_3/metadata.json",
       "bounds": {
         "sphere": [4473376.522, 603492.794, 4491035.396, 78.479],
@@ -3389,6 +3647,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_photogrammetry_aerial_2/metadata.json",
       "bounds": {
         "sphere": [4473377.569, 603485.012, 4491035.399, 49.093],
@@ -3415,6 +3675,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_lidar_mobile/metadata.json",
       "bounds": {
         "sphere": [4473377.882, 603485.217, 4491035.063, 43.855],
@@ -3441,6 +3703,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_lidar_terrestrial_2/metadata.json",
       "bounds": {
         "sphere": [4473377.096, 603487.96, 4491035.474, 105.145],
@@ -3467,6 +3731,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4473378.349, 603496.168, 4491033.139, 1010.033],
@@ -3493,6 +3759,8 @@
       "doi": "10.26301/7ymp-ta22",
       "lon": 7.683291,
       "lat": 45.046938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/7ymp-ta22/potree/7ymp-ta22_fusion/metadata.json",
       "bounds": {
         "sphere": [4473376.925, 603495.937, 4491034.578, 55.603],
@@ -3519,6 +3787,8 @@
       "doi": "10.26301/88jt-yz94",
       "lon": 14.484634,
       "lat": 40.74939,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/88jt-yz94/potree/88jt-yz94_lidar_terrestrial/metadata.json",
       "alt": 30,
       "bounds": {
@@ -3546,6 +3816,8 @@
       "doi": "10.26301/8f5j-dq84",
       "lon": 73.4184,
       "lat": -0.2808,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8f5j-dq84/potree/8f5j-dq84_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1820205.739, 6112815.399, -31049.272, 166.507],
@@ -3572,6 +3844,8 @@
       "doi": "10.26301/8j7j-6m43",
       "lon": -99.13301,
       "lat": 19.434275,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8j7j-6m43/potree/8j7j-6m43_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-955054.53, -5940686.028, 2108739.642, 320.925],
@@ -3598,6 +3872,8 @@
       "doi": "10.26301/8j7j-6m43",
       "lon": -99.13301,
       "lat": 19.434275,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8j7j-6m43/potree/8j7j-6m43_fusion/metadata.json",
       "bounds": {
         "sphere": [-955058.36, -5940684.344, 2108742.631, 140.99],
@@ -3624,6 +3900,8 @@
       "doi": "10.26301/8kfm-b489",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8kfm-b489/potree/8kfm-b489_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247935.398, 2740424.377, 3876144.109, 31.272],
@@ -3651,6 +3929,8 @@
       "doi": "10.26301/8m5e-8s49",
       "lon": 0.626664,
       "lat": 41.617755,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8m5e-8s49/potree/8m5e-8s49_photogrammetry_terrestrial_2/metadata.json",
       "bounds": {
         "sphere": [4775016.423, 52222.47, 4213958.509, 9.154],
@@ -3678,6 +3958,8 @@
       "doi": "10.26301/8m5e-8s49",
       "lon": 0.626664,
       "lat": 41.617755,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8m5e-8s49/potree/8m5e-8s49_photogrammetry_terrestrial_1/metadata.json",
       "bounds": {
         "sphere": [4775016.558, 52228.11, 4213958.288, 15.997],
@@ -3704,6 +3986,8 @@
       "doi": "10.26301/8tt8-9f41",
       "lon": -177.363791,
       "lat": 28.223515,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/8tt8-9f41/potree/8tt8-9f41_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5618096.596, -258670.789, 2998353.339, 9.584],
@@ -3730,6 +4014,8 @@
       "doi": "10.26301/90yg-1054",
       "lon": -77.050158,
       "lat": 38.889269,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/90yg-1054/potree/90yg-1054_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1114003.657, -4844625.386, 3982753.846, 186.44],
@@ -3755,6 +4041,8 @@
       "doi": "10.26301/939f-ap38",
       "lon": -107.130924,
       "lat": 42.492947,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/939f-ap38/potree/939f-ap38_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1387524.857, -4501179.809, 4286137.605, 670.638],
@@ -3780,6 +4068,8 @@
       "doi": "10.26301/97hb-zp97",
       "lon": 11.257192,
       "lat": 43.769367,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/97hb-zp97/potree/97hb-zp97_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524485.705, 900563.602, 4389622.306, 37.484],
@@ -3805,6 +4095,8 @@
       "doi": "10.26301/97km-gt78",
       "lon": 32.828321,
       "lat": 37.667635,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/97km-gt78/potree/97km-gt78_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247761.708, 2740459.786, 3876308.31, 24.444],
@@ -3831,6 +4123,8 @@
       "doi": "10.26301/9d0a-as76",
       "lon": 3.453839,
       "lat": 50.873719,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/9d0a-as76/potree/9d0a-as76_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4025625.173, 242967.531, 4924681.792, 885.816],
@@ -3857,6 +4151,8 @@
       "doi": "10.26301/9k1y-3633",
       "lon": -117.152375,
       "lat": 32.731508,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/9k1y-3633/potree/9k1y-3633_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2450936.224, -4778768.691, 3428946.226, 98.588],
@@ -3883,6 +4179,8 @@
       "doi": "10.26301/9q3d-b036",
       "lon": 72.875101,
       "lat": 33.764926,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/9q3d-b036/potree/9q3d-b036_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1562910.172, 5072474.39, 3524799.852, 161.029],
@@ -3909,6 +4207,8 @@
       "doi": "10.26301/9qbf-bq75",
       "lon": 0.05736,
       "lat": 43.097656,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/9qbf-bq75/potree/9qbf-bq75_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4664595.84, 4670.694, 4335375.8, 266.651],
@@ -3935,6 +4235,8 @@
       "doi": "10.26301/a80z-ax56",
       "lon": 11.930645,
       "lat": 43.707055,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/a80z-ax56/potree/a80z-ax56_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4518272.134, 954673.728, 4384618.634, 98.207],
@@ -3962,6 +4264,8 @@
       "doi": "10.26301/akm7-ma43",
       "lon": 73.21015,
       "lat": 6.81895,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/akm7-ma43/potree/akm7-ma43_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1829506.651, 6063320.761, 752239.798, 172.62],
@@ -3987,6 +4291,8 @@
       "doi": "10.26301/am9e-2637",
       "lon": 16.557458,
       "lat": 40.244332,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/am9e-2637/potree/am9e-2637_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4673089.463, 1389329.037, 4098708.542, 174.65],
@@ -4013,6 +4319,8 @@
       "doi": "10.26301/anvt-a528",
       "lon": -98.84623,
       "lat": 19.681955,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/anvt-a528/potree/anvt-a528_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-923899.525, -5936320.867, 2134579.066, 158.81],
@@ -4038,6 +4346,8 @@
       "doi": "10.26301/axyh-ft88",
       "lon": 22.12949,
       "lat": -30.96993,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/axyh-ft88/potree/axyh-ft88_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5070487.78, 2061947.376, -3263035.421, 80.676],
@@ -4064,6 +4374,8 @@
       "doi": "10.26301/az9d-mx47",
       "lon": -108.464448,
       "lat": 37.161492,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/az9d-mx47/potree/az9d-mx47_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1611848.706, -4827190.577, 3831691.29, 61.975],
@@ -4090,6 +4402,8 @@
       "doi": "10.26301/b66h-p364",
       "lon": -121.375787,
       "lat": 41.887657,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b66h-p364/potree/b66h-p364_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2476090.268, -4060380.371, 4235799.838, 1044.359],
@@ -4116,6 +4430,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3505116.201, 2065996.821, 4895399.629, 0.405],
@@ -4142,6 +4458,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3505116.159, 2065996.865, 4895399.64, 0.203],
@@ -4168,6 +4486,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3505116.148, 2065996.842, 4895399.658, 0.062],
@@ -4194,6 +4514,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3505116.185, 2065996.831, 4895399.636, 0.066],
@@ -4220,6 +4542,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3505116.138, 2065996.85, 4895399.662, 0.148],
@@ -4246,6 +4570,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.851, 4895399.662, 0.106],
@@ -4272,6 +4598,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3505116.143, 2065996.855, 4895399.656, 0.044],
@@ -4298,6 +4626,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3505116.159, 2065996.814, 4895399.662, 0.1],
@@ -4324,6 +4654,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.852, 4895399.662, 0.108],
@@ -4350,6 +4682,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_10/metadata.json",
       "bounds": {
         "sphere": [3505116.138, 2065996.852, 4895399.661, 0.146],
@@ -4376,6 +4710,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_11/metadata.json",
       "bounds": {
         "sphere": [3505116.14, 2065996.853, 4895399.659, 0.127],
@@ -4402,6 +4738,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_12/metadata.json",
       "bounds": {
         "sphere": [3505116.174, 2065996.873, 4895399.626, 0.156],
@@ -4428,6 +4766,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_13/metadata.json",
       "bounds": {
         "sphere": [3505116.138, 2065996.852, 4895399.661, 0.102],
@@ -4454,6 +4794,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_14/metadata.json",
       "bounds": {
         "sphere": [3505116.139, 2065996.848, 4895399.662, 0.178],
@@ -4480,6 +4822,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_15/metadata.json",
       "bounds": {
         "sphere": [3505116.173, 2065996.791, 4895399.662, 0.17],
@@ -4506,6 +4850,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_16/metadata.json",
       "bounds": {
         "sphere": [3505116.139, 2065996.853, 4895399.66, 0.27],
@@ -4532,6 +4878,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_17/metadata.json",
       "bounds": {
         "sphere": [3505116.196, 2065996.837, 4895399.626, 0.141],
@@ -4558,6 +4906,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_18/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.852, 4895399.661, 0.1],
@@ -4584,6 +4934,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_19/metadata.json",
       "bounds": {
         "sphere": [3505116.144, 2065996.856, 4895399.655, 0.159],
@@ -4610,6 +4962,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_20/metadata.json",
       "bounds": {
         "sphere": [3505116.137, 2065996.851, 4895399.662, 0.094],
@@ -4636,6 +4990,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_21/metadata.json",
       "bounds": {
         "sphere": [3505116.16, 2065996.843, 4895399.649, 0.155],
@@ -4662,6 +5018,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_22/metadata.json",
       "bounds": {
         "sphere": [3505116.15, 2065996.859, 4895399.649, 0.071],
@@ -4688,6 +5046,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_23/metadata.json",
       "bounds": {
         "sphere": [3505116.157, 2065996.817, 4895399.662, 0.149],
@@ -4714,6 +5074,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_24/metadata.json",
       "bounds": {
         "sphere": [3505116.142, 2065996.855, 4895399.657, 0.164],
@@ -4740,6 +5102,8 @@
       "doi": "10.26301/b8zn-9a17",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/b8zn-9a17/potree/artifact_25/metadata.json",
       "bounds": {
         "sphere": [3505116.151, 2065996.86, 4895399.648, 0.086],
@@ -4766,6 +5130,8 @@
       "doi": "10.26301/bezr-xd16",
       "lon": 73.60045,
       "lat": 4.332,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/bezr-xd16/potree/bezr-xd16_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1795658.544, 6101285.909, 478548.67, 198.345],
@@ -4792,6 +5158,8 @@
       "doi": "10.26301/bfzm-v295",
       "lon": 39.49833,
       "lat": -8.95911,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/bfzm-v295/potree/bfzm-v295_lidar_terrestrial//metadata.json",
       "bounds": {
         "sphere": [4861990.888, 4007677.992, -986727.683, 183.79],
@@ -4818,6 +5186,8 @@
       "doi": "10.26301/bg71-j789",
       "lon": -3.341778,
       "lat": 59.048736,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/bg71-j789/potree/bg71-j789_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3282890.172, -191815.411, 5446699.283, 681.62],
@@ -4845,6 +5215,8 @@
       "doi": "10.26301/bnx3-n887",
       "lon": 1.289948,
       "lat": 41.787652,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/bnx3-n887/potree/bnx3-n887_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4761541.718, 107204.475, 4228047.002, 80.895],
@@ -4871,6 +5243,8 @@
       "doi": "10.26301/bpy9-hd05",
       "lon": -121.919737,
       "lat": 36.542619,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/bpy9-hd05/potree/bpy9-hd05_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2712603.916, -4354636.053, 3776695.396, 968.685],
@@ -4896,6 +5270,8 @@
       "doi": "10.26301/cbtd-5b18",
       "lon": -108.491632,
       "lat": 37.166163,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/cbtd-5b18/potree/cbtd-5b18_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1614034.863, -4826169.228, 3832055.13, 142.541],
@@ -4922,6 +5298,8 @@
       "doi": "10.26301/ck42-e122",
       "lon": 43.864092,
       "lat": 9.725604,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ck42-e122/potree/ck42-e122_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4532888.059, 4356627.322, 1070343.315, 45.267],
@@ -4948,6 +5326,8 @@
       "doi": "10.26301/d51v-fq77",
       "lon": 13.377739,
       "lat": 52.51631,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/d51v-fq77/potree/d51v-fq77_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3783989.569, 899919.596, 5037970.139, 246.359],
@@ -4974,6 +5354,8 @@
       "doi": "10.26301/zjnn-wx58",
       "lon": 38.273997,
       "lat": 34.54689,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/zjnn-wx58/potree/zjnn-wx58_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4128693.559, 3257602.408, 3596577.506, 25.198],
@@ -5000,6 +5382,8 @@
       "doi": "10.26301/zjnn-wx58",
       "lon": 38.273997,
       "lat": 34.54689,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/zjnn-wx58/potree/zjnn-wx58_photogrammetry_terrestrial_2/metadata.json",
       "bounds": {
         "sphere": [4128692.772, 3257603.73, 3596577.214, 155.62],
@@ -5027,6 +5411,8 @@
       "doi": "10.26301/d8vx-ah49",
       "lon": -76.788368,
       "lat": 42.912689,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/d8vx-ah49/potree/d8vx-ah49_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1069279.121, -4554733.674, 4320402.331, 165.778],
@@ -5052,6 +5438,8 @@
       "doi": "10.26301/d998-rd62",
       "lon": 25.452667,
       "lat": 37.011499,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/d998-rd62/potree/d998-rd62_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4604298.64, 2191470.596, 3818410.487, 1026.682],
@@ -5078,6 +5466,8 @@
       "doi": "10.26301/dbg6-x966",
       "lon": 10.394997,
       "lat": 43.723094,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/dbg6-x966/potree/dbg6-x966_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4541051.581, 833000.529, 4385880.94, 318.422],
@@ -5104,6 +5494,8 @@
       "doi": "10.26301/dhtq-qb60",
       "lon": 36.3066,
       "lat": 33.509583,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/dhtq-qb60/potree/dhtq-qb60_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4289989.244, 3152056.793, 3501220.562, 64.292],
@@ -5130,6 +5522,8 @@
       "doi": "10.26301/dn00-qb79",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/dn00-qb79/potree/dn00-qb79_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247935.159, 2740424.224, 3876144.477, 31.602],
@@ -5155,6 +5549,8 @@
       "doi": "10.26301/dpmx-zs95",
       "lon": 16.577061,
       "lat": 40.109358,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/dpmx-zs95/potree/dpmx-zs95_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4681885.352, 1393689.857, 4087251.184, 259.068],
@@ -5180,6 +5576,8 @@
       "doi": "10.26301/e22j-4c22",
       "lon": -108.479084,
       "lat": 37.165386,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/e22j-4c22/potree/e22j-4c22_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1613063.803, -4826506.076, 3832039.864, 197.176],
@@ -5206,6 +5604,8 @@
       "doi": "10.26301/e3tw-gb83",
       "lon": 35.660577,
       "lat": 32.778628,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/e3tw-gb83/potree/e3tw-gb83_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4361263.45, 3129337.683, 3433338.673, 47.587],
@@ -5232,6 +5632,8 @@
       "doi": "10.26301/e4dv-0e82",
       "lon": 122.459112,
       "lat": 37.79747,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/e4dv-0e82/potree/e4dv-0e82_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2708299.069, 4257890.672, 3887705.276, 10.577],
@@ -5258,6 +5660,8 @@
       "doi": "10.26301/edsm-3w14",
       "lon": -96.768989,
       "lat": 17.043403,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/edsm-3w14/potree/edsm-3w14_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-718980.57, -6057270.067, 1857397.936, 60.769],
@@ -5285,6 +5689,8 @@
       "doi": "10.26301/eh15-4094",
       "lon": 0.953663,
       "lat": 41.569251,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/eh15-4094/potree/eh15-4094_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4778216.258, 79536.065, 4209929.628, 134.141],
@@ -5312,6 +5718,8 @@
       "doi": "10.26301/ewcf-wv74",
       "lon": 72.9978,
       "lat": 7.00955,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ewcf-wv74/potree/ewcf-wv74_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1851178.186, 6054083.972, 773181.244, 170.994],
@@ -5338,6 +5746,8 @@
       "doi": "10.26301/ezp3-ja23",
       "lon": -122.455554,
       "lat": 38.293409,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ezp3-ja23/potree/ezp3-ja23_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2689851.361, -4229418.002, 3931056.825, 196.307],
@@ -5365,6 +5775,8 @@
       "doi": "10.26301/ezrw-bd42",
       "lon": 106.659948,
       "lat": 52.131829,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ezrw-bd42/potree/ezrw-bd42_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1124791.459, 3758702.264, 5011820.83, 326.517],
@@ -5391,6 +5803,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3510027.821, 2467195.269, 4703634.548, 0.22],
@@ -5417,6 +5831,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3510027.779, 2467195.346, 4703634.54, 0.141],
@@ -5443,6 +5859,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3510027.77, 2467195.347, 4703634.546, 0.127],
@@ -5469,6 +5887,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3510027.766, 2467195.347, 4703634.548, 0.151],
@@ -5495,6 +5915,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3510027.785, 2467195.321, 4703634.548, 0.132],
@@ -5521,6 +5943,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3510027.766, 2467195.349, 4703634.547, 0.123],
@@ -5547,6 +5971,8 @@
       "doi": "10.26301/f72n-2s90",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/f72n-2s90/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3510027.768, 2467195.345, 4703634.548, 0.129],
@@ -5573,6 +5999,8 @@
       "doi": "10.26301/fexy-pm96",
       "lon": 166.414674,
       "lat": -77.638988,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/fexy-pm96/potree/fexy-pm96_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1331429.058, 321751.478, -6208432.396, 181.669],
@@ -5599,6 +6027,8 @@
       "doi": "10.26301/fmkr-g474",
       "lon": -122.391103,
       "lat": 37.789784,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/fmkr-g474/potree/fmkr-g474_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2703529.184, -4261542.767, 3887028.146, 128.022],
@@ -5625,6 +6055,8 @@
       "doi": "10.26301/frm1-vk62",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/frm1-vk62/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3505116.162, 2065996.808, 4895399.662, 0.196],
@@ -5651,6 +6083,8 @@
       "doi": "10.26301/frm1-vk62",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/frm1-vk62/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3505116.141, 2065996.844, 4895399.662, 0.158],
@@ -5677,6 +6111,8 @@
       "doi": "10.26301/frm1-vk62",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/frm1-vk62/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3505116.186, 2065996.88, 4895399.615, 0.12],
@@ -5703,6 +6139,8 @@
       "doi": "10.26301/frm1-vk62",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/frm1-vk62/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3505116.188, 2065996.828, 4895399.635, 0.163],
@@ -5729,6 +6167,8 @@
       "doi": "10.26301/frm1-vk62",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/frm1-vk62/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3505116.169, 2065996.87, 4895399.631, 0.165],
@@ -5755,6 +6195,8 @@
       "doi": "10.26301/fsbm-tb92",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/fsbm-tb92/potree/fsbm-tb92_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247951.001, 2740434.444, 3876120.055, 136.666],
@@ -5780,6 +6222,8 @@
       "doi": "10.26301/g4d7-f772",
       "lon": 37.961188,
       "lat": 26.77399,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/g4d7-f772/potree/g4d7-f772_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492634.706, 3505132.563, 2855861.297, 70.224],
@@ -5806,6 +6250,8 @@
       "doi": "10.26301/g8hj-0m29",
       "lon": 103.243627,
       "lat": 44.084862,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/g8hj-0m29/potree/g8hj-0m29_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1051270.67, 4466881.22, 4414869.614, 83.328],
@@ -5832,6 +6278,8 @@
       "doi": "10.26301/gkca-yk17",
       "lon": -121.920327,
       "lat": 36.542878,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gkca-yk17/potree/gkca-yk17_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2712643.387, -4354555.924, 3776759.005, 390.705],
@@ -5858,6 +6306,8 @@
       "doi": "10.26301/gke9-zf09",
       "lon": -98.450626,
       "lat": 29.31823,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gke9-zf09/potree/gke9-zf09_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-817917.507, -5505224.756, 3104702.838, 280.726],
@@ -5884,6 +6334,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3468755.396, 2434632.323, 4750666.321, 0.491],
@@ -5910,6 +6362,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3468755.443, 2434632.29, 4750666.303, 0.155],
@@ -5936,6 +6390,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3468755.411, 2434632.278, 4750666.332, 0.168],
@@ -5962,6 +6418,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3468755.611, 2434632.192, 4750666.231, 0.963],
@@ -5988,6 +6446,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3468755.42, 2434632.265, 4750666.332, 0.231],
@@ -6014,6 +6474,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3468755.462, 2434632.284, 4750666.292, 0.118],
@@ -6040,6 +6502,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3468755.48, 2434632.264, 4750666.29, 0.176],
@@ -6066,6 +6530,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3468755.572, 2434632.256, 4750666.226, 0.304],
@@ -6092,6 +6558,8 @@
       "doi": "10.26301/gnv7-xz76",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gnv7-xz76/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3468755.437, 2434632.304, 4750666.3, 0.132],
@@ -6118,6 +6586,8 @@
       "doi": "10.26301/gsx5-jf85",
       "lon": 94.874703,
       "lat": 21.178747,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gsx5-jf85/potree/gsx5-jf85_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-505608.901, 5928427.501, 2289847.311, 81.497],
@@ -6144,6 +6614,8 @@
       "doi": "10.26301/gtv8-ax05",
       "lon": -117.320322,
       "lat": 33.23263,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gtv8-ax05/potree/gtv8-ax05_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2451057.523, -4744684.001, 3475559.309, 529.786],
@@ -6170,6 +6642,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a1/metadata.json",
       "bounds": {
         "sphere": [3505116.183, 2065996.879, 4895399.618, 0.189],
@@ -6196,6 +6670,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a2/metadata.json",
       "bounds": {
         "sphere": [3505116.187, 2065996.881, 4895399.613, 0.25],
@@ -6222,6 +6698,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a3/metadata.json",
       "bounds": {
         "sphere": [3505116.161, 2065996.81, 4895399.662, 0.152],
@@ -6248,6 +6726,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a4/metadata.json",
       "bounds": {
         "sphere": [3505116.147, 2065996.834, 4895399.662, 0.052],
@@ -6274,6 +6754,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a5/metadata.json",
       "bounds": {
         "sphere": [3505116.155, 2065996.862, 4895399.644, 0.048],
@@ -6300,6 +6782,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a6/metadata.json",
       "bounds": {
         "sphere": [3505116.142, 2065996.842, 4895399.662, 0.172],
@@ -6326,6 +6810,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a7/metadata.json",
       "bounds": {
         "sphere": [3505116.163, 2065996.807, 4895399.662, 0.171],
@@ -6352,6 +6838,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a8/metadata.json",
       "bounds": {
         "sphere": [3505116.139, 2065996.853, 4895399.66, 0.133],
@@ -6378,6 +6866,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a9/metadata.json",
       "bounds": {
         "sphere": [3505116.154, 2065996.822, 4895399.662, 0.079],
@@ -6404,6 +6894,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a10/metadata.json",
       "bounds": {
         "sphere": [3505116.237, 2065996.818, 4895399.604, 0.277],
@@ -6430,6 +6922,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a11/metadata.json",
       "bounds": {
         "sphere": [3505116.17, 2065996.871, 4895399.63, 0.063],
@@ -6456,6 +6950,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a12/metadata.json",
       "bounds": {
         "sphere": [3505116.185, 2065996.88, 4895399.616, 0.26],
@@ -6482,6 +6978,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a13/metadata.json",
       "bounds": {
         "sphere": [3505116.145, 2065996.838, 4895399.662, 0.337],
@@ -6508,6 +7006,8 @@
       "doi": "10.26301/gyn6-0g59",
       "lon": 30.516085,
       "lat": 50.458285,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/gyn6-0g59/potree/a14/metadata.json",
       "bounds": {
         "sphere": [3505116.884, 2065996.511, 4895399.273, 1.832],
@@ -6534,6 +7034,8 @@
       "doi": "10.26301/h3r7-t916",
       "lon": 22.880165,
       "lat": 37.905843,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/h3r7-t916/potree/h3r7-t916_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4642490.385, 1959119.439, 3897102.791, 922.162],
@@ -6560,6 +7062,8 @@
       "doi": "10.26301/h45n-ep48",
       "lon": 12.389198,
       "lat": 43.089302,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/h45n-ep48/potree/h45n-ep48_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4556543.609, 1000914.588, 4334752.157, 14.543],
@@ -6586,6 +7090,8 @@
       "doi": "10.26301/hegb-zz35",
       "lon": -155.997364,
       "lat": 19.638935,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hegb-zz35/potree/hegb-zz35_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5489697.755, -2444635.678, 2130030.347, 364.78],
@@ -6612,6 +7118,8 @@
       "doi": "10.26301/hevx-jf76",
       "lon": 4.549007,
       "lat": 7.754443,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hevx-jf76/potree/hevx-jf76_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [6300287.635, 501275.419, 854871.337, 106.45],
@@ -6638,6 +7146,8 @@
       "doi": "10.26301/hhgh-v553",
       "lon": 1.363572,
       "lat": 41.346199,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hhgh-v553/potree/hhgh-v553_data_derivatives/metadata.json",
       "bounds": {
         "sphere": [4793945.995, 114111.696, 4191335.964, 166.731],
@@ -6664,6 +7174,8 @@
       "doi": "10.26301/hk15-b859",
       "lon": -0.856648,
       "lat": 49.360085,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hk15-b859/potree/hk15-b859_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4161684.505, -62232.65, 4816718.716, 404.937],
@@ -6690,6 +7202,8 @@
       "doi": "10.26301/hr10-4h66",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hr10-4h66/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3468755.907, 2434632.17, 4750666.028, 0.644],
@@ -6716,6 +7230,8 @@
       "doi": "10.26301/hr10-4h66",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hr10-4h66/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3468755.564, 2434632.302, 4750666.209, 0.233],
@@ -6742,6 +7258,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.148],
@@ -6768,6 +7286,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.11],
@@ -6794,6 +7314,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.316, 4750666.332, 0.17],
@@ -6820,6 +7342,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3468755.406, 2434632.308, 4750666.321, 0.09],
@@ -6846,6 +7370,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3468755.388, 2434632.311, 4750666.332, 0.095],
@@ -6872,6 +7398,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3468755.417, 2434632.304, 4750666.314, 0.15],
@@ -6898,6 +7426,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.135],
@@ -6924,6 +7454,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.086],
@@ -6950,6 +7482,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3468755.405, 2434632.309, 4750666.321, 0.121],
@@ -6976,6 +7510,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_10/metadata.json",
       "bounds": {
         "sphere": [3468755.405, 2434632.307, 4750666.322, 0.095],
@@ -7002,6 +7538,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_11/metadata.json",
       "bounds": {
         "sphere": [3468755.405, 2434632.329, 4750666.311, 0.229],
@@ -7028,6 +7566,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_12/metadata.json",
       "bounds": {
         "sphere": [3468755.419, 2434632.303, 4750666.314, 0.102],
@@ -7054,6 +7594,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_13/metadata.json",
       "bounds": {
         "sphere": [3468755.388, 2434632.318, 4750666.329, 0.088],
@@ -7080,6 +7622,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_14/metadata.json",
       "bounds": {
         "sphere": [3468755.398, 2434632.324, 4750666.318, 0.286],
@@ -7106,6 +7650,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_15/metadata.json",
       "bounds": {
         "sphere": [3468755.386, 2434632.315, 4750666.332, 0.109],
@@ -7132,6 +7678,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_16/metadata.json",
       "bounds": {
         "sphere": [3468755.422, 2434632.302, 4750666.312, 0.14],
@@ -7158,6 +7706,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_17/metadata.json",
       "bounds": {
         "sphere": [3468755.441, 2434632.297, 4750666.301, 0.188],
@@ -7184,6 +7734,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_18/metadata.json",
       "bounds": {
         "sphere": [3468755.576, 2434632.45, 4750666.125, 1.03],
@@ -7210,6 +7762,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_19/metadata.json",
       "bounds": {
         "sphere": [3468755.392, 2434632.306, 4750666.332, 0.064],
@@ -7236,6 +7790,8 @@
       "doi": "10.26301/hy2g-vw29",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/hy2g-vw29/potree/artifact_20/metadata.json",
       "bounds": {
         "sphere": [3468755.502, 2434632.277, 4750666.267, 0.255],
@@ -7262,6 +7818,8 @@
       "doi": "10.26301/j352-kn54",
       "lon": -23.601765,
       "lat": 14.916171,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/j352-kn54/potree/j352-kn54_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5648925.855, -2468162.52, 1631107.459, 339.346],
@@ -7288,6 +7846,8 @@
       "doi": "10.26301/j4g0-ek82",
       "lon": 36.317358,
       "lat": 33.51152,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/j4g0-ek82/potree/j4g0-ek82_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4289299.543, 3152795.01, 3501399.687, 124.289],
@@ -7315,6 +7875,8 @@
       "doi": "10.26301/j8rw-xa22",
       "lon": -76.799697,
       "lat": 42.910784,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/j8rw-xa22/potree/j8rw-xa22_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1068411.126, -4555085.354, 4320247.341, 224.176],
@@ -7341,6 +7903,8 @@
       "doi": "10.26301/jgf3-jm06",
       "lon": -79.077901,
       "lat": -8.112012,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/jgf3-jm06/potree/jgf3-jm06_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1196458.305, -6200355.567, -894048.615, 163.85],
@@ -7367,6 +7931,8 @@
       "doi": "10.26301/jndy-6p72",
       "lon": -80.002521,
       "lat": 9.322566,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/jndy-6p72/potree/jndy-6p72_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1092747.777, -6198874.893, 1026345.296, 162.288],
@@ -7392,6 +7958,8 @@
       "doi": "10.26301/jw7s-jk65",
       "lon": 32.828321,
       "lat": 37.667635,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/jw7s-jk65/potree/jw7s-jk65_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247761.665, 2740459.862, 3876308.304, 23.989],
@@ -7418,6 +7986,8 @@
       "doi": "10.26301/jwsh-x267",
       "lon": -84.442122,
       "lat": 33.889942,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/jwsh-x267/potree/jwsh-x267_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [513318.875, -5275160.571, 3536316.623, 231.311],
@@ -7443,6 +8013,8 @@
       "doi": "10.26301/jzqg-pc30",
       "lon": 35.436744,
       "lat": 30.680121,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/jzqg-pc30/potree/jzqg-pc30_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4473171.334, 3183244.28, 3235394.583, 468.311],
@@ -7469,6 +8041,8 @@
       "doi": "10.26301/kbgp-9c03",
       "lon": -122.583451,
       "lat": 45.93836,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kbgp-9c03/potree/kbgp-9c03_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2392814.609, -3743921.939, 4560477.018, 78.552],
@@ -7496,6 +8070,8 @@
       "doi": "10.26301/kdan-hk83",
       "lon": 72.8183,
       "lat": 7.0276,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kdan-hk83/potree/kdan-hk83_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1870050.074, 6048025.791, 775163.673, 76.606],
@@ -7522,6 +8098,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3510028.704, 2467196.008, 4703633.509, 1.945],
@@ -7548,6 +8126,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3510027.923, 2467195.459, 4703634.374, 1.877],
@@ -7574,6 +8154,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3510028.065, 2467195.29, 4703634.357, 0.54],
@@ -7600,6 +8182,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3510027.886, 2467195.433, 4703634.415, 0.563],
@@ -7626,6 +8210,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3510027.793, 2467195.31, 4703634.548, 0.177],
@@ -7652,6 +8238,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3510027.766, 2467195.349, 4703634.547, 0.278],
@@ -7678,6 +8266,8 @@
       "doi": "10.26301/kvf6-cz65",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kvf6-cz65/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3510027.813, 2467195.333, 4703634.521, 0.156],
@@ -7704,6 +8294,8 @@
       "doi": "10.26301/kxsh-xw74",
       "lon": 130.563174,
       "lat": 32.010665,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kxsh-xw74/potree/kxsh-xw74_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-3520295.783, 4112534.063, 3361407.856, 236.951],
@@ -7730,6 +8322,8 @@
       "doi": "10.26301/kz88-9d21",
       "lon": -80.561088,
       "lat": 28.521365,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kz88-9d21/potree/kz88-9d21_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [919659.072, -5532439.671, 3027408.337, 797.165],
@@ -7756,6 +8350,8 @@
       "doi": "10.26301/kzxj-hs89",
       "lon": 2.516879,
       "lat": 56.002923,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxj-hs89/potree/kzxj-hs89_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3571105.191, 156901.962, 5264639.239, 432.641],
@@ -7782,6 +8378,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3510027.832, 2467195.328, 4703634.51, 0.211],
@@ -7808,6 +8406,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3510028.199, 2467195.246, 4703634.281, 0.702],
@@ -7834,6 +8434,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3510027.853, 2467195.33, 4703634.493, 0.144],
@@ -7860,6 +8462,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3510028.368, 2467195.198, 4703634.179, 1.082],
@@ -7886,6 +8490,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3510028.102, 2467195.278, 4703634.336, 0.983],
@@ -7912,6 +8518,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3510028.438, 2467195.162, 4703634.147, 1.191],
@@ -7938,6 +8546,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_07/metadata.json",
       "bounds": {
         "sphere": [3510028.046, 2467195.148, 4703634.445, 1.002],
@@ -7964,6 +8574,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_08/metadata.json",
       "bounds": {
         "sphere": [3510028.061, 2467195.241, 4703634.385, 0.581],
@@ -7990,6 +8602,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_09/metadata.json",
       "bounds": {
         "sphere": [3510028.089, 2467195.394, 4703634.285, 1.418],
@@ -8016,6 +8630,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_10/metadata.json",
       "bounds": {
         "sphere": [3510028.858, 2467194.975, 4703633.933, 1.708],
@@ -8042,6 +8658,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_11/metadata.json",
       "bounds": {
         "sphere": [3510027.767, 2467195.35, 4703634.546, 0.953],
@@ -8068,6 +8686,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_12/metadata.json",
       "bounds": {
         "sphere": [3510028.108, 2467195.174, 4703634.385, 0.602],
@@ -8094,6 +8714,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_13/metadata.json",
       "bounds": {
         "sphere": [3510027.829, 2467195.258, 4703634.548, 0.514],
@@ -8120,6 +8742,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_14/metadata.json",
       "bounds": {
         "sphere": [3510027.772, 2467195.353, 4703634.541, 0.25],
@@ -8146,6 +8770,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_15/metadata.json",
       "bounds": {
         "sphere": [3510027.915, 2467195.453, 4703634.383, 3.133],
@@ -8172,6 +8798,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_16/metadata.json",
       "bounds": {
         "sphere": [3510029.851, 2467196.815, 4703632.238, 17.224],
@@ -8198,6 +8826,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_17/metadata.json",
       "bounds": {
         "sphere": [3510027.821, 2467195.388, 4703634.486, 1.338],
@@ -8224,6 +8854,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_18/metadata.json",
       "bounds": {
         "sphere": [3510027.781, 2467195.326, 4703634.548, 0.168],
@@ -8250,6 +8882,8 @@
       "doi": "10.26301/kzxv-xn13",
       "lon": 35.103349,
       "lat": 47.822324,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/kzxv-xn13/potree/artifact_19/metadata.json",
       "bounds": {
         "sphere": [3510027.789, 2467195.315, 4703634.548, 0.496],
@@ -8275,6 +8909,8 @@
       "doi": "10.26301/m1sm-3k02",
       "lon": 22.229152,
       "lat": -31.480713,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/m1sm-3k02/potree/m1sm-3k02_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5039699.924, 2059638.833, -3311500.953, 314.154],
@@ -8300,6 +8936,8 @@
       "doi": "10.26301/mepm-ww89",
       "lon": 12.175711,
       "lat": 44.831929,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/mepm-ww89/potree/mepm-ww89_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4428878.859, 955611.002, 4474099.122, 129.076],
@@ -8327,6 +8965,8 @@
       "doi": "10.26301/mhb0-3218",
       "lon": 71.305646,
       "lat": 41.462129,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/mhb0-3218/potree/mhb0-3218_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1534346.752, 4534243.847, 4200964.775, 526.058],
@@ -8353,6 +8993,8 @@
       "doi": "10.26301/mn3w-xc18",
       "lon": 94.874703,
       "lat": 21.178747,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/mn3w-xc18/potree/mn3w-xc18_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-505608.679, 5928424.979, 2289853.846, 103.441],
@@ -8379,6 +9021,8 @@
       "doi": "10.26301/mpkc-8q07",
       "lon": -77.036453,
       "lat": 38.881401,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/mpkc-8q07/potree/mpkc-8q07_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1115287.077, -4844900.289, 3982064.84, 190.295],
@@ -8405,6 +9049,8 @@
       "doi": "10.26301/n06n-qa49",
       "lon": 107.565274,
       "lat": 16.43312,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/n06n-qa49/potree/n06n-qa49_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1846737.369, 5833919.591, 1792739.444, 149.079],
@@ -8432,6 +9078,8 @@
       "doi": "10.26301/n0py-hx71",
       "lon": -76.844314,
       "lat": 42.90231,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/n0py-hx71/potree/n0py-hx71_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1065014.674, -4556562.458, 4319533.066, 318.167],
@@ -8459,6 +9107,8 @@
       "doi": "10.26301/n3kf-7713",
       "lon": -73.989444,
       "lat": 40.735318,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/n3kf-7713/potree/n3kf-7713_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1334894.2, -4652094.348, 4140191.335, 36.719],
@@ -8484,6 +9134,8 @@
       "doi": "10.26301/n8mh-mm15",
       "lon": -122.454882,
       "lat": 37.769017,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/n8mh-mm15/potree/n8mh-mm15_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2709031.73, -4259726.64, 3885199.664, 110.475],
@@ -8510,6 +9162,8 @@
       "doi": "10.26301/naf7-v426",
       "lon": 25.428246,
       "lat": 37.060356,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/naf7-v426/potree/naf7-v426_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4602292.62, 2188096.06, 3822732.489, 995.316],
@@ -8536,6 +9190,8 @@
       "doi": "10.26301/nkv2-bn91",
       "lon": 36.303565,
       "lat": 33.510269,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/nkv2-bn91/potree/nkv2-bn91_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4290125.647, 3151801.082, 3501283.204, 210.299],
@@ -8562,6 +9218,8 @@
       "doi": "10.26301/nwjv-v807",
       "lon": 1.071247,
       "lat": 41.709148,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/nwjv-v807/potree/nwjv-v807_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [4767720.823, 89151.45, 4221541.709, 0.223],
@@ -8588,6 +9246,8 @@
       "doi": "10.26301/p14w-cd36",
       "lon": 20.794164,
       "lat": 41.112082,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/p14w-cd36/potree/p14w-cd36_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4498973.165, 1708386.742, 4171809.278, 159.095],
@@ -8614,6 +9274,8 @@
       "doi": "10.26301/p2z1-5p93",
       "lon": -88.571944,
       "lat": 20.679695,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/p2z1-5p93/potree/p2z1-5p93_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [148199.804, -5967841.404, 2238252.523, 1365.256],
@@ -8641,6 +9303,8 @@
       "doi": "10.26301/p84w-dm84",
       "lon": 72.99405,
       "lat": 6.84385,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/p84w-dm84/potree/p84w-dm84_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1852216.675, 6056078.288, 754982.945, 151.712],
@@ -8667,6 +9331,8 @@
       "doi": "10.26301/pb6n-zc53",
       "lon": 67.739767,
       "lat": 26.646887,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/pb6n-zc53/potree/pb6n-zc53_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [2160963.907, 5279396.338, 2843300.265, 230.226],
@@ -8693,6 +9359,8 @@
       "doi": "10.26301/pcpm-h210",
       "lon": -3.22957,
       "lat": 59.001433,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/pcpm-h210/potree/pcpm-h210_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3287760.412, -185523.367, 5443997.15, 464.735],
@@ -8718,6 +9386,8 @@
       "doi": "10.26301/pr0c-nz13",
       "lon": 32.828321,
       "lat": 37.667635,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/pr0c-nz13/potree/pr0c-nz13_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247762.184, 2740459.048, 3876308.311, 23.469],
@@ -8744,6 +9414,8 @@
       "doi": "10.26301/pvkt-zq12",
       "lon": 67.61108,
       "lat": 26.68938,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/pvkt-zq12/potree/pvkt-zq12_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [2172007.264, 5272578.438, 2847505.378, 183.375],
@@ -8770,6 +9442,8 @@
       "doi": "10.26301/q70e-6p13",
       "lon": 73.413,
       "lat": -0.2898,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/q70e-6p13/potree/q70e-6p13_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1820756.363, 6112646.243, -32044.349, 182.928],
@@ -8796,6 +9470,8 @@
       "doi": "10.26301/q881-zx15",
       "lon": -23.605014,
       "lat": 14.914901,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/q881-zx15/potree/q881-zx15_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5648825.685, -2468498.208, 1630947.448, 244.727],
@@ -8822,6 +9498,8 @@
       "doi": "10.26301/qar6-jd68",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qar6-jd68/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3468755.427, 2434632.345, 4750666.286, 0.146],
@@ -8848,6 +9526,8 @@
       "doi": "10.26301/qcc3-b484",
       "lon": -104.557117,
       "lat": 42.20339,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qcc3-b484/potree/qcc3-b484_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1189342.66, -4580006.894, 4262299.231, 440.877],
@@ -8874,6 +9554,8 @@
       "doi": "10.26301/qdpd-2250",
       "lon": -122.41645,
       "lat": 37.809971,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qdpd-2250/potree/qdpd-2250_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2704709.997, -4259180.02, 3888784.127, 895.464],
@@ -8900,6 +9582,8 @@
       "doi": "10.26301/qg7a-d271",
       "lon": -98.470467,
       "lat": 29.390894,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qg7a-d271/potree/qg7a-d271_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-819304.077, -5501023.719, 3111728.285, 330.778],
@@ -8925,6 +9609,8 @@
       "doi": "10.26301/qhqk-3425",
       "lon": 22.029104,
       "lat": -31.568313,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qhqk-3425/potree/qhqk-3425_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5042145.624, 2040163.901, -3319767.362, 308.145],
@@ -8951,6 +9637,8 @@
       "doi": "10.26301/qjsg-hq73",
       "lon": 174.082351,
       "lat": -35.265806,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qjsg-hq73/potree/qjsg-hq73_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5185671.059, 537535.358, -3661983.821, 153.839],
@@ -8977,6 +9665,8 @@
       "doi": "10.26301/qkhk-s475",
       "lon": 10.329527,
       "lat": 36.857807,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qkhk-s475/potree/qkhk-s475_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5026677.125, 916171.309, 3804762.33, 377.452],
@@ -9003,6 +9693,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_plaza_serpent_head/metadata.json",
       "bounds": {
         "sphere": [149090.62, -5967673.48, 2238638.384, 2.03],
@@ -9029,6 +9721,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/hv_interior_throneroom_utm16/metadata.json",
       "bounds": {
         "sphere": [149079.509, -5967673.652, 2238638.663, 24.822],
@@ -9055,6 +9749,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2024/tls_elcastillo_south_tunnel_2024/metadata.json",
       "bounds": {
         "sphere": [149090.672, -5967675.416, 2238633.255, 22.229],
@@ -9081,6 +9777,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/ec_nw_plaza_head_reconstruction_sls_2023/metadata.json",
       "bounds": {
         "sphere": [149090.227, -5967673.384, 2238638.663, 1.007],
@@ -9107,6 +9805,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_fragments_super_ne/metadata.json",
       "bounds": {
         "sphere": [149090.267, -5967673.383, 2238638.663, 1.622],
@@ -9133,6 +9833,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/ec_nw_serpent_tail_merged_sls_2023/metadata.json",
       "bounds": {
         "sphere": [149090.153, -5967673.562, 2238638.197, 1.058],
@@ -9159,6 +9861,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_north_facade/metadata.json",
       "bounds": {
         "sphere": [149090.646, -5967674.521, 2238635.624, 4.467],
@@ -9185,6 +9889,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sfm_combined/metadata.json",
       "bounds": {
         "sphere": [149090.641, -5967674.148, 2238636.614, 103.69],
@@ -9211,6 +9917,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_throneroom_jaguar/metadata.json",
       "bounds": {
         "sphere": [149090.619, -5967673.447, 2238638.47, 0.597],
@@ -9237,6 +9945,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_throneroom_chacmool/metadata.json",
       "bounds": {
         "sphere": [149090.619, -5967673.47, 2238638.411, 0.81],
@@ -9263,6 +9973,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_throneroom_femur_wall_hd_partial/metadata.json",
       "bounds": {
         "sphere": [149089.769, -5967673.396, 2238638.663, 4.46],
@@ -9289,6 +10001,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_throneroom_femur_wall_full/metadata.json",
       "bounds": {
         "sphere": [149087.162, -5967673.461, 2238638.663, 4.989],
@@ -9315,6 +10029,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_subcastillo_facada_sur/metadata.json",
       "bounds": {
         "sphere": [149089.346, -5967673.406, 2238638.664, 2.438],
@@ -9341,6 +10057,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2024/sls_sub_facade_north/metadata.json",
       "bounds": {
         "sphere": [149089.565, -5967673.401, 2238638.663, 3.501],
@@ -9367,6 +10085,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_top_west_doorway/metadata.json",
       "bounds": {
         "sphere": [149090.496, -5967673.569, 2238638.156, 1.993],
@@ -9393,6 +10113,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_top_east_doorway/metadata.json",
       "bounds": {
         "sphere": [149090.546, -5967673.557, 2238638.185, 1.991],
@@ -9419,6 +10141,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_top_south_doorway/metadata.json",
       "bounds": {
         "sphere": [149090.385, -5967673.482, 2238638.395, 2.086],
@@ -9445,6 +10169,8 @@
       "doi": "10.26301/qx4z-zw93",
       "lon": -88.568875,
       "lat": 20.683423,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx4z-zw93/potree/2023/sls_top_interior/metadata.json",
       "bounds": {
         "sphere": [149090.161, -5967673.386, 2238638.663, 4.052],
@@ -9471,6 +10197,8 @@
       "doi": "10.26301/qx9f-av27",
       "lon": -103.729383,
       "lat": 44.377896,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/qx9f-av27/potree/qx9f-av27_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1083882.265, -4435702.062, 4438200.76, 634.646],
@@ -9497,6 +10225,8 @@
       "doi": "10.26301/r518-1t94",
       "lon": 44.57665,
       "lat": 9.756785,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/r518-1t94/potree/r518-1t94_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4477942.91, 4412250.894, 1073746.13, 39.694],
@@ -9523,6 +10253,8 @@
       "doi": "10.26301/rebk-tb21",
       "lon": -117.173065,
       "lat": 32.720211,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/rebk-tb21/potree/rebk-tb21_data_derivatives/metadata.json",
       "bounds": {
         "sphere": [-2452976.056, -4778499.324, 3427870.069, 41.802],
@@ -9549,6 +10281,8 @@
       "doi": "10.26301/rebk-tb21",
       "lon": -117.173065,
       "lat": 32.720211,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/jon_paden/potree/pointclouds/jon_paden/metadata.json",
       "bounds": {
         "sphere": [-2452969.634, -4778485.432, 3427893.869, 1.083],
@@ -9575,6 +10309,8 @@
       "doi": "10.26301/rg3a-nr94",
       "lon": 11.257192,
       "lat": 43.769367,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/rg3a-nr94/potree/rg3a-nr94_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524488.236, 900565.949, 4389619.237, 197.847],
@@ -9601,6 +10337,8 @@
       "doi": "10.26301/rhe9-0980",
       "lon": 11.250743,
       "lat": 43.77022,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/rhe9-0980/potree/rhe9-0980_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524533, 899989.947, 4389690.748, 130.375],
@@ -9626,6 +10364,8 @@
       "doi": "10.26301/rp8j-ba59",
       "lon": 11.24952,
       "lat": 43.771262,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/rp8j-ba59/potree/rp8j-ba59_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524466.865, 899911.962, 4389774.338, 50.429],
@@ -9652,6 +10392,8 @@
       "doi": "10.26301/s9by-nv28",
       "lon": 32.610382,
       "lat": 25.727604,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/s9by-nv28/potree/s9by-nv28_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4843134.535, 3098491.974, 2751906.398, 496.031],
@@ -9678,6 +10420,8 @@
       "doi": "10.26301/sebe-xm37",
       "lon": 12.452697,
       "lat": 43.929946,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sebe-xm37/potree/sebe-xm37_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492654.004, 992108.405, 4402475.327, 210.065],
@@ -9704,6 +10448,8 @@
       "doi": "10.26301/sgf3-qp47",
       "lon": 94.867218,
       "lat": 21.171798,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sgf3-qp47/potree/sgf3-qp47_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-504853.944, 5928765.81, 2289142.618, 72.979],
@@ -9730,6 +10476,8 @@
       "doi": "10.26301/shjj-ed10",
       "lon": 1.161841,
       "lat": 41.566727,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/shjj-ed10/potree/shjj-ed10_data_derivatives/metadata.json",
       "bounds": {
         "sphere": [4778081.638, 96901.038, 4209719.945, 64.049],
@@ -9756,6 +10504,8 @@
       "doi": "10.26301/shvk-8173",
       "lon": 12.446995,
       "lat": 43.93713,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/shvk-8173/potree/shvk-8173_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492203.109, 991520.209, 4403063.94, 244.118],
@@ -9782,6 +10532,8 @@
       "doi": "10.26301/sjc3-9y05",
       "lon": 11.256603,
       "lat": 43.769148,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sjc3-9y05/potree/sjc3-9y05_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4524589.868, 900435.77, 4389541.71, 59.964],
@@ -9808,6 +10560,8 @@
       "doi": "10.26301/sjyw-3r43",
       "lon": 0.657351,
       "lat": 52.826867,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sjyw-3r43/potree/sjyw-3r43_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [3861796.473, 44319.93, 5058924.127, 240.44],
@@ -9834,6 +10588,8 @@
       "doi": "10.26301/skcd-3k43",
       "lon": -115.472338,
       "lat": 33.253807,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/skcd-3k43/potree/skcd-3k43_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2296211.48, -4820094.959, 3477531.704, 18.465],
@@ -9860,6 +10616,8 @@
       "doi": "10.26301/sr8j-hj11",
       "lon": 12.475579,
       "lat": 41.917629,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sr8j-hj11/potree/sr8j-hj11_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4640887.038, 1026781.254, 4238800.293, 52.043],
@@ -9887,6 +10645,8 @@
       "doi": "10.26301/srn0-8v04",
       "lon": 12.485465,
       "lat": 41.891119,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/srn0-8v04/potree/srn0-8v04_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4642681.276, 1027990.721, 4236556.853, 345.475],
@@ -9914,6 +10674,8 @@
       "doi": "10.26301/ssvf-5286",
       "lon": 1.098916,
       "lat": 41.787244,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ssvf-5286/potree/ssvf-5286_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4761908.255, 91343.184, 4228006.89, 12.932],
@@ -9940,6 +10702,8 @@
       "doi": "10.26301/svf0-yb84",
       "lon": 73.431,
       "lat": -0.313,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/svf0-yb84/potree/svf0-yb84_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1818825.162, 6113206.777, -34661.579, 151.21],
@@ -9965,6 +10729,8 @@
       "doi": "10.26301/sy3v-j946",
       "lon": 21.984213,
       "lat": -31.637715,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sy3v-j946/potree/sy3v-j946_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5040018.964, 2034685.83, -3326308.167, 337.473],
@@ -9991,6 +10757,8 @@
       "doi": "10.26301/sy7x-fz63",
       "lon": 89.741885,
       "lat": 22.674452,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/sy7x-fz63/potree/sy7x-fz63_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [26547.595, 5888041.495, 2443492.369, 118.352],
@@ -10016,6 +10784,8 @@
       "doi": "10.26301/t9sj-mf53",
       "lon": 12.476902,
       "lat": 41.898648,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/t9sj-mf53/potree/t9sj-mf53_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4642240.935, 1027180.516, 4237231.3, 58.469],
@@ -10042,6 +10812,8 @@
       "doi": "10.26301/taz6-n215",
       "lon": 100.558491,
       "lat": 14.355887,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/taz6-n215/potree/taz6-n215_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1132467.762, 6075628.179, 1571068.364, 401.77],
@@ -10068,6 +10840,8 @@
       "doi": "10.26301/tmfy-yc09",
       "lon": -98.454934,
       "lat": 29.332633,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/tmfy-yc09/potree/tmfy-yc09_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-818243.446, -5504386.811, 3106092.993, 316.268],
@@ -10094,6 +10868,8 @@
       "doi": "10.26301/tnav-3t41",
       "lon": 120.435483,
       "lat": 24.05046,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/tnav-3t41/potree/tnav-3t41_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2952090.79, 5024627.072, 2583396.095, 247.057],
@@ -10120,6 +10896,8 @@
       "doi": "10.26301/tnav-3t41",
       "lon": 120.435483,
       "lat": 24.05046,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/tnav-3t41/potree/tnav-3t41_fusion/metadata.json",
       "bounds": {
         "sphere": [-2952119.376, 5024633.599, 2583351.037, 94.031],
@@ -10146,6 +10924,8 @@
       "doi": "10.26301/twzt-kd05",
       "lon": 2.217563,
       "lat": 48.871851,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/twzt-kd05/potree/twzt-kd05_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4200042.276, 162638.629, 4781188.331, 138.222],
@@ -10172,6 +10952,8 @@
       "doi": "10.26301/txve-tm52",
       "lon": -6.337978,
       "lat": 38.916199,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/txve-tm52/potree/txve-tm52_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4938825.955, -548583.371, 3985054.381, 355.038],
@@ -10198,6 +10980,8 @@
       "doi": "10.26301/tyye-f633",
       "lon": 73.4166,
       "lat": -0.279,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/tyye-f633/potree/tyye-f633_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1820367.164, 6112768.228, -30873.138, 197.862],
@@ -10224,6 +11008,8 @@
       "doi": "10.26301/v1pz-0r22",
       "lon": 174.082083,
       "lat": -35.267939,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/v1pz-0r22/potree/v1pz-0r22_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5185536.431, 537526.566, -3662174.462, 179.893],
@@ -10250,6 +11036,8 @@
       "doi": "10.26301/v398-0657",
       "lon": -98.480152,
       "lat": 29.36186,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/v398-0657/potree/v398-0657_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-820377.766, -5502457.922, 3108927.244, 284.51],
@@ -10276,6 +11064,8 @@
       "doi": "10.26301/v7a2-me37",
       "lon": 44.443873,
       "lat": 9.780972,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/v7a2-me37/potree/v7a2-me37_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4487840.626, 4401535.01, 1076382.5, 113.801],
@@ -10302,6 +11092,8 @@
       "doi": "10.26301/vdae-mr89",
       "lon": -99.14121,
       "lat": 19.435261,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vdae-mr89/potree/vdae-mr89_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-955937.459, -5940506.175, 2108845.528, 308.214],
@@ -10328,6 +11120,8 @@
       "doi": "10.26301/vdae-mr89",
       "lon": -99.14121,
       "lat": 19.435261,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vdae-mr89/potree/vdae-mr89_fusion/metadata.json",
       "bounds": {
         "sphere": [-955934.715, -5940506.609, 2108845.549, 123.171],
@@ -10354,6 +11148,8 @@
       "doi": "10.26301/vekr-zf42",
       "lon": -64.782885,
       "lat": 81.744556,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vekr-zf42/potree/vekr-zf42_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [391472.79, -831277.444, 6290443.445, 180.753],
@@ -10379,6 +11175,8 @@
       "doi": "10.26301/vf8z-df24",
       "lon": 22.23407,
       "lat": -31.4882,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vf8z-df24/potree/vf8z-df24_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5039134.1, 2059930.312, -3312176.098, 373.254],
@@ -10405,6 +11203,8 @@
       "doi": "10.26301/vfnc-yc47",
       "lon": 135.187886,
       "lat": 34.6962,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vfnc-yc47/potree/vfnc-yc47_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-3724237.363, 3699898.168, 3610207.928, 104.549],
@@ -10431,6 +11231,8 @@
       "doi": "10.26301/vngf-1h12",
       "lon": 103.861007,
       "lat": 13.41255,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vngf-1h12/potree/vngf-1h12_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1486454.48, 6024701.98, 1469522.686, 450.917],
@@ -10457,6 +11259,8 @@
       "doi": "10.26301/vv0h-dq68",
       "lon": -64.727278,
       "lat": 18.364209,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/vv0h-dq68/potree/vv0h-dq68_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [2585187.699, -5475752.709, 1996672.248, 122.974],
@@ -10483,6 +11287,8 @@
       "doi": "10.26301/w47s-yq72",
       "lon": -99.131644,
       "lat": 19.435,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/w47s-yq72/potree/w47s-yq72_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-954922.043, -5940679.215, 2108818.304, 170.148],
@@ -10509,6 +11315,8 @@
       "doi": "10.26301/w54r-pb82",
       "lon": -77.177566,
       "lat": -9.593908,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/w54r-pb82/potree/w54r-pb82_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1395812.171, -6132676.053, -1055987.278, 247.785],
@@ -10535,6 +11343,8 @@
       "doi": "10.26301/w6g8-zh94",
       "lon": 39.500178,
       "lat": -8.958044,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/w6g8-zh94/potree/w6g8-zh94_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4861877.8, 4007848.285, -986594.125, 204.399],
@@ -10561,6 +11371,8 @@
       "doi": "10.26301/wr06-mh92",
       "lon": 4.551609,
       "lat": 7.755612,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/wr06-mh92/potree/wr06-mh92_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [6300247.372, 501545.801, 855008.547, 120.371],
@@ -10587,6 +11399,8 @@
       "doi": "10.26301/ws0a-3g91",
       "lon": 36.307064,
       "lat": 33.510189,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ws0a-3g91/potree/ws0a-3g91_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4289938.507, 3152064.757, 3501275.191, 1049.706],
@@ -10613,6 +11427,8 @@
       "doi": "10.26301/wvvm-ck87",
       "lon": 36.306686,
       "lat": 33.509206,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/wvvm-ck87/potree/wvvm-ck87_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4290016.952, 3152101.558, 3501146.807, 1009.634],
@@ -10639,6 +11455,8 @@
       "doi": "10.26301/wx4e-hr62",
       "lon": 94.875644,
       "lat": 21.177453,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/wx4e-hr62/potree/wx4e-hr62_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-505711.173, 5928472.308, 2289709.645, 147.729],
@@ -10665,6 +11483,8 @@
       "doi": "10.26301/x03k-3p09",
       "lon": 4.628072,
       "lat": 43.676459,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/x03k-3p09/potree/x03k-3p09_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4605316.267, 372806.116, 4382155.721, 95.606],
@@ -10691,6 +11511,8 @@
       "doi": "10.26301/x8t5-r843",
       "lon": -122.423918,
       "lat": 37.806429,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/x8t5-r843/potree/x8t5-r843_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2705383.581, -4259021.956, 3888490.663, 217.43],
@@ -10717,6 +11539,8 @@
       "doi": "10.26301/xgd9-jw35",
       "lon": -0.988793,
       "lat": 49.39628,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/xgd9-jw35/potree/xgd9-jw35_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4158472.321, -71772.396, 4819341.899, 210.663],
@@ -10744,6 +11568,8 @@
       "doi": "10.26301/xhj8-8x48",
       "lon": 1.230147,
       "lat": 41.706465,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/xhj8-8x48/potree/xhj8-8x48_photogrammetry_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4767654.268, 102377.818, 4221318.337, 62.296],
@@ -10770,6 +11596,8 @@
       "doi": "10.26301/xvd8-hn19",
       "lon": 73.5335,
       "lat": 2.0134,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/xvd8-hn19/potree/xvd8-hn19_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1806816.18, 6112787.311, 222585.427, 263.071],
@@ -10796,6 +11624,8 @@
       "doi": "10.26301/xypg-he49",
       "lon": 89.755498,
       "lat": 22.658496,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/xypg-he49/potree/xypg-he49_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [25142.991, 5888736.568, 2441842.778, 170.717],
@@ -10822,6 +11652,8 @@
       "doi": "10.26301/xzvt-q669",
       "lon": -121.536208,
       "lat": 36.845717,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/xzvt-q669/potree/xzvt-q669_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2672895.389, -4355536.3, 3803690.043, 425.771],
@@ -10848,6 +11680,8 @@
       "doi": "10.26301/y65f-hh13",
       "lon": -157.822255,
       "lat": 21.264491,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/y65f-hh13/potree/y65f-hh13_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5506587.07, -2244649.635, 2298709.747, 150.004],
@@ -10873,6 +11707,8 @@
       "doi": "10.26301/y6ve-1816",
       "lon": 32.828321,
       "lat": 37.667635,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/y6ve-1816/potree/y6ve-1816_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247761.24, 2740460.511, 3876308.311, 22.531],
@@ -10898,6 +11734,8 @@
       "doi": "10.26301/yezt-e606",
       "lon": 22.606234,
       "lat": -31.261863,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yezt-e606/potree/yezt-e606_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5037692.566, 2097632.044, -3290781.272, 239.865],
@@ -10924,6 +11762,8 @@
       "doi": "10.26301/yf3n-hj29",
       "lon": 12.486561,
       "lat": 41.892381,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yf3n-hj29/potree/yf3n-hj29_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [4642519.185, 1028074.221, 4236713.16, 113.128],
@@ -10950,6 +11790,8 @@
       "doi": "10.26301/yf3n-hj29",
       "lon": 12.486561,
       "lat": 41.892381,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yf3n-hj29/potree/yf3n-hj29_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4642524.782, 1028080.579, 4236705.535, 472.891],
@@ -10976,6 +11818,8 @@
       "doi": "10.26301/yf3n-hj29",
       "lon": 12.486561,
       "lat": 41.892381,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yf3n-hj29/potree/yf3n-hj29_fusion/metadata.json",
       "bounds": {
         "sphere": [4642518.69, 1028076.453, 4236713.16, 71.203],
@@ -11002,6 +11846,8 @@
       "doi": "10.26301/yh9w-3b63",
       "lon": -75.829211,
       "lat": -13.705418,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yh9w-3b63/potree/yh9w-3b63_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1517270.835, -6009076.628, -1501441.264, 193.126],
@@ -11028,6 +11874,8 @@
       "doi": "10.26301/yn09-ys46",
       "lon": -121.536093,
       "lat": 36.845732,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yn09-ys46/potree/yn09-ys46_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-2672884.609, -4355538.138, 3803695.477, 424.612],
@@ -11054,6 +11902,8 @@
       "doi": "10.26301/ys65-1p53",
       "lon": 35.397648,
       "lat": 33.585592,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ys65-1p53/potree/ys65-1p53_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4335662.34, 3080926.987, 3508219.705, 230.355],
@@ -11080,6 +11930,8 @@
       "doi": "10.26301/ytkp-dm38",
       "lon": 1.186094,
       "lat": 41.565137,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ytkp-dm38/potree/ytkp-dm38_photogrammetry_aerial/metadata.json",
       "bounds": {
         "sphere": [4778157.567, 98916.814, 4209587.77, 26.751],
@@ -11106,6 +11958,8 @@
       "doi": "10.26301/yva5-pc90",
       "lon": -105.545269,
       "lat": 36.438498,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yva5-pc90/potree/yva5-pc90_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1376784.421, -4949334.5, 3767429.764, 411.54],
@@ -11132,6 +11986,8 @@
       "doi": "10.26301/ywq4-dj36",
       "lon": 12.449572,
       "lat": 43.935276,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/ywq4-dj36/potree/ywq4-dj36_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4492297.796, 991748.855, 4402916.829, 200.974],
@@ -11158,6 +12014,8 @@
       "doi": "10.26301/yyvg-1157",
       "lon": 73.2285,
       "lat": -0.58105,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/yyvg-1157/potree/yyvg-1157_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [1840352.956, 6106519.175, -64252.118, 221.13],
@@ -11184,6 +12042,8 @@
       "doi": "10.26301/z0sk-hv44",
       "lon": 103.898634,
       "lat": 13.429969,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z0sk-hv44/potree/z0sk-hv44_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1490434.087, 6023180.415, 1471712.668, 15.286],
@@ -11210,6 +12070,8 @@
       "doi": "10.26301/z4ay-yf48",
       "lon": 36.306555,
       "lat": 33.51223,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4ay-yf48/potree/z4ay-yf48_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4289854.373, 3151967.002, 3501464.993, 1047.789],
@@ -11236,6 +12098,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_01/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.144],
@@ -11262,6 +12126,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_02/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.184],
@@ -11288,6 +12154,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_03/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.18],
@@ -11314,6 +12182,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_04/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.316, 4750666.332, 0.14],
@@ -11340,6 +12210,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_05/metadata.json",
       "bounds": {
         "sphere": [3468755.385, 2434632.315, 4750666.332, 0.131],
@@ -11366,6 +12238,8 @@
       "doi": "10.26301/z4r4-ny15",
       "lon": 35.064053,
       "lat": 48.456165,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z4r4-ny15/potree/artifact_06/metadata.json",
       "bounds": {
         "sphere": [3468755.408, 2434632.283, 4750666.332, 0.074],
@@ -11392,6 +12266,8 @@
       "doi": "10.26301/z86f-3z78",
       "lon": 114.076351,
       "lat": 50.705983,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/z86f-3z78/potree/z86f-3z78_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-1651153.691, 3695291.532, 4912888.75, 83.103],
@@ -11418,6 +12294,8 @@
       "doi": "10.26301/zdtd-mt66",
       "lon": -158.058898,
       "lat": 21.390033,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/zdtd-mt66/potree/zdtd-mt66_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [-5511138.464, -2220057.175, 2311562.089, 857.815],
@@ -11444,6 +12322,8 @@
       "doi": "10.26301/zgha-x487",
       "lon": 32.826836,
       "lat": 37.665827,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/zgha-x487/potree/zgha-x487_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [4247935.242, 2740424.277, 3876144.349, 31.256],
@@ -11470,6 +12350,8 @@
       "doi": "10.26301/zn32-tc25",
       "lon": -23.605262,
       "lat": 14.916542,
+      "tiler": "PotreeConverter",
+      "tiler_from": "Potree metadata.json version",
       "url": "https://pointcloud.ucsd.edu/archive_temp/oh3d_store/oh3d-vis/datasets/zn32-tc25/potree/zn32-tc25_lidar_terrestrial/metadata.json",
       "bounds": {
         "sphere": [5648763.355, -2468517.512, 1631132.851, 375.699],
