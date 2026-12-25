@@ -17,12 +17,14 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 
 ## World = open + licence unknown + non-open
 
-`world-all` holds all 11,756 of them, and `world` (9,407) all but `flai` and `lidar-usa-regional`, the two sets of
-country-wide and regional lidar that would lie over everything else. Since 2026-12-24 both count the 265
-`small-scans` (below). These tables count Vexcel's 10, which need a key, and not the nine `opendata` datasets: the
-server's `world` and `world-all` hold 9,406 and 11,755. The datasets of `world` are in three licence classes:
+`world-all` holds all 11,756 of them, and `world` (8,566) all but `flai`, `lidar-usa` and `lidar-usa-regional`, the
+three sets of country-wide and regional lidar that would lie over everything else (`lidar-usa`, the 841 US surveys
+under 50 km, joined them on 2026-12-25: until then it was in `open` and `world`). `open-regional` is `open` with the
+3,077 US surveys of both. Since 2026-12-24 `world` and `world-all` count the 265 `small-scans` (below). These tables
+count Vexcel's 10, which need a key, and not the nine `opendata` datasets: the server's `world` and `world-all` hold
+8,565 and 11,755. The datasets of `world` are in three licence classes:
 
-- **Open** (`open`, 2,543): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
+- **Open** (`open`, 1,702; 2,543 with `lidar-usa` until 2026-12-25): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
   DL-DE, Etalab, OGL, PDDL, public domain, a US federal work, "free to use"…), read on the item, in the terms its
   organisation gives for all its data, in the publisher's own 3D viewer or on its record of that model in the national
   open-data catalogue. ODbL alone does not count as open. It also holds the nine `opendata` datasets,
@@ -49,7 +51,7 @@ real sites. The rules are on
 [Finding public photomeshes](/docs/guide/photomesh-search#review-of-2026-12-22-licence-and-relevance).
 
 The diagram reads from the biggest set down. `world-all` splits into `world-small` and `world-large` (footprint under
-50 km on its longer side, or 50 km and more), `flai` and `lidar-usa-regional`. Each half sends its open, licence-unknown and non-open shares on. Those split
+50 km on its longer side, or 50 km and more), `flai`, `lidar-usa` and `lidar-usa-regional`. Each half sends its open, licence-unknown and non-open shares on. Those split
 into the groups of the tables below (an open group takes from open and licence unknown, and from non-open for its
 `open-nc` datasets), then into the sets, each in
 the colour of the class most of its datasets are in. Two leaves are drawn as one: `esri-sites` and `esri-3d` make

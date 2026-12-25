@@ -27,13 +27,13 @@ type Stats = {
   content?: Content;
 };
 type Row = {
-  id: string; set: string; open: boolean; access?: 'open' | 'unknown' | 'not-open'; nc?: boolean; section: string; type: 'mesh' | 'pointcloud' | 'splat';
+  id: string; set: string; open: boolean; access?: 'open' | 'unknown' | 'not-open' | 'blanket'; nc?: boolean; section: string; type: 'mesh' | 'pointcloud' | 'splat';
   name: string; format: string; url: string; country: string | null; provider: string | null; project: string | null;
   scene: string | null; date: string | null; licence: string | null; licenceClass: string; attribution: string | null;
   doi: string | null; lon: number | null; lat: number | null; radiusM: number | null; boundsGE: number | null;
   areaKm2: number | null; viewer: string | null; s: Stats | null;
 };
-type Data = { generatedAt: string; sets: { key: string; label: string; open: boolean; section: string; count: number; unknown?: number; nc?: number }[]; rows: Row[] };
+type Data = { generatedAt: string; sets: { key: string; label: string; open: boolean; blanket?: boolean; section: string; count: number; unknown?: number; nc?: number }[]; rows: Row[] };
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
@@ -65,7 +65,7 @@ const TYPE_LABEL: Record<string, string> = { mesh: 'Mesh', pointcloud: 'Point cl
 type FacetKey = 'format' | 'type' | 'licence' | 'set' | 'country' | 'provider' | 'access' | 'compression' | 'stats';
 const FACETS: { key: FacetKey; title: string; value: (r: Row) => string[] }[] = [
   // three licence classes: open, licence unknown (an open set's entry whose source states no licence: out of `open`), not open
-  { key: 'access', title: 'Open or not', value: (r) => [r.access === 'unknown' ? 'Licence unknown' : r.open ? 'Open' : r.nc ? 'Non-commercial or no-derivatives (CC)' : 'Vendor or restricted'] },
+  { key: 'access', title: 'Open or not', value: (r) => [r.access === 'blanket' ? 'Open, regional lidar (world-all only)' : r.access === 'unknown' ? 'Licence unknown' : r.open ? 'Open' : r.nc ? 'Non-commercial or no-derivatives (CC)' : 'Vendor or restricted'] },
   { key: 'type', title: 'Asset type', value: (r) => [TYPE_LABEL[r.type] ?? r.type] },
   { key: 'format', title: 'Format', value: (r) => [FORMAT_LABEL[r.format] ?? r.format] },
   { key: 'licence', title: 'Licence', value: (r) => [r.licenceClass] },
@@ -493,9 +493,12 @@ export function SourcesSummary() {
   if (!data) return null;
   const read = (k: string) => data.rows.filter((r) => r.set === k && r.s?.ok).length;
   const order = Object.keys(SECTIONS);
-  // flai and lidar-usa-regional are in world-all alone. small-scans is read like an open set (since 2026-12-24), and is
-  // the one that keeps entries under other restricting terms: world alone takes those
-  const inWorld = data.rows.filter((r) => r.set !== 'flai' && r.set !== 'lidar-usa-regional');
+  // the lidar blankets (flai, lidar-usa, lidar-usa-regional: `blanket` on their set) are in world-all alone, the US ones
+  // also in open-regional. small-scans is read like an open set (since 2026-12-24), and is the one that keeps entries
+  // under other restricting terms: world alone takes those
+  const blanket = new Set(data.sets.filter((x) => x.blanket).map((x) => x.key));
+  const inWorld = data.rows.filter((r) => !blanket.has(r.set));
+  const usLidar = data.rows.filter((r) => r.set === 'lidar-usa' || r.set === 'lidar-usa-regional');
   const worldOnly = (k: string) => data.rows.filter((r) => r.set === k && r.access === 'not-open' && !r.nc).length;
   const sets = [...data.sets].sort((a, b) => Number(b.open) - Number(a.open) || order.indexOf(a.section) - order.indexOf(b.section) || b.count - a.count);
   return (
@@ -509,7 +512,7 @@ export function SourcesSummary() {
           {sets.map((x) => (
             <tr key={x.key} id={`set-${x.key}`} className="border-t border-fd-border">
               <td className="px-2 py-1"><code className="text-xs">{x.key}</code></td>
-              <td className="px-2 py-1 text-xs">{!x.open ? 'world only'
+              <td className="px-2 py-1 text-xs">{x.blanket ? (x.key === 'flai' ? 'world-all only' : 'world-all, open-regional') : !x.open ? 'world only'
                 : [x.nc === x.count ? 'open-nc' : 'open', x.unknown ? `${x.unknown.toLocaleString('en-US')} licence unknown` : '', x.nc && x.nc !== x.count ? `${x.nc.toLocaleString('en-US')} in open-nc` : '',
                   x.key === 'small-scans' && worldOnly(x.key) ? `${worldOnly(x.key).toLocaleString('en-US')} world only` : ''].filter(Boolean).join('; ')}</td>
               <td className="px-2 py-1 text-xs">{SECTIONS[x.section] ?? x.section}</td>
@@ -517,12 +520,13 @@ export function SourcesSummary() {
               <td className="px-2 py-1 text-right text-xs tabular-nums">{read(x.key).toLocaleString('en-US')}</td>
             </tr>
           ))}
-          {/* the three licence classes of `world` (open, licence-unknown, not open), then world itself, which leaves flai and
-              lidar-usa-regional out (meta-tilesets: world-all = world + those two) */}
+          {/* the three licence classes of `world` (open, licence-unknown, not open), then world itself, which leaves the
+              lidar blankets out (meta-tilesets: world-all = world + flai + lidar-usa + lidar-usa-regional) */}
           {([['open', inWorld.filter((r) => r.open), 'entries of the open sets under an open licence'],
             ['open-nc', inWorld.filter((r) => r.nc), 'entries of the open sets under a Creative Commons NC or ND licence'],
             ['licence-unknown', inWorld.filter((r) => r.access === 'unknown'), 'entries of the open sets whose source states no licence'],
-            ['world', inWorld, 'all but flai and lidar-usa-regional'], ['world-all', data.rows, 'every dataset']] as [string, Row[], string][]).map(([label, rows, note]) => (
+            ['open-regional', [...inWorld.filter((r) => r.open), ...usLidar.filter((r) => r.open)], 'open + the US lidar of lidar-usa and lidar-usa-regional'],
+            ['world', inWorld, 'all but the lidar blankets: flai, lidar-usa, lidar-usa-regional'], ['world-all', data.rows, 'every dataset']] as [string, Row[], string][]).map(([label, rows, note]) => (
             <tr key={label} id={`set-${label}`} className="border-t border-fd-border font-medium">
               <td className="px-2 py-1 text-xs" colSpan={3}><code>{label}</code>{note ? <span className={`ml-2 font-normal ${MUTED}`}>{note}</span> : null}</td>
               <td className="px-2 py-1 text-right text-xs tabular-nums">{rows.length.toLocaleString('en-US')}</td>

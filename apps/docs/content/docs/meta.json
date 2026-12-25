@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "guide/aggregate-sources",
+    "guide/aggregate-tilers",
     "guide/photomesh-search",
     "guide/city-coverage",
     "changelog",

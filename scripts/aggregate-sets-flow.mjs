@@ -10,7 +10,7 @@
  *   node scripts/aggregate-sets-flow.mjs --out=x.json
  *
  * The flow conserves datasets from left to right:
- *   world-all → world-small | world-large | flai → open | licence-unknown | non-open → thematic group → leaf
+ *   world-all → world-small | world-large | flai | lidar-usa | lidar-usa-regional → open | licence-unknown | non-open → thematic group → leaf
  * licence-unknown is the third licence class: the open sets' entries whose licence states nothing (aggregate-licence.js).
  * A thematic group of open sets takes from open and licence-unknown, and from non-open for its entries under a Creative
  * Commons NC/ND licence (the open-nc set); a leaf takes the colour of the class most of it is in.
@@ -36,7 +36,7 @@ const OUT = typeof args.out === 'string' ? path.resolve(args.out) : path.join(RO
 const SECTION = {
   opendata: 'cities', cities: 'cities', 'photomeshes-world': 'cities', 'esri-3d': 'cities', 'esri-sites': 'cities',
   'buildings-3d': 'buildings', plateau: 'buildings', 'heritage-meshes': 'heritage', openheritage3d: 'heritage',
-  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'lidar-usa': 'pointclouds', 'splats-world': 'splats',
+  'japan-pointclouds': 'pointclouds', 'pointclouds-world': 'pointclouds', 'esri-pointclouds': 'pointclouds', 'esri-pointclouds-intensity': 'pointclouds', 'splats-world': 'splats',
   'vendor-meshes': 'vendor', 'vendor-scans': 'vendor', aerometrex: 'vendor', vexcel: 'vendor', 'restricted-meshes': 'restricted', funes: 'splats', 'small-scans': 'small',
 };
 const SECTIONS = [['cities', 'Cities'], ['buildings', 'Buildings'], ['heritage', 'Heritage'], ['pointclouds', 'Point clouds'],
@@ -95,9 +95,10 @@ for (const [half, s] of [['world-small', small], ['world-large', large]]) {
     sectionValue[section] = (sectionValue[section] ?? 0) + 1;
   }
 }
-// open data outside `world` for their size (aggregate-live.js BLANKET_SETS): drawn beside the two halves
+// open data outside `world` for their extent (aggregate-live.js BLANKET_SETS): drawn beside the two halves
 const BLANKETS = [['flai', 'Flai — national LiDAR programmes', 'in world-all only: country-wide clouds would bury the sites'],
-  ['lidar-usa-regional', 'USGS 3DEP and NOAA — US lidar surveys of 50 km and more', 'in world-all only: regional lidar would lie over every site of the country']];
+  ['lidar-usa', 'USGS 3DEP and NOAA — US lidar surveys under 50 km', 'in world-all and open-regional only: regional lidar (a county, a stretch of coast) would lie over the sites in it'],
+  ['lidar-usa-regional', 'USGS 3DEP and NOAA — US lidar surveys of 50 km and more', 'in world-all and open-regional only: regional lidar would lie over every site of the country']];
 const isBlanket = (id) => BLANKETS.some(([b]) => b === id);
 const blanketCount = Object.fromEntries(BLANKETS.map(([b]) => [b, worldAll.entries.filter((e) => e.set === b).length]));
 const flaiCount = blanketCount.flai, blanketTotal = Object.values(blanketCount).reduce((s, x) => s + x, 0);
@@ -115,7 +116,7 @@ check(open.entries.length + unknown.entries.length + nonOpenTotal === world.entr
 const smallRestricted = world.entries.filter((e) => setOf(e, 'world') === 'small-scans' && kindOf('small-scans', e) === 'non-open' && !licenceNonCommercial(e.licence)).length;
 check(world.entries.filter((e) => { const set = setOf(e, 'world'); return SECTION[set] !== 'vendor' && SECTION[set] !== 'restricted' && kindOf(set, e) === 'non-open'; }).length === ncTotal + smallRestricted, `the non-open entries of the open sets ≠ open-nc ${ncTotal} + the restricted small scans ${smallRestricted}`);
 check(small.entries.length + large.entries.length === world.entries.length, `world-small ${small.entries.length} + world-large ${large.entries.length} ≠ world ${world.entries.length}`);
-check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa-regional`);
+check(extra.length === blanketTotal && extra.every((e) => isBlanket(e.set)), `world-all holds more than world + flai + lidar-usa + lidar-usa-regional`);
 check(world.entries.length + blanketTotal === worldAll.entries.length, `world ${world.entries.length} + blankets ${blanketTotal} ≠ world-all ${worldAll.entries.length}`);
 check((counts.get('world-small>open') ?? 0) + (counts.get('world-large>open') ?? 0) === open.entries.length, 'the open shares of the two halves ≠ open');
 check((counts.get('world-small>unknown') ?? 0) + (counts.get('world-large>unknown') ?? 0) === unknown.entries.length, 'the licence-unknown shares of the two halves ≠ licence-unknown');
@@ -191,7 +192,7 @@ for (const c of [1, 2, 3, 4]) {
   check(v === worldAll.entries.length, `column ${c}: ${v} ≠ world-all ${worldAll.entries.length}`);
 }
 
-const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, 'lidar-usa-regional': blanketCount['lidar-usa-regional'], open: open.entries.length, 'licence-unknown': unknown.entries.length, 'non-open': nonOpenTotal };
+const totals = { 'world-all': worldAll.entries.length, world: world.entries.length, 'world-small': small.entries.length, 'world-large': large.entries.length, flai: flaiCount, 'lidar-usa': blanketCount['lidar-usa'], 'lidar-usa-regional': blanketCount['lidar-usa-regional'], open: open.entries.length, 'licence-unknown': unknown.entries.length, 'non-open': nonOpenTotal };
 const out = { generatedAt: new Date().toISOString(), splitKm: SPLIT_KM, totals, nodes, links };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');

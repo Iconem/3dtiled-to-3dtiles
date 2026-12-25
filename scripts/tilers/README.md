@@ -31,6 +31,12 @@ To copy the answers into the set files:
 It adds `tiler` and `tiler_from` to each entry whose record names a program, matched by `url`, and touches nothing
 else. Run it when nobody else is editing the set files.
 
+The docs page *Aggregate tilers* (`apps/docs/content/docs/guide/aggregate-tilers.mdx`) shows the same counts, per
+program and format, per set and per signal, from `apps/docs/public/data/aggregate-tilers.json`. Rebuild it after a
+merge, with no network:
+
+    node scripts/tilers/tilers-stats.mjs
+
 ## How it asks
 
 - At most 12 requests per tileset, 8 at a time in all, 4 per host, 20 s each.

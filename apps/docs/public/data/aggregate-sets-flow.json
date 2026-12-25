@@ -1,14 +1,15 @@
 {
- "generatedAt": "2026-12-24T13:24:22.357Z",
+ "generatedAt": "2026-12-25T22:00:53.414Z",
  "splitKm": 50,
  "totals": {
   "world-all": 11755,
-  "world": 9406,
-  "world-small": 9266,
+  "world": 8565,
+  "world-small": 8425,
   "world-large": 140,
   "flai": 113,
+  "lidar-usa": 841,
   "lidar-usa-regional": 2236,
-  "open": 2552,
+  "open": 1711,
   "licence-unknown": 4919,
   "non-open": 1935
  },
@@ -23,7 +24,7 @@
   {
    "id": "world-small",
    "column": 1,
-   "value": 9266,
+   "value": 8425,
    "group": "world",
    "set": true,
    "sub": "< 50 km",
@@ -40,10 +41,6 @@
     [
      "esri-pointclouds",
      1172
-    ],
-    [
-     "lidar-usa",
-     841
     ],
     [
      "vendor-meshes",
@@ -184,18 +181,27 @@
    "note": "in world-all only: country-wide clouds would bury the sites"
   },
   {
+   "id": "lidar-usa",
+   "column": 1,
+   "value": 841,
+   "group": "extra",
+   "set": true,
+   "sub": "USGS 3DEP and NOAA — US lidar surveys under 50 km",
+   "note": "in world-all and open-regional only: regional lidar (a county, a stretch of coast) would lie over the sites in it"
+  },
+  {
    "id": "lidar-usa-regional",
    "column": 1,
    "value": 2236,
    "group": "extra",
    "set": true,
    "sub": "USGS 3DEP and NOAA — US lidar surveys of 50 km and more",
-   "note": "in world-all only: regional lidar would lie over every site of the country"
+   "note": "in world-all and open-regional only: regional lidar would lie over every site of the country"
   },
   {
    "id": "open",
    "column": 2,
-   "value": 2552,
+   "value": 1711,
    "group": "open",
    "set": true
   },
@@ -312,7 +318,7 @@
   {
    "id": "section:pointclouds",
    "column": 3,
-   "value": 2851,
+   "value": 2010,
    "group": "open",
    "label": "Point clouds"
   },
@@ -323,13 +329,6 @@
    "group": "unknown",
    "set": true,
    "note": "200 open, 976 licence unknown, 2 non-commercial or no-derivatives"
-  },
-  {
-   "id": "lidar-usa",
-   "column": 4,
-   "value": 841,
-   "group": "open",
-   "set": true
   },
   {
    "id": "esri-pointclouds-intensity",
@@ -507,7 +506,7 @@
   {
    "source": "world-all",
    "target": "world-small",
-   "value": 9266,
+   "value": 8425,
    "group": "world"
   },
   {
@@ -524,6 +523,12 @@
   },
   {
    "source": "world-all",
+   "target": "lidar-usa",
+   "value": 841,
+   "group": "extra"
+  },
+  {
+   "source": "world-all",
    "target": "lidar-usa-regional",
    "value": 2236,
    "group": "extra"
@@ -531,7 +536,7 @@
   {
    "source": "world-small",
    "target": "open",
-   "value": 2501,
+   "value": 1660,
    "group": "open"
   },
   {
@@ -663,7 +668,7 @@
   {
    "source": "open",
    "target": "section:pointclouds",
-   "value": 1308,
+   "value": 467,
    "group": "open"
   },
   {
@@ -683,12 +688,6 @@
    "target": "esri-pointclouds",
    "value": 1178,
    "group": "unknown"
-  },
-  {
-   "source": "section:pointclouds",
-   "target": "lidar-usa",
-   "value": 841,
-   "group": "open"
   },
   {
    "source": "section:pointclouds",

@@ -1310,18 +1310,21 @@ try {
  * halves and `world-all` only. No entry is copied: these are rules on the one file.
  *
  * `lidar-usa` (USGS 3DEP projects and NOAA Digital Coast data sets under 50 km, public domain and NOAA open data, one
- * EPT each) is open. `lidar-usa-regional` holds the same two archives' surveys of 50 km and more: like `flai` it is in
- * neither `open` nor `world`, and `world-all` adds it.
+ * EPT each) and `lidar-usa-regional` (the same two archives' surveys of 50 km and more) are open data, but regional
+ * lidar: since 2026-12-25 both are blankets like `flai`, in none of `open`, `open-nc`, `licence-unknown`, `world` and
+ * its size halves. `world-all` and `open-regional` add them, and `set=lidar-usa` still serves the surveys under 50 km alone.
  *
  * `flai` (113 national LiDAR COPC overviews, each a whole country or region) is in neither: it would bury the site-scale
  * datasets under country-wide clouds. `world-all` is `world` plus `flai`, and `set=flai` still serves it alone.
  *
- * `open-regional` is `open` plus `lidar-usa-regional`: every open dataset with the US regional lidar, flai left out, by
- * the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
+ * `open-regional` is `open` plus `lidar-usa` and `lidar-usa-regional`: every open dataset with the US lidar, flai left
+ * out, by the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  */
-const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'lidar-usa', 'funes', 'small-scans'];
-// open data kept out of `open` and `world` for their size: country-wide and regional lidar (see above); `world-all` adds them
-const BLANKET_SETS = ['flai', 'lidar-usa-regional'];
+const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'funes', 'small-scans'];
+// open data kept out of `open` and `world` for their extent: country-wide and regional lidar (see above); `world-all` adds them
+const BLANKET_SETS = ['flai', 'lidar-usa', 'lidar-usa-regional'];
+// the US lidar blankets, which `open-regional` adds to `open`
+const US_LIDAR_SETS = ['lidar-usa', 'lidar-usa-regional'];
 const NON_OPEN_SETS = ['vendor-meshes', 'vendor-scans', 'restricted-meshes', 'aerometrex', 'vexcel'];
 // the third class: the entries of OPEN_SETS whose licence states nothing (aggregate-licence.js). Not a file: a rule on
 // OPEN_SETS, so each entry keeps its set (its provider, its attributes). `open` leaves them out, `licence-unknown` serves them.
@@ -1348,7 +1351,7 @@ export const DEMO_SETS = {
   },
   /** Every dataset from outside Iconem whose source states an open licence or grant (the small scans' open ones included): the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), US lidar surveys under 50 km (USGS 3DEP, NOAA), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown) left out',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown) and the regional lidar blankets (flai, US lidar) left out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
@@ -1370,12 +1373,12 @@ export const DEMO_SETS = {
     include: OPEN_SETS,
     licence: 'unknown',
   },
-  /** `open` plus the 2,236 US regional lidar surveys (50 km and more): open data with the US blankets, flai left out, by the same licence rule. */
+  /** `open` plus the 3,077 US lidar surveys (lidar-usa and lidar-usa-regional): open data with the US blankets, flai left out, by the same licence rule. */
   'open-regional': {
-    label: 'Open data + regional US lidar — Open data and the USGS 3DEP / NOAA surveys of 50 km and more (public domain)',
+    label: 'Open data + US lidar — Open data and the USGS 3DEP / NOAA lidar surveys, under 50 km and of 50 km and more (public domain)',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
-    include: [...OPEN_SETS, 'lidar-usa-regional'],
+    include: [...OPEN_SETS, ...US_LIDAR_SETS],
     licence: 'open',
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
@@ -1401,9 +1404,9 @@ export const DEMO_SETS = {
     include: WORLD_SETS,
     size: LARGE,
   },
-  /** `world` plus the 113 national LiDAR overviews of flai: every committed dataset. */
+  /** `world` plus the lidar blankets (flai's 113 national overviews, the US lidar surveys): every committed dataset. */
   'world-all': {
-    label: 'World + flai + regional US lidar — every committed dataset, the national LiDAR overviews and the US lidar surveys of 50 km and more included',
+    label: 'World + flai + US lidar — every committed dataset, the national LiDAR overviews and the USGS 3DEP / NOAA lidar surveys included',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...WORLD_SETS, ...BLANKET_SETS],

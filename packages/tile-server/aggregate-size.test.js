@@ -103,14 +103,15 @@ function request(env, url) {
   });
 }
 
-test('set membership: flai and the regional US lidar out of world and open, world-all = world + both, each split adds up to its set, open + open-nc + licence-unknown + not open = world', async () => {
-  const BLANKETS = ['flai', 'lidar-usa-regional'];
-  for (const name of ['open', 'world']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
+test('set membership: flai and the US lidar out of world and open, world-all = world + the three, each split adds up to its set, open + open-nc + licence-unknown + not open = world', async () => {
+  const BLANKETS = ['flai', 'lidar-usa', 'lidar-usa-regional'];
+  for (const name of ['open', 'open-nc', 'licence-unknown', 'world', 'world-small', 'world-large']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
   assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, ...BLANKETS]);
-  // open-regional: open + the regional US lidar, a set of its own (open itself unchanged)
-  assert.deepEqual(DEMO_SETS['open-regional'].include, [...DEMO_SETS.open.include, 'lidar-usa-regional']);
-  // the US lidar surveys under 50 km are open data; funes.world (CC BY-NC) is read with the open sets, so open-nc serves it
-  assert.ok(DEMO_SETS.open.include.includes('lidar-usa'));
+  // open-regional: open + the US lidar, under 50 km and of 50 km and more, a set of its own (open itself unchanged)
+  assert.deepEqual(DEMO_SETS['open-regional'].include, [...DEMO_SETS.open.include, 'lidar-usa', 'lidar-usa-regional']);
+  // the US lidar surveys under 50 km are regional lidar too (2026-12-25): a blanket, out of open; funes.world (CC BY-NC)
+  // is read with the open sets, so open-nc serves it
+  assert.ok(!DEMO_SETS.open.include.includes('lidar-usa') && DEMO_SETS['world-all'].include.includes('lidar-usa'));
   assert.ok(DEMO_SETS.open.include.includes('funes') && DEMO_SETS.world.include.filter((k) => k === 'funes').length === 1);
   // small-scans (interiors, building models, objects, homes, scans under 20 m) is read by every composite set, by its
   // licence rule (2026-12-24): listed once with the open sets, no entry copied
@@ -125,8 +126,9 @@ test('set membership: flai and the regional US lidar out of world and open, worl
     const n = (k) => demo[k].count;
     assert.ok(n('flai') > 100, 'flai is still a set of its own');
     assert.ok(n('lidar-usa-regional') > 2000, 'the regional US lidar is a set of its own');
-    assert.equal(n('world-all'), n('world') + n('flai') + n('lidar-usa-regional'));
-    assert.equal(n('open-regional'), n('open') + n('lidar-usa-regional'));
+    assert.ok(n('lidar-usa') > 800, 'the US lidar surveys under 50 km are still a set of their own');
+    assert.equal(n('world-all'), n('world') + n('flai') + n('lidar-usa') + n('lidar-usa-regional'));
+    assert.equal(n('open-regional'), n('open') + n('lidar-usa') + n('lidar-usa-regional'));
     assert.equal(n('world-small') + n('world-large'), n('world'));
     assert.equal(n('photomeshes-world-small') + n('photomeshes-world-large'), n('photomeshes-world'));
     assert.ok(n('world-large') > 0 && n('world-small') > n('world-large'));

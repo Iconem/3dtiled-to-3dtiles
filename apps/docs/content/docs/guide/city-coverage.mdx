@@ -10,8 +10,10 @@ How much of the world's cities the [aggregate sets](/docs/guide/aggregate-source
 cities of a million people or more, or the 20 largest places of every country. The sentence under the filters gives
 the numbers for the filters you set, from the data of the date it states; the defaults count a city as covered when
 50% of its metro footprint is, national and regional lidar blankets left out. Since 2026-12-21, *Open data only* leaves out the datasets whose source states no licence
-(mostly public ArcGIS Online items): of the 505 cities of a million and more, open data alone covers 43 (60 before),
-and 143 of the 3,204 largest places of every country (280 before), metro footprints at 50%, blankets left out.
+(mostly public ArcGIS Online items). Since 2026-12-25 the US lidar surveys under 50 km (`lidar-usa`) are blankets
+too, like the regional ones. Metro footprints at 50%, blankets left out, the 505 cities of a million and more are
+covered in 57 (71 before), by open data alone in 28 (40 before), by point clouds in 11 (25 before); the 3,204 largest
+places of every country in 291 (306 before), 143 (162 before) and 85 (100 before).
 
 <CityCoverage />
 
@@ -60,14 +62,14 @@ Every other mesh is a **scan mesh**, except subsurface models (the BRO GTM of Zu
 (the plan-relief of Strasbourg).
 
 **Lidar blankets.** *Hide lidar blankets* (on by default) leaves out the low-density national and regional lidar,
-which would cover whole countries: the point clouds of the `flai` (national LiDAR programmes) and `lidar-usa-regional`
-(US surveys of 50 km and more) sets, any point cloud whose footprint is 2,500 km² or more (50 × 50 km), and any whose
+which would cover whole countries: the point clouds of the `flai` (national LiDAR programmes), `lidar-usa` (US surveys under
+50 km, since 2026-12-25) and `lidar-usa-regional` (US surveys of 50 km and more) sets, the `BLANKET_SETS` of the tile server, any point cloud whose footprint is 2,500 km² or more (50 × 50 km), and any whose
 name names a national programme (IGN LiDAR HD, AHN, PNOA LiDAR, CLSS, swissSURFACE3D, …). Where a set entry gives a
 density (`flai`: points per m²; US surveys: the USGS quality level) or a mesh's name gives a ground sampling
 distance, the dataset list shows it.
 
-**Licence.** Three classes, as the tile server draws them. *Open*: the sets of `OPEN_SETS`, with `flai` and
-`lidar-usa-regional`, in `packages/tile-server/aggregate-live.js`, less the entries of the third class. *Licence
+**Licence.** Three classes, as the tile server draws them. *Open*: the sets of `OPEN_SETS`, with the blankets
+of `BLANKET_SETS` (`flai`, `lidar-usa`, `lidar-usa-regional`: open data, though not in the `open` set), in `packages/tile-server/aggregate-live.js`, less the entries of the third class. *Licence
 unknown*: the entries of those sets whose source states no licence and no term (an empty ArcGIS licence field, a
 disclaimer, "not stated"; the rule is `packages/tile-server/aggregate-licence.js`, the set `licence-unknown`).
 *Not open*: the vendor and restricted sets (`NON_OPEN_SETS`). *Open data only* counts the first class alone; the

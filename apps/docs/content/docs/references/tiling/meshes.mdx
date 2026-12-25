@@ -488,9 +488,10 @@ the generating software of a COPC's LAS header, the format version of a Potree `
 [`scripts/tilers/tiler-detect.mjs`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/tiler-detect.mjs) reads these signals for one address or
 for a whole aggregate set, in at most 12 requests a tileset. Its answers for the 11 758 entries of the
 [aggregate sets](/docs/guide/aggregate-sources), checked 2026-12-24, are in
-[`scripts/tilers/aggregate-tilers.json`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/aggregate-tilers.json), with the count
-per set and per format in the [script's README](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/README.md#counts). Among the 1 333 3D Tiles
-entries:
+[`scripts/tilers/aggregate-tilers.json`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/aggregate-tilers.json), and in the `tiler`
+and `tiler_from` fields of the set files. The counts per program and format, per set and per signal, with the inferred
+names and the publisher's words marked, are on [Aggregate tilers](/docs/guide/aggregate-tilers). Among the 1 333 3D
+Tiles entries:
 
 | Program | 3D Tiles entries | Read from |
 |---|--:|---|

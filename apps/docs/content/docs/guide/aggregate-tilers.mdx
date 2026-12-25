@@ -1,0 +1,68 @@
+---
+title: "Aggregate tilers: which program wrote each tileset"
+description: "The programs that wrote the 11,758 tilesets of the aggregate sets, read from their own files: counts per program and format, per set, and per kind of signal, with the inferred names and the publisher's words marked."
+---
+
+import { TilersByFormat, TilersBySet, TilersBySignal, TilersTotals } from '@/components/aggregate-tilers-table';
+
+Every entry of the [aggregate sets](/docs/guide/aggregate-sources) carries the program that wrote its tiles, where its
+files say it: `tiler` (one name per program) and `tiler_from` (the signal the name came from) in
+`packages/tile-server/aggregate-sets/*.json`. [`scripts/tilers/tiler-detect.mjs`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/tiler-detect.mjs)
+read them, at most 12 requests a tileset. The signals, and what each tiler's tiles look like, are on
+[Which program wrote this tileset](/docs/references/tiling/meshes#which-program-wrote-this-tileset).
+
+<TilersTotals />
+
+**What the marks mean.**
+
+- **inferred**: the name comes from a GUID that I3S layers carry, not from a program's name. Two GUIDs are taken
+  as a program's mark because the publishers who name a program for such a layer all, or nearly all, name the same
+  one: `00294823-18be-4784-8ae2-3d6c2cd672ae`, as the layer's `version` (482 layers of 90 publishers; all 112 whose
+  ArcGIS item names a program say Metashape) or the store's `id` (113 layers), is read as **Agisoft Metashape**;
+  `21b25d6c-cb7c-47de-8c63-7fb0859643c1` as the store's `id` (27 layers of 17 publishers, among them Skyline's own
+  cloud) as **Skyline PhotoMesh**. Neither GUID is documented by its program.
+- **publisher's words**: the name comes from the tags, title, summary or description of the layer's public ArcGIS
+  item, or from the layer's name: what the publisher wrote, not what the files say. Drone2Map and Site Scan are
+  known this way only, and Drone2Map before 2023 ran on Pix4D's engine.
+- **not named by the files**: the tileset was read, and none of its files names a program: no glTF `generator`, no
+  `generator` in `tileset.json`, no known layout or GUID, and for I3S no name in the layer or its ArcGIS item. I3S
+  has no field for the program that wrote a layer, so most integrated meshes and point cloud layers stay there.
+  The evidence kept for each (layer type, store profile, version, node pages, texture formats) is in
+  `scripts/tilers/aggregate-tilers.json`.
+- **not read**: the host did not answer, the tileset is gone, or it wants a key or a `Referer` that the script does
+  not send (the Tokyo, Shizuoka and Victoria buckets, Vexcel, ArcGIS services behind a token).
+- **last writer, not the tiler**: the glTF names a tool that rewrote the file (glTF-Transform, COLLADA2GLTF) or a
+  placeholder string, and the tileset names no tiler.
+
+A name is what the files say: any program can write any `generator` string. Skyline's tiles say `TerraExplorer`
+whether PhotoMesh or TerraExplorer wrote them, and a COPC's LAS header may name the library that compressed it
+(`LASzip DLL`) rather than the program that called it.
+
+## By program and format
+
+Different addresses: one listed in two sets counts once.
+
+<TilersByFormat />
+
+## By set
+
+Entries of each set file. *Named* is the entries with a `tiler`.
+
+<TilersBySet />
+
+## By signal
+
+What gave the name, most trusted first, in different addresses. Under the programs, the exact `tiler_from` values
+where a kind groups several.
+
+<TilersBySignal />
+
+## Rebuild
+
+```sh
+node scripts/tilers/tiler-detect.mjs --all --summary   # read every tileset again (network, about 30 minutes)
+node scripts/tilers/merge-tilers.mjs                   # copy tiler and tiler_from into the set files
+node scripts/tilers/tilers-stats.mjs                   # these tables: apps/docs/public/data/aggregate-tilers.json
+```
+
+The last one reads the set files alone (and the records, to tell *not named* from *not read*): no network.

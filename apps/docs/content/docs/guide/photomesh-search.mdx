@@ -21,7 +21,7 @@ and wrote the resolution the sources state on the entries. They are in fourteen 
 | `pointclouds-world` | 307 | Colour point clouds from 39 countries: Slovenia's national LiDAR (EPT, about 800 billion points), São Paulo (31.7 billion), Portland, Connecticut, Polish cities, Auckland, Christchurch … |
 | `vendor-meshes` | 744 | Vendor demos from 73 countries: Skyline demo servers (Los Angeles by Geomni, Perth by Spookfish, Sydney by Vexcel/AAM, Washington DC by Sanborn, Tel Aviv, London, Hong Kong …), the Vantor satellite meshes and other Esri staff demos. Not declared open data. |
 | `vendor-scans` | 376 | Point clouds, with and without colour (642), and splat tilesets (107) that survey, drone and engineering firms and Esri staff stream publicly on ArcGIS Online, from 51 countries. Not declared open data. |
-| `lidar-usa` | 841 | US airborne lidar surveys under 50 km as Entwine Point Tiles: 552 USGS 3DEP projects (public domain) and 289 NOAA Digital Coast data sets (NOAA open data). Shaded by intensity or class. |
+| `lidar-usa` | 841 | US airborne lidar surveys under 50 km as Entwine Point Tiles: 552 USGS 3DEP projects (public domain) and 289 NOAA Digital Coast data sets (NOAA open data). Shaded by intensity or class. Regional lidar too: in `world-all` and `open-regional` only since 2026-12-25, like `lidar-usa-regional`. |
 | `lidar-usa-regional` | 2,236 | The same two sources, surveys of 50 km and more (1,724 USGS, 512 NOAA). Open data, but in `world-all` only, like `flai`: they blanket the country. |
 | `splats-world` | 148 | Gaussian-splat tilesets (3D Tiles 1.1, `KHR_gaussian_splatting` + SPZ) from 37 countries: the 115 of 1 GB or more on ArcGIS Online, city splats from Skyline, Construkted and PropVR, and since 2026-12-19 the 190 smaller or newer ones of public and personal ArcGIS accounts. |
 | `japan-pointclouds` | 109 | Colour aerial point clouds of Tokyo, Shizuoka, Yamanashi and the Noto peninsula, CC BY 4.0 (Draco `.pnts`); Tokyo's buckets through `/proxy` (referer lock). |
@@ -30,13 +30,14 @@ and wrote the resolution the sources state on the entries. They are in fourteen 
 
 The datasets are in three licence classes. `open` holds the entries of the open sets (`photomeshes-world`,
 `esri-sites`, `esri-pointclouds`, `esri-pointclouds-intensity`, `plateau`, `splats-world`, `japan-pointclouds`,
-`heritage-meshes`, `lidar-usa` and the older ones) with a stated open licence or grant: 2,471 datasets. Their
+`heritage-meshes` and the older ones) with a stated open licence or grant: 1,711 datasets (2026-12-25, since
+`lidar-usa` is counted with the regional lidar, out of `open` and `world`; 2,552 the day before). Their
 entries whose source states no licence and no term, 4,919 (most ArcGIS Online items state none, or only a
 disclaimer), are `licence-unknown`: neither open nor restricted, they stay in their sets and in `world`, out of
 `open` since 2026-12-21 (the passes below put them in `open`). Their entries under a Creative Commons licence with a
 non-commercial or no-derivatives clause, 442 (Open Heritage 3D's, mostly), are `open-nc` since 2026-12-23. `world` is
 `open` plus `open-nc` plus `licence-unknown` plus `vendor-meshes`, `vendor-scans`, `restricted-meshes`, Aerometrex
-and Vexcel: 9,406. `small-scans` (265 interiors, building models, objects, homes and scans under 20 m) is a set of
+and Vexcel: 8,565 (9,406 with `lidar-usa`). `small-scans` (265 interiors, building models, objects, homes and scans under 20 m) is a set of
 its own that those sets also read by licence class since 2026-12-24 (18 open, 154 unknown, 93 restricted ones in
 `world` only). Each entry carries the licence its item states (see the licence column of the sources
 table before any reuse).

@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-25 (US lidar out of open; tiler tables in the docs)
+- `lidar-usa` (841 USGS 3DEP and NOAA surveys under 50 km) is regional lidar: it left `open` and `world`, like
+  `lidar-usa-regional` and `flai`, and stays in `open-regional` and `world-all`; the city page hides it by default.
+  New counts: open 1,711, world 8,565, open-regional 4,788, world-all 11,755.
+- Docs: new page "Aggregate tilers" with the program that wrote each tileset, by format, by set and by how it was
+  told (inferred names marked).
+
 ### Added — 2026-12-24 (which program wrote each tileset)
 - Aggregate sets: 7,477 entries now carry `tiler` and `tiler_from`, the program that wrote their tiles and how it was
   told (file names, glTF or tileset `asset.generator`, I3S layer signals, Potree/EPT/COPC metadata, or the

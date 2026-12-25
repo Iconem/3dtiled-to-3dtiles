@@ -1,7 +1,7 @@
 'use client';
 /**
  * Sankey diagram of the aggregate sets, from the biggest set down to the leaves: world-all splits into world-small,
- * world-large and the two sets kept out of world (flai, lidar-usa-regional); each half sends its open, licence-unknown and non-open shares on; those split into thematic groups (the
+ * world-large and the three lidar blankets kept out of world (flai, lidar-usa, lidar-usa-regional); each half sends its open, licence-unknown and non-open shares on; those split into thematic groups (the
  * sections of the Sources page), then into leaf sets (vendor demos: by vendor). Link width = datasets.
  * Data: public/data/aggregate-sets-flow.json, written by scripts/aggregate-sets-flow.mjs from the committed sets.
  * A small layout of its own (columns, node heights proportional to counts, cubic bands): no d3-sankey dependency.
@@ -135,7 +135,7 @@ export function AggregateSetsSankey() {
     <figure className="sankey not-prose my-6">
       <div ref={box} className="overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-2">
         <svg viewBox={`0 0 ${W} ${height}`} width={W} height={height} style={{ display: 'block' }} role="group"
-          aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}) flai (${fmt(t.flai)}) and lidar-usa-regional (${fmt(t['lidar-usa-regional'] ?? 0)}). The two halves send ${fmt(t.open)} datasets to open, ${fmt(t['licence-unknown'] ?? 0)} to licence-unknown and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
+          aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}), flai (${fmt(t.flai)}), lidar-usa (${fmt(t['lidar-usa'] ?? 0)}) and lidar-usa-regional (${fmt(t['lidar-usa-regional'] ?? 0)}). The two halves send ${fmt(t.open)} datasets to open, ${fmt(t['licence-unknown'] ?? 0)} to licence-unknown and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
           <g>
             {bands.map((b) => (
               <path key={`${b.source}>${b.target}`} d={b.d} fill={COLOR[b.group] ?? COLOR.world}
