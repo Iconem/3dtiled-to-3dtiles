@@ -52,3 +52,6 @@ html:has(.sources-controls) tr[id^='set-']:target { background: color-mix(in okl
   --sk-band-hover: 0.5;
   --sk-band-dim: 0.07;
 }
+
+/* Both Sankeys keep a readable minimum width: on a phone their own box scrolls sideways, never the page. */
+.sankey-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }

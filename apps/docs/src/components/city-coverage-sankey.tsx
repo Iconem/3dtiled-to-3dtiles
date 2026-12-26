@@ -50,6 +50,37 @@ function layout(nodes: SankeyNode[], links: SankeyLink[], W: number) {
   return { placed: [...placed.values()], bands, height, cols };
 }
 
+/**
+ * On a narrow screen the drawing keeps its MIN_W and its box scrolls sideways (the page itself never does).
+ * `more`: there is drawing hidden to the right, so a fade and a caption hint say it scrolls; `wide`: it overflows at all.
+ * Shared with aggregate-sets-sankey.tsx.
+ */
+export function useSideScroll(box: React.RefObject<HTMLDivElement | null>, W: number) {
+  const [state, setState] = useState({ wide: false, more: false });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => {
+      const wide = el.scrollWidth > el.clientWidth + 1;
+      const more = wide && el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setState((s) => (s.wide === wide && s.more === more ? s : { wide, more }));
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => { el.removeEventListener('scroll', check); ro.disconnect(); };
+  }, [box, W]);
+  return state;
+}
+
+/** The fade at the right edge of a scrolling Sankey box, while there is more to see. */
+export function SideScrollFade({ show, className = '' }: { show: boolean; className?: string }) {
+  return (
+    <div aria-hidden className={`pointer-events-none absolute w-10 bg-gradient-to-l from-fd-card to-transparent transition-opacity duration-200 ${show ? 'opacity-100' : 'opacity-0'} ${className}`} />
+  );
+}
+
 export function CityCoverageSankey({ nodes, links, caption, unit = 'cities' }: { nodes: SankeyNode[]; links: SankeyLink[]; caption: React.ReactNode; unit?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(860);
@@ -63,10 +94,12 @@ export function CityCoverageSankey({ nodes, links, caption, unit = 'cities' }: {
   const { placed, bands, height, cols } = useMemo(() => layout(nodes, links, W), [nodes, links, W]);
   const [hover, setHover] = useState<string | null>(null);
   const label = new Map(nodes.map((n) => [n.id, n.label]));
+  const scroll = useSideScroll(box, W);
   if (!placed.length) return null;
   return (
-    <figure className="sankey not-prose m-0 rounded-lg border border-fd-border bg-fd-card p-3">
-      <div ref={box} className="overflow-x-auto">
+    <figure className="sankey not-prose m-0 min-w-0 max-w-full rounded-lg border border-fd-border bg-fd-card p-3">
+      <div className="relative">
+      <div ref={box} className="sankey-scroll overflow-x-auto">
         <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" className="block"
           aria-label={`Sankey diagram of ${unit}: ${placed.filter((n) => n.column > 0).map((n) => `${n.label} ${fmt(n.value)}`).join(', ')}`}>
           <g>
@@ -101,7 +134,11 @@ export function CityCoverageSankey({ nodes, links, caption, unit = 'cities' }: {
           </g>
         </svg>
       </div>
-      <figcaption className="mt-2 text-xs text-fd-muted-foreground">{caption}</figcaption>
+      <SideScrollFade show={scroll.more} className="inset-y-0 right-0" />
+      </div>
+      <figcaption className="mt-2 text-xs text-fd-muted-foreground">
+        {caption}{scroll.wide ? <> <span className="whitespace-nowrap">· Scroll sideways for the rest.</span></> : null}
+      </figcaption>
     </figure>
   );
 }

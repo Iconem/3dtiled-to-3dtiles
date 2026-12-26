@@ -5,6 +5,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-26 (Sankeys on phones; browser plugins plan)
+
+- Docs: the two Sankey charts (city coverage, aggregate sources) scroll sideways inside their own box on phones instead of widening the page, with a fade on the right edge while part of the chart is hidden.
+- Docs: the browser plugins plan records the scope confirmed on 2026-12-26: COPC first (an existing MapLibre plugin such as maplibre-gl-lidar for MapLibre maps, our CopcPlugin for 3DTilesRendererJS), VPC next, I3S only if needed.
+
 ### Changed — 2026-12-25 (US lidar out of open; tiler tables in the docs)
 - `lidar-usa` (841 USGS 3DEP and NOAA surveys under 50 km) is regional lidar: it left `open` and `world`, like
   `lidar-usa-regional` and `flai`, and stays in `open-regional` and `world-all`; the city page hides it by default.

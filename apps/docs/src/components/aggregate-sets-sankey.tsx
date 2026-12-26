@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import flow from '../../public/data/aggregate-sets-flow.json';
+import { SideScrollFade, useSideScroll } from './city-coverage-sankey';
 
 type FlowNode = { id: string; column: number; value: number; group: string; label?: string; sub?: string; set?: boolean; note?: string; breakdown?: [string, number][] };
 type FlowLink = { source: string; target: string; value: number; group: string };
@@ -130,10 +131,12 @@ export function AggregateSetsSankey() {
   const [hover, setHover] = useState<string | null>(null);
   const lit = (b: Band) => !hover || b.source === hover || b.target === hover;
   const t = flow.totals;
+  const scroll = useSideScroll(box, W);
 
   return (
-    <figure className="sankey not-prose my-6">
-      <div ref={box} className="overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-2">
+    <figure className="sankey not-prose my-6 min-w-0 max-w-full">
+      <div className="relative">
+      <div ref={box} className="sankey-scroll overflow-x-auto rounded-lg border border-fd-border bg-fd-card p-2">
         <svg viewBox={`0 0 ${W} ${height}`} width={W} height={height} style={{ display: 'block' }} role="group"
           aria-label={`Sankey diagram: world-all (${fmt(t['world-all'])}) splits into world-small (${fmt(t['world-small'])}), world-large (${fmt(t['world-large'])}), flai (${fmt(t.flai)}), lidar-usa (${fmt(t['lidar-usa'] ?? 0)}) and lidar-usa-regional (${fmt(t['lidar-usa-regional'] ?? 0)}). The two halves send ${fmt(t.open)} datasets to open, ${fmt(t['licence-unknown'] ?? 0)} to licence-unknown and ${fmt(t['non-open'])} to non-open, which split into thematic groups, then into leaf sets.`}>
           <g>
@@ -183,13 +186,15 @@ export function AggregateSetsSankey() {
           </g>
         </svg>
       </div>
+      <SideScrollFade show={scroll.more} className="inset-y-px right-px rounded-r-lg" />
+      </div>
       <figcaption className="mt-2 text-sm text-fd-muted-foreground">
         Band width = number of datasets. Hover a set or a band for its count, click a set or a group to jump to it.{' '}
         <span style={{ color: COLOR.open }}>■</span> open{' '}
         <span style={{ color: COLOR.unknown }}>■</span> licence unknown{' '}
         <span style={{ color: COLOR['non-open'] }}>■</span> non-open{' '}
         <span style={{ color: COLOR.extra }}>■</span> world-all only{' '}
-        <span className="sm:hidden">· Scroll sideways for the leaves.</span>
+        {scroll.wide ? <span className="whitespace-nowrap">· Scroll sideways for the leaves.</span> : null}
       </figcaption>
     </figure>
   );
