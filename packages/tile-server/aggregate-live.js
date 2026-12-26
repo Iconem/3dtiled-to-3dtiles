@@ -204,9 +204,12 @@ function infoKey(url) {
 /**
  * The entries a set takes from one set it includes: all of them, or those its licence rule keeps (`licence`: `open`
  * leaves out the open sets' entries of unknown licence, `licence-unknown` keeps only them; see aggregate-licence.js).
+ * A set with `regional: false` also leaves out the entries flagged `regional` (programme lidar of a town, county or
+ * region inside the open and non-open sets, see DEMO_SETS below).
  */
 const includedEntries = (v, sets, name) => {
-  const entries = sets[name]?.entries ?? [];
+  let entries = sets[name]?.entries ?? [];
+  if (v.regional === false) entries = entries.filter((e) => !e.regional);
   return v.licence ? entries.filter(licenceTest(v.licence)) : entries;
 };
 
@@ -1319,6 +1322,14 @@ try {
  *
  * `open-regional` is `open` plus `lidar-usa` and `lidar-usa-regional`: every open dataset with the US lidar, flai left
  * out, by the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
+ *
+ * Regional lidar inside the other sets (since 2026-12-26): an entry flagged `regional: true` (with a short
+ * `regionalReason`) is airborne lidar or an aerial-DSM point cloud from a survey programme covering a whole town,
+ * county, region or state (Japan's prefectural LP point clouds, Estonia's town-wide lidar, county lidar demos…), the
+ * same kind of data as the blankets above, one entry at a time. The sets with `regional: false` (`open`, `open-nc`,
+ * `licence-unknown`, `world` and its size halves) leave them out; `open-regional` (by its licence rule) and
+ * `world-all` keep them, and so does each set served alone. The flags are written by
+ * scripts/photomesh-search/curation/round4.mjs, with the list of every flagged entry and why.
  */
 const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'funes', 'small-scans'];
 // open data kept out of `open` and `world` for their extent: country-wide and regional lidar (see above); `world-all` adds them
@@ -1351,11 +1362,12 @@ export const DEMO_SETS = {
   },
   /** Every dataset from outside Iconem whose source states an open licence or grant (the small scans' open ones included): the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown) and the regional lidar blankets (flai, US lidar) left out',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown), the lidar blankets (flai, US lidar) and the programme lidar of towns, counties and prefectures (regional entries) left out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
     licence: 'open',
+    regional: false,
   },
   /** The open sets' datasets under a Creative Commons licence with a non-commercial or no-derivatives clause. */
   'open-nc': {
@@ -1364,6 +1376,7 @@ export const DEMO_SETS = {
     entries: [],
     include: OPEN_SETS,
     licence: 'nc',
+    regional: false,
   },
   /** The open sets' datasets whose licence states nothing (no licence, a disclaimer, "not stated"): neither open nor restricted. */
   'licence-unknown': {
@@ -1372,10 +1385,11 @@ export const DEMO_SETS = {
     entries: [],
     include: OPEN_SETS,
     licence: 'unknown',
+    regional: false,
   },
-  /** `open` plus the 3,077 US lidar surveys (lidar-usa and lidar-usa-regional): open data with the US blankets, flai left out, by the same licence rule. */
+  /** `open` plus the US lidar surveys (lidar-usa and lidar-usa-regional) and the open sets' regional lidar entries: open data with the regional blankets, flai left out, by the same licence rule. */
   'open-regional': {
-    label: 'Open data + US lidar — Open data and the USGS 3DEP / NOAA lidar surveys, under 50 km and of 50 km and more (public domain)',
+    label: 'Open data + regional lidar — Open data, the USGS 3DEP / NOAA lidar surveys (public domain) and the open programme lidar of towns, counties and prefectures that Open data leaves out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...OPEN_SETS, ...US_LIDAR_SETS],
@@ -1383,11 +1397,12 @@ export const DEMO_SETS = {
   },
   /** Everything committed at once — the "one endpoint, heterogeneous sources, whole planet" pitch. */
   world: {
-    label: 'World — every committed dataset: Open data + open non-commercial (CC NC/ND) + licence unknown + small scans + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel',
+    label: 'World — every committed dataset: Open data + open non-commercial (CC NC/ND) + licence unknown + small scans + vendor demo meshes + vendor point clouds and splats + restricted meshes + Aerometrex + Vexcel; the lidar blankets and the regional lidar entries left out (world-all)',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     // Aerometrex's US city previews come from the committed manifest (proxied, with its attribution)
     include: WORLD_SETS,
+    regional: false,
   },
   /** `world` split by size: footprint under 50 km on its longer side (sites, cities), or 50 km and more (regions). */
   'world-small': {
@@ -1396,6 +1411,7 @@ export const DEMO_SETS = {
     entries: OPEN_DATA,
     include: WORLD_SETS,
     size: SMALL,
+    regional: false,
   },
   'world-large': {
     label: 'World, large datasets — footprint of 50 km or more on its longer side (regions, countries)',
@@ -1403,10 +1419,11 @@ export const DEMO_SETS = {
     entries: [],
     include: WORLD_SETS,
     size: LARGE,
+    regional: false,
   },
-  /** `world` plus the lidar blankets (flai's 113 national overviews, the US lidar surveys): every committed dataset. */
+  /** `world` plus the lidar blankets (flai's 113 national overviews, the US lidar surveys) and the regional lidar entries of the other sets: every committed dataset. */
   'world-all': {
-    label: 'World + flai + US lidar — every committed dataset, the national LiDAR overviews and the USGS 3DEP / NOAA lidar surveys included',
+    label: 'World + flai + regional lidar — every committed dataset, the national LiDAR overviews, the USGS 3DEP / NOAA lidar surveys and the programme lidar of towns, counties and prefectures included',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...WORLD_SETS, ...BLANKET_SETS],
@@ -1512,7 +1529,7 @@ export async function resolveCommittedSet(name) {
   const all = [...v.entries.map((e) => stamp(e, name, v)), ...(v.include || []).flatMap((i) => includedEntries(v, sets, i).map((e) => stamp(e, i, sets[i])))];
   const keep = v.size ? sizeTest(v.size) : null;
   const entries = keep ? all.filter((e) => keep(e.bounds ? extentKm(e.bounds) : null)) : all;
-  return { label: v.label, ...(v.size ? { size: v.size } : {}), ...(v.include ? { include: v.include } : {}), ...(v.licence ? { licence: v.licence } : {}), entries };
+  return { label: v.label, ...(v.size ? { size: v.size } : {}), ...(v.include ? { include: v.include } : {}), ...(v.licence ? { licence: v.licence } : {}), ...(v.regional === false ? { regional: false } : {}), entries };
 }
 
 /** Read on every request: a regenerated manifest is picked up without a restart. Local names win. */

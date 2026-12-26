@@ -40,7 +40,8 @@
  * shapes (BUILDINGS_LOD2), and LoD1 when nothing says otherwise.
  *
  * Blankets (hidden by default on the page): low-density national or regional lidar. A point cloud is a blanket when its
- * set is one of BLANKET_SETS (flai's national programmes, the US lidar surveys of lidar-usa and lidar-usa-regional), when its footprint is 2,500 km² or
+ * set is one of BLANKET_SETS (flai's national programmes, the US lidar surveys of lidar-usa and lidar-usa-regional), when its entry is
+ * flagged `regional` (programme lidar of a town, county or region in the other sets, since 2026-12-26), when its footprint is 2,500 km² or
  * more (50 × 50 km), or when its name names a national programme (BLANKET_NAMES: IGN LiDAR HD, AHN, PNOA LiDAR, …).
  * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry; a mesh's or a splat tileset's
  * `gsdCm` (the GSD its source states, in cm), else the GSD its name gives ("5 cm"). Carried into the dataset list.
@@ -347,7 +348,7 @@ function loadDatasets() {
       if (!rings && b.sphere) { const [lon, lat] = ecefToLonLat(b.sphere); rings = [circleRing(lon, lat, b.sphere[3] / 1000)]; metric = 'sphere'; }
       if (!rings) { skipped[set] = (skipped[set] ?? 0) + 1; continue; }
       const areaKm2 = ringsAreaKm2(rings);
-      const isBlanket = kind === 'pointcloud' && (blanket.includes(set) || areaKm2 >= BLANKET_KM2 || BLANKET_NAMES.test(`${e.name ?? ''} ${e.project ?? ''} ${e.provider ?? ''}`));
+      const isBlanket = kind === 'pointcloud' && (e.regional || blanket.includes(set) || areaKm2 >= BLANKET_KM2 || BLANKET_NAMES.test(`${e.name ?? ''} ${e.project ?? ''} ${e.provider ?? ''}`));
       const viewer = row?.viewer && !SECRET_URL.test(row.viewer) ? row.viewer : null;
       out.push({
         // licence unknown: an open set's entry whose licence states nothing; neither open nor not open
@@ -639,7 +640,7 @@ for (const [mode, { source }] of Object.entries(lists)) {
     rules: {
       metro: 'the Natural Earth 1:50m urban area holding the city (or within 5 km of it), cut to a circle of radius clamp(10 km × √(population in millions), 2, 40) km; the circle alone where there is no urban area',
       centre: 'a circle of radius min(5 km, metro radius / 2) around the city point',
-      blanket: `point clouds of ${setLists().blanket.join(' and ')}, of ${BLANKET_KM2.toLocaleString('en-US')} km² or more, or of a national programme by name (IGN LiDAR HD, AHN, PNOA LiDAR, CLSS, swissSURFACE3D, …)`,
+      blanket: `point clouds of ${setLists().blanket.join(' and ')}, those flagged regional (programme lidar of a town, county or region), of ${BLANKET_KM2.toLocaleString('en-US')} km² or more, or of a national programme by name (IGN LiDAR HD, AHN, PNOA LiDAR, CLSS, swissSURFACE3D, …)`,
     },
     datasets: {
       total: datasets.length,

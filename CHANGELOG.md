@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-26 (regional lidar out of open; portal licences, round 4)
+
+- Aggregate sets: 629 entries of airborne programme lidar (Tokyo and Shizuoka, Estonian towns, US state and county lidar, AHN provinces, Galician PNOA, Slovenia's CLSS, Polish city ALS, Strasbourg and Lille metropolis lidar, …) are flagged `regional`. They leave `open`, `open-nc`, `licence-unknown` and `world`, and stay in `open-regional` and `world-all`; the city page counts them as blankets. FEMA's image-derived event point clouds and Houston's `complete_WSL` clouds are left as they are, pending a decision.
+- Licences: 294 entries go from licence-unknown to open, the licence taken from the organisation's open-data portal (the item states none): Saitama (PDL1.0, now read as open), Madrid's area surveys (its tunnels, street corridors, bridges and footbridges dropped), Brest, Oberösterreich, Xunta de Galicia, Tallinn, ten German cities, Nice, Šiauliai, Klimadatastyrelsen, CRAIG and others. Rapa Nui and Vermont stay unknown.
+- Counts: open 1,711 → 1,783, licence-unknown 4,919 → 4,283, open-regional 4,788 → 5,082, world 8,565 → 7,867, world-all 11,755 → 11,686.
+- Tilers: the detector sends the Referer the tile server uses; 136 of the 141 Tokyo, Shizuoka and Digital Twin Victoria tilesets now name their tiler (Cesium ion; Terria's I3S converter; ContextCapture). 7,607 entries named.
+
 ### Changed — 2026-12-26 (Sankeys on phones; browser plugins plan)
 
 - Docs: the two Sankey charts (city coverage, aggregate sources) scroll sideways inside their own box on phones instead of widening the page, with a fade on the right edge while part of the chart is hidden.

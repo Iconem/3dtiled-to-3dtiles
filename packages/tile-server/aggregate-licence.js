@@ -26,10 +26,12 @@
  * `open-nc` (rule `nc`), never by `open` (rule `open`: an open licence or grant only). Other non-commercial terms
  * (a publisher's own wording, no Creative Commons licence named) are plain restricting terms, in the non-open sets.
  * ODbL alone counts as not open (a share-alike database licence); a text that names it beside CC BY stays open.
+ * Japan's Public Data License (公共データ利用規約 第1.0版, PDL1.0, compatible with CC BY 4.0) is named like the
+ * government standard terms (2026-12-26: Saitama Prefecture's portal applies it).
  */
 
 // a licence named by its name: enough even after a hedge
-const SPECIFIC = String.raw`\bCC[- ]?0\b|\bCC[- ]?BY\b|creative\s*commons?|\bPDDL\b|\bdl-de\b|datenlizenz deutschland|\betalab\b|licence ouverte|open government licen[cs]e|\bOGL\b|\bpublic domain\b|政府標準利用規約|クリエイティブ・コモンズ`;
+const SPECIFIC = String.raw`\bCC[- ]?0\b|\bCC[- ]?BY\b|creative\s*commons?|\bPDDL\b|\bdl-de\b|datenlizenz deutschland|\betalab\b|licence ouverte|open government licen[cs]e|\bOGL\b|\bpublic domain\b|政府標準利用規約|公共データ利用規約|\bPDL ?1\.0\b|クリエイティブ・コモンズ`;
 // a grant without a licence name: open only when nothing hedges it
 const GRANT = String.raw`\bopen\b|open ?data|opencontent|\bOGD\b|free (of charge|for public use|use|to use)|free use|kostenlos|uso gratuito|gratuit|no usage restrictions|no restriction|pas de restriction|can be used as desired|may be used for personal and business|disponible para su uso para todo el público|for public use|\b(cite|credit|kindly credit|cite the source)\b|作成者名を表示|出典として明記|own terms of use|standard terms of use|terms: free use|licen[cs]ed under|use limitations: none`;
 // a term that restricts use (the search passes' RESTRICTED_LICENCE, plus what the open sets' texts say)

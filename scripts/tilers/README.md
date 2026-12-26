@@ -43,8 +43,10 @@ merge, with no network:
 - A 429 or a 5xx is tried twice more, after 1.5 s and 4.5 s, or after the server's `Retry-After`.
 - A host that fails 8 entries in a row is left alone for the rest of the run.
 - Tiles are read by their first 256 KB (`Range`), and once more up to 4 MB when the glTF JSON is longer.
-- Only plain GETs. A set with `requiresEnv` is skipped. A host that answers 401 or 403 is skipped. No key, token or
-  `Referer` is sent, including the ones the tile server itself knows.
+- Only plain GETs. A set with `requiresEnv` is skipped. A host that answers 401 or 403 is skipped. No key or token
+  is sent. The three buckets that answer only a request from their viewer (Tokyo, Shizuoka, Digital Twin Victoria) get
+  the `Referer` the tile server sends them (`HOST_HEADERS` in `proxy-live.js`), allowed by the owner on 2026-12-26.
+- `--timeout=<s>` (default 20) gives each request longer: Tokyo's `tileset.json` files weigh 10 to 18 MB.
 - For an I3S layer on ArcGIS Online it reads the public item of the service (`serviceItemId`) and keeps only the
   name of a program found there. Owners and descriptions are not kept.
 
@@ -134,8 +136,10 @@ few to make a rule of.
 - A re-hosted tileset keeps the name of the program that wrote the tiles, not of the service that hosts it.
 - An ArcGIS Reality mesh gives no version and no product (Reality Studio, Reality for ArcGIS Pro, SURE).
 - The LAS header of a COPC file may name the program that wrote the source LAS, kept by the converter.
-- Entries behind a key or a referer check are not read: 213 on 2026-12-24, among them the Tokyo, Shizuoka and
-  Victoria buckets that want a `Referer` (141), Vexcel (10) and ArcGIS services that ask for a token (18).
+- Entries behind a key are not read: 72 on 2026-12-26, among them Vexcel (10) and ArcGIS services that ask for a
+  token (18). The 141 of the Tokyo, Shizuoka and Victoria buckets, skipped until 2026-12-24 for want of a `Referer`,
+  are read since 2026-12-26: 136 named (Tokyo 67 and Shizuoka 35 by Cesium ion; Victoria 33 by i3s-to-3dtiles and 1
+  by Bentley ContextCapture), 5 read but not named.
 - A name the script does not know is kept as the file gives it (`tjh`, `ClientFormatEncoding`, `DasV0713`).
 - The item of an ArcGIS service is read on ArcGIS Online only, not on other portals.
 
@@ -145,7 +149,7 @@ Rewritten by `--summary`. An address listed in several sets counts once in the f
 second.
 
 <!-- tables:start -->
-Checked 2026-12-24: 11758 different addresses in 24 sets.
+Checked 2026-12-24: 11689 different addresses in 24 sets.
 
 | Program | 3dtiles | i3s | potree | ept | copc | sog | all |
 |---|--:|--:|--:|--:|--:|--:|--:|
@@ -157,12 +161,13 @@ Checked 2026-12-24: 11758 different addresses in 24 sets.
 | Safe FME | 314 |  |  |  |  |  | 314 |
 | Esri ArcGIS Reality (nFrames SURE) | 281 | 23 |  |  |  |  | 304 |
 | Skyline TerraExplorer / PhotoMesh | 244 |  |  |  |  |  | 244 |
+| Cesium ion | 138 |  |  |  |  |  | 138 |
 | DJI Terra | 2 | 116 |  |  |  |  | 118 |
 | LASzip DLL |  |  |  |  | 113 |  | 113 |
-| Bentley ContextCapture | 19 | 88 |  |  |  |  | 107 |
+| Bentley ContextCapture | 20 | 88 |  |  |  |  | 108 |
 | Pix4D | 1 | 45 |  |  |  |  | 46 |
 | Skyline PhotoMesh |  | 42 |  |  |  |  | 42 |
-| Cesium ion | 36 |  |  |  |  |  | 36 |
+| i3s-to-3dtiles | 33 |  |  |  |  |  | 33 |
 | Esri ArcGIS (scene layer built from features) |  | 31 |  |  |  |  | 31 |
 | Esri ArcGIS | 26 |  |  |  |  |  | 26 |
 | PLATEAU GIS Converter (nusamai) | 14 |  |  |  |  |  | 14 |
@@ -180,9 +185,9 @@ Checked 2026-12-24: 11758 different addresses in 24 sets.
 | tjh | 3 |  |  |  |  |  | 3 |
 | Vricon | 3 |  |  |  |  |  | 3 |
 | Others, 1 or 2 entries each: loaders.gl tile-converter, TileBuilder, 3dgs-io, Agisoft PhotoScan, cityjson-convert, ClientFormatEncoding, COLLADA2GLTF (last writer, not the tiler), DasLOD, DasV0713, from_supersplat.py, Geoflow / tyler, Luciad_Tileset_V1.0, OpenDroneMap, osgb converter, PDAL, pg2b3dm, XtraServer (interactive instruments) | 16 | 2 |  |  | 1 |  | 19 |
-| not named by the files | 73 | 3930 |  |  | 1 |  | 4004 |
-| not read (host down, gone or behind a key) | 218 | 47 | 9 | 9 |  |  | 283 |
-| **all** | 1333 | 6724 | 490 | 3092 | 115 | 4 | 11758 |
+| not named by the files | 78 | 3861 |  |  | 1 |  | 3940 |
+| not read (host down, gone or behind a key) | 77 | 47 | 9 | 9 |  |  | 142 |
+| **all** | 1333 | 6655 | 490 | 3092 | 115 | 4 | 11689 |
 
 | Set | entries | programs |
 |---|--:|---|
@@ -190,21 +195,21 @@ Checked 2026-12-24: 11758 different addresses in 24 sets.
 | `buildings-3d` | 75 | Esri ArcGIS (scene layer built from features) 28, virtualcitySYSTEMS 6, TileBuilder 2, Cesium ion 1, cityjson-convert 1, Geoflow / tyler 1, glTF-Transform (last writer, not the tiler) 1, RealityCapture 1, 2 other programs 2, not named by the files 9, not read (host down, gone or behind a key) 23 |
 | `cities` | 57 | Skyline TerraExplorer / PhotoMesh 21, Bentley ContextCapture 6, Esri ArcGIS Reality (nFrames SURE) 3, Skyline PhotoMesh 2, Agisoft Metashape 1, not named by the files 21, not read (host down, gone or behind a key) 3 |
 | `esri-3d` | 2 | Esri ArcGIS Reality (nFrames SURE) 2 |
-| `esri-pointclouds-intensity` | 416 | Esri Drone2Map 1, Esri Site Scan 1, not named by the files 413, not read (host down, gone or behind a key) 1 |
-| `esri-pointclouds` | 1178 | Esri Site Scan 212, Esri Drone2Map 96, Agisoft Metashape 5, Pix4D 3, DJI Terra 2, Agisoft PhotoScan 1, not named by the files 858, not read (host down, gone or behind a key) 1 |
+| `esri-pointclouds-intensity` | 411 | Esri Drone2Map 1, Esri Site Scan 1, not named by the files 408, not read (host down, gone or behind a key) 1 |
+| `esri-pointclouds` | 1115 | Esri Site Scan 212, Esri Drone2Map 96, Agisoft Metashape 5, Pix4D 3, DJI Terra 2, Agisoft PhotoScan 1, not named by the files 795, not read (host down, gone or behind a key) 1 |
 | `esri-sites` | 2610 | Esri Drone2Map 779, Agisoft Metashape 399, Esri Site Scan 266, DJI Terra 83, Bentley ContextCapture 44, Pix4D 25, Esri ArcGIS Reality (nFrames SURE) 9, Skyline PhotoMesh 8, 5 other programs 14, not named by the files 980, not read (host down, gone or behind a key) 3 |
 | `flai` | 113 | LASzip DLL 113 |
 | `funes` | 2 | splat-transform (PlayCanvas) 2 |
 | `heritage-meshes` | 35 | Agisoft Metashape 10, Esri Drone2Map 7, Esri Site Scan 2, not named by the files 16 |
-| `japan-pointclouds` | 109 | Cesium ion 6, not read (host down, gone or behind a key) 103 |
+| `japan-pointclouds` | 109 | Cesium ion 108, not named by the files 1 |
 | `lidar-usa-regional` | 2236 | Entwine 2236 |
 | `lidar-usa` | 841 | Entwine 841 |
 | `openheritage3d` | 441 | PotreeConverter 441 |
 | `photomeshes-world` | 1196 | Agisoft Metashape 197, Esri Site Scan 64, Esri ArcGIS Reality (nFrames SURE) 54, Skyline TerraExplorer / PhotoMesh 45, Bentley ContextCapture 40, Esri Drone2Map 32, Skyline PhotoMesh 26, DJI Terra 12, 18 other programs 54, not named by the files 625, not read (host down, gone or behind a key) 47 |
 | `plateau` | 315 | Safe FME 301, PLATEAU GIS Converter (nusamai) 14 |
 | `pointclouds-world` | 307 | Esri Site Scan 79, PotreeConverter 33, Entwine 6, Cesium ion 3, Agisoft Metashape 1, Esri ArcGIS Reality (nFrames SURE) 1, not named by the files 160, not read (host down, gone or behind a key) 24 |
-| `restricted-meshes` | 243 | Esri ArcGIS Reality (nFrames SURE) 19, Esri Drone2Map 16, Melown Vadstena 12, Esri Site Scan 5, DJI Terra 4, Pix4D 4, Agisoft Metashape 2, Cesium ion 2, 5 other programs 5, not named by the files 136, not read (host down, gone or behind a key) 38 |
-| `small-scans` | 265 | Esri Drone2Map 53, Esri ArcGIS 10, Esri Site Scan 9, Esri ArcGIS Reality (nFrames SURE) 6, Pix4D 5, 3dgs-ply-3dtiles-converter 4, DJI Terra 4, Agisoft Metashape 2, 4 other programs 4, not named by the files 161, not read (host down, gone or behind a key) 7 |
+| `restricted-meshes` | 243 | i3s-to-3dtiles 33, Esri ArcGIS Reality (nFrames SURE) 19, Esri Drone2Map 16, Melown Vadstena 12, Esri Site Scan 5, DJI Terra 4, Pix4D 4, Agisoft Metashape 2, 6 other programs 8, not named by the files 140 |
+| `small-scans` | 264 | Esri Drone2Map 53, Esri ArcGIS 10, Esri Site Scan 9, Esri ArcGIS Reality (nFrames SURE) 6, Pix4D 5, 3dgs-ply-3dtiles-converter 4, DJI Terra 4, Agisoft Metashape 2, 4 other programs 4, not named by the files 160, not read (host down, gone or behind a key) 7 |
 | `splats-world` | 148 | Esri ArcGIS Reality (nFrames SURE) 110, Esri ArcGIS 15, Cesium ion 8, 3dgs-ply-3dtiles-converter 2, not named by the files 13 |
 | `vendor-meshes` | 768 | Skyline TerraExplorer / PhotoMesh 177, Esri Site Scan 61, Esri Drone2Map 59, Esri ArcGIS Reality (nFrames SURE) 41, Agisoft Metashape 22, DJI Terra 13, Cesium ion 10, Pix4D 8, 11 other programs 23, not named by the files 336, not read (host down, gone or behind a key) 18 |
 | `vendor-scans` | 378 | Esri ArcGIS Reality (nFrames SURE) 59, Esri Site Scan 20, Esri Drone2Map 13, Agisoft Metashape 2, Cesium ion 1, Esri ArcGIS 1, from_supersplat.py 1, not named by the files 276, not read (host down, gone or behind a key) 5 |

@@ -1,30 +1,31 @@
 {
- "generatedAt": "2026-12-25T22:00:53.414Z",
+ "generatedAt": "2026-12-26T06:40:47.060Z",
  "splitKm": 50,
  "totals": {
-  "world-all": 11755,
-  "world": 8565,
-  "world-small": 8425,
-  "world-large": 140,
+  "world-all": 11686,
+  "world": 7867,
+  "world-small": 7799,
+  "world-large": 68,
   "flai": 113,
   "lidar-usa": 841,
   "lidar-usa-regional": 2236,
-  "open": 1711,
-  "licence-unknown": 4919,
-  "non-open": 1935
+  "regional": 629,
+  "open": 1783,
+  "licence-unknown": 4283,
+  "non-open": 1801
  },
  "nodes": [
   {
    "id": "world-all",
    "column": 0,
-   "value": 11755,
+   "value": 11686,
    "group": "world",
    "set": true
   },
   {
    "id": "world-small",
    "column": 1,
-   "value": 8425,
+   "value": 7799,
    "group": "world",
    "set": true,
    "sub": "< 50 km",
@@ -36,11 +37,11 @@
     ],
     [
      "photomeshes-world",
-     1180
+     1175
     ],
     [
      "esri-pointclouds",
-     1172
+     1021
     ],
     [
      "vendor-meshes",
@@ -51,36 +52,32 @@
      441
     ],
     [
-     "esri-pointclouds-intensity",
-     407
-    ],
-    [
-     "vendor-scans",
-     355
-    ],
-    [
      "plateau",
      313
     ],
     [
-     "pointclouds-world",
+     "esri-pointclouds-intensity",
      280
     ],
     [
      "small-scans",
-     265
+     264
+    ],
+    [
+     "vendor-scans",
+     254
     ],
     [
      "restricted-meshes",
-     237
+     227
+    ],
+    [
+     "pointclouds-world",
+     150
     ],
     [
      "splats-world",
      148
-    ],
-    [
-     "japan-pointclouds",
-     101
     ],
     [
      "cities",
@@ -115,7 +112,7 @@
   {
    "id": "world-large",
    "column": 1,
-   "value": 140,
+   "value": 68,
    "group": "world",
    "set": true,
    "sub": "≥ 50 km",
@@ -126,24 +123,8 @@
      29
     ],
     [
-     "pointclouds-world",
-     27
-    ],
-    [
-     "vendor-scans",
-     23
-    ],
-    [
      "photomeshes-world",
-     16
-    ],
-    [
-     "esri-pointclouds-intensity",
-     9
-    ],
-    [
-     "japan-pointclouds",
-     8
+     15
     ],
     [
      "vendor-meshes",
@@ -154,15 +135,15 @@
      6
     ],
     [
-     "esri-pointclouds",
-     6
-    ],
-    [
      "restricted-meshes",
      6
     ],
     [
      "plateau",
+     2
+    ],
+    [
+     "pointclouds-world",
      2
     ],
     [
@@ -199,16 +180,24 @@
    "note": "in world-all and open-regional only: regional lidar would lie over every site of the country"
   },
   {
+   "id": "regional",
+   "column": 1,
+   "value": 629,
+   "group": "extra",
+   "sub": "Regional lidar of the other sets — towns, counties, prefectures",
+   "note": "entries flagged regional (Japan’s prefectural point clouds, Estonia’s towns, county lidar demos…): in world-all, and in open-regional when open"
+  },
+  {
    "id": "open",
    "column": 2,
-   "value": 1711,
+   "value": 1783,
    "group": "open",
    "set": true
   },
   {
    "id": "licence-unknown",
    "column": 2,
-   "value": 4919,
+   "value": 4283,
    "group": "unknown",
    "set": true,
    "note": "entries of the open sets whose source states no licence and no term: neither open nor restricted"
@@ -216,14 +205,14 @@
   {
    "id": "non-open",
    "column": 2,
-   "value": 1935,
+   "value": 1801,
    "group": "non-open",
    "note": "not a set: the part of world outside open and licence-unknown; 442 of them under a Creative Commons NC/ND licence are the open-nc set"
   },
   {
    "id": "section:cities",
    "column": 3,
-   "value": 3874,
+   "value": 3868,
    "group": "open",
    "label": "Cities"
   },
@@ -244,15 +233,15 @@
      2
     ]
    ],
-   "note": "392 open, 2,210 licence unknown, 10 non-commercial or no-derivatives"
+   "note": "482 open, 2,120 licence unknown, 10 non-commercial or no-derivatives"
   },
   {
    "id": "photomeshes-world",
    "column": 4,
-   "value": 1196,
+   "value": 1190,
    "group": "unknown",
    "set": true,
-   "note": "394 open, 802 licence unknown"
+   "note": "438 open, 752 licence unknown"
   },
   {
    "id": "cities",
@@ -260,7 +249,7 @@
    "value": 57,
    "group": "open",
    "set": true,
-   "note": "34 open, 23 licence unknown"
+   "note": "41 open, 16 licence unknown"
   },
   {
    "id": "opendata",
@@ -290,7 +279,7 @@
    "value": 75,
    "group": "open",
    "set": true,
-   "note": "44 open, 31 licence unknown"
+   "note": "48 open, 27 licence unknown"
   },
   {
    "id": "section:heritage",
@@ -318,40 +307,33 @@
   {
    "id": "section:pointclouds",
    "column": 3,
-   "value": 2010,
+   "value": 1453,
    "group": "open",
    "label": "Point clouds"
   },
   {
    "id": "esri-pointclouds",
    "column": 4,
-   "value": 1178,
+   "value": 1021,
    "group": "unknown",
    "set": true,
-   "note": "200 open, 976 licence unknown, 2 non-commercial or no-derivatives"
+   "note": "276 open, 743 licence unknown, 2 non-commercial or no-derivatives"
   },
   {
    "id": "esri-pointclouds-intensity",
    "column": 4,
-   "value": 416,
+   "value": 280,
    "group": "unknown",
    "set": true,
-   "note": "25 open, 391 licence unknown"
+   "note": "11 open, 269 licence unknown"
   },
   {
    "id": "pointclouds-world",
    "column": 4,
-   "value": 307,
-   "group": "unknown",
-   "set": true,
-   "note": "133 open, 174 licence unknown"
-  },
-  {
-   "id": "japan-pointclouds",
-   "column": 4,
-   "value": 109,
+   "value": 152,
    "group": "open",
-   "set": true
+   "set": true,
+   "note": "106 open, 46 licence unknown"
   },
   {
    "id": "section:splats",
@@ -366,7 +348,7 @@
    "value": 148,
    "group": "unknown",
    "set": true,
-   "note": "19 open, 128 licence unknown, 1 non-commercial or no-derivatives"
+   "note": "20 open, 127 licence unknown, 1 non-commercial or no-derivatives"
   },
   {
    "id": "funes",
@@ -379,22 +361,22 @@
   {
    "id": "section:small",
    "column": 3,
-   "value": 265,
+   "value": 264,
    "group": "open",
    "label": "Small scans"
   },
   {
    "id": "small-scans",
    "column": 4,
-   "value": 265,
+   "value": 264,
    "group": "unknown",
    "set": true,
-   "note": "18 open, 154 licence unknown, 93 non-commercial or no-derivatives"
+   "note": "18 open, 153 licence unknown, 93 non-commercial or no-derivatives"
   },
   {
    "id": "section:vendor",
    "column": 3,
-   "value": 1157,
+   "value": 1033,
    "group": "non-open",
    "label": "vendor-meshes",
    "set": true,
@@ -404,7 +386,7 @@
   {
    "id": "vendor:ArcGIS Online / Esri",
    "column": 4,
-   "value": 916,
+   "value": 792,
    "group": "non-open",
    "label": "ArcGIS Online / Esri",
    "breakdown": [
@@ -414,7 +396,7 @@
     ],
     [
      "vendor-scans",
-     373
+     249
     ]
    ]
   },
@@ -490,14 +472,14 @@
   {
    "id": "section:restricted",
    "column": 3,
-   "value": 243,
+   "value": 233,
    "group": "non-open",
    "label": "Restricted"
   },
   {
    "id": "restricted-meshes",
    "column": 4,
-   "value": 243,
+   "value": 233,
    "group": "non-open",
    "set": true
   }
@@ -506,13 +488,13 @@
   {
    "source": "world-all",
    "target": "world-small",
-   "value": 8425,
+   "value": 7799,
    "group": "world"
   },
   {
    "source": "world-all",
    "target": "world-large",
-   "value": 140,
+   "value": 68,
    "group": "world"
   },
   {
@@ -534,51 +516,57 @@
    "group": "extra"
   },
   {
+   "source": "world-all",
+   "target": "regional",
+   "value": 629,
+   "group": "extra"
+  },
+  {
    "source": "world-small",
    "target": "open",
-   "value": 1660,
+   "value": 1752,
    "group": "open"
   },
   {
    "source": "world-small",
    "target": "licence-unknown",
-   "value": 4866,
+   "value": 4259,
    "group": "unknown"
   },
   {
    "source": "world-small",
    "target": "non-open",
-   "value": 1899,
+   "value": 1788,
    "group": "non-open"
   },
   {
    "source": "world-large",
    "target": "open",
-   "value": 51,
+   "value": 31,
    "group": "open"
   },
   {
    "source": "world-large",
    "target": "licence-unknown",
-   "value": 53,
+   "value": 24,
    "group": "unknown"
   },
   {
    "source": "world-large",
    "target": "non-open",
-   "value": 36,
+   "value": 13,
    "group": "non-open"
   },
   {
    "source": "open",
    "target": "section:cities",
-   "value": 829,
+   "value": 970,
    "group": "open"
   },
   {
    "source": "licence-unknown",
    "target": "section:cities",
-   "value": 3035,
+   "value": 2888,
    "group": "unknown"
   },
   {
@@ -596,7 +584,7 @@
   {
    "source": "section:cities",
    "target": "photomeshes-world",
-   "value": 1196,
+   "value": 1190,
    "group": "unknown"
   },
   {
@@ -614,13 +602,13 @@
   {
    "source": "open",
    "target": "section:buildings",
-   "value": 359,
+   "value": 363,
    "group": "open"
   },
   {
    "source": "licence-unknown",
    "target": "section:buildings",
-   "value": 31,
+   "value": 27,
    "group": "unknown"
   },
   {
@@ -668,13 +656,13 @@
   {
    "source": "open",
    "target": "section:pointclouds",
-   "value": 467,
+   "value": 393,
    "group": "open"
   },
   {
    "source": "licence-unknown",
    "target": "section:pointclouds",
-   "value": 1541,
+   "value": 1058,
    "group": "unknown"
   },
   {
@@ -686,37 +674,31 @@
   {
    "source": "section:pointclouds",
    "target": "esri-pointclouds",
-   "value": 1178,
+   "value": 1021,
    "group": "unknown"
   },
   {
    "source": "section:pointclouds",
    "target": "esri-pointclouds-intensity",
-   "value": 416,
+   "value": 280,
    "group": "unknown"
   },
   {
    "source": "section:pointclouds",
    "target": "pointclouds-world",
-   "value": 307,
-   "group": "unknown"
-  },
-  {
-   "source": "section:pointclouds",
-   "target": "japan-pointclouds",
-   "value": 109,
+   "value": 152,
    "group": "open"
   },
   {
    "source": "open",
    "target": "section:splats",
-   "value": 19,
+   "value": 20,
    "group": "open"
   },
   {
    "source": "licence-unknown",
    "target": "section:splats",
-   "value": 128,
+   "value": 127,
    "group": "unknown"
   },
   {
@@ -746,7 +728,7 @@
   {
    "source": "licence-unknown",
    "target": "section:small",
-   "value": 154,
+   "value": 153,
    "group": "unknown"
   },
   {
@@ -758,19 +740,19 @@
   {
    "source": "section:small",
    "target": "small-scans",
-   "value": 265,
+   "value": 264,
    "group": "unknown"
   },
   {
    "source": "non-open",
    "target": "section:vendor",
-   "value": 1157,
+   "value": 1033,
    "group": "non-open"
   },
   {
    "source": "section:vendor",
    "target": "vendor:ArcGIS Online / Esri",
-   "value": 916,
+   "value": 792,
    "group": "non-open"
   },
   {
@@ -806,13 +788,13 @@
   {
    "source": "non-open",
    "target": "section:restricted",
-   "value": 243,
+   "value": 233,
    "group": "non-open"
   },
   {
    "source": "section:restricted",
    "target": "restricted-meshes",
-   "value": 243,
+   "value": 233,
    "group": "non-open"
   }
  ]

@@ -1,4 +1,312 @@
-# Review of the aggregate sets: round 3 (2026-12-24), then rounds 2 and 1
+# Review of the aggregate sets: round 4 (2026-12-26), then rounds 3, 2 and 1
+
+Written by `round4.mjs`. Round 4 starts from the sets and lists of commit 6898a670.
+
+- `regional.jsonl`: the 629 entries flagged `regional`, each with its reason.
+- `licence-changes.jsonl`: round 4's 294 licence texts carry `round: 4`. `drops.jsonl`: round 4's 69 drops carry `round: 4`.
+
+## Round 4: regional lidar
+
+Airborne lidar, or a point cloud from aerial images, of a survey programme that covers a whole town, county, region
+or state is the same kind of data as the lidar blankets (flai, the US lidar sets): it lies at low density over every
+site in it. Such an entry now carries `regional: true` and a `regionalReason`. The tile server leaves it out of
+`open`, `open-nc`, `licence-unknown`, `world`, `world-small` and `world-large`; `open-regional` (when its licence
+is open) and `world-all` keep it, and so does its own set served alone. The city page counts it as a blanket.
+
+Not flagged: site-scale scans (a square, a bridge, a campus, a park, a forest tract, a volcano, a glacier), drone
+surveys of one site, corridors (roads, rails, rivers, power lines), mobile mapping, research surveys of one district
+(Dublin's 2015 scan), anything under 2 km on its longer side.
+
+629 entries flagged: pointclouds-world 155, esri-pointclouds-intensity 131, vendor-scans 124, japan-pointclouds 109, esri-pointclouds 94, restricted-meshes 10, photomeshes-world 6. In the open
+sets, 222 are open (they leave `open` for `open-regional`),
+273 are of unknown licence, 0 non-commercial; 134 are in the non-open sets.
+
+| publisher | entries | why | sets | widest |
+|---|--:|---|---|---|
+| Tokyo Metropolitan Government | 62 | Tokyo’s aerial LP / DSM point cloud of a whole ward, city or island group | japan-pointclouds 62 | 小笠原村（父島及び母島）（LP点群） — colour aerial point cloud (57 km) |
+| ArcGIS Online organisation QCty4ZXRXx9qyVVL | 39 | USGS 3DEP, state or county lidar over a city, county or state, colourised with NAIP | vendor-scans 36, pointclouds-world 3 | Western Connecticut Lidar Colorized (123 km) |
+| Maa- ja Ruumiamet | 38 | the Estonian Land Board’s lidar of a whole town | esri-pointclouds 30, pointclouds-world 8 | Türi punktipilv (colour point cloud) (72 km) |
+| Shizuoka Prefecture | 36 | Shizuoka Prefecture’s aerial LP point cloud of a whole municipality | japan-pointclouds 36 | 静岡市（LP点群） — colour aerial point cloud (85 km) |
+| ArcGIS Online organisation qJpn8feEWHB40aWm | 30 | tiles of Tennessee’s statewide 3DEP lidar | esri-pointclouds-intensity 30 | Monterey — EastForkObey2192661SE, point cloud (2 km) |
+| Esri Nederland | 17 | AHN, the national height model, of a whole province or city | vendor-scans 17 | Roggel — Puntenwolk (Point cloud) - Limburg (120 km) |
+| ArcGIS for 3D Cities | 14 | city, county or state lidar (Esri’s 3D Cities samples) | vendor-scans 11, pointclouds-world 3 | Mill Valley — CA GoldenGate 2010, point cloud (107 km) |
+| AGOL da Internet. Xunta de Galicia | 13 | the national PNOA lidar over a whole Galician municipality | pointclouds-world 7, esri-pointclouds 6 | AmesThinLas3 (colour point cloud) (14 km) |
+| ArcGIS Living Atlas Team | 13 | USGS 3DEP or city lidar over a city, often colourised with NAIP | esri-pointclouds-intensity 5, vendor-scans 5, esri-pointclouds 3 | Norfolk_Colorized_LAS (29 km) |
+| Chesapeake Geoplatform | 11 | county lidar of Maryland, colourised | vendor-scans 8, pointclouds-world 3 | Annapolis Neck — Blk27k LiDARColorized (10 km) |
+| Esri Imagery Virtual Team | 11 | state, county, city or national lidar (or an aerial-image point cloud programme) over a town or region | vendor-scans 9, esri-pointclouds-intensity 1, pointclouds-world 1 | Miami — NOAA NGS Topobathy Lidar Hurricane Irma (686 km) |
+| Esri France | 9 | city lidar or IGN LiDAR HD over a town or district | pointclouds-world 4, vendor-scans 2, esri-pointclouds 1, esri-pointclouds-intensity 1, restricted-meshes 1 | StrasbourgLidar (colour point cloud) (31 km) |
+| Ministry of Natural Resources and Spatial Planning / GURS, C | 9 | Slovenia’s national lidar (CLSS), a region | pointclouds-world 9 | CLSS national LiDAR 2023 central Slovenia (Ljubljana) (colou (139 km) |
+| ArcGIS Online organisation JyR2jgR19XqB8f86 | 6 | Sundbyberg’s 2021 city lidar, one tile | esri-pointclouds-intensity 6 | Kista — Scen, point cloud (3 km) |
+| ArcGIS Online organisation yDJ0v2H03rmzNPRm | 6 | the national lidar (DGT) over a municipality or a mountain range | esri-pointclouds 6 | União das Freguesias de Lousã e Vilarinho — DadosLiDAR Serra (22 km) |
+| Auckland Council | 6 | Auckland’s regional lidar (post-cyclone survey, or a catchment of the Making Space for Water programme) | pointclouds-world 6 | Specified Auckland Areas Post Cyclone LiDAR Point Cloud (68 km) |
+| Riga City Council | 6 | Riga’s 2022 city-wide lidar, or a class of it over the whole city (wires, bridges, trees, rails) | esri-pointclouds-intensity 4, esri-pointclouds 2 | Rīga — Tilti, point cloud (22 km) |
+| web search (agentB) | 6 | a metropolis-wide lidar campaign (Strasbourg, Lille MEL, IGN LiDAR HD) | photomeshes-world 6 | Strasbourg IGN LiDAR HD 2022 over Strasbourg, colourised (Po (53 km) |
+| Yamanashi Prefecture | 6 | Yamanashi Prefecture’s aerial point cloud of a whole district | japan-pointclouds 6 | Yamanashi Prefecture point cloud 峡南 Kyonan — colour aerial p (55 km) |
+| ArcGIS Online organisation POWnQ9B55SeBoOXX | 5 | county lidar of the Mississippi coast | esri-pointclouds-intensity 4, esri-pointclouds 1 | Bay Saint Louis — Hancock County MS LiDAR (54 km) |
+| Eagle Labs | 5 | a city or district lidar (LINZ) | esri-pointclouds-intensity 4, pointclouds-world 1 | Waikanae — kapiti coast 2021 lidar (37 km) |
+| ESRI | 5 | county, city or regional lidar | vendor-scans 5 | Mammoth Lakes — ASO Lidar (39 km) |
+| Esri UK | 5 | an Environment Agency national lidar tile | vendor-scans 5 | Luton — TL0525 P 10754 20200306 20200316 zlas, point cloud (5 km) |
+| Ishikawa Prefecture | 5 | Ishikawa Prefecture’s aerial point cloud of a quarter of the Noto peninsula (2024 earthquake) | japan-pointclouds 5 | 能登北部３次元点群データ（発災後、RGB） — colour aerial point cloud (76 km) |
+| QSpatial Live | 5 | Queensland’s state lidar programme or Norfolk Island’s 2019 lidar | restricted-meshes 3, pointclouds-world 2 | Cairns_2021_LiDAR_RGB (19 km) |
+| 埼玉県GIS（地理情報システム） | 5 | Saitama Prefecture’s point cloud of a whole public-works office district | esri-pointclouds 5 | 秩父県土整備事務所管内, point cloud (43 km) |
+| Digitaler Kartenschrank der Kreisverwaltung Steinfurt | 4 | Kreis Steinfurt’s state lidar (3D-Messdaten), a quarter of the county | esri-pointclouds-intensity 4 | Emsdetten — Kreis Steinfurt 3dm 2, point cloud (52 km) |
+| Esri Finland | 4 | city or national (MML) lidar of a Helsinki, Vantaa or Turku district | esri-pointclouds-intensity 2, esri-pointclouds 1, pointclouds-world 1 | Vantaa — LAS scene PKS (31 km) |
+| NV5 Geospatial | 4 | aerial lidar over a city (a vendor’s sample of a city-wide flight) | vendor-scans 4 | Baltimore_LiDAR (6 km) |
+| Starostwo Powiatowe w Bieruniu (powiat bieruńsko-lędziński), | 4 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 4 | Powiat bieruńsko-lędziński ALS 2019 colour point cloud (Potr (18 km) |
+| ArcGIS Online organisation dHLrEJQfLlM9z669 | 3 | Greater Sudbury’s or a town’s lidar | esri-pointclouds-intensity 3 | Lively — LiDAR AboveSurface (16 km) |
+| ArcGIS Online organisation JmSyAMvJJkgxqun6 | 3 | AHN, the national height model, of a city, a town or a province | esri-pointclouds-intensity 2, pointclouds-world 1 | AHN3 Limburg_WSL1 (colour point cloud) (32 km) |
+| ArcGIS Online organisation tIXNvLw6bzMyLMS6 | 3 | county or city lidar | vendor-scans 3 | San Francisco — SanFran Area2 SceneLayer, point cloud (5 km) |
+| ArcGIS Online organisation toXrrFSpKBY8ezFk | 3 | New York City’s 2017 topobathymetric lidar | esri-pointclouds-intensity 3 | Brooklyn — topobathymetric point cloud 3857 (48 km) |
+| Dąbrowa Górnicza (ObliView by MGGP Aero, dabrowa.obliview.co | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 3 | Dąbrowa Górnicza ALS 2019 colour point cloud (Potree, ObliVi (25 km) |
+| DAERA | 3 | DAERA’s Northern Ireland coastal lidar programme (3D Coastal Survey, post-storm surveys) | pointclouds-world 2, esri-pointclouds-intensity 1 | 2021 NI 3D Coastal Survey - Topographic LiDAR - LiDAR Point  (147 km) |
+| Esri Israel (Systematics) | 3 | a city lidar | vendor-scans 3 | Be'er Sheva colour LiDAR point cloud (9 km) |
+| Esri Professional Services | 3 | a cut of city or state lidar | vendor-scans 3 | Bristol — Bristol LiDAR Scene (5 km) |
+| Eurometropole de Strasbourg | 3 | the Eurométropole’s lidar campaign | pointclouds-world 3 | Eurometropole de Strasbourg LiDAR 2008 colour point cloud (P (32 km) |
+| Map GeoGeeks from Spain | 3 | PNOA or ICGC lidar over a city or district | esri-pointclouds 1, esri-pointclouds-intensity 1, pointclouds-world 1 | Barcelona — Barcelona Lidar (18 km) |
+| Servicios Profesionales - Esri España | 3 | PNOA lidar over a town or city | pointclouds-world 2, esri-pointclouds 1 | ColorizeCloudMadrid (colour point cloud) (31 km) |
+| Sopot municipality (ObliView by MGGP Aero, drzewa.um.sopot.p | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 3 | Sopot ALS 2020 colour point cloud (Potree, ObliView) (7 km) |
+| Tarnów municipality (ObliView by MGGP Aero, tarnow.obliview. | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 3 | Tarnów ALS 2023 colour point cloud (Potree, ObliView) (17 km) |
+| Urząd Miasta Łodzi / MODGiK (ObliView by MGGP Aero, ortofoto | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 3 | Łódź ALS 2021 colour point cloud (Potree, ObliView) (25 km) |
+| ArcGIS Online organisation J0VYkvbZzcFWJuHZ | 2 | Angers’ airborne lidar (ENGIE / SIRADE) over the agglomeration or a town | esri-pointclouds 2 | Angers — LIDAR SLPK VEGE (40 km) |
+| ArcGIS Online organisation ovkpN2TevleeKZGq | 2 | Vilnius noise mapping on the city lidar (10 km) | esri-pointclouds 2 | Vilnius — TriuksmasPramones, point cloud (10 km) |
+| ArcGIS Online organisation qr14biwnHA6Vis6l | 2 | county lidar (Brazos, Hidalgo) | esri-pointclouds-intensity 2 | Bryan — LAS Master (36 km) |
+| ArcGIS Online organisation xROkCQEi8L0c2OhI | 2 | a PNOA lidar coverage cut | esri-pointclouds 2 | LIDAR 2ª Cobertura (8 km) |
+| ArcGIS Online organisation zmBQLV64TsFvEpV0 | 2 | regional lidar (51 km) | esri-pointclouds-intensity 2 | Basse-Banio — Topographic data, point cloud (52 km) |
+| Canterbury Regional Council | 2 | Canterbury’s regional lidar | esri-pointclouds-intensity 2 | Ashburton — Ashburton FPFA1204, point cloud (80 km) |
+| City of Johns Creek, GA | 2 | the 2006 USGS lidar over the whole city | esri-pointclouds 1, pointclouds-world 1 | ColorizedLAS2006 (18 km) |
+| City of Lewisville, Texas | 2 | the city-wide lidar | esri-pointclouds-intensity 1, pointclouds-world 1 | LiDAR Colored Lewisville TX (19 km) |
+| Clemson University | 2 | 3DEP lidar over a county area or a city | restricted-meshes 2 | Clemson — CUF and Surrounding LiDAR Point Cloud WSL1, 2020 (30 km) |
+| Dinoco | 2 | Sonoma County’s lidar | esri-pointclouds 2 | Healdsburg — SONOMA AREA3 LiDAR 1116 (95 km) |
+| Eagle Technology Group Ltd | 2 | Christchurch or Auckland city lidar | restricted-meshes 2 | Point cloud Auckland - Demo (10 km) |
+| Esri Australia | 2 | the ACT Government’s lidar or a shire’s lidar | esri-pointclouds-intensity 2 | Cabonne — Lidar Scene Full (86 km) |
+| Esri Ocean and Coastal Environments | 2 | city or regional lidar (Charleston 2017, Norfolk 2013) | esri-pointclouds 1, pointclouds-world 1 | Norfolk Region Lidar 2013 (25 km) |
+| Esri Portugal | 2 | Lisbon’s city lidar over a district | pointclouds-world 1, vendor-scans 1 | Lisbon Benfica colour point cloud (7 km) |
+| Esri Schweiz | 2 | the canton of Lucerne’s lidar | vendor-scans 2 | Willisau — KT LU, point cloud (10 km) |
+| ETH Group of Researchers using GIS | 2 | building points from swisstopo lidar over Baden | esri-pointclouds-intensity 2 | Baden — LAS LiDAR Gebaeude over65dB lasd (6 km) |
+| Forestry and Land Scotland | 2 | Forestry and Land Scotland’s regional lidar | pointclouds-world 2 | Lidar Point Cloud 2023 Stirling and Argyll (colour point clo (91 km) |
+| Gdynia municipality (ObliView by MGGP Aero, gdynia.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 2 | Gdynia ALS 2024 colour point cloud (Potree, ObliView) (19 km) |
+| Järvenpään kaupunki | 2 | Järvenpää’s city-wide lidar | esri-pointclouds 1, esri-pointclouds-intensity 1 | Järvenpää — Jarvenpaa laz 2019, point cloud (9 km) |
+| Jaworzno (ObliView by MGGP Aero, jaworzno.obliview.com) | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 2 | Jaworzno ALS 2019 colour point cloud (Potree, ObliView) (21 km) |
+| Krosno municipality (ObliView by MGGP Aero, krosno.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 2 | Krosno ALS 2026 colour point cloud (Potree, ObliView) (10 km) |
+| Kuldīgas novada pašvaldība | 2 | Kuldīga town lidar (LGIA national lidar) | esri-pointclouds 1, esri-pointclouds-intensity 1 | Kuldīga — 3D Kuldīgas punktu mākonis (6 km) |
+| Learning Services | 2 | a cut of Liverpool’s lidar | vendor-scans 2 | Liverpool — LiverpoolPoints EM, point cloud (8 km) |
+| Miasto Wrocław / Wrocławski SIP (ObliView by MGGP Aero, geop | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 2 | Wrocław ALS 2022 colour point cloud (Potree, ObliView) (27 km) |
+| Ordnance Survey | 2 | the Isle of Wight 2023 lidar | pointclouds-world 2 | IOW_23 (colour point cloud) (39 km) |
+| Preventas | 2 | PNOA lidar over a city or district | pointclouds-world 2 | Badajoz_LasDataset (colour point cloud) (19 km) |
+| Shetland Islands Council | 2 | a national lidar grid tile (Shetland) | esri-pointclouds-intensity 2 | Toab — HU31SE scene, point cloud (5 km) |
+| Šiaulių miesto savivaldybės administracija | 2 | Šiauliai’s city-wide point cloud | esri-pointclouds-intensity 1, pointclouds-world 1 | Šiauliai — Šiaulių miesto 2021 metų taškų masyvas WM, point  (20 km) |
+| SIG au collège dans l'Aisne | 2 | IGN LiDAR HD over a town | esri-pointclouds 1, pointclouds-world 1 | Tergnier — Chauny2026_point_cloud_3857_slpk (colour point cl (4 km) |
+| St. Lucie GIS | 2 | St. Lucie County’s lidar | esri-pointclouds 2 | Fort Pierce — 2014 Colorized Lidar (51 km) |
+| Suomen ympäristökeskus | 2 | a pilot area of the national laser scanning (MML) | pointclouds-world 2 | Porvoo — LAS MML 5 p points (3.6.2019) (colour point cloud) (3 km) |
+| Zabrze municipality (ObliView by MGGP Aero, zabrze.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 2 | Zabrze ALS 2024 colour point cloud (Potree, ObliView) (16 km) |
+| Zintegrowana Platforma GIS - Gmina Miejska Kraków | 2 | Kraków’s city-wide vegetation from lidar | esri-pointclouds 2 | Kraków — zielen 2021, point cloud (36 km) |
+| Aeres Hogeschool | 1 | AHN over Almere | pointclouds-world 1 | Puntenwolk_Almere (colour point cloud) (15 km) |
+| Aero Asahi (now Aero Toyota) via G空間情報センター (geospatial.jp),  | 1 | an aerial DSM point cloud of the Tokyo area (35 km) | pointclouds-world 1 | good-3D DSM point cloud 2018 (Tokyo area), Aero Asahi / Aero (35 km) |
+| Ajuntament de Viladecans | 1 | PNOA lidar (CNIG) over the whole municipality | pointclouds-world 1 | LASDataset_Viladecans_lasd (colour point cloud) (6 km) |
+| Amt fur Geoinformation Basel-Landschaft | 1 | the canton’s 2024 lidar | pointclouds-world 1 | Basel-Landschaft LiDAR 2024 coloured from SWISSIMAGE 2024 (3 (50 km) |
+| Applications Prototype Lab | 1 | USGS lidar over Nebraska | esri-pointclouds-intensity 1 | Seward — Nebraska LIDAR (47 km) |
+| ARCDATA PRAHA, s.r.o. | 1 | the national lidar (DMR 5G) over Český Krumlov | esri-pointclouds-intensity 1 | Český Krumlov — Krumlov LAS (2 km) |
+| ArcGIS Online organisation 171vCw7NR5jYTBTn | 1 | Kerava’s city-wide tree points from lidar | esri-pointclouds 1 | Kerava — Kerava Puut LAS 2024 (9 km) |
+| ArcGIS Online organisation 1RToiBhg7YoTfrIn | 1 | lidar of the whole town of Opatija | pointclouds-world 1 | OpatijaOblak_lasd (colour point cloud) (14 km) |
+| ArcGIS Online organisation 2cZSk3EXXiOHcbOl | 1 | USGS lidar of Oahu | esri-pointclouds-intensity 1 | Honolulu — oahu usgs lidar (3 km) |
+| ArcGIS Online organisation 3fMQgQDIg4Dc9GWw | 1 | the canton’s lidar over Dübendorf | esri-pointclouds-intensity 1 | Dübendorf — LIDAR 2021 191 (5 km) |
+| ArcGIS Online organisation 520b4GkOJe5ULZkx | 1 | Sonoma County’s lidar | esri-pointclouds 1 | Geyserville — SONOMA AREA4 LiDAR (55 km) |
+| ArcGIS Online organisation 6BlpNMAIwm2EjKih | 1 | the canton of Zug’s 2022 lidar | pointclouds-world 1 | ZG_multisenz_LASD_2022 (colour point cloud) (42 km) |
+| ArcGIS Online organisation 6Miy5NqQWjMYTGFY | 1 | city lidar | esri-pointclouds-intensity 1 | Santa Fe — Santa Fe Lidar (3 km) |
+| ArcGIS Online organisation 7cCya5lpv5CmFJHv | 1 | Environment Agency lidar over Cambridge | vendor-scans 1 | Cambridge — CambridgeUK Lidar (3 km) |
+| ArcGIS Online organisation 9nrie6KNVyjacEqa | 1 | a tile of Auckland’s 2016 lidar | esri-pointclouds-intensity 1 | Auckland — CL3 BB32 2016 1000 2736 LasD lasd (15 km) |
+| ArcGIS Online organisation cDXczVv5LUqant4Y | 1 | trees from Montréal’s lidar over a borough | esri-pointclouds 1 | Montréal — outremont 2015 arbre, point cloud (3 km) |
+| ArcGIS Online organisation dZfTTPDQrvxsReNS | 1 | lidar of a whole town | esri-pointclouds 1 | Ladomerská Vieska — ZNH LIDAR mesto (9 km) |
+| ArcGIS Online organisation egFcIBBFsWTDSf7s | 1 | PNOA lidar over a district | pointclouds-world 1 | Cuatro Vientos Lidar (colour point cloud) (5 km) |
+| ArcGIS Online organisation haOUndyXIj3FBEsn | 1 | swisstopo’s swissSURFACE3D lidar | pointclouds-world 1 | LIDAR_2018_Bl_swissSURFACE_farbig (colour point cloud) (8 km) |
+| ArcGIS Online organisation hQoYDJEEJMaPw8Sy | 1 | a cut of Cardiff’s lidar | esri-pointclouds-intensity 1 | Cardiff — Cardiff LiDAR Scene (6 km) |
+| ArcGIS Online organisation JhhmtY9jrMLorbTM | 1 | Gdańsk’s city-wide high vegetation from lidar | esri-pointclouds 1 | Gdańsk — wysoka roslinnosc las (13 km) |
+| ArcGIS Online organisation jP5KLSFjBvdbYoEB | 1 | a 6 km cut of Amsterdam’s lidar (AHN) | esri-pointclouds-intensity 1 | Amsterdam — Cloud of points, point cloud (6 km) |
+| ArcGIS Online organisation liOmVtyPQnsGcqaw | 1 | 3DEP lidar over the town | esri-pointclouds-intensity 1 | Venice — 3DEP Venice Tiles 3857 lasd (6 km) |
+| ArcGIS Online organisation MhhE5pgCPypps4To | 1 | city lidar | esri-pointclouds-intensity 1 | Lom-Et-Djerem — City of Huntington LiDAR (3 km) |
+| ArcGIS Online organisation pmcEyn9tLWCoX7Dm | 1 | USGS lidar over San Diego | esri-pointclouds-intensity 1 | San Diego — USGS PC SanDiego lownoise v2, point cloud (11 km) |
+| ArcGIS Online organisation pvrrGGMSSoWUOT1t | 1 | PNOA lidar over a whole village and its land | esri-pointclouds 1 | La Serrada — LasDataScene, point cloud (12 km) |
+| ArcGIS Online organisation QCty4ZXRXx9qyVVL (keyword: colori | 1 | USGS 3DEP, state or county lidar over a city, county or state, colourised with NAIP | vendor-scans 1 | Wilmington — NJ Sample Lidar Colorized Point Cloud (colour p (13 km) |
+| ArcGIS Online organisation QxGTAUmoi22q4Zqr | 1 | Turku’s 2021 city laser scanning of a district | pointclouds-world 1 | kupittaa_keskusta_karsittu_las (colour point cloud) (5 km) |
+| ArcGIS Online organisation SNEyrFWxwaiwo1KQ | 1 | a tile of Iowa’s state lidar | esri-pointclouds-intensity 1 | Mc Gregor — PointCloud (2 km) |
+| ArcGIS Online organisation TUZOXGJ0VXTtmQu3 | 1 | NSW state lidar over the Liverpool CBD | esri-pointclouds-intensity 1 | Sydney — liverpoolCBD, point cloud (10 km) |
+| ArcGIS Online organisation wdgKFvvZvYZ3Biji | 1 | the Queenstown lidar over the town | vendor-scans 1 | Queenstown — qtowm all lidar color (4 km) |
+| ArcGIS Online organisation wDLeIqfs18hKdUWd | 1 | state lidar over the Lumbee river basin (60 km) | vendor-scans 1 | Red Springs — LumbeeRiverLidarPointCloud (61 km) |
+| ArcGIS Online organisation wqgvFuY8FlZhOIIy | 1 | regional lidar (47 km) | esri-pointclouds-intensity 1 | Kerrville — VLA 3D, point cloud (47 km) |
+| ArcGIS Online organisation X0F61mwMtC5icsku | 1 | the region’s lidar (9 km) | esri-pointclouds 1 | Toril — Extremadura LAS DATASET (9 km) |
+| ArcGIS Online organisation xLgsg0kCC5lIjsBX | 1 | Bratislava’s lidar (16 km) | pointclouds-world 1 | Bratislava_lidar_Bpv (colour point cloud) (16 km) |
+| ArcGIS Online organisation xSLkUVFsDwlw8OJK | 1 | IGN LiDAR HD over a Paris arrondissement | esri-pointclouds-intensity 1 | Paris — LAS Paris 15 lasd (5 km) |
+| ArcGIS Online organisation xYjDUN35YwdCEcMm | 1 | a county surface model (14 km) | esri-pointclouds 1 | Yellowhead County — Group 16 Surface Model, point cloud (14 km) |
+| ArcGIS Online organisation ydGDX0vDnOdIEchQ | 1 | Wellington’s lidar | esri-pointclouds-intensity 1 | Wellington — Wellington I3S, point cloud (25 km) |
+| ArcGIS Tutorials | 1 | AHN over Rotterdam’s city centre | vendor-scans 1 | Rotterdam — PointCloud RotterdamCityCenter (4 km) |
+| Arizona State University | 1 | city lidar of the Tempe urban core | esri-pointclouds-intensity 1 | Tempe — Urban Core Lidar (7 km) |
+| Ayuntamiento de Toledo | 1 | the city’s lidar (33 km) | esri-pointclouds 1 | Toledo — Cloud Point, point cloud (33 km) |
+| Binghamton University Web Mapping | 1 | lidar of a whole town | esri-pointclouds-intensity 1 | Harpursville — Colesville Town Demo, point cloud (22 km) |
+| Bluesky International Limited | 1 | aerial lidar of Bristol | pointclouds-world 1 | Bristol_LAS_RGB__las (colour point cloud) (5 km) |
+| Brøndby Kommune | 1 | the national lidar (Danish height model) over a district | esri-pointclouds-intensity 1 | Brøndby Strand — 3D Brøndby Strand med vegetation minus de f (4 km) |
+| Câmara Municipal de Valongo | 1 | the national lidar (DGT 2025) over the whole municipality | esri-pointclouds 1 | Valongo — LiDAR DGT 2025 VLG (16 km) |
+| Centro de Estudios de Materiales y Control de Obra | 1 | PNOA lidar over a town | vendor-scans 1 | Álora — PNOA 2024 ALORA las (2 km) |
+| Chrzanów municipality (ObliView by MGGP Aero, chrzanow.obliv | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Chrzanów ALS 2022 colour point cloud (Potree, ObliView) (15 km) |
+| City of Akron GIS | 1 | county lidar (8 km) | esri-pointclouds-intensity 1 | Peninsula — Hines Hill Lidar (9 km) |
+| City of Aspen GIS AGOL | 1 | the city’s lidar | esri-pointclouds 1 | Aspen — LASdatasetCLoud, point cloud (12 km) |
+| City of Cambridge | 1 | tree points from the city-wide lidar | esri-pointclouds-intensity 1 | Cambridge — PointCloudSceneLayerContent (9 km) |
+| City of Doraville | 1 | the 2018 USGS 3DEP statewide lidar of Georgia over the city | esri-pointclouds-intensity 1 | Atlanta — DoravilleSceneLayerPackage, point cloud (6 km) |
+| City of Fairfield, CA | 1 | city-wide lidar (vegetation) | esri-pointclouds 1 | Fairfield — LasColor, point cloud (29 km) |
+| City of Launceston | 1 | Launceston’s 2013 city lidar | esri-pointclouds-intensity 1 | Launceston — Launceston LiDAR las 2013 1 (4 km) |
+| City of Rocky Mount NC | 1 | lidar over the whole city | esri-pointclouds-intensity 1 | Rocky Mount — RM CityLimit LasD Step2 lasd (20 km) |
+| City of Salem, Oregon | 1 | the Oregon Lidar Consortium’s 2023 Willamette lidar | pointclouds-world 1 | OLC Willamette 2023 LiDAR Scene (34 km) |
+| Communauté d'Agglomération de Lens-Liévin | 1 | IGN LiDAR HD over the agglomeration | pointclouds-world 1 | Lidar_HD_colorisé (colour point cloud) (14 km) |
+| Concello de Vigo | 1 | PNOA lidar over the whole city | pointclouds-world 1 | Nube puntos Lidar 2015 (colour point cloud) (26 km) |
+| DAERA (Dept. of Agriculture, Environment and Rural Affairs N | 1 | DAERA’s Northern Ireland coastal lidar programme (3D Coastal Survey, post-storm surveys) | pointclouds-world 1 | Northern Ireland coastal colour LiDAR (DAERA 3D Coastal Surv (31 km) |
+| Dijon métropole | 1 | Dijon métropole’s lidar | pointclouds-world 1 | LIDAR_SLPK_DIJON (colour point cloud) (24 km) |
+| Diputación Foral de Bizkaia (GeoBizkaia) | 1 | PNOA lidar over the whole province | pointclouds-world 1 | Bizkaia PNOA 2024 colour LiDAR point cloud (province-wide) (86 km) |
+| East Carolina University | 1 | QL2 state lidar over Greenville | esri-pointclouds-intensity 1 | Greenville — QL2 LiDAR Greenville Winterville ETJ (23 km) |
+| Environment Agency | 1 | Environment Agency lidar over London | esri-pointclouds-intensity 1 | London — London Point Cloud Scene Layer Package (5 km) |
+| Esri Geo Experience Center | 1 | USGS 2018 lidar over greater Redlands | vendor-scans 1 | GreaterRedlandsLAScolorizedMercator (18 km) |
+| Esri Hydrographic Office | 1 | Seattle’s city-wide lidar | esri-pointclouds-intensity 1 | Seattle — SeattleCityPointCloud (27 km) |
+| Esri Imagery Virtual Team | 1 | Bavaria’s state lidar over a village | esri-pointclouds 1 | Großweil — Bayern LPC, point cloud (2 km) |
+| Esri Ireland | 1 | a cut of Belfast’s lidar | vendor-scans 1 | Belfast — Belfast, point cloud (5 km) |
+| Esri JSAPI | 1 | regional lidar of Barnegat Bay | esri-pointclouds 1 | Beach Haven — BARNEGAT BAY LiDAR UTM (11 km) |
+| Esri Milano | 1 | the comune of Milan’s 2024 lidar | pointclouds-world 1 | milano_LasDataset_2024_WSL1 (colour point cloud) (19 km) |
+| Esri R&D Center Zurich | 1 | Helsinki’s city lidar of a district | pointclouds-world 1 | Helsinki point cloud (colour point cloud) (5 km) |
+| Esri Sverige | 1 | Lantmäteriet’s national lidar (NNH) | esri-pointclouds-intensity 1 | Österåker — LM NNH Skaren, point cloud (5 km) |
+| Esri-Net GmbH | 1 | state lidar over Leichlingen | esri-pointclouds-intensity 1 | Leichlingen — LAS Daten (3 km) |
+| Fairfax County GIS | 1 | Fairfax County’s 2022 lidar | pointclouds-world 1 | Fairfax County LiDAR point cloud 2022 (colorized) (54 km) |
+| Fredrikstad kommune | 1 | tree points from the national lidar over a whole municipality | esri-pointclouds 1 | Hvaler — Hvaler 3D trær v2, point cloud (17 km) |
+| GDi Online Zagreb | 1 | lidar of the whole town of Zaprešić | pointclouds-world 1 | Zapresic_LAS_color_lasd (colour point cloud) (8 km) |
+| Gemeente Capelle aan den IJssel | 1 | the municipality’s point cloud (AHN), whole town | esri-pointclouds-intensity 1 | Capelle Aan Den Ijssel — points slpk capelle, point cloud (7 km) |
+| Gliwice municipality (ObliView by MGGP Aero, zdjeciaukosne.g | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Gliwice ALS 2025 colour point cloud (Potree, ObliView) (17 km) |
+| Grand Belfort | 1 | vegetation from lidar over the whole city | esri-pointclouds-intensity 1 | Belfort — Vegetation3D, point cloud (5 km) |
+| HDR ArcGIS Online | 1 | Kansas City’s lidar | esri-pointclouds-intensity 1 | Kansas City — KCMO LAS Dataset (8 km) |
+| Indiana ArcGIS Online (INGOV) | 1 | Indianapolis’s 2016 city lidar | esri-pointclouds-intensity 1 | Indianapolis — IndyElevation, point cloud (3 km) |
+| Kangasala, Lempäälä, Sastamala ja Hämeenkyrö | 1 | four municipalities’ lidar (58 km) | pointclouds-world 1 | LASRGB_lasd (colour point cloud) (58 km) |
+| Klaipėdos miesto savivaldybės administracija | 1 | Klaipėda’s city-wide point cloud | pointclouds-world 1 | Klaipėda_pointcloud (colour point cloud) (21 km) |
+| Kołobrzeg (embedded on gis.kolobrzeg.pl) (ObliView by MGGP A | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Kołobrzeg ALS 2021 colour point cloud (Potree, ObliView) (15 km) |
+| Kreis Lippe | 1 | state lidar over the whole of Detmold | pointclouds-world 1 | Detmold — Detmold_gesamt (colour point cloud) (4 km) |
+| KyGovMaps | 1 | Kentucky’s 2019 leaf-off lidar of south-east Kentucky | esri-pointclouds 1 | Whitesburg — LeafOff2019 Colorized, point cloud (22 km) |
+| Leszno municipality (ObliView by MGGP Aero, dane3d.leszno.pl | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Leszno ALS 2021 colour point cloud (Potree, ObliView) (9 km) |
+| Liechtensteinische Landesverwaltung | 1 | Liechtenstein’s national lidar | pointclouds-world 1 | Liechtenstein national airborne LiDAR 2018/2019, RGB-coloure (27 km) |
+| Liechtensteinische Landesverwaltung, Amt fuer Tiefbau und Ge | 1 | Liechtenstein’s national lidar | pointclouds-world 1 | Liechtenstein national airborne LiDAR 2024, RGB-coloured (Po (25 km) |
+| Local Government | 1 | the 2022 USGS 3DEP lidar over the Helena valley | esri-pointclouds-intensity 1 | Helena — Part 1 Zoning Audit - Lidar Point Cloud (USGS 2022) (76 km) |
+| LUC | 1 | Scotland’s public lidar (remotesensingdata.gov.scot) over a district | esri-pointclouds-intensity 1 | Glasgow — Glasgow Hillhead 3d point cloud (2 km) |
+| Merri-bek City Council (old) | 1 | the council’s aerial lidar of the whole city | pointclouds-world 1 | VM3D - Public - LIDAR July 2023 - Complete (11 km) |
+| Město Český Krumlov | 1 | the town’s 2022 laser scanning | esri-pointclouds-intensity 1 | Český Krumlov — LS data z roku 2022, point cloud (8 km) |
+| Metropole Europeenne de Lille | 1 | Lille MEL’s SCoT lidar campaign | pointclouds-world 1 | MEL LiDAR SCoT 2018 colour point cloud (COPC, single file) (47 km) |
+| Miasto Poznań / GEOPOZ (sip.poznan.pl model3d, VC Map) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Poznań point cloud 2021 (25 km) |
+| Miasto Rzeszów (ObliView by MGGP Aero, open-obliview) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Rzeszów ALS 2022 colour point cloud (Potree, ObliView) (18 km) |
+| Miasto Żory (ObliView by MGGP Aero) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Żory ALS 2025 colour point cloud (Potree, ObliView) (13 km) |
+| Montclair State University | 1 | Jersey City’s lidar | esri-pointclouds-intensity 1 | Jersey City — JerseyCityPointClouds (8 km) |
+| National Emergency Management Agency | 1 | lidar of the whole town of Lismore | pointclouds-world 1 | lismore_lidar_scene_layer (6 km) |
+| Nearmap | 1 | 3DEP lidar of a town, colourised | pointclouds-world 1 | 3DEP LiDAR Colorized 2013 (4 km) |
+| NOAA Office for Coastal Management (DAV id 3652) | 1 | a NOAA Digital Coast lidar data set (county or regional) | pointclouds-world 1 | PG&E Diablo Canyon / San Simeon coast 2013 lidar — NOAA Digi (93 km) |
+| NOAA Office for Coastal Management (DAV id 4703) | 1 | a NOAA Digital Coast lidar data set (county or regional) | pointclouds-world 1 | Sonoma County 2013 lidar — NOAA Digital Coast colour EPT (128 km) |
+| NOAA Office for Coastal Management (DAV id 6377) | 1 | a NOAA Digital Coast lidar data set (county or regional) | pointclouds-world 1 | Portland metro (Oregon Lidar Consortium 2014) — NOAA Digital (157 km) |
+| NOAA Office for Coastal Management (DAV id 8382) | 1 | a NOAA Digital Coast lidar data set (county or regional) | pointclouds-world 1 | Oregon 2012 West Metro lidar (Portland west) — NOAA Digital  (40 km) |
+| NOAA Office for Coastal Management (DAV id 8838) | 1 | a NOAA Digital Coast lidar data set (county or regional) | pointclouds-world 1 | Yakima / Benton counties 2015 lidar (Tri-Cities) — NOAA Digi (124 km) |
+| North Carolina State University | 1 | state lidar over the town | esri-pointclouds-intensity 1 | Princeville — LiDAR Point Cloud (5 km) |
+| not stated (owner Tromsø kommune) | 1 | Tromsø’s municipal lidar, trees over the whole city | restricted-meshes 1 | Tromsø trees colour point cloud 2019 (12 km) |
+| PODGiK Poznań / MESIP, produced by MGGP Aero | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Poznań county ALS 2021 colour point cloud (Potree, MGGP Obli (88 km) |
+| Prefeitura de São Paulo (GeoSampa) / M3DC | 1 | São Paulo’s city-wide 2017 lidar | pointclouds-world 1 | São Paulo city LiDAR 2017 (PMSP), colour EPT (75 km) |
+| Queenstown Lakes District Council ArcGIS Enterprise (gis.qld | 1 | the Whakatipu basin lidar | pointclouds-world 1 | Wakatipu 2021 LiDAR point cloud (Queenstown) (20 km) |
+| Radom municipality (ObliView by MGGP Aero, radom.obliview.co | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Radom ALS 2025 colour point cloud (Potree, ObliView) (16 km) |
+| Riga City Council / LĢIA | 1 | Riga’s 2022 city-wide lidar, or a class of it over the whole city (wires, bridges, trees, rails) | pointclouds-world 1 | Rīga LiDAR point cloud 2022 with RGB (classified layers) (26 km) |
+| RMIT University | 1 | regional lidar of the Central Highlands (38 km) | esri-pointclouds-intensity 1 | Central Highlands — scenelayermerged, point cloud (38 km) |
+| Rybnik municipality (ObliView by MGGP Aero, rybnik.obliview. | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Rybnik ALS 2026 colour point cloud (Potree, ObliView) (17 km) |
+| SIG - urbalyon | 1 | the metropolis’s lidar over a town (vegetation) | esri-pointclouds 1 | Givors — Givors Las clip lasd (3 km) |
+| SIG du Cotentin | 1 | a DSM point cloud of the whole agglomeration from its 2021 aerial photographs | pointclouds-world 1 | MNS_las_Ortho_2021_CAC (colour point cloud) (56 km) |
+| Spatial Sciences Institute | 1 | a cut of the city’s lidar | esri-pointclouds 1 | Naperville — LiDAR All Points (2 km) |
+| Stadt Heidelberg (LGL BW data) | 1 | the state survey’s aerial point cloud of the old town | pointclouds-world 1 | Heidelberg Altstadt colour aerial point cloud (LGL survey) (2 km) |
+| Stadt Karlsruhe | 1 | the city’s aerial-image point cloud of all Karlsruhe | pointclouds-world 1 | Karlsruhe photogrammetric point cloud from aerial images, sp (20 km) |
+| Stalowa Wola municipality (ObliView by MGGP Aero, stalowawol | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Stalowa Wola ALS 2024 colour point cloud (Potree, ObliView) (6 km) |
+| State of Delaware | 1 | Delaware’s state lidar, a county | esri-pointclouds 1 | Kent County — Delaware Lidar Colorized (159 km) |
+| Système d'Information du Territoire à Genève | 1 | the canton of Geneva’s 2019 lidar (SITG) | pointclouds-world 1 | NUAGES DE POINTS LIDAR 2019 (colour point cloud) (28 km) |
+| Tallinn | 1 | the Estonian Land Board’s lidar of a whole town | pointclouds-world 1 | Maaamet_lidar_2020 (colour point cloud) (22 km) |
+| The Evergreen State College (TESC) | 1 | Baltimore’s 2008 city lidar | esri-pointclouds-intensity 1 | Baltimore — MD Baltimore 2008 LasDataset, point cloud (3 km) |
+| TN Dept of Environment and Conservation | 1 | 3DEP lidar over a town | esri-pointclouds-intensity 1 | Lebanon — Map 3D, point cloud (4 km) |
+| Total Digital | 1 | a 137 km national lidar cut | pointclouds-world 1 | Punktmoln (colour point cloud) (137 km) |
+| Town of Blackfalds | 1 | the town’s lidar | esri-pointclouds-intensity 1 | Blackfalds — Blackfalds LiDAR 2026 (5 km) |
+| Tromsø kommune | 1 | Tromsø’s municipal lidar, trees over the whole city | restricted-meshes 1 | Tromsø — Trær, point cloud (31 km) |
+| Tyréns ArcGIS Online | 1 | noise levels on Stockholm’s lidar (24 km) | esri-pointclouds-intensity 1 | Stockholm — K14 leq dygn tag vag las (24 km) |
+| University of Maryland | 1 | building points of Christchurch’s 2019 city lidar | esri-pointclouds-intensity 1 | Christchurch — Chch2019 quickbuilding, point cloud (15 km) |
+| University of South Florida GIS | 1 | a tile of the water district’s county lidar | pointclouds-world 1 | TampaPalms2011_fl2011_SWFWMD_hillsborough_J1270553tR0_C0_col (5 km) |
+| UWE Spatial | 1 | aerial lidar of Bristol | pointclouds-world 1 | Bristol_PointCloud_V2_WSL1 (colour point cloud) (4 km) |
+| Western Illinois University | 1 | county lidar | esri-pointclouds 1 | Pearl City — Jo Daviess LAS (15 km) |
+| Złotów (ObliView by MGGP Aero, zlotow.obliview.com) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign | pointclouds-world 1 | Złotów ALS 2022 colour point cloud (Potree, ObliView) (5 km) |
+
+## Round 4: questions for the owner (nothing flagged)
+
+### FEMA’s event point clouds: 227 point clouds (222 of 2 km or more)
+
+Point clouds made by Esri Site Scan from Civil Air Patrol and contractor imagery after a disaster (hurricanes, floods, tornadoes): each covers a damaged town or district, often several kilometres wide, but they are derived from oblique aerial photographs of one event, not a lidar programme. Flag as regional, or keep as event surveys?
+
+Sets: esri-pointclouds 148, pointclouds-world 78, esri-pointclouds-intensity 1. Widest:
+
+- San_Jose_Point_Cloud (pointclouds-world, 28.9 km): This PointCloud of San_Jose was produced by Site Scan during CAP_-_CA_Storms_Jan_2023
+- Thermal — Coachella Valley Point Cloud (esri-pointclouds, 25.8 km): This PointCloud of Coachella_Valley was produced by Site Scan during CAP_-_Hur_Hilary_Aug_2023
+- Santa Barbara — Santa Barbara West Point Cloud (esri-pointclouds, 24.4 km): This PointCloud of Santa_Barbara_West was produced by Site Scan during CAP_-_CA_Storms_Jan_2023
+- Carpinteria — Santa Barbara East South Point Cloud (esri-pointclouds, 23.9 km): This PointCloud of Santa_Barbara_East_South was produced by Site Scan during CAP_-_CA_Storms_Jan_2023
+- Wauchula — Wauchula gap Point Cloud (esri-pointclouds, 19.1 km): This PointCloud of Wauchula_gap was produced by Site Scan during CAP_-_Hur_Ian_Sept_2022
+
+### Houston’s complete_WSL* layers: 8 point clouds (8 of 2 km or more)
+
+Point clouds of 6 to 11 km over parts of Houston with no title, summary or tag ("g"): most likely cuts of the city’s or county’s lidar, but nothing says so. Flag as regional, keep, or drop?
+
+Sets: pointclouds-world 8. Widest:
+
+- complete_WSL9 (pointclouds-world, 10.8 km): g
+- complete_WSL8 (pointclouds-world, 9.2 km): g
+- complete_WSL2 (pointclouds-world, 9.2 km): g
+- complete_WSL10 (pointclouds-world, 8.9 km): g
+- complete_WSL6 (pointclouds-world, 7.7 km): g
+
+## Round 4: licences from the publishers' open-data portals
+
+An entry that states no licence takes the one its publisher's open-data portal states for its data, when the portal
+states it for its data in general ("unless stated otherwise"), or by the owner's decision (Madrid, Saitama: their
+portals give licences dataset by dataset, or do not list these items). `licenceSource` says the licence comes from the
+portal, not from the item. 294 entries, all to open.
+
+| publisher | entries | licence | basis | portal | what it says |
+|---|--:|---|---|---|---|
+| Ayuntamiento de Madrid | 31 | CC BY 4.0 | owner’s decision | https://datos.madrid.es/pages/condiciones-de-uso | the conditions of use allow reuse for commercial and non-commercial purposes and link CC BY 4.0, the licence of 650 of its 681 datasets |
+| Saitama Prefecture | 103 | 公共データ利用規約（第1.0版）(PDL1.0, compatible with CC BY 4.0) | owner’s decision | https://opendata.pref.saitama.lg.jp/pages/terms | 権利表記の記載がない限り「公共データ利用規約（第1.0版）」（PDL1.0）が適用されています |
+| Brest métropole | 86 | Licence Ouverte (Etalab) | portal, for its data in general | https://geo.brest-metropole.fr/portal/apps/sites/#/geopaysdebrest/pages/mentions-lgales | les données publiques et non-personnelles publiées sur GéoPaysdeBrest sont mises en libre accès, sous les conditions déterminées par la "Licence Ouverte-Open Licence", sauf mention contraire |
+| Métropole Nice Côte d’Azur | 3 | Licence Ouverte (Etalab) | portal, for its data in general | http://opendata.nicecotedazur.org/site/faq | Nice Côte d’Azur a choisi la Licence Ouverte d’ETALAB |
+| Nîmes Métropole | 1 | Licence Ouverte 2.0 (Etalab) | portal, for its data in general | https://data.nimes-metropole.fr/pages/mode-emploi/ | licence ouverte / open licence (LO2) par défaut |
+| Ville de Cannes | 1 | Licence Ouverte 2.0 (Etalab) | portal, for its data in general | https://data.cannes.fr/pages/licences/ | sauf mention contraire, l’ensemble des données de ce site est publié sous Licence ouverte version 2.0 d’Etalab |
+| CRAIG (Auvergne-Rhône-Alpes) | 2 | Licence Ouverte (Etalab) | portal, for its data in general | https://www.craig.fr/services/photomaillage | l’ensemble des données acquises étant diffusées sous licence ouverte |
+| Xunta de Galicia | 13 | CC BY-SA 4.0 | portal, for its data in general | https://abertos.xunta.gal/condicions-de-uso | todos os conxuntos de datos, se non se indica o contrario, publícanse baixo … Creative Commons Recoñecemento-Compartir Igual 4.0 |
+| Diputación Foral de Bizkaia | 2 | CC BY 4.0 | portal, for its data in general | https://opendatabizkaia.eus/es/info/aviso-legal | con carácter general, si no se dice lo contrario, los conjuntos de datos … se publican bajo los términos de la licencia Creative Commons (CC-BY 4.0) |
+| Institut Cartogràfic Valencià | 1 | CC BY 4.0 | portal, for its data in general | https://icv.gva.es/es/condiciones-de-uso-de-la-geoinformacion-icv | la licencia Creative Commons que rige la información geográfica generada por el ICV (salvo que se indique lo contrario) es la de Atribución 4.0 Internacional (CC BY 4.0) |
+| Stad Antwerpen | 1 | Gratis Open Data Licentie (free reuse with attribution) | portal, for its data in general | https://www.antwerpen.be/info/gratis-open-data-licentie | iedereen mag deze gegevens gebruiken en publiceren, zonder beperkingen |
+| Jönköpings kommun | 1 | open data licence (CC0 or CC BY 4.0, chosen per dataset) | portal, for its data in general | https://data-jonkoping.opendata.arcgis.com/ | licensen innebär att du får använda, sprida, göra om, modifiera och bygga vidare på Jönköping kommuns öppna data, även i kommersiella sammanhang |
+| Tallinn | 10 | Tallinn’s Open Spatial Data Simple Licence Agreement (free use, derivatives and  | portal, for its data in general | https://www.tallinnlv.ee/ruumiandmed/ | the Licensee receives the right to use the Data free of charge … may make derivatives … commercial or non-commercial aims and redistribute |
+| Šiaulių miesto savivaldybė | 3 | Šiauliai’s open permission to reuse its information free of charge (order A-1275 | portal, for its data in general | https://atviri.siauliai.lt/apie/ | suteikia atvirą leidimą neatlygintinai pakartotinai naudoti informaciją be atskiro institucijos sutikimo |
+| Klimadatastyrelsen | 3 | CC BY 4.0 | portal, for its data in general | https://dataforsyningen.dk/terms | Myndigheder der anvender CC BY 4.0 - Kreditering 4.0 International: Klimadatastyrelsen |
+| Landeshauptstadt Düsseldorf | 2 | Datenlizenz Deutschland – Zero – 2.0 (dl-de/zero-2-0) | portal, for its data in general | https://opendata.duesseldorf.de/nutzungsbedingungen | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Datenlizenz Deutschland - Zero - Version 2.0 |
+| Stadt Leipzig | 1 | Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0) | portal, for its data in general | https://opendata.leipzig.de/pages/usage | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Lizenz: Datenlizenz Deutschland Namensnennung 2.0 |
+| Stadt Karlsruhe | 4 | Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0) | portal, for its data in general | https://transparenz.karlsruhe.de/pages/nutzungsbedingungen | Für Veröffentlichungen des Portals gilt - soweit nicht anders gekennzeichnet - die Lizenz "Datenlizenz Deutschland - Namensnennung - Version 2.0" |
+| Landeshauptstadt Dresden | 3 | Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0) | portal, for its data in general | https://opendata.dresden.de/informationsportal/nutzungsbedingungen_de.html | Soweit nicht anders gekennzeichnet gilt hier für jeden verzeichneten Datensatz die Lizenz: Datenlizenz Deutschland – Namensnennung – Version 2.0 |
+| Stadt Heidelberg | 2 | CC BY 4.0 | portal, for its data in general | https://opendata.datenplattform.heidelberg.de/pages/terms-of-use | Für die Inhalte wie Daten und Dokumente des Open Data Portals gilt, soweit nicht anders gekennzeichnet, im Standardfall die Lizenz Creative Commons Namensnennung 4.0 International |
+| Stadt Konstanz | 2 | CC BY 4.0 | portal, for its data in general | https://offenedaten-konstanz.de/nutzungsbedingungen | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Datenlizenz Creative Commons Namensnennung 4.0 International Lizenz |
+| Stadt Wuppertal | 1 | CC BY 4.0 | portal, for its data in general | https://offenedaten-wuppertal.de/page/nutzungsbedingungen-kontakt-lizenzen | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Lizenz: Creative Commons Namensnennung 4.0 International Lizenz – CC BY 4.0 |
+| Landeshauptstadt Hannover | 1 | CC BY 4.0 | portal, for its data in general | https://www.hannover.de/Leben-in-der-Region-Hannover/Verwaltungen-Kommunen/Die-Verwaltung-der-Landeshauptstadt-Hannover/Dezernate-und-Fachbereiche-der-LHH/Stadtentwicklung-und-Bauen/Fachbereich-Planen-und-Stadtentwicklung/Geoinformation/Open-GeoData/Nutzungsbedingungen | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Lizenz: Creative Commons Namensnennung 4.0 International Lizenz – CC BY 4.0 |
+| Stadt Cottbus/Chóśebuz | 1 | Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0) | portal, for its data in general | https://opendataportal.cottbus.de/pages/beteiligung | Für die Datensätze gilt, soweit nicht anders gekennzeichnet, die Lizenz: Datenlizenz Deutschland Namensnennung 2.0 |
+| Stadt Trier | 2 | Datenlizenz Deutschland – Namensnennung – 2.0 (dl-de/by-2-0) | portal, for its data in general | https://www.trier.de/leben-in-trier/stadtportrait/geoinformationen/geoportal-trier-2d/nutzungsbedingungen/14268.Nutzungsbedingungen-Geoportal--Geodatendienste.html | Für die Datensätze der Stadt Trier gelten soweit nicht anders gekennzeichnet die Lizenzbedingungen Datenlizenz Deutschland Namensnennung Version 2.0 |
+| Land Oberösterreich | 14 | CC BY 4.0 | portal, for its data in general | https://www.land-oberoesterreich.gv.at/119786.htm | Open Oberösterreich steht unter einer Creative Commons Namensnennung 4.0 Lizenz, sofern bei den Nutzungsbedingungen der einzelnen Datensätze nichts anderes festgelegt ist |
+
+Read and not counted (their portals give licences dataset by dataset, have no terms, or do not answer): see the
+`round 4` rows of `org-terms-searched.json`.
+
+Madrid: 67 entries dropped (engineering works of the city's
+GEOPROCESO inventory, tunnels, underpasses, street corridors, a motorway junction); the area surveys stay.
+Saitama: the 105 river and district point clouds were never dropped,
+only of unknown licence; the 2 road layers the publisher marked deleted (削除) are dropped, and the
+398 numbered road routes (r001 to r463) the crawl dropped in search6 stay out: road corridors, like Madrid's streets.
+The five public-works office districts (県土整備事務所管内) are flagged regional.
+Binghamton University (Rapa Nui) and the University of Vermont stay licence-unknown.
+
+## Rounds 3, 2 and 1, as round3.mjs wrote them on 2026-12-24
 
 Written by `round3.mjs`. Round 3 starts from round 2's sets and lists (commit 8951a77e).
 

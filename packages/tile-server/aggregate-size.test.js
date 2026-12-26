@@ -103,7 +103,7 @@ function request(env, url) {
   });
 }
 
-test('set membership: flai and the US lidar out of world and open, world-all = world + the three, each split adds up to its set, open + open-nc + licence-unknown + not open = world', async () => {
+test('set membership: flai, the US lidar and the regional entries out of world and open, world-all = world + them, each split adds up to its set, open + open-nc + licence-unknown + not open = world', async () => {
   const BLANKETS = ['flai', 'lidar-usa', 'lidar-usa-regional'];
   for (const name of ['open', 'open-nc', 'licence-unknown', 'world', 'world-small', 'world-large']) for (const b of BLANKETS) assert.ok(!DEMO_SETS[name].include.includes(b), `${name} has no ${b}`);
   assert.deepEqual(DEMO_SETS['world-all'].include, [...DEMO_SETS.world.include, ...BLANKETS]);
@@ -116,6 +116,16 @@ test('set membership: flai and the US lidar out of world and open, world-all = w
   // small-scans (interiors, building models, objects, homes, scans under 20 m) is read by every composite set, by its
   // licence rule (2026-12-24): listed once with the open sets, no entry copied
   for (const name of ['open', 'open-nc', 'licence-unknown', 'open-regional', 'world', 'world-small', 'world-large', 'world-all']) assert.equal(DEMO_SETS[name].include.filter((k) => k === 'small-scans').length, 1, `${name} reads small-scans once`);
+  // regional lidar inside the other sets (2026-12-26): entries flagged `regional` leave open, open-nc, licence-unknown,
+  // world and its halves; open-regional (by its licence rule) and world-all keep them
+  for (const name of ['open', 'open-nc', 'licence-unknown', 'world', 'world-small', 'world-large']) assert.equal(DEMO_SETS[name].regional, false, `${name} leaves the regional entries out`);
+  for (const name of ['open-regional', 'world-all']) assert.notEqual(DEMO_SETS[name].regional, false, `${name} keeps the regional entries`);
+  const fileOf = (k) => JSON.parse(readFileSync(new URL(`./aggregate-sets/${k}.json`, import.meta.url), 'utf8')).entries;
+  const regionalOf = (k, rule) => fileOf(k).filter((e) => e.regional && (!rule || licenceClass(e.licence) === rule)).length;
+  const regionalAll = DEMO_SETS.world.include.reduce((s, k) => s + regionalOf(k), 0);
+  const regionalOpen = DEMO_SETS.open.include.reduce((s, k) => s + regionalOf(k, 'open'), 0);
+  assert.ok(regionalAll > 500 && regionalOpen > 100, 'the regional entries are flagged');
+  for (const k of DEMO_SETS.world.include) for (const e of fileOf(k).filter((x) => x.regional)) assert.ok(typeof e.regionalReason === 'string' && e.regionalReason, `${k}: ${e.name} says why it is regional`);
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-size-'));
   try {
     // no local sets, no shared folder: the committed manifests alone
@@ -127,9 +137,11 @@ test('set membership: flai and the US lidar out of world and open, world-all = w
     assert.ok(n('flai') > 100, 'flai is still a set of its own');
     assert.ok(n('lidar-usa-regional') > 2000, 'the regional US lidar is a set of its own');
     assert.ok(n('lidar-usa') > 800, 'the US lidar surveys under 50 km are still a set of their own');
-    assert.equal(n('world-all'), n('world') + n('flai') + n('lidar-usa') + n('lidar-usa-regional'));
-    assert.equal(n('open-regional'), n('open') + n('lidar-usa') + n('lidar-usa-regional'));
+    assert.equal(n('world-all'), n('world') + n('flai') + n('lidar-usa') + n('lidar-usa-regional') + regionalAll);
+    assert.equal(n('open-regional'), n('open') + n('lidar-usa') + n('lidar-usa-regional') + regionalOpen);
     assert.equal(n('world-small') + n('world-large'), n('world'));
+    // a set served alone keeps its regional entries
+    assert.equal(n('japan-pointclouds'), fileOf('japan-pointclouds').length);
     assert.equal(n('photomeshes-world-small') + n('photomeshes-world-large'), n('photomeshes-world'));
     assert.ok(n('world-large') > 0 && n('world-small') > n('world-large'));
     assert.ok(n('open') < n('world'));
@@ -146,10 +158,10 @@ test('set membership: flai and the US lidar out of world and open, world-all = w
     assert.ok(n('licence-unknown') > 1000, 'the public ArcGIS items of unstated licence are a class of their own');
     const notOpen = DEMO_SETS.world.include.filter((k) => !DEMO_SETS.open.include.includes(k));
     // the small scans under other restricting terms are in no licence class set: world alone takes them
-    const smallRestricted = JSON.parse(readFileSync(new URL('./aggregate-sets/small-scans.json', import.meta.url), 'utf8')).entries
-      .filter((e) => licenceClass(e.licence) === 'restricted' && !licenceNonCommercial(e.licence)).length;
+    const smallRestricted = fileOf('small-scans').filter((e) => !e.regional && licenceClass(e.licence) === 'restricted' && !licenceNonCommercial(e.licence)).length;
     assert.ok(smallRestricted > 0);
-    assert.equal(n('open') + n('open-nc') + n('licence-unknown') + smallRestricted + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0), 0), n('world'));
+    // the non-open sets' regional entries are in world-all, not world
+    assert.equal(n('open') + n('open-nc') + n('licence-unknown') + smallRestricted + notOpen.reduce((sum, k) => sum + (demo[k]?.count ?? 0) - regionalOf(k), 0), n('world'));
     assert.deepEqual(demo['world-large'].size, { minKm: SPLIT_KM });
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 ---
 title: "Aggregate tilers: which program wrote each tileset"
-description: "The programs that wrote the 11,758 tilesets of the aggregate sets, read from their own files: counts per program and format, per set, and per kind of signal, with the inferred names and the publisher's words marked."
+description: "The programs that wrote the 11,698 tilesets of the aggregate sets, read from their own files: counts per program and format, per set, and per kind of signal, with the inferred names and the publisher's words marked."
 ---
 
 import { TilersByFormat, TilersBySet, TilersBySignal, TilersTotals } from '@/components/aggregate-tilers-table';
@@ -29,8 +29,10 @@ read them, at most 12 requests a tileset. The signals, and what each tiler's til
   has no field for the program that wrote a layer, so most integrated meshes and point cloud layers stay there.
   The evidence kept for each (layer type, store profile, version, node pages, texture formats) is in
   `scripts/tilers/aggregate-tilers.json`.
-- **not read**: the host did not answer, the tileset is gone, or it wants a key or a `Referer` that the script does
-  not send (the Tokyo, Shizuoka and Victoria buckets, Vexcel, ArcGIS services behind a token).
+- **not read**: the host did not answer, the tileset is gone, or it wants a key the script does not send (Vexcel,
+  ArcGIS services behind a token, signed cloud buckets). The Tokyo, Shizuoka and Victoria buckets, which answer only
+  a request from their viewer, are read since 2026-12-26 with the `Referer` the tile server sends them: 136 of their
+  141 tilesets are named.
 - **last writer, not the tiler**: the glTF names a tool that rewrote the file (glTF-Transform, COLLADA2GLTF) or a
   placeholder string, and the tileset names no tiler.
 

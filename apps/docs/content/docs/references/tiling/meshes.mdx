@@ -487,7 +487,7 @@ the generating software of a COPC's LAS header, the format version of a Potree `
 
 [`scripts/tilers/tiler-detect.mjs`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/tiler-detect.mjs) reads these signals for one address or
 for a whole aggregate set, in at most 12 requests a tileset. Its answers for the 11 758 entries of the
-[aggregate sets](/docs/guide/aggregate-sources), checked 2026-12-24, are in
+[aggregate sets](/docs/guide/aggregate-sources), checked 2026-12-24 (the 141 behind a `Referer` check on 2026-12-26), are in
 [`scripts/tilers/aggregate-tilers.json`](https://github.com/jo-chemla/3dtiled-to-3dtiles/blob/main/scripts/tilers/aggregate-tilers.json), and in the `tiler`
 and `tiler_from` fields of the set files. The counts per program and format, per set and per signal, with the inferred
 names and the publisher's words marked, are on [Aggregate tilers](/docs/guide/aggregate-tilers). Among the 1 333 3D
@@ -498,17 +498,18 @@ Tiles entries:
 | Safe FME | 314 | glTF generator (301 are in the PLATEAU set) |
 | ArcGIS Reality (nFrames SURE) | 281 | file names (70 meshes); tileset `asset.extras` (211 Gaussian splat layers) |
 | Skyline TerraExplorer / PhotoMesh | 244 | glTF generator |
+| Cesium ion | 138 | tileset `asset.extras.ion` (102 in the Tokyo and Shizuoka buckets) |
 | Agisoft Metashape | 37 | glTF generator |
-| Cesium ion | 36 | tileset `asset.extras.ion` |
+| `i3s-to-3dtiles` | 33 | glTF generator, with Terria's `TERRIA_solid_outlines` extension: Digital Twin Victoria's I3S layers converted, most likely by Terria's converter (not this repository's package of the same name, whose files name `3dtiled-to-3dtiles`) |
 | Esri ArcGIS (splat layers with `ArcGIS (backend build …)`) | 26 | tileset `asset.extras.generator` |
-| Bentley ContextCapture, iTwin Capture Modeler | 25 | glTF generator |
+| Bentley ContextCapture, iTwin Capture Modeler | 26 | glTF generator |
 | PLATEAU GIS Converter (nusamai) | 14 | glTF generator |
 | virtualcitySYSTEMS | 9 | glTF generator |
 | cesiumlab | 6 | glTF generator |
 | Other programs, 1 to 6 entries each | 36 | glTF generator |
 | Last writer only (glTF-Transform, COLLADA2GLTF, a placeholder) | 14 | glTF generator |
-| Not named | 73 | |
-| Not read (host down, or behind a key or a referer check) | 218 | |
+| Not named | 78 | |
+| Not read (host down, or behind a key) | 77 | |
 
 ## Open massive mesh tilesets
 

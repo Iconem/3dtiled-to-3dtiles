@@ -8,11 +8,14 @@
  *     [--out <file>]       where the records go, keyed by url (default with --all: scripts/tilers/aggregate-tilers.json)
  *     [--refresh]          ignore the cache
  *     [--retry-failed]     ask again only the entries whose last try failed
+ *     [--timeout=<s>]      seconds per request (default 20)
  *     [--summary]          no network: rewrite the tables of scripts/tilers/README.md from --out and the set files
  *
  * At most 12 requests per tileset, 8 at a time overall (4 per host), 20 s each, two more tries with a pause on 429/5xx.
  * Only plain GETs of public addresses: an entry that asks for a key (its set has `requiresEnv`, or the host answers
- * 401/403) is skipped, and no key is ever sent. Answers are cached under scripts/tilers/work/ (git-ignored).
+ * 401/403) is skipped, and no key is ever sent. The one header added is the `Referer` the tile server itself sends to
+ * the few public buckets that want their own viewer as the referring page (REFERERS, a copy of HOST_HEADERS in
+ * packages/tile-server/proxy-live.js; allowed by the owner on 2026-12-26). Answers are cached under scripts/tilers/work/ (git-ignored).
  *
  * The signals, most trusted first, are described in scripts/tilers/README.md. Node 20+, no dependency.
  */
@@ -34,7 +37,8 @@ const UA = 'tileset-tiler-survey/1.0 (3d-tiles-converters scripts/tilers)';
 const MAX_FETCH = 12;          // requests per tileset
 const MAX_ACTIVE = 8;          // requests at a time, all hosts
 const MAX_PER_HOST = 4;
-const TIMEOUT_MS = 20_000;
+// per request; --timeout=<s> for hosts whose tileset.json runs to megabytes (Tokyo's point clouds: 10 to 18 MB)
+const TIMEOUT_MS = (Number(process.argv.find((a) => a.startsWith('--timeout='))?.slice(10)) || 20) * 1000;
 const HEAD_BYTES = 262_144;    // first read of a tile
 const MORE_BYTES = 4_194_304;  // second read when the glTF JSON chunk is longer than that
 const HOST_GIVE_UP = 8;        // a host that failed this many entries in a row is not asked again in this run
@@ -110,6 +114,18 @@ const perHost = new Map();
 const hostGate = (h) => { if (!perHost.has(h)) perHost.set(h, new Gate(MAX_PER_HOST)); return perHost.get(h); };
 const hostFails = new Map();
 
+/**
+ * Public buckets behind an S3 policy on the Referer of their own viewer: Tokyo's and Shizuoka's open point clouds (the
+ * Tokyo Digital Twin viewer) and Digital Twin Victoria's catalogue. No login, cookie or token. A copy of HOST_HEADERS in
+ * packages/tile-server/proxy-live.js (this script has no dependency): change both together.
+ */
+const TOKYO_VIEWER = 'https://3dview.tokyo-digitaltwin.metro.tokyo.lg.jp/';
+const REFERERS = {
+  'dtv-catalogue-assets-open.s3.ap-southeast-2.amazonaws.com': 'https://map.digitaltwin.vic.gov.au/',
+  'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com': TOKYO_VIEWER,
+  'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': TOKYO_VIEWER,
+};
+
 class NeedsKey extends Error {}
 class Budget extends Error {}
 
@@ -125,7 +141,7 @@ class Fetcher {
       let res, body, err;
       try {
         res = await fetch(url, {
-          headers: { 'user-agent': UA, accept: '*/*', ...(bytes ? { range: `bytes=0-${bytes - 1}` } : {}) },
+          headers: { 'user-agent': UA, accept: '*/*', ...(REFERERS[host] ? { referer: REFERERS[host] } : {}), ...(bytes ? { range: `bytes=0-${bytes - 1}` } : {}) },
           signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'follow',
         });
         if (res.ok) {
