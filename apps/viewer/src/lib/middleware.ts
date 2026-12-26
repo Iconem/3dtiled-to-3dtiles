@@ -189,11 +189,11 @@ export function currentPresets(p: MiddlewareParams & { toolName: ToolName; tiles
       // The same split by size (footprint under / from 50 km on its longer side): sites and cities apart from regions.
       { id: 'agg-world-small', label: '🧩 World — small datasets (under 50 km)', type: 'mesh', url: agg('set=world-small&nest=geodetic') },
       { id: 'agg-world-large', label: '🧩 World — large datasets (50 km and more)', type: 'mesh', url: agg('set=world-large&nest=geodetic') },
-      { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews + regional lidar (US, prefectures, towns)', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
+      { id: 'agg-world-all', label: '🧩 World + flai national LiDAR overviews + regional lidar (US, national and state-wide blocks)', type: 'mesh', url: agg('set=world-all&nest=geodetic') },
       { id: 'agg-open', label: '🧩 Open data — photomeshes, splats, point clouds, buildings, heritage', type: 'mesh', url: agg('set=open&nest=geodetic') },
-      // Open data plus the regional lidar: the US lidar sets and the open sets' entries flagged `regional` (programme lidar of
-      // a town, county or prefecture, since 2026-12-26): a set of its own, `open` unchanged.
-      { id: 'agg-open-regional', label: '🧩 Open data + regional lidar (USGS 3DEP, NOAA, prefectures, towns)', type: 'mesh', url: agg('set=open-regional&nest=geodetic') },
+      // Open data plus the regional lidar: the US lidar sets and the open sets' entries flagged `regional` (national or
+      // state-wide lidar blocks, coarse region-wide surveys, since 2026-12-26): a set of its own, `open` unchanged.
+      { id: 'agg-open-regional', label: '🧩 Open data + regional lidar (USGS 3DEP, NOAA, national and state-wide blocks)', type: 'mesh', url: agg('set=open-regional&nest=geodetic') },
       // The third licence class: the open sets' datasets whose source states no licence and no term (mostly public ArcGIS
       // items): out of Open data, in World.
       { id: 'agg-licence-unknown', label: '🧩 Licence unknown — public datasets whose source states no licence', type: 'mesh', url: agg('set=licence-unknown&nest=geodetic') },

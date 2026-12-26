@@ -17,30 +17,31 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 
 ## World = open + licence unknown + non-open
 
-`world-all` holds all 11,687 of them, and `world` (7,868) all but `flai`, `lidar-usa` and `lidar-usa-regional`, the
+`world-all` holds all 11,683 of them, and `world` (8,454) all but `flai`, `lidar-usa` and `lidar-usa-regional`, the
 three sets of country-wide and regional lidar that would lie over everything else (`lidar-usa`, the 841 US surveys
-under 50 km, joined them on 2026-12-25: until then it was in `open` and `world`), and the 629 entries of the other
-sets flagged `regional` since 2026-12-26: programme lidar or aerial-image point clouds of a whole town, county,
-prefecture or region (Tokyo's and Shizuoka's ward and city point clouds, Estonia's town lidar, AHN provinces, US
-county lidar…). `open-regional` is `open` with the 3,077 US surveys of both and the 222 open regional entries. Since
+under 50 km, joined them on 2026-12-25: until then it was in `open` and `world`), and the 39 entries of the other
+sets flagged `regional` since 2026-12-26: blocks of a national or state-wide lidar programme (Slovenia's CLSS, AHN4
+provinces, the Connecticut and Delaware statewide lidar…) and coarse region-wide surveys (a few points per m² over
+thousands of km²). Town-, city- and county-wide lidar stays in `world` and `open`. `open-regional` is `open` with the
+3,077 US surveys of both and the 8 open regional entries. Since
 2026-12-24 `world` and `world-all` count the 264 `small-scans` (below). These tables count Vexcel's 10, which need a
-key, and not the nine `opendata` datasets: the server's `world` and `world-all` hold 7,867 and 11,686 (8,565 and
+key, and not the nine `opendata` datasets: the server's `world` and `world-all` hold 8,453 and 11,682 (8,565 and
 11,755 on 2026-12-25). The datasets of `world` are in three licence classes:
 
-- **Open** (`open`, 1,774; 1,702 on 2026-12-25, 2,543 with `lidar-usa` until then): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
+- **Open** (`open`, 1,984; 1,702 on 2026-12-25, 2,543 with `lidar-usa` until then): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
   DL-DE, Etalab, OGL, PDDL, public domain, a US federal work, "free to use"…), read on the item, in the terms its
   organisation gives for all its data, in the publisher's own 3D viewer or on its record of that model in the national
   open-data catalogue. ODbL alone does not count as open. It also holds the nine `opendata` datasets,
   which have no set file and are not listed here.
-- **Licence unknown** (`licence-unknown`, 4,283; 4,919 on 2026-12-25): the datasets of the open sets whose source states no licence and no
+- **Licence unknown** (`licence-unknown`, 4,542; 4,919 on 2026-12-25): the datasets of the open sets whose source states no licence and no
   term: an empty ArcGIS Online licence field, a disclaimer ("for informational purposes only"), a credit line, "not
-  stated". Mostly public ArcGIS Online items: 2,118 of `esri-sites`, 752 of `photomeshes-world`, 743 of
-  `esri-pointclouds`, 269 of `esri-pointclouds-intensity`, 153 of `small-scans`. Every item was read again on
+  stated". Mostly public ArcGIS Online items: 2,118 of `esri-sites`, 789 of `esri-pointclouds`, 752 of
+  `photomeshes-world`, 380 of `esri-pointclouds-intensity`, 153 of `small-scans`. Every item was read again on
   2026-12-22, the terms of every organisation on 2026-12-23, and each publisher's portal, legal notice, catalogue
   record and viewer on 2026-12-24: nothing grants their use, nothing forbids it. They stay in their sets and in
   `world`, out of `open` since 2026-12-21. The rule reads each entry's licence text
   (`packages/tile-server/aggregate-licence.js`); the *Open or not* filter and the *In* column below show the class.
-- **Non-open** (1,811; 1,945 on 2026-12-25, before the regional entries of `vendor-scans` and `restricted-meshes` left `world`): vendor demos and data whose terms restrict use (no download, internal use, a vendor's
+- **Non-open** (1,928; 1,945 on 2026-12-25, before the 18 regional entries of `vendor-scans` left `world`, Madrid's strips were dropped and Capelle's point cloud came in): vendor demos and data whose terms restrict use (no download, internal use, a vendor's
   copyright on the imagery…), in `world` only, the 93 small scans under such terms among them. Since 2026-12-23 it also counts the 442 datasets of the open sets under
   a Creative Commons licence with a non-commercial or no-derivatives clause. They have their own set, `open-nc`:
   427 of Open Heritage 3D's 441 scans (CC BY-NC, BY-NC-SA, BY-NC-ND; its 14 others are CC BY or CC BY-SA and stay
@@ -50,11 +51,13 @@ The review of 2026-12-22 removed 3,575 entries not worth showing (works surveys,
 and the one of 2026-12-23 settled the 3,681 it had kept in doubt: 2,766 more removed, mostly unnamed drone surveys
 and extracts of one lidar class. The one of 2026-12-24 found a licence for 66 entries of unknown licence in their
 publishers' portals, viewers and catalogue records (63 open, 3 restricted), and put 29 works surveys back that are
-real sites. The one of 2026-12-26 flagged the 629 regional entries, counted 294 entries of unknown licence open by
+real sites. The ones of 2026-12-26 flagged 39 regional entries (the fourth had flagged 629; the fifth kept
+only the national and state-wide blocks and the coarse region-wide surveys), counted 294 entries of unknown licence open by
 their organisation's open-data portal licence (Saitama 103 and Madrid 31 by the owner's decision; Brest 86,
 Oberösterreich 14, Xunta de Galicia 13, Tallinn 10, German cities, Nice, Šiauliai, Klimadatastyrelsen and others
 because their portal states an open licence for all their data unless said otherwise), and dropped 67 of Madrid's
-tunnels, street corridors and engineering works and 2 road layers Saitama marked deleted. The rules are on
+tunnels, street corridors and engineering works, 4 strips of its lidar tiles and 2 road layers Saitama marked
+deleted; Capelle aan den IJssel's point cloud moved to `restricted-meshes`. The rules are on
 [Finding public photomeshes](/docs/guide/photomesh-search#review-of-2026-12-22-licence-and-relevance).
 
 The diagram reads from the biggest set down. `world-all` splits into `world-small` and `world-large` (footprint under

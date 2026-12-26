@@ -1,4 +1,315 @@
-# Review of the aggregate sets: round 4 (2026-12-26), then rounds 3, 2 and 1
+# Review of the aggregate sets: round 5 (2026-12-26), then rounds 4 to 1
+
+Written by `round5.mjs`. Round 5 starts from the sets and lists of commit ffcd2573 (round 4).
+
+- `regional.jsonl`: the 39 entries that stay `regional`, each with its reason (round 4's list of 629 is in ffcd2573).
+- `drops.jsonl`, `moves.jsonl`, `licence-changes.jsonl`: round 5's rows carry `round: 5`.
+
+## Round 5: regional lidar, narrower
+
+The owner keeps town-, city- and county-wide lidar in `open` and `world`: it is the kind of data the sets are for.
+`regional` stays only on national or state-wide programmes and on region-wide surveys that are coarse; a region-wide
+survey that is dense (about 10 points/m² or more, or 30 cm GSD and finer) stays unflagged. Densities are points counted
+(an EPT's `points`, the sum of an I3S layer's node pages) over the baked footprint.
+
+39 stay flagged: pointclouds-world 18, vendor-scans 18, esri-pointclouds-intensity 2, esri-pointclouds 1.
+
+| entry | set | licence | why |
+|---|---|---|---|
+| Miami — NOAA NGS Topobathy Lidar Hurricane Irma | vendor-scans | restricted | NOAA NGS’s post-Hurricane Irma topobathymetric lidar of the Florida coast (686 km long, 79,000 km²) |
+| Kent County — Delaware Lidar Colorized | esri-pointclouds | unknown | Delaware’s statewide lidar (6,500 km², about the whole state), colourised |
+| Portland metro (Oregon Lidar Consortium 2014) — NOAA Digital Coast col | pointclouds-world | open | the Oregon Lidar Consortium’s 2014 survey of the Portland metro counties (10,200 km², 6.3 points/m² counted) |
+| CLSS national LiDAR 2023 central Slovenia (Ljubljana) (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Punktmoln (colour point cloud) | pointclouds-world | unknown | a 137 km cut of the national lidar (1,580 km²) |
+| Yakima / Benton counties 2015 lidar (Tri-Cities) — NOAA Digital Coast  | pointclouds-world | open | a two-county survey (Yakima and Benton, 4,000 km², 2.2 points/m² counted) |
+| Western Connecticut Lidar Colorized | pointclouds-world | open | Connecticut’s statewide lidar, half of the state (about 7,000 km²), colourised with NAIP |
+| Roggel — Puntenwolk (Point cloud) - Limburg | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Dongjum — Puntenwolk (Point cloud) - Friesland | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| CLSS national LiDAR 2024 Celje region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Eastern Connecticut Lidar Colorized | pointclouds-world | open | Connecticut’s statewide lidar, half of the state (about 7,000 km²), colourised with NAIP |
+| Bronckhorst — Puntenwolk (Point cloud) - Gelderland (Oost) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Lidar Point Cloud 2023 Stirling and Argyll (colour point cloud) | pointclouds-world | open | Forestry and Land Scotland’s region-wide forest lidar (Galloway 3,800 km²; Stirling and Argyll 4,200 km²) |
+| Nieuw-Beijerland — Puntenwolk (Point cloud) - Zuid-Holland (Zuid) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Dalfsen — Puntenwolk (Point cloud) - Overijssel | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Bizkaia PNOA 2024 colour LiDAR point cloud (province-wide) | pointclouds-world | open | a province-wide block of the national PNOA lidar (Bizkaia, 3,600 km²) |
+| Hollands Kroon — Puntenwolk (Point cloud) - Noord-Holland (Noord) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Doorn — Puntenwolk (Point cloud) - Gelderland (West) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| CLSS national LiDAR 2024 Maribor region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| CLSS national LiDAR 2025 Jesenice / Kranj region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Galloway colour LiDAR 2022 (Forestry and Land Scotland) | pointclouds-world | open | Forestry and Land Scotland’s region-wide forest lidar (Galloway 3,800 km²; Stirling and Argyll 4,200 km²) |
+| Helmond — Puntenwolk (Point cloud) - Noord-Brabant (Oost) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Breda — Puntenwolk (Point cloud) - Noord-Brabant (West) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Lelystad — Puntenwolk (Point cloud) - Flevoland | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Midlaren — Puntenwolk (Point cloud) - Groningen | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Hijken — Puntenwolk (Point cloud) - Drenthe | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| CLSS national LiDAR 2024 Murska Sobota region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Katwijk — Puntenwolk (Point cloud) - Zuid-Holland (Noord) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Goes — Puntenwolk (Point cloud) - Zeeland | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Utrecht — Puntenwolk (Point cloud) - Utrecht | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Amsterdam Zuidoost — Puntenwolk (Point cloud) - Noord-Holland (Zuid) | vendor-scans | restricted | AHN4, the national height model, of a whole province or half of one (1,700 to 6,900 km²) |
+| Grenada_Lidar_Colorized | vendor-scans | restricted | the national lidar of Grenada (1,160 km², the whole country), colourised |
+| CLSS national LiDAR 2025 Koper / coast (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| CLSS national LiDAR 2025 Nova Gorica region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Basse-Banio — Topographic data, point cloud | esri-pointclouds-intensity | unknown | a region-wide topographic point cloud at 0.01 points/m² (counted; 500 to 700 km²) |
+| Basse-Banio — lidardata | esri-pointclouds-intensity | unknown | a region-wide topographic point cloud at 0.01 points/m² (counted; 500 to 700 km²) |
+| CLSS national LiDAR 2025 Postojna region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| CLSS national LiDAR 2024 Slovenj Gradec / Velenje region (colour EPT) | pointclouds-world | unknown | Slovenia’s national cyclical lidar (CLSS), one region of the country (1,500 to 11,500 km²); its bucket gave no point count |
+| Northern Ireland coastal colour LiDAR (DAERA 3D Coastal Survey) | pointclouds-world | open | DAERA’s 2021 Northern Ireland 3D Coastal Survey, the coast of the whole province |
+
+Unflagged: 589 (back in `open` or `licence-unknown`, and `world`), by publisher and round 4's reason:
+
+| publisher | entries | round 4's reason |
+|---|--:|---|
+| Tokyo Metropolitan Government | 62 | Tokyo’s aerial LP / DSM point cloud of a whole ward, city or island group |
+| Maa- ja Ruumiamet | 38 | the Estonian Land Board’s lidar of a whole town |
+| ArcGIS Online organisation QCty4ZXRXx9qyVVL | 37 | USGS 3DEP, state or county lidar over a city, county or state, colourised with NAIP |
+| Shizuoka Prefecture | 36 | Shizuoka Prefecture’s aerial LP point cloud of a whole municipality |
+| ArcGIS Online organisation qJpn8feEWHB40aWm | 30 | tiles of Tennessee’s statewide 3DEP lidar |
+| ArcGIS for 3D Cities | 14 | city, county or state lidar (Esri’s 3D Cities samples) |
+| AGOL da Internet. Xunta de Galicia | 13 | the national PNOA lidar over a whole Galician municipality |
+| ArcGIS Living Atlas Team | 13 | USGS 3DEP or city lidar over a city, often colourised with NAIP |
+| Chesapeake Geoplatform | 11 | county lidar of Maryland, colourised |
+| Esri France | 9 | city lidar or IGN LiDAR HD over a town or district |
+| Esri Imagery Virtual Team | 9 | state, county, city or national lidar (or an aerial-image point cloud programme) over a town or region |
+| ArcGIS Online organisation JyR2jgR19XqB8f86 | 6 | Sundbyberg’s 2021 city lidar, one tile |
+| ArcGIS Online organisation yDJ0v2H03rmzNPRm | 6 | the national lidar (DGT) over a municipality or a mountain range |
+| Auckland Council | 6 | Auckland’s regional lidar (post-cyclone survey, or a catchment of the Making Space for Water programme) |
+| Riga City Council | 6 | Riga’s 2022 city-wide lidar, or a class of it over the whole city (wires, bridges, trees, rails) |
+| web search (agentB) | 6 | a metropolis-wide lidar campaign (Strasbourg, Lille MEL, IGN LiDAR HD) |
+| Yamanashi Prefecture | 6 | Yamanashi Prefecture’s aerial point cloud of a whole district |
+| ArcGIS Online organisation POWnQ9B55SeBoOXX | 5 | county lidar of the Mississippi coast |
+| Eagle Labs | 5 | a city or district lidar (LINZ) |
+| Esri UK | 5 | an Environment Agency national lidar tile |
+| ESRI | 5 | county, city or regional lidar |
+| Ishikawa Prefecture | 5 | Ishikawa Prefecture’s aerial point cloud of a quarter of the Noto peninsula (2024 earthquake) |
+| QSpatial Live | 5 | Queensland’s state lidar programme or Norfolk Island’s 2019 lidar |
+| 埼玉県GIS（地理情報システム） | 5 | Saitama Prefecture’s point cloud of a whole public-works office district |
+| Digitaler Kartenschrank der Kreisverwaltung Steinfurt | 4 | Kreis Steinfurt’s state lidar (3D-Messdaten), a quarter of the county |
+| Esri Finland | 4 | city or national (MML) lidar of a Helsinki, Vantaa or Turku district |
+| NV5 Geospatial | 4 | aerial lidar over a city (a vendor’s sample of a city-wide flight) |
+| Starostwo Powiatowe w Bieruniu (powiat bieruńsko-lędziński), | 4 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| ArcGIS Online | 3 | DAERA |
+| ArcGIS Online organisation dHLrEJQfLlM9z669 | 3 | Greater Sudbury’s or a town’s lidar |
+| ArcGIS Online organisation JmSyAMvJJkgxqun6 | 3 | AHN, the national height model, of a city, a town or a province |
+| ArcGIS Online organisation tIXNvLw6bzMyLMS6 | 3 | county or city lidar |
+| ArcGIS Online organisation toXrrFSpKBY8ezFk | 3 | New York City’s 2017 topobathymetric lidar |
+| Dąbrowa Górnicza (ObliView by MGGP Aero, dabrowa.obliview.co | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Esri Israel (Systematics) | 3 | a city lidar |
+| Esri Professional Services | 3 | a cut of city or state lidar |
+| Eurometropole de Strasbourg | 3 | the Eurométropole’s lidar campaign |
+| Map GeoGeeks from Spain | 3 | PNOA or ICGC lidar over a city or district |
+| Servicios Profesionales - Esri España | 3 | PNOA lidar over a town or city |
+| Sopot municipality (ObliView by MGGP Aero, drzewa.um.sopot.p | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Tarnów municipality (ObliView by MGGP Aero, tarnow.obliview. | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Urząd Miasta Łodzi / MODGiK (ObliView by MGGP Aero, ortofoto | 3 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| ArcGIS Online organisation J0VYkvbZzcFWJuHZ | 2 | Angers’ airborne lidar (ENGIE / SIRADE) over the agglomeration or a town |
+| ArcGIS Online organisation ovkpN2TevleeKZGq | 2 | Vilnius noise mapping on the city lidar (10 km) |
+| ArcGIS Online organisation qr14biwnHA6Vis6l | 2 | county lidar (Brazos, Hidalgo) |
+| ArcGIS Online organisation xROkCQEi8L0c2OhI | 2 | a PNOA lidar coverage cut |
+| Canterbury Regional Council | 2 | Canterbury’s regional lidar |
+| City of Johns Creek, GA | 2 | the 2006 USGS lidar over the whole city |
+| City of Lewisville, Texas | 2 | the city-wide lidar |
+| Clemson University | 2 | 3DEP lidar over a county area or a city |
+| Dinoco | 2 | Sonoma County’s lidar |
+| Eagle Technology Group Ltd | 2 | Christchurch or Auckland city lidar |
+| Esri Australia | 2 | the ACT Government’s lidar or a shire’s lidar |
+| Esri Ocean and Coastal Environments | 2 | city or regional lidar (Charleston 2017, Norfolk 2013) |
+| Esri Portugal | 2 | Lisbon’s city lidar over a district |
+| Esri Schweiz | 2 | the canton of Lucerne’s lidar |
+| ETH Group of Researchers using GIS | 2 | building points from swisstopo lidar over Baden |
+| Gdynia municipality (ObliView by MGGP Aero, gdynia.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Järvenpään kaupunki | 2 | Järvenpää’s city-wide lidar |
+| Jaworzno (ObliView by MGGP Aero, jaworzno.obliview.com) | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Krosno municipality (ObliView by MGGP Aero, krosno.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Kuldīgas novada pašvaldība | 2 | Kuldīga town lidar (LGIA national lidar) |
+| Learning Services | 2 | a cut of Liverpool’s lidar |
+| Miasto Wrocław / Wrocławski SIP (ObliView by MGGP Aero, geop | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Ordnance Survey | 2 | the Isle of Wight 2023 lidar |
+| Preventas | 2 | PNOA lidar over a city or district |
+| Shetland Islands Council | 2 | a national lidar grid tile (Shetland) |
+| Šiaulių miesto savivaldybės administracija | 2 | Šiauliai’s city-wide point cloud |
+| SIG au collège dans l'Aisne | 2 | IGN LiDAR HD over a town |
+| St. Lucie GIS | 2 | St. Lucie County’s lidar |
+| Suomen ympäristökeskus | 2 | a pilot area of the national laser scanning (MML) |
+| Zabrze municipality (ObliView by MGGP Aero, zabrze.obliview. | 2 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Zintegrowana Platforma GIS - Gmina Miejska Kraków | 2 | Kraków’s city-wide vegetation from lidar |
+| Aeres Hogeschool | 1 | AHN over Almere |
+| Aero Asahi (now Aero Toyota) via G空間情報センター (geospatial.jp),  | 1 | an aerial DSM point cloud of the Tokyo area (35 km) |
+| Ajuntament de Viladecans | 1 | PNOA lidar (CNIG) over the whole municipality |
+| Amt fur Geoinformation Basel-Landschaft | 1 | the canton’s 2024 lidar |
+| Applications Prototype Lab | 1 | USGS lidar over Nebraska |
+| ARCDATA PRAHA, s.r.o. | 1 | the national lidar (DMR 5G) over Český Krumlov |
+| ArcGIS Online organisation 171vCw7NR5jYTBTn | 1 | Kerava’s city-wide tree points from lidar |
+| ArcGIS Online organisation 1RToiBhg7YoTfrIn | 1 | lidar of the whole town of Opatija |
+| ArcGIS Online organisation 2cZSk3EXXiOHcbOl | 1 | USGS lidar of Oahu |
+| ArcGIS Online organisation 3fMQgQDIg4Dc9GWw | 1 | the canton’s lidar over Dübendorf |
+| ArcGIS Online organisation 520b4GkOJe5ULZkx | 1 | Sonoma County’s lidar |
+| ArcGIS Online organisation 6BlpNMAIwm2EjKih | 1 | the canton of Zug’s 2022 lidar |
+| ArcGIS Online organisation 6Miy5NqQWjMYTGFY | 1 | city lidar |
+| ArcGIS Online organisation 7cCya5lpv5CmFJHv | 1 | Environment Agency lidar over Cambridge |
+| ArcGIS Online organisation 9nrie6KNVyjacEqa | 1 | a tile of Auckland’s 2016 lidar |
+| ArcGIS Online organisation cDXczVv5LUqant4Y | 1 | trees from Montréal’s lidar over a borough |
+| ArcGIS Online organisation dZfTTPDQrvxsReNS | 1 | lidar of a whole town |
+| ArcGIS Online organisation egFcIBBFsWTDSf7s | 1 | PNOA lidar over a district |
+| ArcGIS Online organisation haOUndyXIj3FBEsn | 1 | swisstopo’s swissSURFACE3D lidar |
+| ArcGIS Online organisation hQoYDJEEJMaPw8Sy | 1 | a cut of Cardiff’s lidar |
+| ArcGIS Online organisation JhhmtY9jrMLorbTM | 1 | Gdańsk’s city-wide high vegetation from lidar |
+| ArcGIS Online organisation jP5KLSFjBvdbYoEB | 1 | a 6 km cut of Amsterdam’s lidar (AHN) |
+| ArcGIS Online organisation liOmVtyPQnsGcqaw | 1 | 3DEP lidar over the town |
+| ArcGIS Online organisation MhhE5pgCPypps4To | 1 | city lidar |
+| ArcGIS Online organisation pmcEyn9tLWCoX7Dm | 1 | USGS lidar over San Diego |
+| ArcGIS Online organisation pvrrGGMSSoWUOT1t | 1 | PNOA lidar over a whole village and its land |
+| ArcGIS Online organisation QCty4ZXRXx9qyVVL (keyword: colori | 1 | USGS 3DEP, state or county lidar over a city, county or state, colourised with NAIP |
+| ArcGIS Online organisation QxGTAUmoi22q4Zqr | 1 | Turku’s 2021 city laser scanning of a district |
+| ArcGIS Online organisation SNEyrFWxwaiwo1KQ | 1 | a tile of Iowa’s state lidar |
+| ArcGIS Online organisation TUZOXGJ0VXTtmQu3 | 1 | NSW state lidar over the Liverpool CBD |
+| ArcGIS Online organisation wdgKFvvZvYZ3Biji | 1 | the Queenstown lidar over the town |
+| ArcGIS Online organisation wDLeIqfs18hKdUWd | 1 | state lidar over the Lumbee river basin (60 km) |
+| ArcGIS Online organisation wqgvFuY8FlZhOIIy | 1 | regional lidar (47 km) |
+| ArcGIS Online organisation X0F61mwMtC5icsku | 1 | the region’s lidar (9 km) |
+| ArcGIS Online organisation xLgsg0kCC5lIjsBX | 1 | Bratislava’s lidar (16 km) |
+| ArcGIS Online organisation xSLkUVFsDwlw8OJK | 1 | IGN LiDAR HD over a Paris arrondissement |
+| ArcGIS Online organisation xYjDUN35YwdCEcMm | 1 | a county surface model (14 km) |
+| ArcGIS Online organisation ydGDX0vDnOdIEchQ | 1 | Wellington’s lidar |
+| ArcGIS Tutorials | 1 | AHN over Rotterdam’s city centre |
+| Arizona State University | 1 | city lidar of the Tempe urban core |
+| Ayuntamiento de Toledo | 1 | the city’s lidar (33 km) |
+| Binghamton University Web Mapping | 1 | lidar of a whole town |
+| Bluesky International Limited | 1 | aerial lidar of Bristol |
+| Brøndby Kommune | 1 | the national lidar (Danish height model) over a district |
+| Câmara Municipal de Valongo | 1 | the national lidar (DGT 2025) over the whole municipality |
+| Centro de Estudios de Materiales y Control de Obra | 1 | PNOA lidar over a town |
+| Chrzanów municipality (ObliView by MGGP Aero, chrzanow.obliv | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| City of Akron GIS | 1 | county lidar (8 km) |
+| City of Aspen GIS AGOL | 1 | the city’s lidar |
+| City of Cambridge | 1 | tree points from the city-wide lidar |
+| City of Doraville | 1 | the 2018 USGS 3DEP statewide lidar of Georgia over the city |
+| City of Fairfield, CA | 1 | city-wide lidar (vegetation) |
+| City of Launceston | 1 | Launceston’s 2013 city lidar |
+| City of Rocky Mount NC | 1 | lidar over the whole city |
+| City of Salem, Oregon | 1 | the Oregon Lidar Consortium’s 2023 Willamette lidar |
+| Communauté d'Agglomération de Lens-Liévin | 1 | IGN LiDAR HD over the agglomeration |
+| Concello de Vigo | 1 | PNOA lidar over the whole city |
+| Dijon métropole | 1 | Dijon métropole’s lidar |
+| East Carolina University | 1 | QL2 state lidar over Greenville |
+| Environment Agency | 1 | Environment Agency lidar over London |
+| Esri Geo Experience Center | 1 | USGS 2018 lidar over greater Redlands |
+| Esri Hydrographic Office | 1 | Seattle’s city-wide lidar |
+| Esri Imagery Virtual Team | 1 | Bavaria’s state lidar over a village |
+| Esri Ireland | 1 | a cut of Belfast’s lidar |
+| Esri JSAPI | 1 | regional lidar of Barnegat Bay |
+| Esri Milano | 1 | the comune of Milan’s 2024 lidar |
+| Esri Nederland | 1 | AHN, the national height model, of a whole province or city |
+| Esri R&D Center Zurich | 1 | Helsinki’s city lidar of a district |
+| Esri Sverige | 1 | Lantmäteriet’s national lidar (NNH) |
+| Esri-Net GmbH | 1 | state lidar over Leichlingen |
+| Fairfax County GIS | 1 | Fairfax County’s 2022 lidar |
+| Fredrikstad kommune | 1 | tree points from the national lidar over a whole municipality |
+| GDi Online Zagreb | 1 | lidar of the whole town of Zaprešić |
+| Gliwice municipality (ObliView by MGGP Aero, zdjeciaukosne.g | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Grand Belfort | 1 | vegetation from lidar over the whole city |
+| HDR ArcGIS Online | 1 | Kansas City’s lidar |
+| Indiana ArcGIS Online (INGOV) | 1 | Indianapolis’s 2016 city lidar |
+| Kangasala, Lempäälä, Sastamala ja Hämeenkyrö | 1 | four municipalities’ lidar (58 km) |
+| Klaipėdos miesto savivaldybės administracija | 1 | Klaipėda’s city-wide point cloud |
+| Kołobrzeg (embedded on gis.kolobrzeg.pl) (ObliView by MGGP A | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Kreis Lippe | 1 | state lidar over the whole of Detmold |
+| KyGovMaps | 1 | Kentucky’s 2019 leaf-off lidar of south-east Kentucky |
+| Leszno municipality (ObliView by MGGP Aero, dane3d.leszno.pl | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Liechtensteinische Landesverwaltung, Amt fuer Tiefbau und Ge | 1 | Liechtenstein’s national lidar |
+| Liechtensteinische Landesverwaltung | 1 | Liechtenstein’s national lidar |
+| Local Government | 1 | the 2022 USGS 3DEP lidar over the Helena valley |
+| LUC | 1 | Scotland’s public lidar (remotesensingdata.gov.scot) over a district |
+| Merri-bek City Council (old) | 1 | the council’s aerial lidar of the whole city |
+| Město Český Krumlov | 1 | the town’s 2022 laser scanning |
+| Metropole Europeenne de Lille | 1 | Lille MEL’s SCoT lidar campaign |
+| Miasto Poznań / GEOPOZ (sip.poznan.pl model3d, VC Map) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Miasto Rzeszów (ObliView by MGGP Aero, open-obliview) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Miasto Żory (ObliView by MGGP Aero) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Montclair State University | 1 | Jersey City’s lidar |
+| National Emergency Management Agency | 1 | lidar of the whole town of Lismore |
+| Nearmap | 1 | 3DEP lidar of a town, colourised |
+| NOAA Office for Coastal Management (DAV id 3652) | 1 | a NOAA Digital Coast lidar data set (county or regional) |
+| NOAA Office for Coastal Management (DAV id 4703) | 1 | a NOAA Digital Coast lidar data set (county or regional) |
+| NOAA Office for Coastal Management (DAV id 8382) | 1 | a NOAA Digital Coast lidar data set (county or regional) |
+| North Carolina State University | 1 | state lidar over the town |
+| not stated (owner Tromsø kommune) | 1 | Tromsø’s municipal lidar, trees over the whole city |
+| PODGiK Poznań / MESIP, produced by MGGP Aero | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Prefeitura de São Paulo (GeoSampa) / M3DC | 1 | São Paulo’s city-wide 2017 lidar |
+| Queenstown Lakes District Council ArcGIS Enterprise (gis.qld | 1 | the Whakatipu basin lidar |
+| Radom municipality (ObliView by MGGP Aero, radom.obliview.co | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Riga City Council / LĢIA | 1 | Riga’s 2022 city-wide lidar, or a class of it over the whole city (wires, bridges, trees, rails) |
+| RMIT University | 1 | regional lidar of the Central Highlands (38 km) |
+| Rybnik municipality (ObliView by MGGP Aero, rybnik.obliview. | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| SIG - urbalyon | 1 | the metropolis’s lidar over a town (vegetation) |
+| SIG du Cotentin | 1 | a DSM point cloud of the whole agglomeration from its 2021 aerial photographs |
+| Spatial Sciences Institute | 1 | a cut of the city’s lidar |
+| Stadt Heidelberg (LGL BW data) | 1 | the state survey’s aerial point cloud of the old town |
+| Stadt Karlsruhe | 1 | the city’s aerial-image point cloud of all Karlsruhe |
+| Stalowa Wola municipality (ObliView by MGGP Aero, stalowawol | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+| Système d'Information du Territoire à Genève | 1 | the canton of Geneva’s 2019 lidar (SITG) |
+| Tallinn | 1 | the Estonian Land Board’s lidar of a whole town |
+| The Evergreen State College (TESC) | 1 | Baltimore’s 2008 city lidar |
+| TN Dept of Environment and Conservation | 1 | 3DEP lidar over a town |
+| Town of Blackfalds | 1 | the town’s lidar |
+| Tromsø kommune | 1 | Tromsø’s municipal lidar, trees over the whole city |
+| Tyréns ArcGIS Online | 1 | noise levels on Stockholm’s lidar (24 km) |
+| University of Maryland | 1 | building points of Christchurch’s 2019 city lidar |
+| University of South Florida GIS | 1 | a tile of the water district’s county lidar |
+| UWE Spatial | 1 | aerial lidar of Bristol |
+| Western Illinois University | 1 | county lidar |
+| Złotów (ObliView by MGGP Aero, zlotow.obliview.com) | 1 | a Polish city’s or county’s airborne laser scanning (ALS) campaign |
+
+Kept unflagged though region-wide, being dense or not a programme block: Liechtenstein's national lidar (2018/2019
+and 2024, about 21 points/m² counted, 275 km²), the PG&E Diablo Canyon / San Simeon coast survey (11.6 points/m²), the
+Sonoma County survey (7.8 points/m², one county), Ishikawa's colour point clouds of the Noto peninsula (2024
+earthquake), the Golden Gate 2010 lidar and Canterbury's Ashburton survey (one area each, density not readable).
+
+## Round 5: Madrid's strips of lidar tiles
+
+4 dropped: point clouds cut from the city's lidar by UTM kilometre blocks, extracts like the class extracts
+the earlier rounds dropped.
+
+- 11_440_4476_441_4465 (colour point cloud) (pointclouds-world, 30 km)
+- 10_439_4486_440_4475 (colour point cloud) (pointclouds-world, 29.9 km)
+- 02_431_4472_433_4471 (colour point cloud) (pointclouds-world, 20.8 km)
+- Madrid — 438 4474 439 4474 444 4470, point cloud (esri-pointclouds, 7.1 km)
+
+## Round 5: Capelle aan den IJssel
+
+- Capelle Aan Den Ijssel — points slpk capelle, point cloud: esri-pointclouds-intensity → restricted-meshes
+
+Its item states no licence; the municipality's mesh item (in `restricted-meshes` since round 1) says "Alle rechten
+voorbehouden. Commercieel hergebruik … is niet toegestaan". Moved by the owner's decision, as Utrecht's mesh was in
+round 2.
+
+## Round 5: FEMA's event point clouds and Houston's complete_WSL layers (not flagged; for the owner)
+
+FEMA publishes 240 of the entries (227 point clouds, 13 meshes) on ArcGIS Online, made with Site Scan for ArcGIS (the tag of 239 of them) from aerial imagery after a disaster; their items carry no description. Of the 227 point clouds whose layer was read, 223 carry RGB and no intensity (photogrammetric, not lidar). Events are inferred from the layers' names, places and creation dates (only Hurricane Lee, the Dixie Fire, Maui and the Nashville and Bartlesville tornadoes are named in the layers); dates are the items' creation dates (the flights are a few days earlier). Densities are the points of the layer's node pages over its baked footprint (198 layers counted in full: median 3.0 points/m²).
+
+| event | point clouds | meshes | created | area (km²) | median density (points/m²) | sets |
+|---|--:|--:|---|--:|--:|---|
+| Hurricane Ian, September 2022 (central Florida; St Johns River flooding into November) | 70 | 0 | 2022-10-06 to 2022-11-17 | 1,310 | 2.6 | esri-pointclouds 50, pointclouds-world 20 |
+| Eastern Kentucky floods, July 2022 | 37 | 0 | 2022-08-04 to 2022-09-21 | 996 | 3.2 | esri-pointclouds 36, pointclouds-world 1 |
+| Hurricane Fiona, September 2022 (Puerto Rico) | 24 | 0 | 2022-09-22 to 2022-09-29 | 541 | 3.4 | esri-pointclouds 6, pointclouds-world 18 |
+| California winter storms and floods, January 2023 | 22 | 0 | 2023-01-15 to 2023-02-02 | 1,073 | 11.2 | esri-pointclouds 11, pointclouds-world 11 |
+| Hurricane Lee, September 2023 (pre-landfall, Puerto Rico and St Croix) | 21 | 0 | 2024-01-02 to 2024-01-03 | 577 | 3.4 | esri-pointclouds 6, pointclouds-world 15 |
+| Dixie Fire, 2021 (Plumas County, California) | 12 | 8 | 2022-07-13 to 2022-07-25 | 537 | 3.1 | esri-pointclouds 12, photomeshes-world 8 |
+| Tornadoes of 26–28 April 2024 (Elkhorn and Omaha, Nebraska–Iowa; Marietta, Sulphur, Holdenville, Oklahoma) | 13 | 0 | 2024-05-02 to 2024-05-05 | 514 | 2.6 | esri-pointclouds-intensity 1, esri-pointclouds 9, pointclouds-world 3 |
+| Southeast Texas floods, May 2024 (San Jacinto River, Lake Houston area) | 10 | 0 | 2024-05-13 | 349 | 2.8 | esri-pointclouds 6, pointclouds-world 4 |
+| Tests (Vacaville "Test 1733 Images", a GoPro test, Livingston TX) | 4 | 4 | 2022-06-09 to 2023-01-15 | 158 | 8.6 | esri-pointclouds 4, esri-sites 1, photomeshes-world 3 |
+| York and Lancaster counties, Pennsylvania, August 2023 (event not named) | 6 | 0 | 2023-08-10 to 2023-08-13 | 313 | 3.1 | esri-pointclouds 6 |
+| Tornado of 6 May 2024 (Bartlesville and Barnsdall, Oklahoma) | 3 | 0 | 2024-05-10 | 73 | 3.1 | esri-pointclouds 1, pointclouds-world 2 |
+| Pennsylvania river survey (PEMA), May 2023 | 2 | 0 | 2023-05-19 | 105 | 2.8 | pointclouds-world 2 |
+| Tropical Storm Hilary, August 2023 (Coachella Valley) | 1 | 0 | 2023-08-24 | 69 | 1.9 | esri-pointclouds 1 |
+| Nashville tornado, March 2020 | 0 | 1 | 2020-06-17 | 14 | – | photomeshes-world 1 |
+| Sanford, Florida, May 2023 (event not named) | 1 | 0 | 2023-05-17 | 51 | 1.2 | pointclouds-world 1 |
+| Maui wildfires, August 2023 | 1 | 0 | 2023-08-10 | 134 | 0.9 | pointclouds-world 1 |
+| all | 227 | 13 | | 6,813 | 3.0 | |
+
+Houston: the 8 `complete_WSL` layers (1, 2, 4, 6 to 10; no 3, no 5) of City of Houston GIS, published together on 2022-01-19, are colourised airborne lidar, not imagery: each is a LAS dataset with intensity, returns and classes (ELEVATION, INTENSITY, RGB, CLASS_CODE, FLAGS, RETURNS). They are not one city-wide lidar in parts: each is one neighbourhood of the city's Complete Communities programme ("complete"), named by its LAS dataset: alief westwood (67 km², at least 3.6 points/m²), acres home (50 km², at least 4.6 points/m²), sunnyside (53 km², at least 4.6 points/m²), fortbend houston (43 km², at least 5.7 points/m²), kashmere gardens (39 km², at least 6.1 points/m²), gulfton (25 km², at least 8.2 points/m²), third ward (23 km², at least 10.3 points/m²), near northside (25 km², at least 7.9 points/m²): 324 km² in all. The two missing numbers are presumably the programme's other neighbourhoods (Second Ward, Magnolia Park–Manchester). The items carry no description: the year of the flight is not stated. Counts stop at 400 node pages, hence "at least".
+
+## Rounds 4 to 1, as round4.mjs wrote them on 2026-12-26 (round 4’s regional flags narrowed by round 5)
 
 Written by `round4.mjs`. Round 4 starts from the sets and lists of commit 6898a670.
 

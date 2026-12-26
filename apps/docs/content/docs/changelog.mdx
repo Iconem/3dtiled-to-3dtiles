@@ -8,6 +8,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-26 (regional lidar narrowed, round 5)
+
+- Aggregate sets: the `regional` flag now holds only national or state-wide lidar programmes and coarse region-wide surveys (39 entries: Slovenia's CLSS, AHN4 provinces, Connecticut and Delaware statewide, Grenada, Bizkaia's province PNOA, Oregon and Yakima consortium surveys, NOAA, DAERA and Scottish forestry coast and region surveys). Town-, city- and county-wide lidar (Tokyo, Shizuoka, Estonian towns, Strasbourg, Lille, Polish cities, Seattle, Houston…) is back in `open` and `world`.
+- Madrid: 4 point clouds cut from the city lidar by kilometre blocks dropped as extracts. Capelle aan den IJssel's point cloud moved to restricted-meshes (the municipality reserves all rights).
+- FEMA's 227 imagery-derived disaster point clouds (Ian, Fiona, Lee, eastern Kentucky floods, California storms, Dixie Fire, 2024 tornadoes…) stay as they are; their events, areas and densities are listed in the curation review for a possible disasters set.
+- Counts: open 1,993, licence-unknown 4,542, open-regional 5,078, world 8,453, world-all 11,682. City page: 57 of the 505 cities over a million covered (29 by open data), 290 of the 3,204 largest places (171 by open data).
+
 ### Changed — 2026-12-26 (regional lidar out of open; portal licences, round 4)
 
 - Aggregate sets: 629 entries of airborne programme lidar (Tokyo and Shizuoka, Estonian towns, US state and county lidar, AHN provinces, Galician PNOA, Slovenia's CLSS, Polish city ALS, Strasbourg and Lille metropolis lidar, …) are flagged `regional`. They leave `open`, `open-nc`, `licence-unknown` and `world`, and stay in `open-regional` and `world-all`; the city page counts them as blankets. FEMA's image-derived event point clouds and Houston's `complete_WSL` clouds are left as they are, pending a decision.

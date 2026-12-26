@@ -116,7 +116,8 @@ test('set membership: flai, the US lidar and the regional entries out of world a
   // small-scans (interiors, building models, objects, homes, scans under 20 m) is read by every composite set, by its
   // licence rule (2026-12-24): listed once with the open sets, no entry copied
   for (const name of ['open', 'open-nc', 'licence-unknown', 'open-regional', 'world', 'world-small', 'world-large', 'world-all']) assert.equal(DEMO_SETS[name].include.filter((k) => k === 'small-scans').length, 1, `${name} reads small-scans once`);
-  // regional lidar inside the other sets (2026-12-26): entries flagged `regional` leave open, open-nc, licence-unknown,
+  // regional lidar inside the other sets (2026-12-26, narrowed by round 5 to national and state-wide programmes and coarse
+  // region-wide surveys): entries flagged `regional` leave open, open-nc, licence-unknown,
   // world and its halves; open-regional (by its licence rule) and world-all keep them
   for (const name of ['open', 'open-nc', 'licence-unknown', 'world', 'world-small', 'world-large']) assert.equal(DEMO_SETS[name].regional, false, `${name} leaves the regional entries out`);
   for (const name of ['open-regional', 'world-all']) assert.notEqual(DEMO_SETS[name].regional, false, `${name} keeps the regional entries`);
@@ -124,7 +125,7 @@ test('set membership: flai, the US lidar and the regional entries out of world a
   const regionalOf = (k, rule) => fileOf(k).filter((e) => e.regional && (!rule || licenceClass(e.licence) === rule)).length;
   const regionalAll = DEMO_SETS.world.include.reduce((s, k) => s + regionalOf(k), 0);
   const regionalOpen = DEMO_SETS.open.include.reduce((s, k) => s + regionalOf(k, 'open'), 0);
-  assert.ok(regionalAll > 500 && regionalOpen > 100, 'the regional entries are flagged');
+  assert.ok(regionalAll > 20 && regionalOpen > 0, 'the regional entries are flagged');
   for (const k of DEMO_SETS.world.include) for (const e of fileOf(k).filter((x) => x.regional)) assert.ok(typeof e.regionalReason === 'string' && e.regionalReason, `${k}: ${e.name} says why it is regional`);
   const dir = await mkdtemp(path.join(tmpdir(), 'agg-size-'));
   try {

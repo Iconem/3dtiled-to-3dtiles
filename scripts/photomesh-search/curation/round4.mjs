@@ -24,6 +24,8 @@
  *      layers the publisher marked deleted, leave the sets (drops.jsonl, round 4);
  *   4. REVIEW.md: round 4's counts, the flagged entries by publisher, the questions, the portals read.
  * Rapa Nui (Binghamton University) and the University of Vermont stay licence-unknown (the owner's decision).
+ * Round 5 (round5.mjs) narrows step 1 to national and state-wide programmes and coarse region-wide surveys: run it
+ * after this script, which on its own would put back all 629 flags.
  */
 import fs from 'node:fs';
 import path from 'node:path';

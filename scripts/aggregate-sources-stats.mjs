@@ -64,8 +64,8 @@ const { licenceClass: serverLicenceClass, licenceNonCommercial } = await import(
 // whose licence states nothing is in the third class, licence unknown (aggregate-licence.js): rows say it in `access`.
 // `blanket`: open data kept out of `open` and `world` for its extent, regional or national lidar (BLANKET_SETS in
 // aggregate-live.js): `world-all` alone takes them, `open-regional` adds the US ones to `open`. Their entries are
-// counted with no licence class (`access: 'blanket'`). An entry of another set flagged `regional` (programme lidar of a
-// town, county or region, since 2026-12-26) keeps its licence class and carries `regional: true`: out of `world`, in
+// counted with no licence class (`access: 'blanket'`). An entry of another set flagged `regional` (national or state-wide
+// lidar, or a coarse region-wide survey, since 2026-12-26) keeps its licence class and carries `regional: true`: out of `world`, in
 // `world-all`, and in `open-regional` when open.
 const SET_INFO = {
   cities: { open: true, section: 'cities' },

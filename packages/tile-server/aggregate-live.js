@@ -204,8 +204,8 @@ function infoKey(url) {
 /**
  * The entries a set takes from one set it includes: all of them, or those its licence rule keeps (`licence`: `open`
  * leaves out the open sets' entries of unknown licence, `licence-unknown` keeps only them; see aggregate-licence.js).
- * A set with `regional: false` also leaves out the entries flagged `regional` (programme lidar of a town, county or
- * region inside the open and non-open sets, see DEMO_SETS below).
+ * A set with `regional: false` also leaves out the entries flagged `regional` (national or state-wide lidar, or a coarse
+ * region-wide survey, inside the open and non-open sets, see DEMO_SETS below).
  */
 const includedEntries = (v, sets, name) => {
   let entries = sets[name]?.entries ?? [];
@@ -1324,12 +1324,13 @@ try {
  * out, by the same licence rule. A set of its own: `open` and `world` (and their counts, the docs' open stats and Sankey) are unchanged.
  *
  * Regional lidar inside the other sets (since 2026-12-26): an entry flagged `regional: true` (with a short
- * `regionalReason`) is airborne lidar or an aerial-DSM point cloud from a survey programme covering a whole town,
- * county, region or state (Japan's prefectural LP point clouds, Estonia's town-wide lidar, county lidar demos…), the
- * same kind of data as the blankets above, one entry at a time. The sets with `regional: false` (`open`, `open-nc`,
+ * `regionalReason`) is a block of a national or state-wide lidar programme (Slovenia's CLSS, AHN provinces, the
+ * Connecticut and Delaware statewide lidar…) or a region-wide survey that is coarse (a few points per m² over
+ * thousands of km²), the same kind of data as the blankets above, one entry at a time. Town-, city- and county-wide
+ * lidar is not flagged: it stays in `open` and `world` (the owner's decision, round 5). The sets with `regional: false` (`open`, `open-nc`,
  * `licence-unknown`, `world` and its size halves) leave them out; `open-regional` (by its licence rule) and
  * `world-all` keep them, and so does each set served alone. The flags are written by
- * scripts/photomesh-search/curation/round4.mjs, with the list of every flagged entry and why.
+ * scripts/photomesh-search/curation/round4.mjs and narrowed by round5.mjs, with the list of every flagged entry and why (regional.jsonl).
  */
 const OPEN_SETS = ['cities', 'photomeshes-world', 'esri-sites', 'buildings-3d', 'plateau', 'esri-3d', 'heritage-meshes', 'openheritage3d', 'splats-world', 'japan-pointclouds', 'pointclouds-world', 'esri-pointclouds', 'esri-pointclouds-intensity', 'funes', 'small-scans'];
 // open data kept out of `open` and `world` for their extent: country-wide and regional lidar (see above); `world-all` adds them
@@ -1362,7 +1363,7 @@ export const DEMO_SETS = {
   },
   /** Every dataset from outside Iconem whose source states an open licence or grant (the small scans' open ones included): the demo app's "Open data" pill. */
   open: {
-    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown), the lidar blankets (flai, US lidar) and the programme lidar of towns, counties and prefectures (regional entries) left out',
+    label: 'Open data — RESOURCES.md + national/city photomeshes, worldwide city photomeshes, ArcGIS single-site meshes, Gaussian-splat tilesets, colour point clouds (Japan, worldwide, ArcGIS single surveys), ArcGIS lidar without colour (intensity or classes), 3D buildings, PLATEAU textured city models, Esri meshes, heritage meshes, Open Heritage 3D (its CC BY scans); datasets under a non-commercial licence (open-nc) or whose licence states nothing (licence-unknown), the lidar blankets (flai, US lidar) and the national and state-wide lidar blocks (regional entries) left out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: OPEN_SETS,
@@ -1389,7 +1390,7 @@ export const DEMO_SETS = {
   },
   /** `open` plus the US lidar surveys (lidar-usa and lidar-usa-regional) and the open sets' regional lidar entries: open data with the regional blankets, flai left out, by the same licence rule. */
   'open-regional': {
-    label: 'Open data + regional lidar — Open data, the USGS 3DEP / NOAA lidar surveys (public domain) and the open programme lidar of towns, counties and prefectures that Open data leaves out',
+    label: 'Open data + regional lidar — Open data, the USGS 3DEP / NOAA lidar surveys (public domain) and the open national and state-wide lidar blocks that Open data leaves out',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...OPEN_SETS, ...US_LIDAR_SETS],
@@ -1423,7 +1424,7 @@ export const DEMO_SETS = {
   },
   /** `world` plus the lidar blankets (flai's 113 national overviews, the US lidar surveys) and the regional lidar entries of the other sets: every committed dataset. */
   'world-all': {
-    label: 'World + flai + regional lidar — every committed dataset, the national LiDAR overviews, the USGS 3DEP / NOAA lidar surveys and the programme lidar of towns, counties and prefectures included',
+    label: 'World + flai + regional lidar — every committed dataset, the national LiDAR overviews, the USGS 3DEP / NOAA lidar surveys and the national and state-wide lidar blocks of the other sets included',
     urls: OPEN_DATA.map((d) => d.url),
     entries: OPEN_DATA,
     include: [...WORLD_SETS, ...BLANKET_SETS],

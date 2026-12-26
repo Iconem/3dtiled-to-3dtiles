@@ -41,7 +41,7 @@
  *
  * Blankets (hidden by default on the page): low-density national or regional lidar. A point cloud is a blanket when its
  * set is one of BLANKET_SETS (flai's national programmes, the US lidar surveys of lidar-usa and lidar-usa-regional), when its entry is
- * flagged `regional` (programme lidar of a town, county or region in the other sets, since 2026-12-26), when its footprint is 2,500 km² or
+ * flagged `regional` (national or state-wide lidar, or a coarse region-wide survey, in the other sets, since 2026-12-26), when its footprint is 2,500 km² or
  * more (50 × 50 km), or when its name names a national programme (BLANKET_NAMES: IGN LiDAR HD, AHN, PNOA LiDAR, …).
  * Density: a point cloud's `density` (pts/m²) or `quality` (USGS QL) from its set entry; a mesh's or a splat tileset's
  * `gsdCm` (the GSD its source states, in cm), else the GSD its name gives ("5 cm"). Carried into the dataset list.

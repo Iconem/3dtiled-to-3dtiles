@@ -11,7 +11,7 @@
  *
  * The flow conserves datasets from left to right:
  *   world-all → world-small | world-large | flai | lidar-usa | lidar-usa-regional | regional → open | licence-unknown | non-open → thematic group → leaf
- * (`regional`: the entries of the other sets flagged `regional`, programme lidar of a town, county or region, not a set)
+ * (`regional`: the entries of the other sets flagged `regional`, national or state-wide lidar or a coarse region-wide survey, not a set)
  * licence-unknown is the third licence class: the open sets' entries whose licence states nothing (aggregate-licence.js).
  * A thematic group of open sets takes from open and licence-unknown, and from non-open for its entries under a Creative
  * Commons NC/ND licence (the open-nc set); a leaf takes the colour of the class most of it is in.
@@ -101,7 +101,7 @@ const BLANKETS = [['flai', 'Flai — national LiDAR programmes', 'in world-all o
   ['lidar-usa', 'USGS 3DEP and NOAA — US lidar surveys under 50 km', 'in world-all and open-regional only: regional lidar (a county, a stretch of coast) would lie over the sites in it'],
   ['lidar-usa-regional', 'USGS 3DEP and NOAA — US lidar surveys of 50 km and more', 'in world-all and open-regional only: regional lidar would lie over every site of the country'],
   // not a set: the entries of the open and non-open sets flagged `regional` (since 2026-12-26)
-  ['regional', 'Regional lidar of the other sets — towns, counties, prefectures', 'entries flagged regional (Japan’s prefectural point clouds, Estonia’s towns, county lidar demos…): in world-all, and in open-regional when open']];
+  ['regional', 'Regional lidar of the other sets — national and state-wide blocks', 'entries flagged regional (Slovenia’s CLSS, AHN provinces, Connecticut and Delaware statewide lidar…): in world-all, and in open-regional when open']];
 const isBlanket = (id) => BLANKETS.some(([b]) => b === id);
 const blanketOf = (e) => (isBlanket(e.set) ? e.set : e.regional ? 'regional' : null);
 const blanketCount = Object.fromEntries(BLANKETS.map(([b]) => [b, worldAll.entries.filter((e) => blanketOf(e) === b).length]));

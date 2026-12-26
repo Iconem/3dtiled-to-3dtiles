@@ -495,8 +495,8 @@ export function SourcesSummary() {
   const order = Object.keys(SECTIONS);
   // the lidar blankets (flai, lidar-usa, lidar-usa-regional: `blanket` on their set) are in world-all alone, the US ones
   // also in open-regional. small-scans is read like an open set (since 2026-12-24), and is the one that keeps entries
-  // under other restricting terms: world alone takes those. An entry flagged `regional` (programme lidar of a town, county
-  // or region, since 2026-12-26) is out of world like the blankets, in world-all, and in open-regional when open
+  // under other restricting terms: world alone takes those. An entry flagged `regional` (national or state-wide lidar, or a coarse
+  // region-wide survey, since 2026-12-26) is out of world like the blankets, in world-all, and in open-regional when open
   const blanket = new Set(data.sets.filter((x) => x.blanket).map((x) => x.key));
   const inWorld = data.rows.filter((r) => !blanket.has(r.set) && !r.regional);
   const regionalOpen = data.rows.filter((r) => (r.set === 'lidar-usa' || r.set === 'lidar-usa-regional' || r.regional) && r.open);
