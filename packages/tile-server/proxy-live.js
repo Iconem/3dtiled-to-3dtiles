@@ -62,7 +62,11 @@ function withoutKey(url) {
 const TOKYO_VIEWER = 'https://3dview.tokyo-digitaltwin.metro.tokyo.lg.jp/';
 // Digital Twin Victoria's public catalogue: an S3 bucket policy on the referer of its own map. Its meshes are licensed for
 // viewing on that platform only: they sit in restricted-meshes, with that licence on every entry.
+// Leica Geosystems' airborne sample bucket (CityMapper-2 meshes of Munich, New York and Tokyo): the same kind of bucket
+// policy, on the referer of Leica's own public sample viewer; no CORS either. Demo data provided "AS IS": vendor-meshes.
+const LEICA_VIEWER = 'https://samples.processing.services.hxgncontent.com/';
 const HOST_HEADERS = {
+  'hxgn-cp-abs-samples.s3.amazonaws.com': { Referer: LEICA_VIEWER },
   'dtv-catalogue-assets-open.s3.ap-southeast-2.amazonaws.com': { Referer: 'https://map.digitaltwin.vic.gov.au/' },
   'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },
   'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': { Referer: TOKYO_VIEWER },

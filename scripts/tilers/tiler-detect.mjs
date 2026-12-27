@@ -121,6 +121,7 @@ const hostFails = new Map();
  */
 const TOKYO_VIEWER = 'https://3dview.tokyo-digitaltwin.metro.tokyo.lg.jp/';
 const REFERERS = {
+  'hxgn-cp-abs-samples.s3.amazonaws.com': 'https://samples.processing.services.hxgncontent.com/',
   'dtv-catalogue-assets-open.s3.ap-southeast-2.amazonaws.com': 'https://map.digitaltwin.vic.gov.au/',
   'tokyodt-open-catalog-bucket.s3.ap-northeast-1.amazonaws.com': TOKYO_VIEWER,
   'virtual-shizuoka-catalog-bucket.s3.ap-northeast-1.amazonaws.com': TOKYO_VIEWER,

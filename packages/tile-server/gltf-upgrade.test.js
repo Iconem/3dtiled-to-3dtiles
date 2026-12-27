@@ -152,7 +152,7 @@ test('&direct=1 hands out every 3D Tiles member at its own address, and leaves o
     const r = sel(`set=${name}&direct=1`);
     const entries = sets[name].entries;
     const ok = entries.filter((e) => (e.format || '3dtiles') === '3dtiles' && !e.upgrade && !e.share
-      && !/dtv-catalogue-assets-open|tokyodt-open-catalog|virtual-shizuoka-catalog|api\.vexcelgroup\.com/.test(e.url)
+      && !/dtv-catalogue-assets-open|tokyodt-open-catalog|virtual-shizuoka-catalog|hxgn-cp-abs-samples|api\.vexcelgroup\.com/.test(e.url)
       && !(e.bounds?.repair ?? []).some((c) => !['ge-root-below', 'ge-child-above', 'replace-empty-root'].includes(c)));
     if (!ok.length) { assert.ok(r.error, name); continue; }
     assert.equal(r.items.length, ok.length, name);

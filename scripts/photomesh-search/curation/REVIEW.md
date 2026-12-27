@@ -1,4 +1,522 @@
-# Review of the aggregate sets: round 6 (2026-12-26), then rounds 5 to 1
+# Review of the aggregate sets: round 7 (2026-12-27), then rounds 6 to 1
+
+Written by `round7.mjs`. Round 7 starts from the sets and lists of commit b3068c4d (round 6).
+
+- `drops.jsonl`, `regional.jsonl`: round 7's rows carry `round: 7` (drops: `category: "national-crop"`).
+- `density.jsonl`: the density of each of density.md's 599 entries, and of 3 kept crops measured in round 7 (Võhma, Keila, Kīlauea), per url (points/m², and how it was measured).
+- `vendor-samples.jsonl`: the 215 entries of the capture-hardware makers, baked, with their set.
+
+## Round 7: density floor
+
+The town-, city- and county-wide lidar that round 5 kept in `open` and `world` and that density.md measured below
+16 points/m² (0.25 m spacing) is flagged `regional` (coarse): out of `open` and `world`, kept in `open-regional`
+and `world-all`. 243 entries (esri-pointclouds-intensity 88, vendor-scans 58, pointclouds-world 46, esri-pointclouds 44, restricted-meshes 6, japan-pointclouds 1); 288 measured at or above the
+floor stay; the 10 not measured are left as they are. Two readings are far too high (Auckland's "Making Space
+for Water" layers, 400 and more points/m²; Detroit, 307): above the floor either way, unchanged. The crops of point 2 were
+decided first: a crop below the floor is dropped or flagged as a crop, not counted here; a survey that names a programme but
+is kept whole (the Estonian towns, the county- and city-wide projects below) goes through the floor like any other entry. The two entries of
+`world-sampler` among the 283 (Portland, 6.3; São Paulo, 13.3) are not flagged: the sampler is served alone, never by `open`
+or `world`.
+
+<details><summary>The 243 entries, by density</summary>
+
+| entry | set | points/m² | publisher |
+|---|---|--:|---|
+| Vilnius — TriuksmasOroUosto, point cloud | esri-pointclouds | 0.0 | ArcGIS Online organisation ovkpN2TevleeKZGq |
+| Vilnius — TriuksmasPramones, point cloud | esri-pointclouds | 0.0 | ArcGIS Online organisation ovkpN2TevleeKZGq |
+| Stockholm — K14 leq dygn tag vag las | esri-pointclouds-intensity | 0.0 | Tyréns ArcGIS Online |
+| La Serrada — LasDataScene, point cloud | esri-pointclouds | 0.2 | ArcGIS Online organisation pvrrGGMSSoWUOT1t |
+| Gdańsk — wysoka roslinnosc las | esri-pointclouds | 0.2 | ArcGIS Online organisation JhhmtY9jrMLorbTM |
+| Badajoz_LasDataset (colour point cloud) | pointclouds-world | 0.3 | Preventas |
+| Launceston — Launceston LiDAR las 2013 1 | esri-pointclouds-intensity | 0.3 | City of Launceston |
+| Baden — LAS LiDAR Gebaeude over65dB lasd | esri-pointclouds-intensity | 0.3 | ETH Group of Researchers using GIS |
+| Nube puntos Lidar 2015 (colour point cloud) | pointclouds-world | 0.6 | Concello de Vigo |
+| Eurometropole de Strasbourg LiDAR 2004 colour point cloud (Potree 2) | pointclouds-world | 0.6 | Eurometropole de Strasbourg |
+| Rīga — gaisvadi kopa, point cloud | esri-pointclouds | 0.6 | Riga City Council |
+| Baden — LAS LiDAR Gebaeude over68dB lasd | esri-pointclouds-intensity | 0.6 | ETH Group of Researchers using GIS |
+| Mammoth Lakes — ASO Lidar | vendor-scans | 0.6 | ESRI |
+| Toledo_lasd (colour point cloud) | pointclouds-world | 0.7 | Servicios Profesionales - Esri España |
+| Yellowhead County — Group 16 Surface Model, point cloud | esri-pointclouds | 0.8 | ArcGIS Online organisation xYjDUN35YwdCEcMm |
+| NAIP Colorized JohnsCreek | vendor-scans | 0.8 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Hutchinson Island South — 2019 Coastal Lidar | esri-pointclouds | 0.9 | St. Lucie GIS |
+| Clibberswick — HU31NWscene, point cloud | esri-pointclouds-intensity | 0.9 | Shetland Islands Council |
+| Christchurch — Chch2019 quickbuilding, point cloud | esri-pointclouds-intensity | 0.9 | University of Maryland |
+| Mc Gregor — PointCloud | esri-pointclouds-intensity | 0.9 | ArcGIS Online organisation SNEyrFWxwaiwo1KQ |
+| Naperville — LiDAR All Points | esri-pointclouds | 1.0 | Spatial Sciences Institute |
+| Helsinki — Suutarila skene, point cloud | esri-pointclouds-intensity | 1.0 | Esri Finland |
+| Bilbao — BILBAO LiDAR | vendor-scans | 1.0 | ArcGIS for 3D Cities |
+| Queenstown — qtowm all lidar color | vendor-scans | 1.0 | ArcGIS Online organisation wdgKFvvZvYZ3Biji |
+| LASDataset_Viladecans_lasd (colour point cloud) | pointclouds-world | 1.1 | Ajuntament de Viladecans |
+| Hvaler — Hvaler 3D trær v2, point cloud | esri-pointclouds | 1.1 | Fredrikstad kommune |
+| Fairfield — LasColor, point cloud | esri-pointclouds | 1.1 | City of Fairfield, CA |
+| Auckland — CL3 BB32 2016 1000 2736 LasD lasd | esri-pointclouds-intensity | 1.1 | ArcGIS Online organisation 9nrie6KNVyjacEqa |
+| MADRID_LiDAR (colour point cloud) | pointclouds-world | 1.2 | ArcGIS for 3D Cities |
+| BARCELONA_LiDAR (colour point cloud) | pointclouds-world | 1.2 | ArcGIS for 3D Cities |
+| Girona — GIRONA LiDAR | vendor-scans | 1.2 | ArcGIS for 3D Cities |
+| Baltimore — MD Baltimore 2008 LasDataset, point cloud | esri-pointclouds-intensity | 1.3 | The Evergreen State College |
+| NubePuntos_Azca (colour point cloud) | pointclouds-world | 1.4 | Preventas |
+| Toledo — Cloud Point, point cloud | esri-pointclouds | 1.4 | Ayuntamiento de Toledo |
+| LIDAR 2ª Cobertura | esri-pointclouds | 1.4 | ArcGIS Online organisation xROkCQEi8L0c2OhI |
+| Blackfalds — Blackfalds LiDAR 2026 | esri-pointclouds-intensity | 1.4 | Town of Blackfalds |
+| Tromsø — Trær, point cloud | restricted-meshes | 1.4 | Tromsø kommune |
+| Järvenpää — Korkea kasvillisuus2024 LasDataset lasd edit | esri-pointclouds | 1.6 | Järvenpään kaupunki |
+| Helena Valley Northeast — 2012 LewisClarkCounty Helena Lidar selected | vendor-scans | 1.6 | ESRI |
+| Zarautz — NubePuntosZarautz | esri-pointclouds | 1.9 | Servicios Profesionales - Esri España |
+| Harpursville — Colesville Town Demo, point cloud | esri-pointclouds-intensity | 1.9 | Binghamton University Web Mapping |
+| 秩父県土整備事務所管内, point cloud | esri-pointclouds | 2.0 | 埼玉県GIS（地理情報システム） |
+| Kerrville — VLA 3D, point cloud | esri-pointclouds-intensity | 2.0 | ArcGIS Online organisation wqgvFuY8FlZhOIIy |
+| The Colony — LwsLidar lasd | esri-pointclouds-intensity | 2.0 | City of Lewisville, Texas |
+| Leichlingen — LAS Daten | esri-pointclouds-intensity | 2.1 | Esri-Net GmbH |
+| Mayfield — Mayfield Subset Colorized LAS | vendor-scans | 2.1 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Liverpool — Liverpool SceneLayer Ed, point cloud | vendor-scans | 2.1 | Learning Services |
+| Mill Valley — CA GoldenGate 2010, point cloud | vendor-scans | 2.1 | ArcGIS for 3D Cities |
+| Toab — HU31SE scene, point cloud | esri-pointclouds-intensity | 2.3 | Shetland Islands Council |
+| Tarnów ALS 2023 colour point cloud (Potree, ObliView) | pointclouds-world | 2.4 | Tarnów municipality |
+| Alburnett — Colorized Lidar Linn County 2014 | vendor-scans | 2.4 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Leighton Buzzard — SP9025 P 10737 20201215 20210117 zlas, point cloud | vendor-scans | 2.4 | Esri UK |
+| Cambridge — PointCloudSceneLayerContent | esri-pointclouds-intensity | 2.5 | City of Cambridge |
+| Bedford — TL0030 P 10754 20200306 20200316 zlas, point cloud | vendor-scans | 2.5 | Esri UK |
+| Luton — TL0525 P 10754 20200306 20200316 zlas, point cloud | vendor-scans | 2.5 | Esri UK |
+| Solna — Scen, point cloud | esri-pointclouds-intensity | 2.6 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Princeville — LiDAR Point Cloud | esri-pointclouds-intensity | 2.6 | North Carolina State University |
+| Tromsø trees colour point cloud 2019 | restricted-meshes | 2.6 | not stated |
+| Morgantown — SLPK morgantown LAZ, point cloud | vendor-scans | 2.7 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| IOW_23 (colour point cloud) | pointclouds-world | 2.8 | Ordnance Survey |
+| Vercator_IOW_23_classification_export (colour point cloud) | pointclouds-world | 2.8 | Ordnance Survey |
+| Smooth Rock Falls — Building, point cloud | esri-pointclouds-intensity | 2.8 | ArcGIS Online organisation dHLrEJQfLlM9z669 |
+| Paris — LAS Paris 15 lasd | esri-pointclouds-intensity | 2.8 | ArcGIS Online organisation xSLkUVFsDwlw8OJK |
+| Mobile — Mobile LAS | esri-pointclouds-intensity | 2.8 | ArcGIS Living Atlas Team |
+| Rugby — SP5575 P 10722 20181130 20181204 zlas, point cloud | vendor-scans | 2.8 | Esri UK |
+| Florence — Lidar Collection Lauderdale Colbert | vendor-scans | 2.8 | Esri Imagery Virtual Team |
+| Montréal — outremont 2015 arbre, point cloud | esri-pointclouds | 2.9 | ArcGIS Online organisation cDXczVv5LUqant4Y |
+| Kista — Scen, point cloud | esri-pointclouds-intensity | 2.9 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Northampton — SP6060 P 10721 20181204 20181204 zlas, point cloud | vendor-scans | 2.9 | Esri UK |
+| Givors — Givors Las clip lasd | esri-pointclouds | 3.0 | SIG - urbalyon |
+| Branson — Branson Lidar NAIP Imagery | vendor-scans | 3.0 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Bristol_PointCloud_V2_WSL1 (colour point cloud) | pointclouds-world | 3.1 | UWE Spatial |
+| Emsdetten — Kreis Steinfurt 3dm 2, point cloud | esri-pointclouds-intensity | 3.1 | Digitaler Kartenschrank der Kreisverwaltung Steinf |
+| Sundbyberg — Scen, point cloud | esri-pointclouds-intensity | 3.1 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Bristol — Bristol LiDAR Scene | vendor-scans | 3.1 | Esri Professional Services |
+| St Andrews LiDAR | vendor-scans | 3.1 | ArcGIS for 3D Cities |
+| milano_LasDataset_2024_WSL1 (colour point cloud) | pointclouds-world | 3.2 | Esri Milano |
+| LiDAR Colored Lewisville TX | pointclouds-world | 3.2 | City of Lewisville, Texas |
+| Whitesburg — LeafOff2019 Colorized, point cloud | esri-pointclouds | 3.2 | KyGovMaps |
+| Österåker — LM NNH Skaren, point cloud | esri-pointclouds-intensity | 3.2 | Esri Sverige |
+| Stockholm — Scen, point cloud | esri-pointclouds-intensity | 3.2 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Harpers Ferry — HF Colorized, point cloud | vendor-scans | 3.2 | Chesapeake Geoplatform |
+| Westerkappeln — Kreis Steinfurt 3dm 4, point cloud | esri-pointclouds-intensity | 3.3 | Digitaler Kartenschrank der Kreisverwaltung Steinf |
+| Sollentuna — Scen, point cloud | esri-pointclouds-intensity | 3.5 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Stockholm — Scen, point cloud | esri-pointclouds-intensity | 3.5 | ArcGIS Online organisation JyR2jgR19XqB8f86 |
+| Seattle — SeattleCityPointCloud | esri-pointclouds-intensity | 3.5 | Esri Hydrographic Office |
+| Liverpool — LiverpoolPoints EM, point cloud | vendor-scans | 3.5 | Learning Services |
+| Ibbenbüren — Kreis Steinfurt 3dm 3, point cloud | esri-pointclouds-intensity | 3.6 | Digitaler Kartenschrank der Kreisverwaltung Steinf |
+| Topeka — TopekaSampleLidar2015 | vendor-scans | 3.6 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Cergy — Cergy Lidar | esri-pointclouds | 3.8 | Esri France |
+| Birmingham — JeffersonCountyALLidar | vendor-scans | 3.8 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| MilwaukeeCountyDowntownLidarColor | vendor-scans | 3.8 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Indianapolis — IndyElevation, point cloud | esri-pointclouds-intensity | 3.9 | Indiana ArcGIS Online |
+| Rocky Mount — RM CityLimit LasD Step2 lasd | esri-pointclouds-intensity | 3.9 | City of Rocky Mount NC |
+| Brooklyn — Brooklyn LAS | esri-pointclouds-intensity | 4.0 | ArcGIS Living Atlas Team |
+| Redlands LiDAR Colorized | vendor-scans | 4.0 | ArcGIS Living Atlas Team |
+| Flintstone — AL LiDARColorized WM | vendor-scans | 4.1 | Chesapeake Geoplatform |
+| Denver — Denver LidarPointCloud DRCOG 2020 | vendor-scans | 4.1 | Esri Imagery Virtual Team |
+| Point cloud Auckland - Demo | restricted-meshes | 4.1 | Eagle Technology Group Ltd |
+| Steinfurt — Kreis Steinfurt 3dm 1, point cloud | esri-pointclouds-intensity | 4.2 | Digitaler Kartenschrank der Kreisverwaltung Steinf |
+| Kraków — LIDAR ZIELEN | esri-pointclouds | 4.3 | Zintegrowana Platforma GIS - Gmina Miejska Kraków |
+| Vancleave — Jackson County MS LiDAR | esri-pointclouds-intensity | 4.4 | ArcGIS Online organisation POWnQ9B55SeBoOXX |
+| South Padre Island — South Padre Island Lidar | vendor-scans | 4.4 | Esri Imagery Virtual Team |
+| StLouis_Dec2016_Lidar_Colorizednew | vendor-scans | 4.4 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Monterey — EastForkObey2192661SE, point cloud | esri-pointclouds-intensity | 4.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Warrenton — Warrenton Classified Lidar | esri-pointclouds-intensity | 4.7 | Esri Imagery Virtual Team |
+| 飯能県土整備事務所管内, point cloud | esri-pointclouds | 4.8 | 埼玉県GIS（地理情報システム） |
+| Mcallen — hidalgo lasd | esri-pointclouds-intensity | 4.8 | ArcGIS Online organisation qr14biwnHA6Vis6l |
+| Fort Wayne — FortWayneIAPartialLidar | vendor-scans | 4.8 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Püssi linn — Püssi punktipilv | esri-pointclouds | 5.0 | Maa- ja Ruumiamet |
+| Norfolk_Colorized_LAS | vendor-scans | 5.0 | ArcGIS Living Atlas Team |
+| Saint Charles — City of StCharles LIdar 2020 | vendor-scans | 5.1 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Glasgow — Glasgow Hillhead 3d point cloud | esri-pointclouds-intensity | 5.2 | LUC |
+| Eurometropole de Strasbourg LiDAR 2008 colour point cloud (Potree 2) | pointclouds-world | 5.3 | Eurometropole de Strasbourg |
+| Fort Pierce — 2014 Colorized Lidar | esri-pointclouds | 5.3 | St. Lucie GIS |
+| Charleston — Charleston LiDAR | restricted-meshes | 5.3 | Clemson University |
+| Heidelberg Altstadt colour aerial point cloud (LGL survey) | pointclouds-world | 5.4 | Stadt Heidelberg |
+| Oregon 2012 West Metro lidar (Portland west) — NOAA Digital Coast colour EPT | pointclouds-world | 5.4 | NOAA Office for Coastal Management |
+| Gulfport — HarrisonCnt colorLAS, point cloud | esri-pointclouds | 5.4 | ArcGIS Online organisation POWnQ9B55SeBoOXX |
+| Brøndby Strand — 3D Brøndby Strand med vegetation minus de fem højhuse, point cl | esri-pointclouds-intensity | 5.4 | Brøndby Kommune |
+| Greenville — QL2 LiDAR Greenville Winterville ETJ | esri-pointclouds-intensity | 5.5 | East Carolina University |
+| Richmond_Colorized_ML_LAS | vendor-scans | 5.5 | ArcGIS Living Atlas Team |
+| JeffCity Post Tornado 2019 Lidar Point Cloud CommunityMaps | pointclouds-world | 5.6 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Kiviõli — Kiviõli punktipilv | esri-pointclouds | 5.6 | Maa- ja Ruumiamet |
+| Boston — Boston LAS | esri-pointclouds-intensity | 5.6 | ArcGIS Living Atlas Team |
+| Cookeville — SpringCreek2136685SE, point cloud | esri-pointclouds-intensity | 5.7 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Mc Henry — GA Colorized LAS | vendor-scans | 5.7 | Chesapeake Geoplatform |
+| Gulfport — Harrison County MS LiDAR | esri-pointclouds-intensity | 5.8 | ArcGIS Online organisation POWnQ9B55SeBoOXX |
+| Kansas City — KCMO LAS Dataset | esri-pointclouds-intensity | 5.8 | HDR ArcGIS Online |
+| MNS_las_Ortho_2021_CAC (colour point cloud) | pointclouds-world | 5.9 | SIG du Cotentin |
+| Saitama — 熊谷県土整備事務所管内, point cloud | esri-pointclouds | 6.0 | 埼玉県GIS（地理情報システム） |
+| San Francisco — SanFran Area2 SceneLayer, point cloud | vendor-scans | 6.0 | ArcGIS Online organisation tIXNvLw6bzMyLMS6 |
+| Greater Sudbury / Grand Sudbury — LiDAR Water | esri-pointclouds-intensity | 6.1 | ArcGIS Online organisation dHLrEJQfLlM9z669 |
+| Norfolk Region Lidar 2013 | pointclouds-world | 6.2 | Esri Ocean and Coastal Environments |
+| kupittaa_keskusta_karsittu_las (colour point cloud) | pointclouds-world | 6.5 | ArcGIS Online organisation QxGTAUmoi22q4Zqr |
+| Monterey — Calfkiller2164645SE, point cloud | esri-pointclouds-intensity | 6.5 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| LittleRock2016ColorNAIP2021 | vendor-scans | 6.5 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Baltimore — BaltCity Colorized, point cloud | vendor-scans | 6.6 | Chesapeake Geoplatform |
+| Biloxi — harrison subset, point cloud | esri-pointclouds-intensity | 6.7 | ArcGIS Online organisation POWnQ9B55SeBoOXX |
+| TampaPalms2011_fl2011_SWFWMD_hillsborough_J1270553tR0_C0_colorized_las | pointclouds-world | 6.9 | University of South Florida GIS |
+| Fort Collins — FtCollins LAS | esri-pointclouds-intensity | 6.9 | ArcGIS Living Atlas Team |
+| Norfolk_VA_2013_Lidar_Colorized | vendor-scans | 7.0 | ArcGIS Living Atlas Team |
+| Saitama — 本庄県土整備事務所管内, point cloud | esri-pointclouds | 7.1 | 埼玉県GIS（地理情報システム） |
+| good-3D DSM point cloud 2018 (Tokyo area), Aero Asahi / Aero Toyota | pointclouds-world | 7.2 | Aero Asahi |
+| Norfolk — Norfolk Point Cloud version 2 | vendor-scans | 7.2 | Chesapeake Geoplatform |
+| Wakatipu 2021 LiDAR point cloud (Queenstown) | pointclouds-world | 7.4 | Queenstown Lakes District Council ArcGIS Enterpris |
+| Narva-Jõesuu — Narva-Jõesuu punktipilv | esri-pointclouds | 7.4 | Maa- ja Ruumiamet |
+| Oakland — AlamedaCounty SceneLayer, point cloud | vendor-scans | 7.4 | ArcGIS Online organisation tIXNvLw6bzMyLMS6 |
+| Birmingham_LAS_Colorized | vendor-scans | 7.5 | ArcGIS Living Atlas Team |
+| BaconRidgeColorLAS | pointclouds-world | 7.6 | Chesapeake Geoplatform |
+| Charleston — Charleston LAS Colorized | esri-pointclouds | 7.6 | Esri Ocean and Coastal Environments |
+| Point cloud Canterbury (Beta) | restricted-meshes | 7.6 | Eagle Technology Group Ltd |
+| LIDAR 3ª Cobertura | esri-pointclouds | 7.7 | ArcGIS Online organisation xROkCQEi8L0c2OhI |
+| Sonoma County 2013 lidar — NOAA Digital Coast colour EPT | pointclouds-world | 7.8 | NOAA Office for Coastal Management |
+| Jõhvi linn — Jõhvi punktipilv | esri-pointclouds | 7.8 | Maa- ja Ruumiamet |
+| Cardiff — Cardiff LiDAR Scene | esri-pointclouds-intensity | 7.8 | ArcGIS Online organisation hQoYDJEEJMaPw8Sy |
+| Cookeville — SpringCreek2150685SW, point cloud | esri-pointclouds-intensity | 7.8 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Hod HaSharon colour LiDAR point cloud | vendor-scans | 7.8 | Esri Israel |
+| Rīga LiDAR point cloud 2022 with RGB (classified layers) | pointclouds-world | 7.9 | Riga City Council / LĢIA |
+| Kraków — zielen 2021, point cloud | esri-pointclouds | 7.9 | Zintegrowana Platforma GIS - Gmina Miejska Kraków |
+| Monterey — Calfkiller2164613NW, point cloud | esri-pointclouds-intensity | 8.1 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Central Highlands — scenelayermerged, point cloud | esri-pointclouds-intensity | 8.2 | RMIT University |
+| Monterey — Calfkiller2164637NW, point cloud | esri-pointclouds-intensity | 8.2 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Church Creek — DO LiDARColorized3 | vendor-scans | 8.2 | Chesapeake Geoplatform |
+| Colorized_DowntownMemphis2024 | vendor-scans | 8.2 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Vilagarcía de Arousa — Lidar IR VilaGarcia ETRS | esri-pointclouds | 8.3 | AGOL da Internet. Xunta de Galicia |
+| Christchurch — Christchurch City Center LiDAR 2018 | vendor-scans | 8.5 | ArcGIS for 3D Cities |
+| Monterey — Calfkiller2164637NE, point cloud | esri-pointclouds-intensity | 8.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2164637SE, point cloud | esri-pointclouds-intensity | 8.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2164629SW, point cloud | esri-pointclouds-intensity | 8.8 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2178645NW, point cloud | esri-pointclouds-intensity | 8.8 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Cookeville — SpringCreek2150677NE, point cloud | esri-pointclouds-intensity | 8.9 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2164645SW, point cloud | esri-pointclouds-intensity | 8.9 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Sparta — Calfkiller2164621SW, point cloud | esri-pointclouds-intensity | 8.9 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Belfast — Belfast, point cloud | vendor-scans | 8.9 | Esri Ireland |
+| Cookeville — SpringCreek2136677NE, point cloud | esri-pointclouds-intensity | 9.0 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2150621NE, point cloud | esri-pointclouds-intensity | 9.0 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Bryan — LAS Master | esri-pointclouds-intensity | 9.1 | ArcGIS Online organisation qr14biwnHA6Vis6l |
+| Kopenhagen (colour point cloud) | pointclouds-world | 9.2 | ArcGIS for 3D Cities |
+| Cookeville — SpringCreek2150685NW, point cloud | esri-pointclouds-intensity | 9.2 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Norfolk Island 2019 LiDAR | pointclouds-world | 9.4 | QSpatial Live |
+| Isna — DadosLiDAR Proenca Oleiros | esri-pointclouds | 9.4 | ArcGIS Online organisation yDJ0v2H03rmzNPRm |
+| Monterey — Calfkiller2164645NE, point cloud | esri-pointclouds-intensity | 9.5 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Monterey — Calfkiller2178645SW, point cloud | esri-pointclouds-intensity | 9.5 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Santa Fe — Santa Fe Lidar | esri-pointclouds-intensity | 9.5 | ArcGIS Online organisation 6Miy5NqQWjMYTGFY |
+| Saitama — 東松山県土整備事務所管内, point cloud | esri-pointclouds | 9.6 | 埼玉県GIS（地理情報システム） |
+| Monterey — EastForkObey2192653NE, point cloud | esri-pointclouds-intensity | 9.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Sparta — Calfkiller2164621NW, point cloud | esri-pointclouds-intensity | 9.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Dąbrowa Górnicza ALS 2024 colour point cloud (Potree, ObliView) | pointclouds-world | 9.8 | Dąbrowa Górnicza |
+| Ashburton — Ashburton FPFA1204, point cloud | esri-pointclouds-intensity | 9.8 | Canterbury Regional Council |
+| Hawaii National Park — Kilauea Volcano July 2018, point cloud | esri-pointclouds-intensity | 9.8 | Applications Prototype Lab |
+| Monterey — EnglandCove2178621SW, point cloud | esri-pointclouds-intensity | 9.8 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Fene — FeneThinLas2, point cloud | esri-pointclouds | 10.1 | AGOL da Internet. Xunta de Galicia |
+| Monterey — Calfkiller2150637SE, point cloud | esri-pointclouds-intensity | 10.1 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Toril — Extremadura LAS DATASET | esri-pointclouds | 10.3 | ArcGIS Online organisation X0F61mwMtC5icsku |
+| Cookeville — SpringCreek2150677NW, point cloud | esri-pointclouds-intensity | 10.3 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Wülfrath — WULFRATH LiDAR | vendor-scans | 10.3 | ArcGIS for 3D Cities |
+| Whitehall — 2019 JeffersonCounty selected, point cloud | vendor-scans | 10.4 | ESRI |
+| Sparta — EnglandCove2178613NW, point cloud | esri-pointclouds-intensity | 10.5 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Netanya colour LiDAR point cloud | vendor-scans | 10.5 | Esri Israel |
+| Monterey — Calfkiller2164637SW, point cloud | esri-pointclouds-intensity | 10.7 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| complete_WSL8 | pointclouds-world | 10.8 | City of Houston GIS |
+| Chicago Lidar Color NAIP | vendor-scans | 10.8 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Cookeville — SpringCreek2150677SW, point cloud | esri-pointclouds-intensity | 10.9 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| AmesThinLas3 (colour point cloud) | pointclouds-world | 11.1 | AGOL da Internet. Xunta de Galicia |
+| Roanoke — Roanoke Colorized ML LAS | esri-pointclouds | 11.1 | ArcGIS Living Atlas Team |
+| Cookeville — SpringCreek2136677SE, point cloud | esri-pointclouds-intensity | 11.1 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| complete_WSL2 | pointclouds-world | 11.4 | City of Houston GIS |
+| Monterey — Calfkiller2164629NW, point cloud | esri-pointclouds-intensity | 11.5 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| União das Freguesias de Pensalvos e Parada de Monteiros — DadosLiDAR VPA | esri-pointclouds | 11.6 | ArcGIS Online organisation yDJ0v2H03rmzNPRm |
+| Monterey — EnglandCove2164613NE, point cloud | esri-pointclouds-intensity | 11.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Sparta — EnglandCove2164613SE, point cloud | esri-pointclouds-intensity | 11.6 | ArcGIS Online organisation qJpn8feEWHB40aWm |
+| Petaluma — SONOMA AREA1 LiDAR | esri-pointclouds | 11.7 | Dinoco |
+| Salt Lake City — Urban SLC lasd | vendor-scans | 11.7 | Esri Professional Services |
+| complete_WSL6 | pointclouds-world | 11.8 | City of Houston GIS |
+| Jersey City — JerseyCityPointClouds | esri-pointclouds-intensity | 11.9 | Montclair State University |
+| União das Freguesias de Lousã e Vilarinho — DadosLiDAR Serras Lousa | esri-pointclouds | 12.2 | ArcGIS Online organisation yDJ0v2H03rmzNPRm |
+| Rīga — Tilti, point cloud | esri-pointclouds | 12.4 | Riga City Council |
+| Sebastopol — SONOMA AREA2 LiDAR | vendor-scans | 12.4 | ArcGIS for 3D Cities |
+| complete_WSL10 | pointclouds-world | 12.5 | City of Houston GIS |
+| 能登中部３次元点群データ（発災後、RGB） — colour aerial point cloud | japan-pointclouds | 12.8 | Ishikawa Prefecture |
+| Lynchburg — Lynchburg Colorized ML LAS | esri-pointclouds | 13.1 | ArcGIS Living Atlas Team |
+| Sydney — liverpoolCBD, point cloud | esri-pointclouds-intensity | 13.1 | ArcGIS Online organisation TUZOXGJ0VXTtmQu3 |
+| Lower Hutt — hutt city 2021 lidar | esri-pointclouds-intensity | 13.1 | Eagle Labs |
+| Düsseldorf — DUSSELDORF LiDAR | vendor-scans | 13.1 | ArcGIS for 3D Cities |
+| Maaamet_lidar_2020 (colour point cloud) | pointclouds-world | 13.2 | Tallinn |
+| Karlsruhe photogrammetric point cloud from aerial images, spring 2024 (RGB) | pointclouds-world | 13.3 | Stadt Karlsruhe |
+| Clemson — CUF and Surrounding LiDAR Point Cloud WSL1, 2020 | restricted-meshes | 13.3 | Clemson University |
+| Waikanae — kapiti coast 2021 lidar | esri-pointclouds-intensity | 13.4 | Eagle Labs |
+| ThinLAS_TEO (colour point cloud) | pointclouds-world | 13.5 | AGOL da Internet. Xunta de Galicia |
+| Powiat bieruńsko-lędziński ALS 2019 colour point cloud (Potree, ObliView) | pointclouds-world | 13.9 | Starostwo Powiatowe w Bieruniu |
+| complete_WSL9 | pointclouds-world | 14.3 | City of Houston GIS |
+| Geyserville — SONOMA AREA4 LiDAR | esri-pointclouds | 14.4 | ArcGIS Online organisation 520b4GkOJe5ULZkx |
+| Bristol_LAS_RGB__las (colour point cloud) | pointclouds-world | 14.5 | Bluesky International Limited |
+| Port Republic — PC2LiDARColorized2 | vendor-scans | 14.5 | Chesapeake Geoplatform |
+| Colorized lidar Harris County TX | vendor-scans | 14.5 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Annapolis Neck — Blk27k LiDARColorized | vendor-scans | 14.6 | Chesapeake Geoplatform |
+| Chicago Color LiDAR East | vendor-scans | 14.7 | ArcGIS Online organisation QCty4ZXRXx9qyVVL |
+| Bratislava_lidar_Bpv (colour point cloud) | pointclouds-world | 15.1 | ArcGIS Online organisation xLgsg0kCC5lIjsBX |
+| MEL LiDAR SCoT 2018 colour point cloud (COPC, single file) | pointclouds-world | 15.1 | Metropole Europeenne de Lille |
+| Powiat bieruńsko-lędziński ALS 2022 colour point cloud (Potree, ObliView) | pointclouds-world | 15.3 | Starostwo Powiatowe w Bieruniu |
+| Cairns_2021_LiDAR_RGB | pointclouds-world | 15.4 | QSpatial Live |
+| complete_WSL4 | pointclouds-world | 15.7 | City of Houston GIS |
+
+</details>
+
+## Round 7: crops of national programmes
+
+A crop of a national or state-wide lidar programme (a cut of IGN LiDAR HD, AHN, PNOA, 3DEP…) is not city data. Each
+point cloud of `open` and `world` was read for the programme its name, publisher, credits, summary, description and
+tags name. 111 are dropped (`drops.jsonl`), the programme being in our sets; 6 are our only copy of their
+programme and are flagged regional instead. A city's own commissioned survey (Wrocław's, Lille's, Tallinn's own…) is not a
+crop and stays. Nor is a programme's project flown for a county or a city (a 3DEP work unit such as Cook County's), nor
+Maa- ja Ruumiamet's town surveys (each town flown on its own), nor dense PNOA lidar published whole over a town or several:
+they are kept, then the density floor applies. What stays a crop is a cut of a larger project: a city clip of a state or
+multi-county work unit, a campus, a downtown, a forest tract, tiles, strips (the owner's decisions of 2026-12-27).
+
+| programme | dropped | flagged regional | our copy of the programme |
+|---|--:|--:|---|
+| USGS 3DEP (United States) | 71 | 0 | lidar-usa and lidar-usa-regional: the USGS 3DEP projects |
+| AHN (Netherlands) | 13 | 0 | flai: Netherlands — AHN AHN4 2020-2022 |
+| IGN LiDAR HD (France) | 12 | 0 | flai: France — IGN Lidar 2021 |
+| PNOA / CNIG lidar (Spain) | 7 | 0 | flai: Spain — CNIG Lidar 2008-2015 and 2015-2021 |
+| ICGC lidar (Catalonia) | 0 | 3 | none: the crops are flagged regional |
+| NLS Finland laser scanning (MML) | 3 | 0 | flai: Finland — NLS 05p 2008-2023 |
+| Environment Agency national lidar (England) | 2 | 0 | flai: United Kingdom — DEFRA LIDAR 2005-2022 |
+| swissSURFACE3D (swisstopo) | 2 | 0 | flai: Switzerland — swissSURFACE3D 2022, 2023 |
+| ACT Elevation Acquisition (Australian Capital Territory) | 0 | 1 | none: the crops are flagged regional |
+| DGT LiDAR (Portugal) | 0 | 1 | none: the crops are flagged regional |
+| LGIA lidar (Latvia) | 1 | 0 | flai: Latvia — LGIA Lidar 2013-2019 |
+| ZBGIS / ÚGKK lidar (Slovakia) | 0 | 1 | none: the crops are flagged regional |
+
+Region-wide blocks, flagged regional (not crops):
+
+- Polaciones — Campaña LiDAR 2018 de Cantabria (parte Oeste). (restricted-meshes)
+- Polaciones — Campaña LiDAR 2023 de Cantabria (parte Oeste) (restricted-meshes)
+- LiDAR de Cantabria Campañas de 2012 y 2010. (colour point cloud) (restricted-meshes)
+- Campaña LiDAR 2018 de Cantabria (parte Este). (colour point cloud) (restricted-meshes)
+- Campaña LiDAR 2023 de Cantabria (parte Este) (colour point cloud) (restricted-meshes)
+
+The programme named, but not a crop, kept (54; below the floor: flagged coarse):
+
+| entry | set | points/m² | outcome | why it is not a crop |
+|---|---|--:|---|---|
+| Tallinn_punktipilv_2023_06_29_09_05 (colour point cloud) | pointclouds-world | 33.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Võhma (colour point cloud) | pointclouds-world | 67.4 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Keila (colour point cloud) | pointclouds-world | 27.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Pärnu_punktipilv_2023_06_29_09_04 (colour point cloud) | pointclouds-world | 31.9 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| AmesThinLas3 (colour point cloud) | pointclouds-world | 11.1 | coarse, regional | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| SanxenxoThinLasClip (colour point cloud) | pointclouds-world | 38.7 | stays | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| LugoThinLas (colour point cloud) | pointclouds-world | 30.4 | stays | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| Maaamet_lidar_2020 (colour point cloud) | pointclouds-world | 13.2 | coarse, regional | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Cambre_thinLAS_clip3D (colour point cloud) | pointclouds-world | 31.8 | stays | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| LASDataset_Viladecans_lasd (colour point cloud) | pointclouds-world | 1.1 | coarse, regional | PNOA (CNIG) lidar over the whole of Viladecans, published by the city |
+| Türi punktipilv (colour point cloud) | pointclouds-world | 46.6 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Tallinn punktipilv (colour point cloud) | pointclouds-world | 24.6 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Maardu punktipilv (colour point cloud) | pointclouds-world | 34.4 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Nube puntos Lidar 2015 (colour point cloud) | pointclouds-world | 0.6 | coarse, regional | PNOA 2015 lidar over the whole of Vigo, published by the city |
+| BARCELONA_LiDAR (colour point cloud) | pointclouds-world | 1.2 | coarse, regional | CNIG lidar over the whole of Barcelona |
+| Tartu colour LiDAR point cloud 2024 (Maa- ja Ruumiamet) | pointclouds-world | 33.8 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Pärnu colour LiDAR point cloud 2024 (Maa- ja Ruumiamet) | pointclouds-world | 33.5 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Estonian towns colour LiDAR point clouds (26 towns, Maa- ja Ruumiamet) | pointclouds-world | 23.9 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Carballo — CarballoNucleoPNOA10 3D, point cloud | esri-pointclouds | 30.6 | stays | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| Fene — FeneThinLas2, point cloud | esri-pointclouds | 10.1 | coarse, regional | PNOA over the whole of the town or municipality, published whole by the Xunta de Galicia |
+| Abja-Paluoja — Abja-Paluoja punktipilv | esri-pointclouds | 39.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Antsla linn — Antsla punktipilv | esri-pointclouds | 27.2 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Elva linn — Elva punktipilv | esri-pointclouds | 45.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Haapsalu — Haapsalu punktipilv | esri-pointclouds | 42.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Jõgeva linn — Jõgeva punktipilv | esri-pointclouds | 28.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Jõhvi linn — Jõhvi punktipilv | esri-pointclouds | 7.8 | coarse, regional | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Karksi-Nuia linn — Karksi-Nuia punktipilv | esri-pointclouds | 27.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Kehra — Kehra punktipilv | esri-pointclouds | 38.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Kiviõli — Kiviõli punktipilv | esri-pointclouds | 5.6 | coarse, regional | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Kunda linn — Kunda punktipilv | esri-pointclouds | 32.8 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Lihula linn — Lihula punktipilv | esri-pointclouds | 23.6 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Marana — Kilingi-Nõmme punktipilv | esri-pointclouds | 31.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Narva-Jõesuu — Narva-Jõesuu punktipilv | esri-pointclouds | 7.4 | coarse, regional | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Otepää küla — Otepää punktipilv | esri-pointclouds | 28.2 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Paide linn — Paide punktipilv | esri-pointclouds | 71.6 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Paldiski linn — Paldiski punktipilv | esri-pointclouds | 30.2 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Põltsamaa linn — Põltsamaa punktipilv | esri-pointclouds | 41.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Põlva linn — Põlva punktipilv | esri-pointclouds | 39.2 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Püssi linn — Püssi punktipilv | esri-pointclouds | 5.0 | coarse, regional | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Rakvere linn — Rakvere punktipilv | esri-pointclouds | 29.5 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Räpina linn — Räpina punktipilv | esri-pointclouds | 50.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Rapla — Rapla punktipilv | esri-pointclouds | 26.5 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Saue linn — Saue punktipilv | esri-pointclouds | 42.8 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Sillamäe — Sillamäe punktipilv | esri-pointclouds | 24.8 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Sindi linn — Sindi punktipilv | esri-pointclouds | 35.5 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Suure-Jaani linn — Suure-Jaani punktipilv | esri-pointclouds | 28.0 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Tapa — Tapa punktipilv | esri-pointclouds | 68.0 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Valga linn — Valga punktipilv | esri-pointclouds | 51.7 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Viljandi linn — Viljandi punktipilv | esri-pointclouds | 32.3 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| Võru — Võru punktipilv | esri-pointclouds | 35.5 | stays | a Maa- ja Ruumiamet town survey (each town flown on its own, about 33 points/m²), not a cut of the national scan (the owner’s decision, roun |
+| LIDAR 2ª Cobertura | esri-pointclouds | 1.4 | coarse, regional | the second or third PNOA coverage over the whole of Ibiza town |
+| LIDAR 3ª Cobertura | esri-pointclouds | 7.7 | coarse, regional | the second or third PNOA coverage over the whole of Ibiza town |
+| Hawaii National Park — Kilauea Volcano July 2018, point cloud | esri-pointclouds-intensity | 9.8 | coarse, regional | the USGS emergency survey of Kīlauea’s 2018 eruption (with the State of Hawaii, FEMA, NCALM), whole, not a crop of a 3DEP project; not in li |
+| Chicago Lidar Color NAIP | vendor-scans | 10.8 | coarse, regional | the USGS lidar flown for Cook County (the county’s work unit), not a city clip of a larger project |
+
+Grenada's national lidar (`vendor-scans`) keeps its regional flag.
+
+<details><summary>Every crop</summary>
+
+| entry | set | publisher | decision |
+|---|---|---|---|
+| AHN3 Limburg_WSL1 (colour point cloud) | pointclouds-world | ArcGIS Online organisation JmSyAMvJJkgxqun6 | dropped: AHN (Netherlands) |
+| Amsterdam — Project Informal Green Space True Colour, point cloud | esri-pointclouds | Wageningen University | dropped: AHN (Netherlands) |
+| Amsterdam Zuidoost — Project Informal Green Space True Colour, point cloud | esri-pointclouds | Wageningen University | dropped: AHN (Netherlands) |
+| Capelle Aan Den Ijssel — points slpk capelle, point cloud | restricted-meshes | Gemeente Capelle aan den IJssel | dropped: AHN (Netherlands) |
+| Eanjum — Lauwersmeerdijk AHN, point cloud | vendor-scans | Esri Nederland | dropped: AHN (Netherlands) |
+| Haarlem — Haarlem Centrum AHN3, point cloud | vendor-scans | Esri Nederland | dropped: AHN (Netherlands) |
+| Leiden — Leiden AHN3 LAS | vendor-scans | Esri Nederland | dropped: AHN (Netherlands) |
+| Puntenwolk_Almere (colour point cloud) | pointclouds-world | Aeres Hogeschool | dropped: AHN (Netherlands) |
+| Rijswijk — AHN3 puntenwolk Oud Rijswijk | vendor-scans | Esri Nederland | dropped: AHN (Netherlands) |
+| Rotterdam — PointCloud RotterdamCityCenter | vendor-scans | ArcGIS Tutorials | dropped: AHN (Netherlands) |
+| Utrecht — Scene AHN4 c31hz2 classed, point cloud | esri-pointclouds-intensity | ArcGIS Online organisation JmSyAMvJJkgxqun6 | dropped: AHN (Netherlands) |
+| Utrecht — Utrecht3D, point cloud | vendor-scans | Esri Nederland | dropped: AHN (Netherlands) |
+| utrecht_ahn3_las_WSL3 (colour point cloud) | pointclouds-world | ArcGIS Online organisation JmSyAMvJJkgxqun6 | dropped: AHN (Netherlands) |
+| London — LIDAR Point Cloud Olympic Stadium Scene Layer | vendor-scans | Environment Agency | dropped: Environment Agency national lidar (England) |
+| London — London Point Cloud Scene Layer Package | esri-pointclouds-intensity | Environment Agency | dropped: Environment Agency national lidar (England) |
+| Balaruc-les-Bains — Modélisation 3D autour de l étang de Thau, point cloud | esri-pointclouds-intensity | ArcGIS Online organisation 8uevmRlLsZdoxHk8 | dropped: IGN LiDAR HD (France) |
+| Chamaloc — Zone IGN SLPK, point cloud | vendor-scans | Esri France | dropped: IGN LiDAR HD (France) |
+| CINTREELIDARHD_3D (colour point cloud) | pointclouds-world | Esri France | dropped: IGN LiDAR HD (France) |
+| Élancourt — Las colline RVB | esri-pointclouds | ArcGIS Online organisation xSLkUVFsDwlw8OJK | dropped: IGN LiDAR HD (France) |
+| Lidar HD IGN Colorisé (colour point cloud) | pointclouds-world | Esri France | dropped: IGN LiDAR HD (France) |
+| Lidar_HD_colorisé (colour point cloud) | pointclouds-world | Communauté d'Agglomération de Lens-Liévin | dropped: IGN LiDAR HD (France) |
+| Magny-les-Hameaux — Las Golf C LC | esri-pointclouds | ArcGIS Online organisation xSLkUVFsDwlw8OJK | dropped: IGN LiDAR HD (France) |
+| Montigny-le-Bretonneux — Las velodrome C LC | esri-pointclouds | ArcGIS Online organisation xSLkUVFsDwlw8OJK | dropped: IGN LiDAR HD (France) |
+| Paris_LidarHD (colour point cloud) | pointclouds-world | Esri France | dropped: IGN LiDAR HD (France) |
+| Saint-Jean-Poutge — LIDAR HD Colorise | esri-pointclouds | ArcGIS Online organisation VaDb8J3z3Ko22wet | dropped: IGN LiDAR HD (France) |
+| Strasbourg IGN LiDAR HD 2022 over Strasbourg, colourised (Potree 2) | photomeshes-world | web search | dropped: IGN LiDAR HD (France) |
+| Tergnier — Chauny2026_point_cloud_3857_slpk (colour point cloud) | pointclouds-world | SIG au collège dans l'Aisne | dropped: IGN LiDAR HD (France) |
+| Kuldīga — 3D LGIA LiDAR (c4122-41-11) | esri-pointclouds-intensity | Kuldīgas novada pašvaldība | dropped: LGIA lidar (Latvia) |
+| Porvoo — LAS MML 0,5 p points (3.4.2008) (colour point cloud) | pointclouds-world | Suomen ympäristökeskus | dropped: NLS Finland laser scanning (MML) |
+| Porvoo — LAS MML 5 p points (3.6.2019) (colour point cloud) | pointclouds-world | Suomen ympäristökeskus | dropped: NLS Finland laser scanning (MML) |
+| Vantaa — LAS scene PKS | esri-pointclouds-intensity | Esri Finland | dropped: NLS Finland laser scanning (MML) |
+| Álora — PNOA 2024 ALORA las | vendor-scans | Centro de Estudios de Materiales y Control de Obra | dropped: PNOA / CNIG lidar (Spain) |
+| Carballo — CarballoCostaPNOA10clip, point cloud | esri-pointclouds | AGOL da Internet. Xunta de Galicia | dropped: PNOA / CNIG lidar (Spain) |
+| Cuatro Vientos Lidar (colour point cloud) | pointclouds-world | ArcGIS Online organisation egFcIBBFsWTDSf7s | dropped: PNOA / CNIG lidar (Spain) |
+| Madrid — PlazaCastilla LAS RPG lasd | esri-pointclouds | Universidad Politécnica de Madrid | dropped: PNOA / CNIG lidar (Spain) |
+| PointCloud_Cantabria_IGN (colour point cloud) | pointclouds-world | Map GeoGeeks from Spain | dropped: PNOA / CNIG lidar (Spain) |
+| San Lorenzo de El Escorial — Herreria Arbolado LiDAR | esri-pointclouds | Universidad Politécnica de Madrid | dropped: PNOA / CNIG lidar (Spain) |
+| Segovia — LAS PNOA 2017 CIDE Segovia lasd | esri-pointclouds | Preventas | dropped: PNOA / CNIG lidar (Spain) |
+| Lauterbrunnen — PCL 102100 CH Jungfaujoch RGB, point cloud | restricted-meshes | Esri R&D Center Zurich | dropped: swissSURFACE3D (swisstopo) |
+| LIDAR_2018_Bl_swissSURFACE_farbig (colour point cloud) | pointclouds-world | ArcGIS Online organisation haOUndyXIj3FBEsn | dropped: swissSURFACE3D (swisstopo) |
+| 3DEP LiDAR Colorized 2013 | pointclouds-world | Nearmap | dropped: USGS 3DEP (United States) |
+| AltonILAreaLidar2014 | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Ames — Ames Colorized Lidar NAIP Subset | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Anderson — CEF Eighteen Mile lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Arnold — Calaveras Big Trees State Park Partial, point cloud | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Atlanta — DoravilleSceneLayerPackage, point cloud | esri-pointclouds-intensity | City of Doraville | dropped: USGS 3DEP (United States) |
+| Blackville — CU Edisto Point Cloud Data | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Boulder — USGS LiDAR 2013 Boulder CO | vendor-scans | ArcGIS for 3D Cities | dropped: USGS 3DEP (United States) |
+| Carmel — HamiltonCountyInSubsetLidar2024bldgonly | esri-pointclouds | ArcGIS Living Atlas Team | dropped: USGS 3DEP (United States) |
+| Central — CEF Issaqueena lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Central — CEF Lawrence Chapel lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Central — CEF Todds Creek lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Central — CEF Twelve Mile lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Charlotte — Classified Lines, point cloud | vendor-scans | Esri Imagery Virtual Team | dropped: USGS 3DEP (United States) |
+| Clemson — CEF Other lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| CofStCharles2020Lidar2018ImageryColorized | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| ColorizedBlgsRoundRock | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| ColorizedLAS2006 | pointclouds-world | City of Johns Creek, GA | dropped: USGS 3DEP (United States) |
+| Dayton — SkiBlueRestortLidarColor | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Denver — MileHigh USGS 3DEP DRCOG 2020 Lidar | vendor-scans | Esri Imagery Virtual Team | dropped: USGS 3DEP (United States) |
+| Evansville — EvansvilleINLidar | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Friendswood — LAS Color Friendswood 2018 USGS TNRIS | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Georgetown — Baruch Hobcaw Point Cloud Data | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Glendale — Glendale 2020 Lidar Colorized With 2021 NAIP | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Grafton — PereMarquetteStatePark2021ColorizedLidarUsingNAIP2023 | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| GreaterRedlandsLAScolorizedMercator | vendor-scans | Esri Geo Experience Center | dropped: USGS 3DEP (United States) |
+| Grimes — Grimes3DLidar2008 | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Helena — HelenaMT lidar 2012 | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Helena — Part 1 Zoning Audit - Lidar Point Cloud (USGS 2022) | esri-pointclouds-intensity | Local Government | dropped: USGS 3DEP (United States) |
+| Homestead — Dosel de manglar en lidar aéreo, río Shark, Everglades | vendor-scans | ArcGIS Online organisation gTVMpnerZFjZtXQb | dropped: USGS 3DEP (United States) |
+| Honolulu — oahu usgs lidar | esri-pointclouds-intensity | ArcGIS Online organisation 2cZSk3EXXiOHcbOl | dropped: USGS 3DEP (United States) |
+| Indianapolis — SampleLidarIndianapolisMarionCO | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Johns Creek — NAIPLASTrees, point cloud | esri-pointclouds | City of Johns Creek, GA | dropped: USGS 3DEP (United States) |
+| LASfromSLPKRaymoreMOColorNAIP | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Lebanon — Map 3D, point cloud | esri-pointclouds-intensity | TN Dept of Environment and Conservation | dropped: USGS 3DEP (United States) |
+| Liberty — CEF Liberty lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Nashville — DowntownNashvilleLidar2022 | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| OmahaLAS | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Orlando — Hosted Point Cloud Scene Layer | vendor-scans | Esri Imagery Virtual Team | dropped: USGS 3DEP (United States) |
+| Pendleton — CEF Mill lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redding — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Redlands Lidar 2018 USGS colorized with NAIP | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Rochester — Rochester LPC, point cloud | vendor-scans | Esri Imagery Virtual Team | dropped: USGS 3DEP (United States) |
+| Saint Louis — LAS USGS LPC MO Saint Louis Lidar 2017 B17colorRoof | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| San Diego — San Diego Mesa College Lidar Data 2014 | esri-pointclouds-intensity | ArcGIS Online organisation KciNm1Iv5DgViAnE | dropped: USGS 3DEP (United States) |
+| San Diego — USGS LPC CA SanDiegoQL2 2014 285850 las | esri-pointclouds-intensity | ArcGIS Online organisation pmcEyn9tLWCoX7Dm | dropped: USGS 3DEP (United States) |
+| San Diego — USGS PC SanDiego lownoise v2, point cloud | esri-pointclouds-intensity | ArcGIS Online organisation pmcEyn9tLWCoX7Dm | dropped: USGS 3DEP (United States) |
+| San Francisco — Golden Gate Bridge south end - USGS 3DEP LiDAR point cloud (ATS  | esri-pointclouds-intensity | ArcGIS Online organisation EvDRLcHhbHG5BnwT | dropped: USGS 3DEP (United States) |
+| Savannah — Savannah LAS 2022 | esri-pointclouds-intensity | ArcGIS Living Atlas Team | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Fants Grove lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Keowee lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Little River lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Maxwell lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Pickens lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seneca — CEF Seneca Creek lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Seward — Nebraska LIDAR | esri-pointclouds-intensity | Applications Prototype Lab | dropped: USGS 3DEP (United States) |
+| Shasta — RESD LiDAR Viewer | esri-pointclouds-intensity | ArcGIS Online organisation Wln13o3OPeWvoFEw | dropped: USGS 3DEP (United States) |
+| Steelville — SteelvilleLASColorizedFromEPT USGS Service, point cloud | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Tampa — Raymond James Stadium Lidar Colorized | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Tiburon — angel island usgs lidar QL1 2018 | vendor-scans | Esri Imagery Virtual Team | dropped: USGS 3DEP (United States) |
+| Townville — CEF Coneross lasd | esri-pointclouds-intensity | Clemson University | dropped: USGS 3DEP (United States) |
+| Venice — 3DEP Venice Tiles 3857 lasd | esri-pointclouds-intensity | ArcGIS Online organisation liOmVtyPQnsGcqaw | dropped: USGS 3DEP (United States) |
+| Wilmington — NJ Sample Lidar Colorized Point Cloud (colour point cloud) | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Yucaipa — USGS LPC CA SoCal Wildfires 2018 LAScolorSubset, point cloud | vendor-scans | ArcGIS Online organisation QCty4ZXRXx9qyVVL | dropped: USGS 3DEP (United States) |
+| Canberra — ACT LiDAR Point cloud viewer | esri-pointclouds-intensity | Esri Australia | regional: ACT Elevation Acquisition (Australian Capital Territory) |
+| Valongo — LiDAR DGT 2025 VLG | esri-pointclouds | Câmara Municipal de Valongo | regional: DGT LiDAR (Portugal) |
+| Barcelona — Barcelona Lidar | esri-pointclouds-intensity | Map GeoGeeks from Spain | regional: ICGC lidar (Catalonia) |
+| el Montmell — Marmellar Lidar aereo 2021 ICGC | esri-pointclouds | Universitat Autònoma de Barcelona | regional: ICGC lidar (Catalonia) |
+| ICGC Barcelona Eixample / Sagrada Família colour point cloud (Potree 1.7) | restricted-meshes | Institut Cartogràfic i Geològic de Catalunya | regional: ICGC lidar (Catalonia) |
+| Pamiatky (colour point cloud) | pointclouds-world | ArcGIS Online organisation xLgsg0kCC5lIjsBX | regional: ZBGIS / ÚGKK lidar (Slovakia) |
+
+</details>
+
+## Round 7: sample data of capture-hardware makers
+
+From the research of 2026-12-26 (`work/hardware-vendors`, git-ignored). 215 entries:
+
+| maker | set | entries | licence class |
+|---|---|--:|---|
+| Phoenix LiDAR Systems | pointclouds-world | 157 | unknown |
+| Wingtra | pointclouds-world | 34 | open |
+| Leica Geosystems | vendor-meshes | 22 | restricted |
+| RIEGL Laser Measurement Systems | pointclouds-world | 1 | unknown |
+| Wingtra | photomeshes-world | 1 | open |
+
+- **Wingtra** (CC BY 4.0, stated on wingtra.com/data-sets): the Triangle Expressway and Uetliberg lidar clouds (Potree 2),
+  the Manegg oblique mesh (3D Tiles, 2024-10-07), and a colour lidar cloud of a construction site cut in 32 Potree parts
+  (placed near Lafayette, Louisiana, in Louisiana South ftUS; the place is not stated). The ground-only cloud of the
+  Triangle Expressway (a class extract) and the 8 clouds of WingtraCLOUD shares (temporary credentials) are left out.
+- **Phoenix LiDAR Systems** (no licence stated): 19 sample clouds, 19 scenes, each of its Potree parts an entry
+  (same `project` and `scene`, so they group): 157 entries. The Sandy Creek post-flood cloud (RANGER-U240, the page says
+  "We're making this dataset publicly available") is a candidate for `disasters`: in pointclouds-world for now.
+- **RIEGL** (no licence stated): the VZ-600i kinematic scan of the Hallstatt area (2025, I3S); its Q1560 layer duplicates
+  one already in the sets and is not added.
+- **Leica Geosystems** (demo terms, "AS IS"): the CityMapper-2 meshes of Munich (2020), New York (2021) and Tokyo (2023,
+  20 tilesets), in vendor-meshes, through /proxy: the bucket answers only with the Referer of Leica's sample viewer and
+  sends no CORS (HOST_HEADERS in proxy-live.js, proxy-host-headers.test.js).
+- **XGRIDS**: its 24 LCC2 scenes are zips of an LCC2 tree (the manifest and `data/3dgs/*.sog`, deflated); lcc2-live
+  reads a `*.lcc2` manifest at its own address and does not open zips, so none is added.
+- **GeoSLAM** (now FARO): its sample viewers were Potree pages on samples.geoslam.com (archived in 2023); the host no
+  longer resolves and geoslam.com redirects to FARO. No public sample found; nothing added.
+
+## Rounds 6 to 1, as round6.mjs wrote them on 2026-12-26
 
 Written by `round6.mjs`. Round 6 starts from the sets and lists of commit 381ac609 (round 5).
 

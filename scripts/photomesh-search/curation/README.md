@@ -167,9 +167,10 @@ To bring a works survey back, add its name to `RESTORE` and run `node round3.mjs
 scripts. To accept a publisher's terms, add a row to `SITE3` or `HOSTS` in `org-terms.mjs`, run `node org-terms.mjs`
 (it needs `work/org-items`), then `round3.mjs --write`.
 
-## Rounds 4 to 6 (2026-12-26)
+## Rounds 4 to 7 (2026-12-26 and 27)
 
-Run in order, each after the one before: `node round4.mjs --write`, `node round5.mjs --write`, `node round6.mjs --write`.
+Run in order, each after the one before: `node round4.mjs --write`, `node round5.mjs --write`, `node round6.mjs --write`,
+`node round7.mjs --write`.
 Each decides on the files of the commit before it (`BEFORE5`, `BEFORE6`…), so a second run changes nothing; `REVIEW.md`
 puts the latest round on top.
 
@@ -178,5 +179,8 @@ puts the latest round on top.
 | `round4.mjs` | regional flags (629, narrowed by round 5), licences from the organisations' open-data portals, Madrid's tunnels and works dropped |
 | `round5.mjs` | regional narrowed to national and state-wide lidar and coarse region-wide surveys (39), Madrid's strips of lidar tiles dropped, Capelle aan den IJssel to `restricted-meshes`; `fema-houston.md` |
 | `round6.mjs` | PG&E's Diablo Canyon / San Simeon coast survey flagged regional; FEMA's event datasets moved to the new set `disasters` (234, each with its `event`), 6 test flights dropped |
-| `regional.jsonl` | every entry flagged `regional` and why (round 5's 39, round 6's 1) |
+| `round7.mjs` | density floor: the city and county lidar below 16 points/m² flagged regional (243); crops of national lidar programmes dropped (111: clips of larger projects; county- and city-wide projects, the Estonian town surveys and dense town-wide PNOA kept under the floor) or, when our only copy, flagged regional (6), Cantabria's region-wide campaigns flagged (5); the sample data of capture-hardware makers added (215: Wingtra, Phoenix LiDAR Systems, RIEGL, Leica Geosystems) |
+| `regional.jsonl` | every entry flagged `regional` and why (round 5's 39, round 6's 1, round 7's 254) |
+| `density.jsonl` | the density of each of `density.md`'s 599 entries and of 3 kept crops measured in round 7 (Võhma, Keila, Kīlauea) (points/m², how it was measured), read by `round7.mjs` |
+| `vendor-samples.jsonl` | the 215 entries of the capture-hardware makers with their set, bounds baked (`scripts/aggregate-bake-bounds.mjs`) and tiler read (`scripts/tilers/tiler-detect.mjs`), added by `round7.mjs`; the research is in `work/hardware-vendors` (git-ignored) |
 | `fema-missions.jsonl` | FEMA's 240 entries: the mission each item's summary names and the item's creation date (public item fields, no owner), read by `round6.mjs` |

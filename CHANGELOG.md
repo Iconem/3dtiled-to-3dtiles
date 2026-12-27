@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-27 (density floor, national crops, hardware makers' samples, round 7)
+
+- Aggregate sets: city-, town- and county-wide lidar under 16 points/m² (0.25 m spacing) is flagged regional (243 entries, e.g. Seattle, Houston, Madrid's full cover, São Paulo 2017): out of `open` and `world`, kept in `open-regional` and `world-all`. Cantabria's 5 region-wide campaigns are flagged too.
+- Aggregate sets: 111 cuts of national or state-wide lidar (city clips, campuses, stadiums, tiles of USGS 3DEP, AHN, IGN LiDAR HD, PNOA, NLS Finland, swissSURFACE3D…) dropped; county- or city-wide surveys and the Estonian town surveys stay. 6 cuts that are our only copy of their programme (ICGC, ACT, DGT, ZBGIS) are flagged regional instead.
+- Aggregate sets: 215 sample datasets from capture-hardware makers: Wingtra (CC BY 4.0, 34 point clouds and a mesh, in open), Phoenix LiDAR Systems (157 Potree point clouds) and RIEGL (Hallstatt, VZ-600i) in `pointclouds-world` with no licence stated, and 22 Leica CityMapper-2 meshes (Munich, New York, Tokyo; "AS IS" demo data) in `vendor-meshes`.
+- Tile server: the proxy sends Leica's sample-viewer Referer to its sample bucket, as it does for Tokyo, Shizuoka and Victoria.
+- Counts: open 1,975, licence-unknown 4,492, open-regional 5,099, world 8,296, world-all 11,780. City page: 52 of the cities over a million covered (29 by open data, 4 by point clouds).
+
 ### Added — 2026-12-26 (disasters set; legacy I3S fixes, round 6)
 
 - Aggregate sets: new `disasters` set, 234 FEMA / Civil Air Patrol Site Scan flights (224 point clouds, 10 meshes) after 16 events from 2020 to 2024 (hurricanes Ian, Fiona and Lee, eastern Kentucky floods, California storms, the Dixie Fire, 2024 tornadoes, Southeast Texas floods…), each with its event name, date and mission. Public domain (US federal works), so in `open`, `world`, `open-regional` and `world-all`. 6 test flights dropped.

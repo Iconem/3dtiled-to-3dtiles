@@ -44,8 +44,9 @@ merge, with no network:
 - A host that fails 8 entries in a row is left alone for the rest of the run.
 - Tiles are read by their first 256 KB (`Range`), and once more up to 4 MB when the glTF JSON is longer.
 - Only plain GETs. A set with `requiresEnv` is skipped. A host that answers 401 or 403 is skipped. No key or token
-  is sent. The three buckets that answer only a request from their viewer (Tokyo, Shizuoka, Digital Twin Victoria) get
-  the `Referer` the tile server sends them (`HOST_HEADERS` in `proxy-live.js`), allowed by the owner on 2026-12-26.
+  is sent. The four buckets that answer only a request from their viewer (Tokyo, Shizuoka, Digital Twin Victoria, and
+  Leica Geosystems' sample meshes since 2026-12-27) get the `Referer` the tile server sends them (`HOST_HEADERS` in
+  `proxy-live.js`), allowed by the owner on 2026-12-26.
 - `--timeout=<s>` (default 20) gives each request longer: Tokyo's `tileset.json` files weigh 10 to 18 MB.
 - For an I3S layer on ArcGIS Online it reads the public item of the service (`serviceItemId`) and keeps only the
   name of a program found there. Owners and descriptions are not kept.
@@ -149,15 +150,15 @@ Rewritten by `--summary`. An address listed in several sets counts once in the f
 second.
 
 <!-- tables:start -->
-Checked 2026-12-24: 11679 different addresses in 25 sets.
+Checked 2026-12-24: 11783 different addresses in 25 sets.
 
 | Program | 3dtiles | i3s | potree | ept | copc | sog | all |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | Entwine |  |  |  | 3083 |  |  | 3083 |
 | Esri Drone2Map |  | 1056 |  |  |  |  | 1056 |
 | Esri Site Scan |  | 713 |  |  |  |  | 713 |
+| PotreeConverter |  |  | 671 |  |  |  | 671 |
 | Agisoft Metashape | 37 | 604 |  |  |  |  | 641 |
-| PotreeConverter |  |  | 481 |  |  |  | 481 |
 | Safe FME | 314 |  |  |  |  |  | 314 |
 | Esri ArcGIS Reality (nFrames SURE) | 281 | 23 |  |  |  |  | 304 |
 | Skyline TerraExplorer / PhotoMesh | 244 |  |  |  |  |  | 244 |
@@ -172,8 +173,8 @@ Checked 2026-12-24: 11679 different addresses in 25 sets.
 | Esri ArcGIS | 26 |  |  |  |  |  | 26 |
 | PLATEAU GIS Converter (nusamai) | 14 |  |  |  |  |  | 14 |
 | Melown Vadstena |  | 13 |  |  |  |  | 13 |
+| Bentley iTwin Capture Modeler | 7 | 3 |  |  |  |  | 10 |
 | glTF-Transform (last writer, not the tiler) | 10 |  |  |  |  |  | 10 |
-| Bentley iTwin Capture Modeler | 6 | 3 |  |  |  |  | 9 |
 | virtualcitySYSTEMS | 9 |  |  |  |  |  | 9 |
 | 3dgs-ply-3dtiles-converter | 6 |  |  |  |  |  | 6 |
 | cesiumlab | 6 |  |  |  |  |  | 6 |
@@ -185,9 +186,9 @@ Checked 2026-12-24: 11679 different addresses in 25 sets.
 | tjh | 3 |  |  |  |  |  | 3 |
 | Vricon | 3 |  |  |  |  |  | 3 |
 | Others, 1 or 2 entries each: loaders.gl tile-converter, TileBuilder, 3dgs-io, Agisoft PhotoScan, cityjson-convert, ClientFormatEncoding, COLLADA2GLTF (last writer, not the tiler), DasLOD, DasV0713, from_supersplat.py, Geoflow / tyler, Luciad_Tileset_V1.0, OpenDroneMap, osgb converter, PDAL, pg2b3dm, XtraServer (interactive instruments) | 16 | 2 |  |  | 1 |  | 19 |
-| not named by the files | 78 | 3857 |  |  | 1 |  | 3936 |
+| not named by the files | 100 | 3748 |  |  | 1 |  | 3849 |
 | not read (host down, gone or behind a key) | 77 | 47 | 9 | 9 |  |  | 142 |
-| **all** | 1333 | 6645 | 490 | 3092 | 115 | 4 | 11679 |
+| **all** | 1356 | 6536 | 680 | 3092 | 115 | 4 | 11783 |
 
 | Set | entries | programs |
 |---|--:|---|
@@ -196,8 +197,8 @@ Checked 2026-12-24: 11679 different addresses in 25 sets.
 | `cities` | 57 | Skyline TerraExplorer / PhotoMesh 21, Bentley ContextCapture 6, Esri ArcGIS Reality (nFrames SURE) 3, Skyline PhotoMesh 2, Agisoft Metashape 1, not named by the files 21, not read (host down, gone or behind a key) 3 |
 | `disasters` | 234 | Esri Site Scan 233, Skyline PhotoMesh 1 |
 | `esri-3d` | 2 | Esri ArcGIS Reality (nFrames SURE) 2 |
-| `esri-pointclouds-intensity` | 409 | Esri Drone2Map 1, not named by the files 407, not read (host down, gone or behind a key) 1 |
-| `esri-pointclouds` | 966 | Esri Drone2Map 96, Esri Site Scan 64, Agisoft Metashape 5, Pix4D 3, DJI Terra 2, Agisoft PhotoScan 1, not named by the files 794, not read (host down, gone or behind a key) 1 |
+| `esri-pointclouds-intensity` | 367 | Esri Drone2Map 1, not named by the files 365, not read (host down, gone or behind a key) 1 |
+| `esri-pointclouds` | 954 | Esri Drone2Map 96, Esri Site Scan 64, Agisoft Metashape 5, Pix4D 3, DJI Terra 2, Agisoft PhotoScan 1, not named by the files 782, not read (host down, gone or behind a key) 1 |
 | `esri-sites` | 2609 | Esri Drone2Map 779, Agisoft Metashape 399, Esri Site Scan 265, DJI Terra 83, Bentley ContextCapture 44, Pix4D 25, Esri ArcGIS Reality (nFrames SURE) 9, Skyline PhotoMesh 8, 5 other programs 14, not named by the files 980, not read (host down, gone or behind a key) 3 |
 | `flai` | 113 | LASzip DLL 113 |
 | `funes` | 2 | splat-transform (PlayCanvas) 2 |
@@ -208,12 +209,12 @@ Checked 2026-12-24: 11679 different addresses in 25 sets.
 | `openheritage3d` | 441 | PotreeConverter 441 |
 | `photomeshes-world` | 1184 | Agisoft Metashape 197, Esri ArcGIS Reality (nFrames SURE) 54, Esri Site Scan 53, Skyline TerraExplorer / PhotoMesh 45, Bentley ContextCapture 40, Esri Drone2Map 32, Skyline PhotoMesh 25, DJI Terra 12, 18 other programs 54, not named by the files 625, not read (host down, gone or behind a key) 47 |
 | `plateau` | 315 | Safe FME 301, PLATEAU GIS Converter (nusamai) 14 |
-| `pointclouds-world` | 226 | PotreeConverter 33, Entwine 6, Cesium ion 3, Agisoft Metashape 1, Esri ArcGIS Reality (nFrames SURE) 1, Esri Site Scan 1, not named by the files 157, not read (host down, gone or behind a key) 24 |
-| `restricted-meshes` | 244 | i3s-to-3dtiles 33, Esri ArcGIS Reality (nFrames SURE) 19, Esri Drone2Map 16, Melown Vadstena 12, Esri Site Scan 5, DJI Terra 4, Pix4D 4, Agisoft Metashape 2, 6 other programs 8, not named by the files 141 |
+| `pointclouds-world` | 403 | PotreeConverter 224, Entwine 6, Cesium ion 3, Agisoft Metashape 1, Esri ArcGIS Reality (nFrames SURE) 1, Esri Site Scan 1, not named by the files 143, not read (host down, gone or behind a key) 24 |
+| `restricted-meshes` | 242 | i3s-to-3dtiles 33, Esri ArcGIS Reality (nFrames SURE) 19, Esri Drone2Map 16, Melown Vadstena 12, Esri Site Scan 5, DJI Terra 4, Pix4D 4, Agisoft Metashape 2, 6 other programs 8, not named by the files 139 |
 | `small-scans` | 264 | Esri Drone2Map 53, Esri ArcGIS 10, Esri Site Scan 9, Esri ArcGIS Reality (nFrames SURE) 6, Pix4D 5, 3dgs-ply-3dtiles-converter 4, DJI Terra 4, Agisoft Metashape 2, 4 other programs 4, not named by the files 160, not read (host down, gone or behind a key) 7 |
 | `splats-world` | 148 | Esri ArcGIS Reality (nFrames SURE) 110, Esri ArcGIS 15, Cesium ion 8, 3dgs-ply-3dtiles-converter 2, not named by the files 13 |
-| `vendor-meshes` | 768 | Skyline TerraExplorer / PhotoMesh 177, Esri Site Scan 61, Esri Drone2Map 59, Esri ArcGIS Reality (nFrames SURE) 41, Agisoft Metashape 22, DJI Terra 13, Cesium ion 10, Pix4D 8, 11 other programs 23, not named by the files 336, not read (host down, gone or behind a key) 18 |
-| `vendor-scans` | 378 | Esri ArcGIS Reality (nFrames SURE) 59, Esri Site Scan 20, Esri Drone2Map 13, Agisoft Metashape 2, Cesium ion 1, Esri ArcGIS 1, from_supersplat.py 1, not named by the files 276, not read (host down, gone or behind a key) 5 |
+| `vendor-meshes` | 790 | Skyline TerraExplorer / PhotoMesh 177, Esri Site Scan 61, Esri Drone2Map 59, Esri ArcGIS Reality (nFrames SURE) 41, Agisoft Metashape 22, DJI Terra 13, Cesium ion 10, Pix4D 8, 11 other programs 23, not named by the files 358, not read (host down, gone or behind a key) 18 |
+| `vendor-scans` | 339 | Esri ArcGIS Reality (nFrames SURE) 59, Esri Site Scan 20, Esri Drone2Map 13, Agisoft Metashape 2, Cesium ion 1, Esri ArcGIS 1, from_supersplat.py 1, not named by the files 237, not read (host down, gone or behind a key) 5 |
 | `vexcel` | 10 | not read (host down, gone or behind a key) 10 |
 | `world-sampler` | 11 | Entwine 2, splat-transform (PlayCanvas) 2, Cesium ion 1, PotreeConverter 1, Skyline PhotoMesh 1, Skyline TerraExplorer / PhotoMesh 1, not named by the files 1, not read (host down, gone or behind a key) 2 |
 <!-- tables:end -->
