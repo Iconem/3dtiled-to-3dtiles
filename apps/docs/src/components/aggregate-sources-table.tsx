@@ -59,7 +59,7 @@ function useData(): Data | null {
 
 // ---- filters and columns --------------------------------------------------------------------------------------------
 
-const FORMAT_LABEL: Record<string, string> = { '3dtiles': '3D Tiles', i3s: 'I3S', potree: 'Potree', copc: 'COPC', ept: 'EPT', sog: 'SOG' };
+const FORMAT_LABEL: Record<string, string> = { '3dtiles': '3D Tiles', i3s: 'I3S', potree: 'Potree', copc: 'COPC', ept: 'EPT', sog: 'SOG', lcc2: 'LCC2' };
 const TYPE_LABEL: Record<string, string> = { mesh: 'Mesh', pointcloud: 'Point cloud', splat: 'Splats' };
 
 type FacetKey = 'format' | 'type' | 'licence' | 'set' | 'country' | 'provider' | 'access' | 'compression' | 'stats';
@@ -364,6 +364,7 @@ function detailCell(r: Row): ReactNode {
     case 'ept': bits.push(`EPT ${s.ver ?? ''}`.trim()); if (s.span != null) bits.push(`span ${s.span}`); if (s.dataType) bits.push(s.dataType); break;
     case 'i3s': bits.push(`${s.layerType ?? 'I3S'} ${s.ver ? 'v' + s.ver : ''}`.trim()); if (s.lodMetric) bits.push(s.lodMetric.replace('maxScreenThreshold', 'max screen threshold ')); break;
     case 'sog': bits.push(`${s.lodLevels ?? '?'} LoD levels`, `${s.chunks ?? '?'} chunks`); break;
+    case 'lcc2': bits.push(s.ver ?? 'LCC2', `${s.lodLevels ?? '?'} LoD levels`, `${s.chunks ?? '?'} chunks`); break;
     default: bits.push(`3D Tiles ${s.ver ?? ''}`.trim()); if (s.refine) bits.push(s.refine.toLowerCase()); if (s.tiling) bits.push(s.tiling);
       for (const x of s.extensions ?? []) if (/gaussian|implicit|metadata|content_gltf/i.test(x)) bits.push(x.replace(/^(3DTILES_|KHR_)/, ''));
   }

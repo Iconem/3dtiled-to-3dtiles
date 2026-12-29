@@ -18,7 +18,7 @@ type Data = {
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const MUTED = 'text-fd-muted-foreground';
-const FORMAT_LABEL: Record<string, string> = { '3dtiles': '3D Tiles', i3s: 'I3S', potree: 'Potree', copc: 'COPC', ept: 'EPT', sog: 'SOG' };
+const FORMAT_LABEL: Record<string, string> = { '3dtiles': '3D Tiles', i3s: 'I3S', potree: 'Potree', copc: 'COPC', ept: 'EPT', sog: 'SOG', lcc2: 'LCC2' };
 const SMALL = 3;   // programs with fewer addresses go on one "Others" row
 const SHOWN = 8;   // programs listed by name on a set's row
 const fmt = (n: number) => n.toLocaleString('en-US');

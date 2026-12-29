@@ -19,15 +19,28 @@ import { ZipFileSystem } from '@loaders.gl/zip';
 import { Source } from '../core/index.js';
 
 // Adapts this repo's Source (plain HTTP range GETs) to loaders.gl's ReadableFile interface.
+// ZipFileSystem's stat() and fetch() find an entry by reading the end of the archive and its central directory again
+// each time (7 small requests per entry): the small reads are kept, by offset and length, so a member costs its own
+// local header and data only. Up to SMALL_READ bytes per read, SMALL_READS_MAX of them (oldest out first).
+const SMALL_READ = 1 << 20, SMALL_READS_MAX = 64;
 class SourceReadableFile {
-  constructor(source, size) { this.source = source; this.size = size; this.bigsize = BigInt(size); this.url = source.url; this.handle = source; }
+  constructor(source, size) { this.source = source; this.size = size; this.bigsize = BigInt(size); this.url = source.url; this.handle = source; this.small = new Map(); }
   async close() {}
   async stat() { return { size: this.size, bigsize: this.bigsize, isDirectory: false }; }
   async read(start = 0, length) {
     const s = Number(start);
     const len = length != null ? Number(length) : this.size - s;
-    const buf = await this.source.range(s, len);
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const slice = (buf) => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    if (len > SMALL_READ) return slice(await this.source.range(s, len));
+    const key = `${s}:${len}`;
+    let p = this.small.get(key);
+    if (!p) {
+      p = this.source.range(s, len);
+      p.catch(() => this.small.delete(key));
+      this.small.set(key, p);
+      if (this.small.size > SMALL_READS_MAX) this.small.delete(this.small.keys().next().value);
+    }
+    return slice(await p);
   }
 }
 

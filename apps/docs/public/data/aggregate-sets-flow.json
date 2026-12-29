@@ -1,31 +1,31 @@
 {
- "generatedAt": "2026-12-27T13:51:31.054Z",
+ "generatedAt": "2026-12-29T02:36:40.904Z",
  "splitKm": 50,
  "totals": {
-  "world-all": 11780,
-  "world": 8296,
-  "world-small": 8214,
+  "world-all": 11784,
+  "world": 8300,
+  "world-small": 8218,
   "world-large": 82,
   "flai": 113,
   "lidar-usa": 841,
   "lidar-usa-regional": 2236,
   "regional": 294,
   "open": 1975,
-  "licence-unknown": 4492,
+  "licence-unknown": 4496,
   "non-open": 1829
  },
  "nodes": [
   {
    "id": "world-all",
    "column": 0,
-   "value": 11780,
+   "value": 11784,
    "group": "world",
    "set": true
   },
   {
    "id": "world-small",
    "column": 1,
-   "value": 8214,
+   "value": 8218,
    "group": "world",
    "set": true,
    "sub": "< 50 km",
@@ -81,7 +81,7 @@
     ],
     [
      "splats-world",
-     148
+     152
     ],
     [
      "japan-pointclouds",
@@ -221,7 +221,7 @@
   {
    "id": "licence-unknown",
    "column": 2,
-   "value": 4492,
+   "value": 4496,
    "group": "unknown",
    "set": true,
    "note": "entries of the open sets whose source states no licence and no term: neither open nor restricted"
@@ -369,17 +369,17 @@
   {
    "id": "section:splats",
    "column": 3,
-   "value": 150,
+   "value": 154,
    "group": "open",
    "label": "Splats"
   },
   {
    "id": "splats-world",
    "column": 4,
-   "value": 148,
+   "value": 152,
    "group": "unknown",
    "set": true,
-   "note": "20 open, 127 licence unknown, 1 non-commercial or no-derivatives"
+   "note": "20 open, 131 licence unknown, 1 non-commercial or no-derivatives"
   },
   {
    "id": "funes",
@@ -533,7 +533,7 @@
   {
    "source": "world-all",
    "target": "world-small",
-   "value": 8214,
+   "value": 8218,
    "group": "world"
   },
   {
@@ -575,7 +575,7 @@
   {
    "source": "world-small",
    "target": "licence-unknown",
-   "value": 4462,
+   "value": 4466,
    "group": "unknown"
   },
   {
@@ -749,7 +749,7 @@
   {
    "source": "licence-unknown",
    "target": "section:splats",
-   "value": 127,
+   "value": 131,
    "group": "unknown"
   },
   {
@@ -761,7 +761,7 @@
   {
    "source": "section:splats",
    "target": "splats-world",
-   "value": 148,
+   "value": 152,
    "group": "unknown"
   },
   {

@@ -8,6 +8,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added — 2026-12-29 (zipped LCC2 scenes streamed; XGRIDS samples, round 8)
+
+- Tile server: an LCC2 scene packed in a `.zip` streams by range reads: the archive's directory, then each chunk entry the first time a tile needs it (one range read and one inflate). The zip is never downloaded whole (a 2.5 GB scene shows its first levels after about 6 MB). Small zip reads are cached, so a chunk costs 2 requests instead of 7; LCC v1 zips gain too.
+- Core: LCC georeferences in WGS 84 / UTM (EPSG 326xx/327xx) are placed.
+- Aggregate sets: 4 XGRIDS sample scenes in `splats-world` (Shenzhen's Greater Bay Area Flower Show and Cultural Palace, Fuyang's Guan Temple, Xiangtan's Confucius Temple), licence not stated. Their 20 other samples have no georeference and are left out.
+
 ### Changed — 2026-12-27 (density floor, national crops, hardware makers' samples, round 7)
 
 - Aggregate sets: city-, town- and county-wide lidar under 16 points/m² (0.25 m spacing) is flagged regional (243 entries, e.g. Seattle, Houston, Madrid's full cover, São Paulo 2017): out of `open` and `world`, kept in `open-regional` and `world-all`. Cantabria's 5 region-wide campaigns are flagged too.

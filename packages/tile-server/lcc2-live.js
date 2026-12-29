@@ -19,6 +19,14 @@
  * directory is read from the file's last bytes, then the span of the planes that are needed (sogBundle.js). A `.spz` or
  * `.ply` chunk (the whitepaper's other two types; LCC Studio writes SPZ too) is downloaded whole and decoded by
  * splat-transform's reader into the same table (sogChunk.js), so the tiles are cut the same way.
+ *
+ * A scene published as one ZIP (XGRIDS' own samples: `<Name>/<Name>.lcc2` beside `<Name>/data/3dgs/*.sog`) is read
+ * where it lies, never downloaded whole: `url` ends in `.zip`, its directory is read from its end (remote-zip.js, the
+ * reader the LCC zips use), the manifest is the `*.lcc2` entry, and each chunk is its own entry, read by
+ * one range request when a tile first needs it and inflated alone (the samples DEFLATE every entry, a few MB each).
+ * A chunk read so is whole, its shN planes with it: they are in the same deflated entry, so there is no skipping them.
+ *
+ *   GET /stream/tileset.json?format=lcc2&url=<….zip>
  */
 import { memoizeAsync, fetchSource as fetchBuf, requestSource, shParam } from '../core/index.js';
 import { readRange } from './range-getter.js';
@@ -26,15 +34,27 @@ import { parseLcc2, lcc2Tileset as buildTileset } from '../lcc-to-3dtiles/src/lc
 import { bundledSogFiles, withShN, withoutShN } from '../sog-to-3dtiles/src/sogBundle.js';
 import { decodeSplatFile } from '../sog-to-3dtiles/src/sogChunk.js';
 import { cachedChunk, decodeSogFiles, sogRangeGlb, shChunkKey, shChunkLimit } from './sog-live.js';
+import { remoteZipFileSystem } from './remote-zip.js';
 
 // What is asked of a chunk first: its end, where the ZIP directory is and, in the bundles seen, meta.json too.
 const TAIL_BYTES = 64 * 1024;
 
 // Per-URL context: the parsed manifest and a small LRU of decoded chunks. memoizeAsync caches FAILURES too (cache.js).
+export const isZipUrl = (url) => /\.zip$/i.test(new URL(url).pathname);
+/** The manifest entry of a zipped scene: the `*.lcc2` nearest the archive's root. */
+export const zipManifestName = (names) => names.filter((n) => /\.lcc2$/i.test(n)).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))[0];
+
 const getCtx = memoizeAsync(async (url) => {
-  const manifest = parseLcc2((await fetchBuf(url)).toString('utf8'));
+  let zip = null, text;
+  if (isZipUrl(url)) {
+    const zfs = await remoteZipFileSystem(url), name = zipManifestName(zfs.names);
+    if (!name) throw new Error(`lcc2-live: no *.lcc2 manifest in ${url}`);
+    zip = { zfs, base: name.slice(0, name.lastIndexOf('/') + 1) };
+    text = (await zfs.getFullDecompressed(name)).toString('utf8');
+  } else text = (await fetchBuf(url)).toString('utf8');
+  const manifest = parseLcc2(text);
   console.log(`[lcc2-live] ${url} → ${manifest.files.length} ${manifest.splatType} chunk files, ${manifest.totalLevels} LODs, ${manifest.totalSplats} splats${manifest.meta.epsg ? ` (EPSG:${manifest.meta.epsg})` : ' (local upright, no EPSG)'}`);
-  return { url, manifest, chunks: new Map() };           // chunks: file index → promise of the decoded table (LRU)
+  return { url, manifest, zip, chunks: new Map() };           // chunks: file index → promise of the decoded table (LRU)
 });
 
 /** The files of one bundled chunk, by name, without its shN planes unless `sh`: the tail, then the spans still missing. */
@@ -55,10 +75,23 @@ async function fetchBundle(url, sh = 0) {
 // A bundled SOG is read in part and decoded as streamed SOG's chunks are (on a tile worker when there are any); an SPZ or
 // PLY chunk is read whole and decoded on this thread.
 const getChunkTable = (ctx, file, sh = 0) => cachedChunk(ctx.chunks, shChunkKey(file, sh), async () => {
-  const url = chunkUrl(ctx, file), name = ctx.manifest.files[file].split('/').pop();
+  const name = ctx.manifest.files[file].split('/').pop();
+  if (ctx.zip) {
+    // one entry of the scene's ZIP: one range read of its compressed bytes, inflated alone
+    const buf = await ctx.zip.zfs.getFullDecompressed(zipEntryName(ctx, file));
+    if (/\.(spz|ply)$/i.test(name)) return decodeSplatFile(buf, name);
+    return decodeSogFiles(new Map(Object.entries(await bundledSogFiles(buf, buf.length, undefined, sh > 0 ? withShN : withoutShN))), sh);
+  }
+  const url = chunkUrl(ctx, file);
   if (/\.(spz|ply)$/i.test(name)) return decodeSplatFile(await fetchBuf(url), name);
   return decodeSogFiles(new Map(Object.entries(await fetchBundle(url, sh))), sh);
 }, shChunkLimit(sh));
+// A chunk's entry in a zipped scene: its path relative to the manifest's folder, `./` and `../` resolved.
+function zipEntryName(ctx, file) {
+  const parts = [];
+  for (const p of (ctx.zip.base + ctx.manifest.files[file]).split('/')) { if (p === '..') parts.pop(); else if (p && p !== '.') parts.push(p); }
+  return parts.join('/');
+}
 // Chunk paths are relative to the manifest; its query string (a signed URL's token) is carried over to them.
 function chunkUrl(ctx, file) {
   const u = new URL(ctx.manifest.files[file], ctx.url);
@@ -74,6 +107,9 @@ export async function lcc2Tileset(url, opts = {}) {
   const enc = encodeURIComponent(url);
   return buildTileset(manifest, (run) => `tile/${run.file}_${run.start}_${run.count}.glb?url=${enc}`, { centroids: !!opts.centroids, tag: 'lcc2-live', density: opts.geRule === 'density' }).tileset;
 }
+
+/** The parsed manifest (a plain one, or the one inside a zipped scene): for the source listings (aggregate-sources-stats.mjs). */
+export async function lcc2Manifest(url) { return (await getCtx(url)).manifest; }
 
 export async function lcc2Tile(url, key, opts = {}) {
   const [file, start, count] = key.split('_').map(Number);

@@ -1,6 +1,6 @@
 ---
 title: "Aggregate sources: every dataset in the sets"
-description: "All 11,780 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
+description: "All 11,784 datasets of the aggregate sets in filterable tables: format, licence, set, country, provider, open or not, with tree counts, root geometric error, first leaf content, per-format figures, footprint area and a viewer link."
 full: true
 ---
 
@@ -17,7 +17,7 @@ How these datasets were found: [Finding public photomeshes](/docs/guide/photomes
 
 ## World = open + licence unknown + non-open
 
-`world-all` holds all 11,781 of them, and `world` (8,297) all but `flai`, `lidar-usa` and `lidar-usa-regional`, the
+`world-all` holds all 11,785 of them, and `world` (8,301) all but `flai`, `lidar-usa` and `lidar-usa-regional`, the
 three sets of country-wide and regional lidar that would lie over everything else (`lidar-usa`, the 841 US surveys
 under 50 km, joined them on 2026-12-25: until then it was in `open` and `world`), and the 294 entries of the other
 sets flagged `regional` since 2026-12-26: blocks of a national or state-wide lidar programme (Slovenia's CLSS, AHN4
@@ -28,7 +28,7 @@ of it. Town-, city- and county-wide lidar at 16 points/m² or more stays in `wor
 programmes our sets hold whole (111: USGS 3DEP clips, IGN LiDAR HD, AHN, PNOA…) were dropped; a project flown for a county or a city, the Estonian Land Board's town surveys and dense PNOA lidar over a whole town are not crops and stay, under the same floor. `open-regional` is `open` with the
 3,077 US surveys of both and the 47 open regional entries. Since
 2026-12-24 `world` and `world-all` count the 264 `small-scans` (below), and since 2026-12-26 the 234 `disasters`. These tables count Vexcel's 10, which need a
-key, and not the nine `opendata` datasets: the server's `world` and `world-all` hold 8,296 and 11,780 (8,446 and 11,676
+key, and not the nine `opendata` datasets: the server's `world` and `world-all` hold 8,300 and 11,784 (8,446 and 11,676
 on 2026-12-26, 8,565 and 11,755 on 2026-12-25). The datasets of `world` are in three licence classes:
 
 - **Open** (`open`, 1,966; 1,977 on 2026-12-26, 1,702 on 2026-12-25, 2,543 with `lidar-usa` until then): the datasets of the open sets with a stated open licence or grant (CC0, CC BY, CC BY-SA,
@@ -36,7 +36,7 @@ on 2026-12-26, 8,565 and 11,755 on 2026-12-25). The datasets of `world` are in t
   organisation gives for all its data, in the publisher's own 3D viewer or on its record of that model in the national
   open-data catalogue. ODbL alone does not count as open. It also holds the nine `opendata` datasets,
   which have no set file and are not listed here.
-- **Licence unknown** (`licence-unknown`, 4,492; 4,542 on 2026-12-26, 4,919 on 2026-12-25): the datasets of the open sets whose source states no licence and no
+- **Licence unknown** (`licence-unknown`, 4,496; 4,492 on 2026-12-27, 4,542 on 2026-12-26, 4,919 on 2026-12-25): the datasets of the open sets whose source states no licence and no
   term: an empty ArcGIS Online licence field, a disclaimer ("for informational purposes only"), a credit line, "not
   stated". Mostly public ArcGIS Online items: 2,118 of `esri-sites`, 752 of `photomeshes-world`, 748 of
   `esri-pointclouds`, 261 of `pointclouds-world` (158 of them the Phoenix LiDAR and RIEGL samples, since 2026-12-27),

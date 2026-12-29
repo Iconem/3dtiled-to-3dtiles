@@ -2,7 +2,7 @@
 /**
  * tiler-detect.mjs — which program wrote a tileset? Read from the files themselves.
  *
- *   node scripts/tilers/tiler-detect.mjs <url> [--format=3dtiles|i3s|potree|ept|copc|sog]   one tileset, prints its record
+ *   node scripts/tilers/tiler-detect.mjs <url> [--format=3dtiles|i3s|potree|ept|copc|sog|lcc2]   one tileset, prints its record
  *   node scripts/tilers/tiler-detect.mjs --set <set.json> [--set <other.json>…]             every entry of these sets
  *   node scripts/tilers/tiler-detect.mjs --all                                              every committed aggregate set
  *     [--out <file>]       where the records go, keyed by url (default with --all: scripts/tilers/aggregate-tilers.json)
@@ -24,6 +24,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { remoteZipFileSystem } from '../../packages/tile-server/remote-zip.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -425,6 +426,22 @@ async function detectSog(f, url, ev) {
   return gen ? { tiler: nameOf(gen), tiler_version: String(gen), tiler_from: 'SOG meta.json asset.generator' } : {};
 }
 
+// An XGRIDS LCC2 manifest (`*.lcc2`), or the one inside a scene zipped whole (read in place: remote-zip.js). XGRIDS'
+// exporter names itself in `name` ("XGrids Lcc2 Splats") and its version in `description` ("…, GT 0.1.0.5").
+async function detectLcc2(f, url, ev) {
+  let j;
+  if (/\.zip$/i.test(new URL(url).pathname)) {
+    const zfs = await remoteZipFileSystem(url);
+    const name = zfs.names.filter((n) => /\.lcc2$/i.test(n)).sort((a, b) => a.split('/').length - b.split('/').length)[0];
+    if (!name) throw new Error('no *.lcc2 manifest in the zip');
+    j = JSON.parse((await zfs.getFullDecompressed(name)).toString('utf8')); f.n += 3;
+    ev.lcc2 = { zip: `manifest ${name.split('/').pop()}` };
+  } else j = await f.json(url);
+  ev.lcc2 = { ...ev.lcc2, name: j.name, description: j.description, version: j.version };
+  const v = /\b(?:GT|version)\s+([\d.]+)/i.exec(j.description ?? '')?.[0] ?? null;
+  return /xgrids/i.test(`${j.name} ${j.description}`) ? { tiler: 'XGRIDS LCC2 exporter', tiler_version: v, tiler_from: 'LCC2 manifest name and description' } : {};
+}
+
 // ---------------------------------------------------------------- one entry
 
 const guessFormat = (url) => {
@@ -434,9 +451,10 @@ const guessFormat = (url) => {
   if (p.endsWith('/ept.json')) return 'ept';
   if (p.endsWith('/cloud.js') || p.endsWith('/metadata.json')) return 'potree';
   if (p.endsWith('/lod-meta.json') || p.endsWith('/meta.json')) return 'sog';
+  if (p.endsWith('.lcc2')) return 'lcc2';
   return '3dtiles';
 };
-const DETECT = { '3dtiles': detect3dTiles, i3s: detectI3s, potree: detectPotree, ept: detectEpt, copc: detectCopc, sog: detectSog };
+const DETECT = { '3dtiles': detect3dTiles, i3s: detectI3s, potree: detectPotree, ept: detectEpt, copc: detectCopc, sog: detectSog, lcc2: detectLcc2 };
 
 /** Evidence as one short line: what was read, enough to check the answer by hand. */
 function evidenceLine(format, ev, error) {
@@ -450,7 +468,7 @@ function evidenceLine(format, ev, error) {
   if (ev.content_note) p.push(ev.content_note);
   if (ev.content_error && !ev.container) p.push(`content: ${ev.content_error}`);
   if (ev.names?.length) { const last = ev.names[ev.names.length - 1]; try { p.push(`…/${new URL(last).pathname.split('/').slice(-3).join('/')}`); } catch { /* ignore */ } }
-  for (const k of ['i3s', 'potree', 'ept', 'las', 'sog']) {
+  for (const k of ['i3s', 'potree', 'ept', 'las', 'sog', 'lcc2']) {
     if (ev[k]) p.push(Object.entries(ev[k]).filter(([, v]) => v != null && v !== '').map(([key, v]) => `${key} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('; '));
   }
   return short(p.join(' · '), 420);
@@ -563,7 +581,7 @@ async function summary(out) {
   }
   const last = (n) => (n === UNNAMED ? 1 : n === UNREAD ? 2 : 0);
   const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-  const cols = ['3dtiles', 'i3s', 'potree', 'ept', 'copc', 'sog'].filter((c) => formats.has(c));
+  const cols = ['3dtiles', 'i3s', 'potree', 'ept', 'copc', 'sog', 'lcc2'].filter((c) => formats.has(c));
   const rows = [...byFormat.entries()].sort((a, b) => last(a[0]) - last(b[0]) || total(b[1]) - total(a[1]) || a[0].localeCompare(b[0]));
   const lines = [];
   lines.push(`Checked ${Object.values(records)[0]?.checked ?? TODAY}: ${seen.size} different addresses in ${files.length} sets.`, '');

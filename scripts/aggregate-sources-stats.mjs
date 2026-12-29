@@ -607,6 +607,21 @@ async function statsSog(url) {
   };
 }
 
+// An XGRIDS LCC2 scene, its manifest plain or inside the scene's zip (read in place by lcc2-live.js): the manifest is the
+// tree, so every count is exact; a tile's content is the coarsest level's chunk, SOG unless the manifest says otherwise.
+async function statsLcc2(url) {
+  const { lcc2Manifest, lcc2Tileset } = await import('../packages/tile-server/lcc2-live.js');
+  const m = await lcc2Manifest(url), ts = await lcc2Tileset(url);
+  let nodes = 0, leaves = 0, depth = 0;
+  const walk = (n, d) => { nodes++; depth = Math.max(depth, d); if (!n.children?.length) leaves++; for (const c of n.children ?? []) walk(c, d + 1); };
+  walk(ts.root, 0);
+  return {
+    ver: `lcc2 ${m.meta.version ?? ''}${/\.zip$/i.test(new URL(url).pathname) ? ' (zip)' : ''}`.trim(), splats: m.totalSplats ?? null, lodLevels: m.totalLevels ?? null, chunks: m.files.length,
+    nodes, leaves, depth, depthKind: 'exact', countKind: 'exact',
+    content: { at: null, splats: Array.isArray(m.lodSplats) && m.lodSplats.length ? m.lodSplats.at(-1) : null, compression: [String(m.splatType ?? '.sog').replace(/^\./, '').toUpperCase()] },
+  };
+}
+
 // ── one dataset ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const short = (e) => String(e?.status ? `HTTP ${e.status}` : e?.message ?? e).replace(/https?:\/\/\S+/g, '<url>').slice(0, 120);
 async function crawl(e) {
@@ -616,7 +631,7 @@ async function crawl(e) {
   if (REFERER_HOSTS.has(host) && !TILE_SERVER) return { at: new Date().toISOString(), ok: false, skipped: 'referer-only host: run with --tile-server' };
   // a vendor share: readable only through a tile server that holds its token (VENDOR_SHARES_FILE)
   if (e.share && !TILE_SERVER) return { at: new Date().toISOString(), ok: false, skipped: 'vendor share: run with --tile-server' };
-  const fn = { '3dtiles': stats3dtiles, i3s: statsI3s, potree: statsPotree, copc: statsCopc, ept: statsEpt, sog: statsSog }[e.format];
+  const fn = { '3dtiles': stats3dtiles, i3s: statsI3s, potree: statsPotree, copc: statsCopc, ept: statsEpt, sog: statsSog, lcc2: statsLcc2 }[e.format];
   if (!fn) return { at: new Date().toISOString(), ok: false, skipped: `format ${e.format}` };
   try {
     let timer;

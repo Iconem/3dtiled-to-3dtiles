@@ -167,7 +167,7 @@ To bring a works survey back, add its name to `RESTORE` and run `node round3.mjs
 scripts. To accept a publisher's terms, add a row to `SITE3` or `HOSTS` in `org-terms.mjs`, run `node org-terms.mjs`
 (it needs `work/org-items`), then `round3.mjs --write`.
 
-## Rounds 4 to 7 (2026-12-26 and 27)
+## Rounds 4 to 8 (2026-12-26 to 29)
 
 Run in order, each after the one before: `node round4.mjs --write`, `node round5.mjs --write`, `node round6.mjs --write`,
 `node round7.mjs --write`.
@@ -183,4 +183,6 @@ puts the latest round on top.
 | `regional.jsonl` | every entry flagged `regional` and why (round 5's 39, round 6's 1, round 7's 254) |
 | `density.jsonl` | the density of each of `density.md`'s 599 entries and of 3 kept crops measured in round 7 (Võhma, Keila, Kīlauea) (points/m², how it was measured), read by `round7.mjs` |
 | `vendor-samples.jsonl` | the 215 entries of the capture-hardware makers with their set, bounds baked (`scripts/aggregate-bake-bounds.mjs`) and tiler read (`scripts/tilers/tiler-detect.mjs`), added by `round7.mjs`; the research is in `work/hardware-vendors` (git-ignored) |
+| `round8.mjs` | XGRIDS' LCC2 sample scenes, read from their zips in place: the 4 georeferenced ones added to `splats-world`, the 20 in a local frame left out |
+| `xgrids-samples.jsonl` | those 4 entries, bounds baked and tiler read, added by `round8.mjs` |
 | `fema-missions.jsonl` | FEMA's 240 entries: the mission each item's summary names and the item's creation date (public item fields, no owner), read by `round6.mjs` |

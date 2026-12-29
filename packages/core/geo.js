@@ -342,10 +342,13 @@ export const LCC_LOCAL_UPRIGHT = [1,0,0,0, 0,0,-1,0, 0,1,0,0, 0,0,0,1];
 // EPSG, so the false easting is detected from the magnitude of offset.x rather than assumed from the code.
 export function lccGeoref(meta, tag = 'lcc') {
   if (!meta || !meta.epsg || !Array.isArray(meta.offset)) return null;
-  const lon0 = cgcs2000Lon0(meta.epsg);
-  if (lon0 == null) { console.warn(`[${tag}] EPSG:${meta.epsg} not a known CGCS2000 GK zone — local origin`); return null; }
+  // WGS 84 / UTM (326zz north, 327zz south): XGRIDS' LCC2 samples of Shenzhen are in EPSG:32650
+  const utm = meta.epsg > 32600 && meta.epsg <= 32660 ? { zone: meta.epsg - 32600, south: false } : meta.epsg > 32700 && meta.epsg <= 32760 ? { zone: meta.epsg - 32700, south: true } : null;
+  const lon0 = utm ? -183 + 6 * utm.zone : cgcs2000Lon0(meta.epsg);
+  if (lon0 == null) { console.warn(`[${tag}] EPSG:${meta.epsg} not a known CGCS2000 GK zone or WGS 84 UTM zone — local origin`); return null; }
   const x0 = meta.offset[0] >= 1e6 ? Math.floor(meta.offset[0] / 1e6) * 1e6 + 5e5 : 5e5;   // strip zone prefix if present
-  const def = `+proj=tmerc +lat_0=0 +lon_0=${lon0} +k=1 +x_0=${x0} +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`;
+  const def = utm ? `+proj=utm +zone=${utm.zone}${utm.south ? ' +south' : ''} +datum=WGS84 +units=m +no_defs`
+    : `+proj=tmerc +lat_0=0 +lon_0=${lon0} +k=1 +x_0=${x0} +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`;
   try {
     const [lon, lat] = proj4(def, 'WGS84').forward([meta.offset[0], meta.offset[1]]);
     const e = llhToEcef(lon, lat, meta.offset[2] || 0);

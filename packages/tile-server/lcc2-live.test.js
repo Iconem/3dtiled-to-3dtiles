@@ -4,12 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import zlib from 'node:zlib';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeSog, writeSpz, writePly, DataTable, Column, MemoryFileSystem } from '@playcanvas/splat-transform';
-import { detectFormat, detectFormatByName, LCC_LOCAL_UPRIGHT } from '../core/index.js';
+import { detectFormat, detectFormatByName, LCC_LOCAL_UPRIGHT, lccGeoref } from '../core/index.js';
 import { parseLcc2, lcc2Tileset as buildTileset } from '../lcc-to-3dtiles/src/lcc2Manifest.js';
 import { convert as convertLcc } from '../lcc-to-3dtiles/src/index.js';
 import { mirrorRemote } from '../convert/fetch-source.js';
@@ -239,6 +240,43 @@ test('lcc2: tiles are cut from one read of their chunk, the same on a host that 
   const local = await mirrorRemote(`${plain.base}/s/scene.lcc2`, 'lcc2', path.join(dir, 'mirror'));
   assert.equal((await convertLcc(local, path.join(dir, 'out2'))).tiles, 3);
   assert.ok(!plain.requests.some((r) => r.path.endsWith('environment.sog')));
+});
+
+test('lcc2: a scene zipped whole (XGRIDS\' samples) is read in place, one range read per chunk entry, never the whole zip', async (t) => {
+  quiet(t);
+  const chunks = { 'data/3dgs/0_0.sog': await sogBundle(4), 'data/3dgs/0_0_0.sog': await sogBundle(8, 10) };
+  const plain = await host(t, { '/s/scene.lcc2': Buffer.from(JSON.stringify(manifest())), ...Object.fromEntries(Object.entries(chunks).map(([k, v]) => ['/s/' + k, v])) });
+  // the samples' layout: one folder, the manifest and data/3dgs inside it, every entry deflated, and a large neighbour
+  // entry (a mesh) that no tile needs
+  const filler = randomBytes(200000);   // incompressible: its deflated entry stays this large
+  const archive = zip({ 'Scene/': Buffer.alloc(0), 'Scene/Scene.lcc2': Buffer.from(JSON.stringify(manifest())), 'Scene/data/mesh/0_0.ply': filler,
+    ...Object.fromEntries(Object.entries(chunks).map(([k, v]) => ['Scene/' + k, v])) });
+  const zipped = await host(t, { '/z/Scene.zip': archive });
+  const url = `${zipped.base}/z/Scene.zip`;
+
+  const ts = await lcc2Tileset(url);
+  assert.equal(ts.root.children[0].content.uri, `tile/0_0_4.glb?url=${encodeURIComponent(url)}`);
+  assert.deepEqual(ts.root.children[0].children.map((c) => c.content.uri.split('?')[0]), ['tile/1_0_5.glb', 'tile/1_5_3.glb']);
+  for (const key of ['0_0_4', '1_0_5', '1_5_3']) assert.equal(Buffer.compare(await lcc2Tile(url, key), await lcc2Tile(`${plain.base}/s/scene.lcc2`, key)), 0, key);
+  assert.equal(await lcc2Tile(url, '2_0_1'), null, 'the environment chunk is no tile');
+
+  const span = (r) => { const m = /^bytes=(\d+)-(\d+)$/.exec(r.range ?? ''); return m ? Number(m[2]) - Number(m[1]) + 1 : r.range?.startsWith('bytes=-') ? Number(r.range.slice(7)) : Infinity; };
+  assert.ok(zipped.requests.every((r) => r.range), 'every read is a range');
+  const read = zipped.requests.reduce((n, r) => n + Math.min(span(r), archive.length), 0);
+  assert.ok(read < archive.length - filler.length / 2, `${read} bytes read of a ${archive.length}-byte zip: the mesh entry is not`);
+  // each chunk's data: one read the size of its deflated entry (and the fine chunk once for its two tiles)
+  const sizes = Object.values(chunks).map((v) => zlib.deflateRawSync(v).length);
+  for (const size of sizes) assert.equal(zipped.requests.filter((r) => span(r) === size).length, 1, `one read of ${size} bytes`);
+});
+
+test('lcc: a scene in WGS 84 / UTM (XGRIDS\' Shenzhen samples, EPSG:32650) is placed, not left at a local origin', (t) => {
+  quiet(t);
+  const m = lccGeoref({ epsg: 32650, offset: [201456.379, 2502816.817, 80.27] });
+  assert.ok(m, 'a transform');
+  const [x, y, z] = m.slice(12, 15), lon = Math.atan2(y, x) * 180 / Math.PI, lat = Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI;
+  assert.ok(Math.abs(lon - 114.096) < 0.001 && Math.abs(lat - 22.48) < 0.2, `${lon}, ${lat}`);   // geocentric latitude, a little under 22.606
+  assert.ok(lccGeoref({ epsg: 32750, offset: [500000, 7000000, 0] }), 'UTM south too');
+  assert.equal(lccGeoref({ epsg: 1, offset: [0, 0, 0] }), null, 'an unknown code: local origin');
 });
 
 test('lcc2: .spz and .ply chunks give the tiles a .sog chunk does, live and offline', async (t) => {

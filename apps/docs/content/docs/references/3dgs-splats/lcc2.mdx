@@ -23,6 +23,14 @@ capture); the other public scenes, and what they add, are in [the datasets secti
 | `data/3dgs/*` | ✔ | chunk files, all of one type (`splatType`: `.sog`, `.spz` or `.ply`; XGRIDS' own scenes seen are `.sog`, radix's conversions cover the other two) |
 | `data/mesh/*.ply`, `*.btree` | optional | collision meshes and their BVH, per node |
 
+XGRIDS publishes its sample scenes as one ZIP each: `<Name>/<Name>.lcc2` (or `meta.lcc2`), `data/3dgs/*.sog`,
+`data/mesh/`, `info/` (a thumbnail, and for some the capture report and poses), every entry deflated. `/stream` reads
+such a zip where it lies (`url=<….zip>`): the end of the archive and its directory (none of the samples needs ZIP64,
+the reader takes it too), the manifest entry, then one chunk entry per range read when a tile first needs it, inflated alone. A chunk
+read from a zip comes whole, its `shN` planes with it (they are inside the same deflated entry). Measured on
+2026-12-29: a scene's tileset costs 9 to 167 KB; the first two levels of Flower Shop Kiosk read 2.35 MB of its 70 MB,
+those of the 2.5 GB Cultural Palace 5.6 MB.
+
 ## The manifest
 
 Top level: `version` (`0.0.3`), `epsg`, `offset`, `shift`, `scale` (the last three "reserved" in the whitepaper),
@@ -130,12 +138,15 @@ so the library streams them; "download" means an archive to extract and serve yo
 | Content.zip | `github.com/xgrids/3dgs-unreal-example/releases/download/v1.0/Content.zip` | XGRIDS, release asset of the example project (361 MB) | holds the street, the statues and the v1 Unreal scene above, plus `Strawberry.sog`, `R12.spz`, `scene/scene_0.ply` | as above | download | see below: the same tiles as the mirror, byte for byte |
 | LCC v1, same bucket | `…/radix/261012/lcc/{unreal/meta.lcc, showroom2/showroom2.lcc, sutro/meta.lcc, bicycle/meta.lcc}` | as the LCC2 rows | 115 MB · 3.45 M · 5 / 372 MB · 11.6 M · 5 / 360 MB · 3.75 M · 4 / 1.1 GB · 11.9 M · 5 | `unreal`: EPSG:4547 + offset → 112.916 E, 27.864 N (Hunan); the others `epsg` 0 | served | roots 5.9 / 2.3 / 44 / 64 KB in 0.3–0.6 s; `showroom2` is one 30 m cell, so its finest tile is 6.0 M splats and a 192 MB range read, which timed out here (252 s per attempt) and would not on a faster link |
 
-Not obtainable: XGRIDS' own sample scenes on [developer.xgrids.com](https://developer.xgrids.com/#/download?page=sampledata)
-(the Stanford campus, 60.7 M splats with a collision mesh, and "NWU"), which need an account and are licensed for
-testing only; `lcc-viewer.xgrids.com` shares, which load through XGRIDS' API with a token; `lcc-pub` on
-`da9i2vj1xvtoc.cloudfront.net` holds only LCC v1 (`fine_v2/Guan_Temple.zip`, in the LCC library). SuperSplat scenes
-published from LCC Studio are republished as streamed SOG, not LCC2. No LCC2 with a usable `epsg` was found: the one
-georeferenced XGRIDS scene is the LCC v1 of the content pack, and its LCC2 conversion has `epsg` 0.
+XGRIDS' own sample scenes ([developer.xgrids.com](https://developer.xgrids.com/#/download?page=sampledata), "Sample
+Data"): since 2026-12 the page lists 24 LCC2 scenes, from a list the site reads without a login
+(`api-gw.xgrids.com/front-api/lcc-model/fine/v3`), as zips under `lcc-pub/lcc2-v1/` on `da9i2vj1xvtoc.cloudfront.net`
+(51 MB to 2.5 GB; the host answers ranges, no CORS). The page states no licence; each manifest's `description` reads
+"XGrids all rights reserved", the exporter's line. Four are georeferenced: Guan Temple and Confucius Temple in
+CGCS2000 Gauss-Krüger (EPSG:4547), the Greater Bay Area Flower Show and the Cultural Palace in WGS 84 / UTM 50N
+(EPSG:32650, read since 2026-12-29); those four are in `splats-world`. The other twenty have `epsg` 0 (1 for the
+Venetian). `lcc-viewer.xgrids.com` shares load through XGRIDS' API with a token; SuperSplat scenes published from LCC
+Studio are republished as streamed SOG, not LCC2.
 
 How the converted radix samples differ from XGRIDS' own: their node boxes are the LCC cells cut by level, and the
 splats of a node are not clipped to its box. In the Sutro and bicycle scenes (aerial and outdoor captures) a node's
