@@ -1,4 +1,28 @@
-# Review of the aggregate sets: round 8 (2026-12-29), then rounds 7 to 1
+# Review of the aggregate sets: round 9 (2026-12-29), then rounds 8 to 1
+
+Written by `round9.mjs`. Round 9 starts from the sets of commit e90510b3 (round 8).
+
+## Round 9: XGRIDS' scenes are all rights reserved
+
+The owner's decision: the "XGrids all rights reserved" that every scene's manifest carries is the licence. The
+4 scenes round 8 put in `splats-world` move to `vendor-scans` (vendor demos, not open; the set already holds splat
+tilesets), licence "All rights reserved (XGRIDS, stated in each scene’s manifest)", provider XGRIDS (splats-world: 152 → 148; vendor-scans: 339 → 345).
+
+- XGRIDS Lixel CyberColor Gaussian splats — Greater Bay Area Flower Show, Shenzhen (LCC2 sample)
+- XGRIDS Lixel CyberColor Gaussian splats — Guan Temple, Fuyang, Anhui (LCC2 sample)
+- XGRIDS Lixel CyberColor Gaussian splats — Confucius Temple, Xiangtan, Hunan (LCC2 sample)
+- XGRIDS Lixel CyberColor Gaussian splats — Cultural Palace, Shenzhen (map fusion with aerial imagery) (LCC2 sample)
+
+Two of the scenes in a local frame name a real site. They are placed there the way Open Heritage 3D's scans are
+(`lon`, `lat`, `alt`: /stream's placement, on top of the LCC upright frame), at the site but not aligned, each with a
+`placedBy` that says so, and added to `vendor-scans`:
+
+- XGRIDS Lixel K2 Gaussian splats — Main Quad, Stanford University (LCC2 sample, placed by name): 37.42753, -122.17025, 5.3 m above the ellipsoid. name: the scene is "Stanford University" (local frame, epsg 0); its origin (the scan’s start) put at the centre of the Main Quad’s OpenStreetMap outline, 1.5 m above the ground (Copernicus DEM 36 m + EGM96 −32.2 m), heading 0: at the site, not aligned.
+- XGRIDS PortalCam Gaussian splats — the Grotta and its fountain, Havlíčkovy sady, Prague (LCC2 sample, placed by name): 50.06993, 14.44346, 299.6 m above the ellipsoid. name: the scene is "Havlíčkovy sady", its capture "Prague_pool" (local frame, epsg 0); its origin put at the Grotta’s fountain pool (OpenStreetMap), 1.5 m above the ground (Copernicus DEM 253 m + EGM96 +45.1 m), heading 0: at the site, not aligned.
+
+The other 18 stay out: nothing in their names or files says where they are.
+
+## Round 8 and earlier, as round8.mjs wrote them on 2026-12-29
 
 Written by `round8.mjs`. Round 8 starts from the sets of commit 9e22d6bf (round 7).
 

@@ -150,7 +150,7 @@ Rewritten by `--summary`. An address listed in several sets counts once in the f
 second.
 
 <!-- tables:start -->
-Checked 2026-12-24: 11787 different addresses in 25 sets.
+Checked 2026-12-24: 11789 different addresses in 25 sets.
 
 | Program | 3dtiles | i3s | potree | ept | copc | sog | lcc2 | all |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -178,9 +178,9 @@ Checked 2026-12-24: 11787 different addresses in 25 sets.
 | virtualcitySYSTEMS | 9 |  |  |  |  |  |  | 9 |
 | 3dgs-ply-3dtiles-converter | 6 |  |  |  |  |  |  | 6 |
 | cesiumlab | 6 |  |  |  |  |  |  | 6 |
+| XGRIDS LCC2 exporter |  |  |  |  |  |  | 6 | 6 |
 | RealityCapture |  | 5 |  |  |  |  |  | 5 |
 | splat-transform (PlayCanvas) |  |  |  |  |  | 4 |  | 4 |
-| XGRIDS LCC2 exporter |  |  |  |  |  |  | 4 | 4 |
 | GeoFox | 3 |  |  |  |  |  |  | 3 |
 | GISBox | 3 |  |  |  |  |  |  | 3 |
 | qwertyuiop@774bd4fe67703fbf60f9c02f3ba7963qwertyuiop (last writer, not the tiler) | 3 |  |  |  |  |  |  | 3 |
@@ -189,7 +189,7 @@ Checked 2026-12-24: 11787 different addresses in 25 sets.
 | Others, 1 or 2 entries each: loaders.gl tile-converter, TileBuilder, 3dgs-io, Agisoft PhotoScan, cityjson-convert, ClientFormatEncoding, COLLADA2GLTF (last writer, not the tiler), DasLOD, DasV0713, from_supersplat.py, Geoflow / tyler, Luciad_Tileset_V1.0, OpenDroneMap, osgb converter, PDAL, pg2b3dm, XtraServer (interactive instruments) | 16 | 2 |  |  | 1 |  |  | 19 |
 | not named by the files | 100 | 3748 |  |  | 1 |  |  | 3849 |
 | not read (host down, gone or behind a key) | 77 | 47 | 9 | 9 |  |  |  | 142 |
-| **all** | 1356 | 6536 | 680 | 3092 | 115 | 4 | 4 | 11787 |
+| **all** | 1356 | 6536 | 680 | 3092 | 115 | 4 | 6 | 11789 |
 
 | Set | entries | programs |
 |---|--:|---|
@@ -213,9 +213,9 @@ Checked 2026-12-24: 11787 different addresses in 25 sets.
 | `pointclouds-world` | 403 | PotreeConverter 224, Entwine 6, Cesium ion 3, Agisoft Metashape 1, Esri ArcGIS Reality (nFrames SURE) 1, Esri Site Scan 1, not named by the files 143, not read (host down, gone or behind a key) 24 |
 | `restricted-meshes` | 242 | i3s-to-3dtiles 33, Esri ArcGIS Reality (nFrames SURE) 19, Esri Drone2Map 16, Melown Vadstena 12, Esri Site Scan 5, DJI Terra 4, Pix4D 4, Agisoft Metashape 2, 6 other programs 8, not named by the files 139 |
 | `small-scans` | 264 | Esri Drone2Map 53, Esri ArcGIS 10, Esri Site Scan 9, Esri ArcGIS Reality (nFrames SURE) 6, Pix4D 5, 3dgs-ply-3dtiles-converter 4, DJI Terra 4, Agisoft Metashape 2, 4 other programs 4, not named by the files 160, not read (host down, gone or behind a key) 7 |
-| `splats-world` | 152 | Esri ArcGIS Reality (nFrames SURE) 110, Esri ArcGIS 15, Cesium ion 8, XGRIDS LCC2 exporter 4, 3dgs-ply-3dtiles-converter 2, not named by the files 13 |
+| `splats-world` | 148 | Esri ArcGIS Reality (nFrames SURE) 110, Esri ArcGIS 15, Cesium ion 8, 3dgs-ply-3dtiles-converter 2, not named by the files 13 |
 | `vendor-meshes` | 790 | Skyline TerraExplorer / PhotoMesh 177, Esri Site Scan 61, Esri Drone2Map 59, Esri ArcGIS Reality (nFrames SURE) 41, Agisoft Metashape 22, DJI Terra 13, Cesium ion 10, Pix4D 8, 11 other programs 23, not named by the files 358, not read (host down, gone or behind a key) 18 |
-| `vendor-scans` | 339 | Esri ArcGIS Reality (nFrames SURE) 59, Esri Site Scan 20, Esri Drone2Map 13, Agisoft Metashape 2, Cesium ion 1, Esri ArcGIS 1, from_supersplat.py 1, not named by the files 237, not read (host down, gone or behind a key) 5 |
+| `vendor-scans` | 345 | Esri ArcGIS Reality (nFrames SURE) 59, Esri Site Scan 20, Esri Drone2Map 13, XGRIDS LCC2 exporter 6, Agisoft Metashape 2, Cesium ion 1, Esri ArcGIS 1, from_supersplat.py 1, not named by the files 237, not read (host down, gone or behind a key) 5 |
 | `vexcel` | 10 | not read (host down, gone or behind a key) 10 |
 | `world-sampler` | 11 | Entwine 2, splat-transform (PlayCanvas) 2, Cesium ion 1, PotreeConverter 1, Skyline PhotoMesh 1, Skyline TerraExplorer / PhotoMesh 1, not named by the files 1, not read (host down, gone or behind a key) 2 |
 <!-- tables:end -->

@@ -5,6 +5,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed — 2026-12-29 (XGRIDS scenes restricted; two placed by name, round 9)
+
+- Aggregate sets: the XGRIDS sample scenes count as all rights reserved, the line each scene's manifest carries, and moved from `splats-world` to `vendor-scans` (not open). Two scenes with no georeference that name their site are placed there by name, not aligned: Stanford's Main Quad and the Grotta pool in Prague's Havlíčkovy sady. 6 XGRIDS scenes in all.
+
 ### Added — 2026-12-29 (zipped LCC2 scenes streamed; XGRIDS samples, round 8)
 
 - Tile server: an LCC2 scene packed in a `.zip` streams by range reads: the archive's directory, then each chunk entry the first time a tile needs it (one range read and one inflate). The zip is never downloaded whole (a 2.5 GB scene shows its first levels after about 6 MB). Small zip reads are cached, so a chunk costs 2 requests instead of 7; LCC v1 zips gain too.

@@ -167,7 +167,7 @@ To bring a works survey back, add its name to `RESTORE` and run `node round3.mjs
 scripts. To accept a publisher's terms, add a row to `SITE3` or `HOSTS` in `org-terms.mjs`, run `node org-terms.mjs`
 (it needs `work/org-items`), then `round3.mjs --write`.
 
-## Rounds 4 to 8 (2026-12-26 to 29)
+## Rounds 4 to 9 (2026-12-26 to 29)
 
 Run in order, each after the one before: `node round4.mjs --write`, `node round5.mjs --write`, `node round6.mjs --write`,
 `node round7.mjs --write`.
@@ -185,4 +185,6 @@ puts the latest round on top.
 | `vendor-samples.jsonl` | the 215 entries of the capture-hardware makers with their set, bounds baked (`scripts/aggregate-bake-bounds.mjs`) and tiler read (`scripts/tilers/tiler-detect.mjs`), added by `round7.mjs`; the research is in `work/hardware-vendors` (git-ignored) |
 | `round8.mjs` | XGRIDS' LCC2 sample scenes, read from their zips in place: the 4 georeferenced ones added to `splats-world`, the 20 in a local frame left out |
 | `xgrids-samples.jsonl` | those 4 entries, bounds baked and tiler read, added by `round8.mjs` |
+| `round9.mjs` | XGRIDS' scenes are all rights reserved (their manifests): the 4 of round 8 moved from `splats-world` to `vendor-scans`; Stanford University and Havlíčkovy sady placed by name (`lon`/`lat`/`alt`, `placedBy`) and added to `vendor-scans`; the other 18 stay out |
+| `xgrids-placed.jsonl` | those 2 placed entries, bounds baked and tiler read, added by `round9.mjs` |
 | `fema-missions.jsonl` | FEMA's 240 entries: the mission each item's summary names and the item's creation date (public item fields, no owner), read by `round6.mjs` |

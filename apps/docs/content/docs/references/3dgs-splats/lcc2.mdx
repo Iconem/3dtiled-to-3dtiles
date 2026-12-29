@@ -142,10 +142,11 @@ XGRIDS' own sample scenes ([developer.xgrids.com](https://developer.xgrids.com/#
 Data"): since 2026-12 the page lists 24 LCC2 scenes, from a list the site reads without a login
 (`api-gw.xgrids.com/front-api/lcc-model/fine/v3`), as zips under `lcc-pub/lcc2-v1/` on `da9i2vj1xvtoc.cloudfront.net`
 (51 MB to 2.5 GB; the host answers ranges, no CORS). The page states no licence; each manifest's `description` reads
-"XGrids all rights reserved", the exporter's line. Four are georeferenced: Guan Temple and Confucius Temple in
+"XGrids all rights reserved", which we take as the licence. Four are georeferenced: Guan Temple and Confucius Temple in
 CGCS2000 Gauss-Krüger (EPSG:4547), the Greater Bay Area Flower Show and the Cultural Palace in WGS 84 / UTM 50N
-(EPSG:32650, read since 2026-12-29); those four are in `splats-world`. The other twenty have `epsg` 0 (1 for the
-Venetian). `lcc-viewer.xgrids.com` shares load through XGRIDS' API with a token; SuperSplat scenes published from LCC
+(EPSG:32650, read since 2026-12-29). The other twenty have `epsg` 0 (1 for the Venetian); two of them name their site
+and are placed there by `lon`/`lat`, not aligned (Stanford's Main Quad, the Grotta of Havlíčkovy sady in Prague). Those
+six are in `vendor-scans`. `lcc-viewer.xgrids.com` shares load through XGRIDS' API with a token; SuperSplat scenes published from LCC
 Studio are republished as streamed SOG, not LCC2.
 
 How the converted radix samples differ from XGRIDS' own: their node boxes are the LCC cells cut by level, and the
